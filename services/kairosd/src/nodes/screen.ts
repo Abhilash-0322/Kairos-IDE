@@ -6,7 +6,7 @@ import { mkdirSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import type { AddressInfo } from "node:net";
 import { kspError } from "@kairos/ksp/ksp";
-import { SSH, controlDir, isNodeName, listScreens, nodeRunner, sshOptions, type NodeScreen } from "@kairos/remote";
+import { SSH, controlDir, isNodeName, listScreens, nodeRunner, readAliases, sshOptions, type NodeScreen } from "@kairos/remote";
 import { failWith, type HandlerRegistry } from "../ksp/handlers.js";
 
 /** A screen nobody looks at closes after this long. */
@@ -19,6 +19,8 @@ export interface NodeScreenOptions {
   screens?: (node: string) => Promise<NodeScreen[] | null>;
   /** Starts the process whose stdin and stdout are the connection to the node's port. */
   pipe?: (node: string, port: number) => ChildProcess;
+  /** The plain Host names of the user's SSH config; a screen opens only for one of them, as node.status does. */
+  aliases?: () => readonly string[];
   idleMs?: number;
 }
 
@@ -34,12 +36,14 @@ export class NodeScreens {
   readonly #screens: (node: string) => Promise<NodeScreen[] | null>;
   readonly #pipe: (node: string, port: number) => ChildProcess;
   readonly #idleMs: number;
+  readonly #aliases: () => readonly string[];
   #stopped = false;
 
   constructor(options: NodeScreenOptions = {}) {
     this.#screens = options.screens ?? ((node) => listScreens(nodeRunner, node));
     this.#pipe = options.pipe ?? sshPipe;
     this.#idleMs = options.idleMs ?? SCREEN_IDLE_MS;
+    this.#aliases = options.aliases ?? (() => readAliases());
   }
 
   async open(node: string, port: number): Promise<{ url: string; local_port: number; reused: boolean }> {
@@ -53,6 +57,7 @@ export class NodeScreens {
   }
 
   async #open(key: string, node: string, port: number): Promise<Tunnel> {
+    if (!this.#aliases().includes(node)) return failWith(kspError("E_NOT_FOUND", `${node} is not a Host in ~/.ssh/config`, { node }));
     const screens = await this.#screens(node);
     if (screens === null) return failWith(kspError("E_NODE_UNREACHABLE", `${node} did not answer over SSH`, { node }));
     const screen = screens.find((s) => s.port === port);

@@ -18,7 +18,7 @@ const refused = async (port) => { const s = connect(port, "127.0.0.1"); const [e
 test("a screen opens on loopback, carries bytes both ways, and is shared", async (t) => {
   const children = [];
   let asked = 0;
-  const screens = new NodeScreens({ screens: async () => { asked += 1; return [VM]; }, pipe: echo(children) });
+  const screens = new NodeScreens({ aliases: () => ["build-2"], screens: async () => { asked += 1; return [VM]; }, pipe: echo(children) });
   t.after(() => screens.stop());
   const [first, second] = await Promise.all([screens.open("build-2", 5901), screens.open("build-2", 5901)]);
   assert.equal(first.url, `vnc://127.0.0.1:${first.local_port}`);
@@ -37,7 +37,7 @@ test("a screen opens on loopback, carries bytes both ways, and is shared", async
 
 test("an unused screen closes, and one in use stays", async (t) => {
   const children = [];
-  const screens = new NodeScreens({ screens: async () => [VM], pipe: echo(children), idleMs: 60 });
+  const screens = new NodeScreens({ aliases: () => ["build-2"], screens: async () => [VM], pipe: echo(children), idleMs: 60 });
   t.after(() => screens.stop());
   const { local_port } = await screens.open("build-2", 5901);
   const socket = connect(local_port, "127.0.0.1");
@@ -53,7 +53,7 @@ test("an unused screen closes, and one in use stays", async (t) => {
 
 test("stop ends the ssh processes and the listener", async () => {
   const children = [];
-  const screens = new NodeScreens({ screens: async () => [VM], pipe: echo(children) });
+  const screens = new NodeScreens({ aliases: () => ["build-2"], screens: async () => [VM], pipe: echo(children) });
   const { local_port } = await screens.open("build-2", 5901);
   const socket = connect(local_port, "127.0.0.1");
   socket.on("error", () => {});
@@ -65,7 +65,7 @@ test("stop ends the ssh processes and the listener", async () => {
 
 test("refusals name the cause, and a failed open can be tried again", async (t) => {
   let answer = null;
-  const screens = new NodeScreens({ screens: async () => answer, pipe: echo([]) });
+  const screens = new NodeScreens({ aliases: () => ["build-2"], screens: async () => answer, pipe: echo([]) });
   t.after(() => screens.stop());
   const code = (port) => screens.open("build-2", port).then(() => "opened", (e) => e.error.code);
   assert.equal(await code(5901), "E_NODE_UNREACHABLE");
@@ -74,11 +74,12 @@ test("refusals name the cause, and a failed open can be tried again", async (t) 
   assert.equal(await code(5900), "E_INVALID_ARGUMENT");
   answer = [VM];
   assert.equal(await code(5901), "opened");
+  assert.equal(await screens.open("example.com", 5901).then(() => "opened", (e) => e.error.code), "E_NOT_FOUND", "only a Host from the SSH config");
 });
 
 test("the handler checks the name and the port before it runs anything", async () => {
   const handlers = new HandlerRegistry();
-  const screens = registerNodeScreen(handlers, new NodeScreens({ screens: async () => assert.fail("asked the node") }));
+  const screens = registerNodeScreen(handlers, new NodeScreens({ aliases: () => ["build-2"], screens: async () => assert.fail("asked the node") }));
   const call = (body) => Promise.resolve().then(() => handlers.get("node.screen.open").handler({}, body));
   for (const body of [{ node: "-oProxyCommand=x", port: 5901 }, { node: "build-2", port: 0 }, { node: "build-2", port: "5901" }]) {
     await assert.rejects(call(body), (e) => e.error.code === "E_INVALID_ARGUMENT");
