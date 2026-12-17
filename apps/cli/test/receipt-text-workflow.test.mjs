@@ -42,7 +42,7 @@ function birthState(proc, end) {
 }
 function signalChild(proc, signal, end, signals) {
   if (proc.settled || birthState(proc, end).original_absent) return;
-  const executable = lookup("/usr/sbin/lsof", ["-a", "-p", String(proc.firstBirth.pid), "-d", "txt", "-Fn"], end);
+  const executable = lookup("lsof", ["-a", "-p", String(proc.firstBirth.pid), "-d", "txt", "-Fn"], end);
   const args = lookup("/bin/ps", ["-p", String(proc.firstBirth.pid), "-o", "args="], end);
   // A normal exit during these inspections needs no signal and is not a new ownership claim.
   if (birthState(proc, end).original_absent) return;

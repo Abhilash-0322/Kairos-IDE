@@ -23,7 +23,7 @@ const alive = (pid) => {
   try { process.kill(pid, 0); return true; } catch (error) { if (error.code === "ESRCH") return false; throw error; }
 };
 const birth = (pid) => spawnSync("/bin/ps", ["-p", String(pid), "-o", "lstart="], { encoding: "utf8" }).stdout.trim();
-const inspect = (pid, descriptor) => spawnSync("/usr/sbin/lsof", ["-a", "-p", String(pid), "-d", descriptor, "-Fn"], { encoding: "utf8" }).stdout;
+const inspect = (pid, descriptor) => spawnSync("lsof", ["-a", "-p", String(pid), "-d", descriptor, "-Fn"], { encoding: "utf8" }).stdout;
 const argsOf = (pid) => spawnSync("/bin/ps", ["-p", String(pid), "-o", "args="], { encoding: "utf8" }).stdout.trim().split(/\s+/);
 async function stopOwned(identity, verify) {
   if (!identity || !alive(identity.pid)) return;

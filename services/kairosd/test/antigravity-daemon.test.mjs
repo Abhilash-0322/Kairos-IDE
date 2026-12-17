@@ -44,7 +44,7 @@ test("Antigravity: status, conversation, a typed message, and pause then resume 
     if (daemon) { daemon.stop(); await daemon.stopped; }
     if (host !== null) {
       const alive = () => { try { process.kill(host, 0); return true; } catch { return false; } };
-      const named = spawnSync("/usr/sbin/lsof", ["-a", "-p", String(host), "-d", "txt", "-Fn"], { encoding: "utf8" }).stdout;
+      const named = spawnSync("lsof", ["-a", "-p", String(host), "-d", "txt", "-Fn"], { encoding: "utf8" }).stdout;
       if (alive()) { assert.ok(named.split("\n").includes(`n${realpathSync(process.env.KAIROS_PTY_BIN)}`), "host identity changed"); process.kill(host, "SIGTERM"); }
       for (let i = 0; i < 100 && alive(); i += 1) await sleep(30);
       if (alive()) process.kill(host, "SIGKILL");
