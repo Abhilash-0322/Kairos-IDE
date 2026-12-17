@@ -59,6 +59,25 @@ So far Kairos has only run a stand-in agent on Linux, not a real one. Please rep
 
 ### Desktop app on Linux (experimental)
 
+#### Packaged `.deb`
+
+The experimental `.deb` bundles the runtime and starts the coordinator through `systemd --user` on first app launch. The PTY host starts on demand. The package build has not been validated on a clean Linux install.
+
+1. Install the libraries Tauri builds against:
+   ```sh
+   sudo apt install build-essential libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev
+   ```
+2. From the repository root, build and install the package. The build script runs the project build and writes the package to `apps/desktop/release/<version>/`:
+   ```sh
+   node apps/desktop/scripts/package-linux.mjs --version 0.1.0
+   sudo apt install ./apps/desktop/release/0.1.0/*.deb
+   ```
+3. Launch Kairos from the application menu. The first launch stages the bundled runtime, installs the coordinator and PTY host user units under `~/.config/systemd/user/`, enables and starts the coordinator. Logs are under `~/.local/share/kairos/logs/`.
+
+If you previously started `kairosd` from a terminal using the same data folder, stop it with Ctrl+C before opening the packaged app. Only one coordinator can use that folder at a time.
+
+#### Development mode
+
 The workbench also runs from source in Tauri's development mode. A contributor has run it on Ubuntu 24.04 x86_64 under X11, with a service started by hand:
 
 1. Install the libraries Tauri builds against:

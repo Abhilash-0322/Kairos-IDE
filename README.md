@@ -71,6 +71,15 @@ scripts/install.sh
 
 Then open Kairos from your applications menu. To install only the background services and the `kairos` command, add `--skip-app`. To run the app from source, follow [Desktop app on Linux](docs/install.md#desktop-app-on-linux-experimental).
 
+To build the experimental desktop `.deb`, install the Tauri libraries listed in the [install guide](docs/install.md#desktop-app-on-linux-experimental), then run these commands from the repository root (replace `1.2.3` with the package version you want):
+
+```sh
+node apps/desktop/scripts/package-linux.mjs --version 1.2.3
+sudo apt install ./apps/desktop/release/1.2.3/*.deb
+```
+
+Launch Kairos from the application menu. The first launch enables the coordinator under `systemd --user`; the PTY host starts on demand. Development mode still needs the service started separately.
+
 ### Windows 11 (untested)
 
 In PowerShell:
