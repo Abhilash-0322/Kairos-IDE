@@ -139,7 +139,7 @@ impl PtyProc {
             session.hang_up();
             error
         };
-        let mut child = started.map_err(&refuse)?;
+        let mut child = started.map_err(refuse)?;
         let (Some(pid), Some(handle)) = (child.process_id(), child.as_raw_handle()) else {
             let _ = child.kill();
             return Err(refuse("EPID".into()));
