@@ -39,6 +39,17 @@ export interface ContextRuntime {
 }
 
 const PAGE = 500;
+/** A rescan that found nothing is logged only when it took longer than this. */
+const SLOW_RESCAN_MS = 2_000;
+
+/**
+ * Whether a rescan is worth a log line: it found a change or was slow. A failed one has its own line.
+ * The others were 64 % of kairosd's log (KAI-240).
+ */
+export function worthLogging(report: RescanReport): boolean {
+  return report.added.length + report.changed.length + report.missing.length + report.restored.length > 0
+    || report.durationMs > SLOW_RESCAN_MS;
+}
 
 /**
  * The layout input comes from M5 identity reads and nowhere else. A task's folder is named by its
@@ -100,7 +111,9 @@ export function createContext(options: { support: string; storage: StorageLike; 
     support: options.support,
     index: new StorageFileIndex(options.storage),
     ...(options.hintOverflow === undefined ? {} : { hintOverflow: options.hintOverflow }),
-    onRescan: (report) => trace("context.rescan", summary(report)),
+    onRescan: (report) => {
+      if (worthLogging(report)) trace("context.rescan", summary(report));
+    },
     onError: (reason, error) => trace("attention.context_rescan_failed", { reason, message: (error as Error).message }),
   });
 

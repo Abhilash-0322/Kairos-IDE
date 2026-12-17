@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { appendFileSync, existsSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -77,6 +77,10 @@ test("M6-C13 at the daemon: startup creates every project, task and user file, e
   const { support, seed } = await seeded(t);
   assert.equal(seed.projects.length, 3);
   assert.equal(seed.tasks.length, 6);
+  // A rescan that finds nothing is not logged, so the startup rescan gets one file to find (KAI-240).
+  const early = `tasks/${seed.tasks[0].key}/evidence/early.md`;
+  mkdirSync(dirname(abs(support, early)), { recursive: true, mode: 0o700 });
+  writeFileSync(abs(support, early), "written before the first start\n", { mode: 0o600 });
   const proc = await startReady(t, support);
   const paths = expectedPaths(seed);
   assert.equal(paths.length, 1 + 3 * 4 + 6 * 4);
@@ -95,7 +99,7 @@ test("M6-C13 at the daemon: startup creates every project, task and user file, e
   assert.equal(events(proc, "context.ensure").reduce((n, e) => n + e.created, 0), paths.length, "ensure created each file exactly once");
   assert.equal(proc.trace().find((line) => line.event === "startup.step" && line.step === 8).outcome, "ok");
   const rows = await stopAndReadIndex(proc, support);
-  assert.deepEqual(rows.map((r) => r.path), [...paths].sort());
+  assert.deepEqual(rows.map((r) => r.path), [...paths, early].sort());
   assert.ok(rows.every((r) => r.state === "present" && r.sha256 === sha(readFileSync(abs(support, r.path))) && r.flags.length === 0));
 });
 
@@ -328,4 +332,12 @@ test("KAI-240: after an edit and a hook, the watcher finds the edit, and a launc
   }
   const row = (await stopAndReadIndex(proc, support)).find((r) => r.path === path);
   assert.equal(row.sha256, sha("- the second fact\n"));
+});
+
+test("KAI-240: a rescan is logged only when it found a change or was slow", async () => {
+  const { worthLogging } = await import("../dist/context/index.js");
+  const quiet = { reason: "reconnect", startedAt: 0, durationMs: 300, total: 9, added: [], changed: [], missing: [], restored: [], unchanged: 9, flagged: [{ path: "tasks/K-1/plan.md", flags: ["partial"] }], skipped: ["tasks/K-1/link"] };
+  assert.equal(worthLogging(quiet), false, "old flags and skipped links are not news");
+  for (const list of ["added", "changed", "missing", "restored"]) assert.equal(worthLogging({ ...quiet, [list]: ["tasks/K-1/plan.md"] }), true, list);
+  assert.equal(worthLogging({ ...quiet, durationMs: 2_001 }), true);
 });
