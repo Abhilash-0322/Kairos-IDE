@@ -178,3 +178,22 @@ export function inputBoxText(rows: readonly string[]): string | null {
   }
   return null;
 }
+
+/**
+ * Whether the screen asks a question instead of showing an input box: Enter would pick its marked choice.
+ * Claude Code and Codex mark it with the input box's own "❯" or "›". Either the choices are numbered
+ * ("❯ 2. Opus", with a row 1 or 3), or a line below says what Enter and Esc do ("❯ No, exit").
+ * `rows` as for `inputBoxText`; `full` is the same screen with its dim text, where that line may be.
+ */
+export function showsDialog(rows: readonly string[], full: readonly string[]): boolean {
+  if (inputBoxText(rows) !== null) return false;
+  const at = rows.findLastIndex((row) => /^[\s│]*[❯›](?=\s|$)/.test(row));
+  const marked = /^[\s│]*[❯›]\s*(\S.*)$/.exec(rows[at] ?? "")?.[1];
+  if (marked === undefined) return false;
+  const number = /^(\d+)\.\s/.exec(marked)?.[1];
+  if (number !== undefined && rows.some((row) => {
+    const other = /^[\s│]*(\d+)\.\s+\S/.exec(row)?.[1];
+    return other !== undefined && Math.abs(Number(other) - Number(number)) === 1;
+  })) return true;
+  return full.filter((row) => row.trim() !== "").slice(-3).some((row) => /\benter\b.*\besc\b/i.test(row));
+}
