@@ -2,7 +2,7 @@
 // project's open tasks; the report under it lists the tasks it wants an answer on (Archive or Keep)
 // and the ones it archived (Undo). The report is kairosd's, so it survives leaving Settings. The
 // page asks for it when it opens and every two seconds while a run is going, never otherwise.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { cleanerStatus, decideCleaner, loadCleanerReport, runCleaner, type CleanerItem, type CleanerReport } from "../api/cleaner.js";
 import { CLEANER_DEFAULTS, coreModelPatch } from "./harness-core-agents.js";
 import { CoreModelRows, CoreProviderPicker } from "./harness-core-models.js";
@@ -19,26 +19,31 @@ export function TaskCleanerSection(props: { ctx: SettingsContext }) {
   const [report, setReport] = useState<CleanerReport | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-
-  const ask = useCallback(async (call: () => Promise<CleanerReport>) => {
-    try {
-      const next = await call();
-      if (mounted.current) { setReport(next); setProblem(null); }
-    } catch (error) {
-      if (mounted.current) setProblem((error as Error).message);
-    }
-  }, []);
-  const act = async (call: () => Promise<CleanerReport>) => { setBusy(true); await ask(call); if (mounted.current) setBusy(false); };
-
-  useEffect(() => { void ask(() => loadCleanerReport(bridge)); }, [ask, bridge]);
   const running = report?.running === true;
+
+  // Once when the card opens, then every POLL_MS while a run is going.
   useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => void ask(() => loadCleanerReport(bridge)), POLL_MS);
-    return () => clearInterval(timer);
-  }, [ask, bridge, running]);
+    let live = true;
+    const load = () => loadCleanerReport(bridge).then(
+      (next) => { if (live) { setReport(next); setProblem(null); } },
+      (error: unknown) => { if (live) setProblem((error as Error).message); },
+    );
+    void load();
+    const timer = running ? setInterval(() => void load(), POLL_MS) : undefined;
+    return () => { live = false; clearInterval(timer); };
+  }, [bridge, running]);
+
+  const act = async (call: () => Promise<CleanerReport>) => {
+    setBusy(true);
+    try {
+      setReport(await call());
+      setProblem(null);
+    } catch (error) {
+      setProblem((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <SettingsSection title="Task cleaner" detail={CLEANER_DETAIL}>
