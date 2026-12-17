@@ -68,6 +68,10 @@
     "./task-matching": {
       "types": "./src/task-matching.ts",
       "default": "./dist/task-matching.js"
+    },
+    "./cli-install": {
+      "types": "./src/cli-install.ts",
+      "default": "./dist/cli-install.js"
     }
   }
 }
