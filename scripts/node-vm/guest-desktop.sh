@@ -9,9 +9,12 @@ geometry=${1:-1440x900}
 export DEBIAN_FRONTEND=noninteractive
 need="tigervnc-standalone-server tigervnc-tools openbox xterm x11-xserver-utils dbus-x11 fonts-dejavu-core"
 if ! dpkg -s $need >/dev/null 2>&1; then
-  # A node may reach the internet only through a slow proxy, so a dropped download is tried again.
-  slow="-o Acquire::Retries=20 -o Acquire::http::Timeout=120 -o Acquire::https::Timeout=120"
-  sudo -E apt-get $slow update -q
+  # A new VM's first boot (cloud-init) runs its own apt-get, which holds apt's locks: wait for it.
+  command -v cloud-init >/dev/null 2>&1 && sudo cloud-init status --wait >/dev/null 2>&1
+  # A node may reach the internet only through a slow proxy, so a dropped download is tried again,
+  # a lock is waited for, and package lists fresher than two hours are not downloaded again.
+  slow="-o Acquire::Retries=20 -o Acquire::http::Timeout=120 -o Acquire::https::Timeout=120 -o DPkg::Lock::Timeout=1800"
+  find /var/lib/apt/lists -maxdepth 1 -name '*_Packages*' -mmin -120 | grep -q . || sudo -E apt-get $slow update -q
   sudo -E apt-get $slow install -y -q --no-install-recommends $need
 fi
 # The desktop outlives the SSH session that starts it.
