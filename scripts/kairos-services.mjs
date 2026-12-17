@@ -210,7 +210,7 @@ export function services({ layout, labels, agentsDir, system, manager = launchd,
         if (version.startsWith("cli-")) reasons.push("CLI-installed runtime");
         if (newest.has(version)) reasons.push("one of the two newest");
         if (named.has(rt)) reasons.push("named by a unit");
-        if (commands.includes(`${rt}/`)) reasons.push("a process runs from it");
+        if (commands.includes(`${rt}/`) || commands.includes(`${rt}\\`)) reasons.push("a process runs from it");
         if (reasons.length === 0) {
           rmSync(rt, { recursive: true, force: true });
           decisions[version] = "deleted";
@@ -234,7 +234,10 @@ export async function main(argv, scriptPath = fileURLToPath(import.meta.url), en
   const system = {
     kairos: (args) => run(join(layout.rt, "bin", "kairos"), args, 30_000),
     processes: () => {
-      const listed = run("/bin/ps", ["-axww", "-o", "command="]);
+      // Windows has no ps: the same command lines, one per line, from PowerShell.
+      const listed = process.platform === "win32"
+        ? run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }"])
+        : run("/bin/ps", ["-axww", "-o", "command="]);
       if (listed.code !== 0) throw new Error(`cannot list processes, so no runtime was deleted: ${listed.out}`);
       return listed.out;
     },
