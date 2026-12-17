@@ -1,0 +1,46 @@
+# The basic check on every pull request: the same `pnpm run ci:fast` a contributor runs (lint,
+# pins, types, build and the core tests), on Linux and macOS. It uses no secrets and a read-only
+# token, so it is safe on forks. The full suites stay in .github/parked-workflows/ci.yml.
+name: Pull request
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks (${{ matrix.lane }})
+    runs-on: ${{ matrix.lane }}
+    timeout-minutes: 20
+    strategy:
+      # One red lane must not cancel the other: both report.
+      fail-fast: false
+      matrix:
+        lane:
+          - ubuntu-24.04
+          - macos-15
+    steps:
+      # Full history: ci:fast compares the change with its merge base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The two-minute cap fits a developer's computer. A hosted runner is slower and starts cold.
+      - name: Fast checks
+        env:
+          KAIROS_FAST_CAP_SECONDS: "900"
+        run: pnpm run ci:fast --base origin/main
