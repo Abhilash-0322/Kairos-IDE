@@ -420,6 +420,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   const spawnsPending = new Set<string>(); // Keys with a pty.spawn awaiting its answer.
   /** Generations whose exit the host reported. A command that ends at once does so before its launch is recorded (KAI-240). */
   const exits = new Map<string, unknown>();
+  const noteExit = (id: string, exit: unknown): void => {
+    exits.set(id, exit);
+    if (exits.size > 500) exits.delete(exits.keys().next().value!); // Only launches still being recorded need theirs.
+  };
   const attachments = new Map<string, Map<Socket, Attachment>>();
   /** Highest output seq the host has pumped for a session (KAI-062 rewind detection). */
   const streamHead = new Map<string, number>();
@@ -718,7 +722,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const record = findRecord(key);
     if (event.type === "session.state") {
       summaries.set(id, event.body);
-      if (event.body["exit"]) exits.set(id, event.body["exit"]);
+      if (event.body["exit"]) noteExit(id, event.body["exit"]);
       if (record?.intent) {
         // A spawn whose answer was lost has landed: finish its intent and write the receipt (review B2).
         // While our own pty.spawn is still waiting, its answer decides instead (review NB1).
@@ -736,7 +740,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         }
       }
     } else if (event.type === "stream.exit") {
-      exits.set(id, event.body["exit"]);
+      noteExit(id, event.body["exit"]);
       if (record) {
         record.exit = event.body["exit"];
         record.state = "exited";
