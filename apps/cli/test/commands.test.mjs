@@ -141,7 +141,7 @@ test("in a QChat turn, session create starts only an installed Claude, Codex, or
     [[...base, "--provider", "generic", "--", "/bin/sh"], /only with --provider claude, codex, copilot;/],
     [[...base, "--provider", "claude", "--binary", "/tmp/anything"], /cannot pass --binary/],
     // KAI-154: the Orchestrator hands work to Codex; the CLI runs the codex on PATH, never a named binary.
-    [[...base, "--provider", "codex", "--binary", "/opt/codex"], /Codex is not installed on this Mac/],
+    [[...base, "--provider", "codex", "--binary", "/opt/codex"], process.platform === "darwin" ? /Codex is not installed on this Mac/ : /Codex is not installed on this computer/],
     [[...base, "--provider", "claude", "--codex-home", "/tmp/h"], /cannot pass --codex-home/],
     [[...base, "--provider", "copilot", "--binary", "/tmp/anything"], /cannot pass --binary/],
     [[...base, "--provider", "copilot", "--permissions", "bypass"], /cannot override provider permissions/],
