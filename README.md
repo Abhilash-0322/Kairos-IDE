@@ -113,6 +113,10 @@ Kairos is written in TypeScript (the background service, command line and interf
 
 Please [open an issue](https://github.com/haelyra/Kairos-IDE/issues) with your system version, the step that failed and its output. Remove any tokens or private paths first.
 
+## Contributing
+
+Pull requests are welcome, and the maintainer reviews and merges them. Sign off your commits under the [DCO](DCO) and accept the [CLA](CLA.md) when you open the pull request. [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
+
 ## Licence
 
 Kairos is licensed under the GNU Affero General Public License v3.0 only. See [LICENSE](LICENSE).

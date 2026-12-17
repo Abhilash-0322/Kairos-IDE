@@ -1,0 +1,62 @@
+# Checks that a pull request accepts the CLA and that its commits carry a DCO sign-off.
+# pull_request_target lets this run on forks without approval. That is safe only because it
+# never checks out or runs the pull request's code: it reads text through the GitHub API with
+# a read-only token. Do not add a checkout step here.
+name: Contributor terms
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: contributor-terms-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dco-and-cla:
+    name: DCO and CLA
+    # The maintainer owns the project and needs neither.
+    if: github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the sign-offs and the CLA box
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          failed=0
+          pull=$(gh api "repos/$REPO/pulls/$PR")
+
+          if jq -e '(.body // "") | test("(^|\n)\\s*[-*] \\[[xX]\\] I have read and agree to the \\[Contributor License Agreement\\]")' <<<"$pull" >/dev/null; then
+            echo "CLA: accepted."
+          else
+            echo "::error title=CLA not accepted::Read CLA.md, then check its box in the pull request description."
+            failed=1
+          fi
+
+          # GitHub lists at most 250 commits for a pull request.
+          if [ "$(jq .commits <<<"$pull")" -gt 250 ]; then
+            echo "::error title=Too many commits::This check reads at most 250 commits. Please squash or split the pull request."
+            exit 1
+          fi
+
+          unsigned=$(gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" | jq -rs '
+            add[]
+            | select((.parents | length) < 2)
+            | [.commit.author.email, .commit.committer.email | ascii_downcase] as $emails
+            | [.commit.message | scan("(?im)^Signed-off-by: .+ <([^<>\\s]+)>\\s*$") | .[0] | ascii_downcase] as $signed
+            | select(any($signed[]; . as $s | any($emails[]; . == $s)) | not)
+            | .sha[0:10]')
+          if [ -z "$unsigned" ]; then
+            echo "DCO: every commit is signed off."
+          else
+            echo "::error title=DCO sign-off missing::No Signed-off-by line matching the author or committer on: $(echo $unsigned). See CONTRIBUTING.md for the fix."
+            failed=1
+          fi
+          exit "$failed"
