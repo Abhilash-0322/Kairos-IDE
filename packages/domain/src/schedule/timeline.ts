@@ -26,16 +26,18 @@ const DAY = 86_400_000;
 
 // ------------------------------------------------------------------- kinds and outcomes
 
-export type TimelineJobKind = "timer" | "interval" | "cron";
+/** KAI-246: "build" is a heavy build on this Mac, running or waiting for its turn. */
+export type TimelineJobKind = "timer" | "interval" | "cron" | "build";
 export type TimelineOutcome = "completed" | "interrupted" | "failed" | "skipped";
 
-export const JOB_KINDS: readonly TimelineJobKind[] = ["timer", "interval", "cron"];
+export const JOB_KINDS: readonly TimelineJobKind[] = ["timer", "interval", "cron", "build"];
 export const RUN_OUTCOMES: readonly TimelineOutcome[] = ["completed", "interrupted", "failed", "skipped"];
 
 export const KIND_INFO: Readonly<Record<TimelineJobKind, { label: string; explanation: string }>> = {
   timer: { label: "Timer", explanation: "Runs once" },
   interval: { label: "Repeat", explanation: "Repeats every interval" },
   cron: { label: "Cron", explanation: "Runs on a daily or weekly clock" },
+  build: { label: "Build", explanation: "One heavy job at a time" },
 };
 
 export const OUTCOME_INFO: Readonly<Record<TimelineOutcome, { label: string; explanation: string }>> = {
@@ -50,6 +52,7 @@ export const KIND_COLORS: Readonly<Record<TimelineJobKind, string>> = {
   timer: "rgb(46 125 245)",
   interval: "rgb(138 92 245)",
   cron: "rgb(232 130 59)",
+  build: "rgb(23 146 137)",
 };
 export const OUTCOME_COLORS: Readonly<Record<TimelineOutcome, string>> = {
   completed: "rgb(64 191 107)",
@@ -144,7 +147,16 @@ export type TimelineReportRunInput = {
 
 export type TimelineTaskInfo = { key: string | null; title: string; projectId: string | null };
 
+/** The fields of a schedules.schema.json Build the timeline uses (KAI-246). */
+export type TimelineBuildInput = {
+  id: string; title: string; kind: string; state: "running" | "waiting"; ahead: number; why: string | null;
+  task_id: string | null; task_key: string | null; task_title: string | null; project_id: string | null;
+  agent_title: string | null; provider: string | null; queued_at: string; started_at: string | null;
+  expected_start: string; expected_end: string; start_known: boolean; estimate: "own" | "similar" | "none";
+};
+
 export type TimelineInput = {
+  builds?: readonly TimelineBuildInput[];
   schedules: readonly TimelineScheduleInput[];
   runs?: readonly TimelineRunInput[];
   reportSchedules?: readonly TimelineReportScheduleInput[];
@@ -163,7 +175,7 @@ export const parseTime = (iso: string | null | undefined): number => (typeof iso
 
 // ------------------------------------------------------------------- jobs
 
-export type TimelineSource = { type: "launch" | "resume" | "report" | "run"; id: string };
+export type TimelineSource = { type: "launch" | "resume" | "report" | "run" | "build"; id: string };
 
 /** One scheduled job, independent of how many times it fires in a window (FQ ScheduleJob). */
 export type TimelineJob = {
@@ -192,8 +204,15 @@ export type TimelineJob = {
   movable: boolean;
   /** Report clock: local minute and weekday in `zone` (the Mac's). */
   cron: { atMinute: number; weekday: number | null; zone: string } | null;
+  /** KAI-246: set for a heavy build. */
+  build?: TimelineBuild;
 };
 
+/** A heavy build's times at `now`. `late`: the running job has passed its estimate. */
+export type TimelineBuild = { state: "running" | "waiting"; ahead: number; who: string; queuedAt: number; startedAt: number | null; startKnown: boolean; estimate: "own" | "similar" | "none"; late: boolean };
+
+/** Every project sees this lane: one queue serves the whole Mac. */
+export const BUILDS_TRACK_ID = "kairos-builds";
 export const APP_TRACK_ID = "kairos-app";
 export const ESTIMATED_AGENT_RUN_MS = 30 * MINUTE;
 export const ESTIMATED_REPORT_RUN_MS = 10 * MINUTE;
@@ -255,6 +274,51 @@ export function nextCronFire(atMinute: number, weekday: number | null, from: num
   return from;
 }
 
+/** "Claude: Lane A", "Claude", or Kairos itself (a drain runs outside any agent). */
+export function buildWho(b: Pick<TimelineBuildInput, "kind" | "agent_title" | "provider">): string {
+  if (b.provider === null) return b.kind === "drain" ? "Kairos (Drain now)" : "Unknown";
+  return b.agent_title !== null && b.agent_title.trim() !== "" ? `${providerName(b.provider)}: ${b.agent_title}` : providerName(b.provider);
+}
+
+/**
+ * The heavy builds as jobs. kairosd estimated the times when the queue last changed, so a running
+ * job past its estimate pushes every later start back by as much.
+ */
+export function buildJobs(builds: readonly TimelineBuildInput[], now: number): TimelineJob[] {
+  const first = builds[0];
+  const due = first === undefined ? now : parseTime(first.state === "running" ? first.expected_end : first.expected_start);
+  const over = Math.max(0, now - due) || 0;
+  return builds.flatMap((b): TimelineJob[] => {
+    const start = parseTime(b.expected_start), end = parseTime(b.expected_end);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return [];
+    const runs = b.state === "running";
+    const anchor = runs ? start : start + over;
+    return [{
+      id: `build:${b.id}`, source: { type: "build", id: b.id }, kind: "build", title: b.task_key === null ? b.title : `${b.task_key} ${b.title}`,
+      detail: b.why ?? b.task_title ?? "", actionLabel: null, targetLabel: null,
+      taskId: b.task_id, taskKey: b.task_key, taskTitle: b.task_title, projectId: b.project_id, trackId: BUILDS_TRACK_ID,
+      anchor, repeatMs: null, expectedMs: runs ? Math.max(end, now) - start : end - start, movable: false, cron: null,
+      build: { state: b.state, ahead: b.ahead, who: buildWho(b), queuedAt: parseTime(b.queued_at), startedAt: b.started_at === null ? null : parseTime(b.started_at), startKnown: b.start_known, estimate: b.estimate, late: runs && b.estimate !== "none" && now > end },
+    }];
+  });
+}
+
+/** "Running", "Next", "Waiting for 3 jobs". */
+export function buildStateText(b: Pick<TimelineBuild, "state" | "ahead">): string {
+  if (b.state === "running") return "Running";
+  return b.ahead <= 1 ? "Next" : `Waiting for ${b.ahead} jobs`;
+}
+
+/** When it should run: "≈ 6:39 PM – 6:47 PM", or what is not known. */
+export function buildTimesText(job: TimelineJob, start: number, zone: string): string {
+  const b = job.build!;
+  const short = { weekday: false, zone: false };
+  const from = clipTime(start, zone, short), to = clipTime(start + job.expectedMs, zone, short);
+  if (b.state === "running") return b.late ? `Since ${from}, longer than usual` : b.estimate === "none" ? `Since ${from}, no estimate yet` : `≈ ${from} – ${to}`;
+  if (!b.startKnown) return "No start estimate yet";
+  return b.estimate === "none" ? `Starts ≈ ${from}, length unknown` : `≈ ${from} – ${to}`;
+}
+
 /** Every job the page draws: launches, pending resumes, and enabled report schedules. */
 export function jobs(input: TimelineInput): TimelineJob[] {
   const now = input.now ?? Date.now();
@@ -303,6 +367,7 @@ export function jobs(input: TimelineInput): TimelineJob[] {
       cron: { atMinute: r.at_minute, weekday, zone: macZone },
     });
   }
+  out.push(...buildJobs(input.builds ?? [], now));
   return out;
 }
 
@@ -414,9 +479,10 @@ export function groups(
   projectNames: Readonly<Record<string, string>>,
   tasks: ReadonlyMap<string, TimelineTaskInfo> = new Map(),
 ): TimelineGroup[] {
-  const inScope = (p: string | null, track: string): boolean => projectId === null || track === APP_TRACK_ID || p === projectId;
+  const inScope = (p: string | null, track: string): boolean => projectId === null || track === APP_TRACK_ID || track === BUILDS_TRACK_ID || p === projectId;
   const tracks = new Map<string, TimelineTrack>();
   const lane = (trackId: string, p: string | null, taskId: string | null, key: string | null, fallbackTitle: string): TimelineTrack => {
+    if (trackId === BUILDS_TRACK_ID) return { id: trackId, title: "Builds", subtitle: "One at a time", projectId: null, taskId: null, jobs: [] };
     const app = isAppTrack(trackId);
     const task = taskId === null ? undefined : tasks.get(taskId);
     const handle = key ?? task?.key ?? null;
@@ -440,19 +506,19 @@ export function groups(
     if (!inScope(record.projectId, record.trackId) || tracks.has(record.trackId)) continue;
     tracks.set(record.trackId, lane(record.trackId, record.projectId, record.taskId, record.taskKey, record.title));
   }
-  const groupKey = (t: TimelineTrack): string => (t.id === APP_TRACK_ID ? "~app" : t.projectId ?? "~other");
+  const groupKey = (t: TimelineTrack): string => (t.id === BUILDS_TRACK_ID ? "~builds" : t.id === APP_TRACK_ID ? "~app" : t.projectId ?? "~other");
   const byGroup = new Map<string, TimelineTrack[]>();
   for (const t of tracks.values()) {
     const k = groupKey(t);
     byGroup.set(k, [...(byGroup.get(k) ?? []), t]);
   }
-  const rank = (key: string): [number, string] => (key === "~app" ? [0, ""] : key === "~other" ? [2, ""] : [1, projectNames[key] ?? key]);
+  const rank = (key: string): [number, string] => (key === "~builds" ? [-1, ""] : key === "~app" ? [0, ""] : key === "~other" ? [2, ""] : [1, projectNames[key] ?? key]);
   const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
   return [...byGroup.keys()].sort((a, b) => {
     const ra = rank(a), rb = rank(b);
     return ra[0] - rb[0] || cmp(ra[1], rb[1]);
   }).map((key) => {
-    const title = key === "~app" ? "App" : key === "~other" ? "Other" : projectNames[key] ?? key;
+    const title = key === "~builds" ? "This Mac" : key === "~app" ? "App" : key === "~other" ? "Other" : projectNames[key] ?? key;
     const ordered = (byGroup.get(key) ?? []).map((t) => ({ ...t, jobs: [...t.jobs].sort((a, b) => a.anchor - b.anchor) }))
       .sort((a, b) => {
         const fa = a.jobs[0]?.anchor ?? Number.POSITIVE_INFINITY, fb = b.jobs[0]?.anchor ?? Number.POSITIVE_INFINITY;
@@ -522,7 +588,7 @@ export function clips(track: TimelineTrack, window: TimeWindow, options: { minim
   const starts: { job: TimelineJob; index: number; start: number; outcome: TimelineOutcome | null }[] = [];
   for (const job of track.jobs) {
     occurrences(job, window).forEach((start, index) => {
-      if (cutoff === null || start >= cutoff) starts.push({ job, index, start, outcome: null });
+      if (cutoff === null || start >= cutoff || job.build?.state === "running") starts.push({ job, index, start, outcome: null });
     });
   }
   (options.history ?? []).filter((r) => contains(window, r.scheduledAt)).forEach((record, index) => {
@@ -656,6 +722,7 @@ export const repeatSuffix = (job: TimelineJob): string => (job.kind === "interva
 
 /** Line two (kind and exact time) and line three (estimated run window) of a scheduled clip. */
 export function clipLines(job: TimelineJob, start: number, zone: string): { when: string; run: string } {
+  if (job.build !== undefined) return { when: joinDisplayParts([buildStateText(job.build), job.build.who]), run: buildTimesText(job, start, zone) };
   const action = job.actionLabel === null ? "" : ` · ${job.actionLabel}`;
   const when = joinDisplayParts([`${KIND_INFO[job.kind].label}${repeatSuffix(job)}${action}`, clipTime(start, zone)]);
   const short = { weekday: false, zone: false };

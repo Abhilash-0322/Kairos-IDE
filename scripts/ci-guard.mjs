@@ -2,10 +2,10 @@
 // and agents pushed the 1-minute load near 190 and the Mac needed a forced
 // restart. So ci:local runs one at a time, at background priority, and only
 // starts on a machine whose load is at or below a limit.
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { homedir, hostname, loadavg } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 export const DEFAULT_MAX_LOAD = 24;
@@ -64,7 +64,38 @@ function isStale(lockDir, owner, now) {
   }
 }
 
+// KAI-246: the Schedule shows every heavy job with who runs it, why, and when it should end.
+// kairosd reads the lock's owner, the queue's tickets, and this history of finished runs
+// (services/kairosd/src/schedule/builds.ts); its estimates are medians of past runs.
+export function historyFileFor(lockDir) {
+  return join(dirname(lockDir), "heavy-history.jsonl");
+}
+export const HISTORY_MAX_BYTES = 1_000_000;
+
+// The Kairos agent that started the job: kairosd sets KAIROS_SESSION_ID in every agent's shell.
+export function callerDetails(env = process.env) {
+  const session = env.KAIROS_SESSION_ID;
+  return typeof session === "string" && /^[0-9a-f-]{36}$/.test(session) ? { session } : {};
+}
+
+// One line per finished run. Best effort: a full disk must not fail the job that just ended.
+export function recordRun(lockDir, owner, code, { now = Date.now(), maxBytes = HISTORY_MAX_BYTES } = {}) {
+  const file = historyFileFor(lockDir);
+  try {
+    appendFileSync(file, `${JSON.stringify({ ...owner, ended: new Date(now).toISOString(), code })}\n`);
+    if (statSync(file).size > maxBytes) {
+      const lines = readFileSync(file, "utf8").split("\n").filter(Boolean);
+      const temp = `${file}.${process.pid}.tmp`;
+      writeFileSync(temp, `${lines.slice(Math.floor(lines.length / 2)).join("\n")}\n`);
+      renameSync(temp, file);
+    }
+  } catch {
+    // The history only feeds estimates.
+  }
+}
+
 // mkdir is atomic, so exactly one caller wins. Returns { release } or { owner }.
+// release(code) also records the run; release() alone (nothing ran) does not.
 export function tryLock(lockDir, details, { now = Date.now() } = {}) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -84,8 +115,9 @@ export function tryLock(lockDir, details, { now = Date.now() } = {}) {
     writeFileSync(join(lockDir, "owner.json"), `${JSON.stringify(owner)}\n`);
     let released = false;
     return {
-      release() {
+      release(code) {
         if (!released && readOwner(lockDir)?.pid === process.pid) {
+          if (Number.isInteger(code)) recordRun(lockDir, owner, code);
           rmSync(lockDir, { recursive: true, force: true });
         }
         released = true;
@@ -195,9 +227,10 @@ export async function acquireWhenReady({ lockDir, details, maxLoad, wait, maxWai
     log(`already inside the job that holds ${lockDir} (pid ${env[HELD_BY_ENV]}); running under its lock`);
     return { lock: { release() {} }, load: loadReady(maxLoad, readLoad).load, lockWait: 0, loadWait: 0, nested: true };
   }
-  const ticket = enqueue(lockDir, details);
+  const job = { ...callerDetails(env), ...details, queued: new Date().toISOString() };
+  const ticket = enqueue(lockDir, job);
   try {
-    return await acquireInTurn({ lockDir, details, maxLoad, wait, maxWaitMs, log, describeLock, describeLoad, readLoad, pollLockMs, pollLoadMs, ticket });
+    return await acquireInTurn({ lockDir, details: job, maxLoad, wait, maxWaitMs, log, describeLock, describeLoad, readLoad, pollLockMs, pollLoadMs, ticket });
   } finally {
     ticket.leave();
   }

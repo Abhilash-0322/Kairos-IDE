@@ -39,8 +39,12 @@ import {
 } from "@kairos/domain/schedule";
 
 /** Pass this in `openStorage`'s `handlerModules`. */
+import type { BuildOwners, BuildOwnersQuery } from "./builds.js";
+
 export const SCHEDULE_HANDLER_MODULE = new URL("./store.js", import.meta.url).href;
 export const SCHEDULE_UPDATED_EVENT = "schedule.updated";
+/** KAI-246: the aggregate of a schedule.updated event for this Mac's heavy-build queue (no schedule row changed). */
+export const BUILD_QUEUE_ID = "00000000-0000-7000-8000-000000000246";
 
 export interface ScheduleRow {
   id: string;
@@ -564,6 +568,10 @@ export const handlers: Record<string, (tx: DomainTx, args: unknown) => unknown> 
   "schedule.requeue": requeue,
   "schedule.command_exit": commandExit,
   "schedule.prune": prune,
+  "schedule.builds_changed": (tx: DomainTx): null => {
+    tx.appendEvent(SCHEDULE_UPDATED_EVENT, { type: "build_queue", id: BUILD_QUEUE_ID }, { builds: true });
+    return null;
+  },
 };
 
 // ------------------------------------------------------------------ reader queries
@@ -619,7 +627,22 @@ function target(db: DomainQueryDb, raw: unknown): TargetState {
   return { task, agent, session };
 }
 
+/** KAI-246: the agents (by session or agent id) and tasks (by key) the build queue names. */
+function buildOwners(db: DomainQueryDb, raw: unknown): BuildOwners {
+  const q = raw as BuildOwnersQuery;
+  const marks = (values: readonly string[]): string => values.map(() => "?").join(", ");
+  const agentSql = "SELECT a.id AS agent_id, a.title, a.provider, t.key AS task_key";
+  const agents = [
+    ...(q.sessions.length === 0 ? [] : db.all(`${agentSql}, s.id AS session_id FROM sessions s JOIN agents a ON a.id = s.agent_id JOIN tasks t ON t.id = a.task_id WHERE s.id IN (${marks(q.sessions)})`, ...q.sessions)),
+    ...(q.agents.length === 0 ? [] : db.all(`${agentSql}, NULL AS session_id FROM agents a JOIN tasks t ON t.id = a.task_id WHERE a.id IN (${marks(q.agents)})`, ...q.agents)),
+  ] as BuildOwners["agents"];
+  const keys = [...new Set([...q.keys, ...agents.map((a) => a.task_key)])];
+  const tasks = keys.length === 0 ? [] : (db.all(`SELECT id, key, title, project_id FROM tasks WHERE key IN (${marks(keys)})`, ...keys) as BuildOwners["tasks"]);
+  return { agents, tasks };
+}
+
 export const queries = {
+  "schedule.build_owners": buildOwners,
   "schedule.receipt": (db: DomainQueryDb, raw: unknown): unknown => db.get("SELECT * FROM command_receipts WHERE command_id = ?", (raw as { command_id: string }).command_id) ?? null,
   "schedule.list": list,
   "schedule.get": (db: DomainQueryDb, raw: unknown): ScheduleView | null => viewOf(db, (raw as { id: string }).id),

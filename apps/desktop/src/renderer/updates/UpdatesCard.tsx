@@ -15,6 +15,7 @@ const TITLES: Readonly<Record<DrainState, string>> = {
   unknown: "Cannot tell whether a drain is needed",
   none: "No drain needed",
   needed: "Drain needed",
+  waiting: "Drain waiting its turn",
   running: "Drain running",
 };
 
@@ -33,6 +34,12 @@ function explain(state: DrainState, view: UpdatesView): string | null {
   if (state === "unsupported") return "The running kairosd is too old to report it. Update Kairos.";
   if (state === "unknown") return status?.note ?? view.error;
   if (state === "none") return "Nothing merged since the last drain changes the terminal host or the database.";
+  if (state === "waiting") {
+    const { ahead = [], expected_start: start = null } = status!.job;
+    const behind = ahead.length === 0 ? "another heavy job" : ahead.length === 1 ? ahead[0] : `${ahead[0]} and ${ahead.length - 1} more`;
+    const at = when(start);
+    return `Agents keep working until it starts. It runs after ${behind}${at === null ? "" : `, around ${at}`}. The Schedule shows the whole queue.`;
+  }
   if (state === "running") return phase.kind === "started" ? phase.message : "Agents pause, then the install runs. Kairos.app closes and reopens.";
   if (state === "needed") {
     const count = status!.commits.length;

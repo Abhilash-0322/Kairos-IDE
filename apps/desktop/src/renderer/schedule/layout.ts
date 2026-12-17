@@ -89,7 +89,7 @@ export function arrange(args: {
   const { data, now, zone } = args;
   const input: TimelineInput = {
     schedules: data.schedules, runs: data.runs, reportSchedules: data.reportSchedules, reportRuns: data.reportRuns,
-    reportKinds: REPORT_KIND_INFO, macZone: args.macZone, now,
+    builds: data.builds ?? [], reportKinds: REPORT_KIND_INFO, macZone: args.macZone, now,
   };
   const jobList = jobs(input);
   const history = historyRuns(input, now);

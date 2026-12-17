@@ -221,6 +221,7 @@ pnpm run heavy -- --label "pty flood x20" -- node --test conformance/test/pty-fl
 ```
 
 - **Heavy means:** floods, stress and leak loops, repeat runs, soaks, packaging builds, notarization, Rust release builds, and anything that keeps more than two cores busy for over a minute.
+- **Say why (KAI-246):** start the label with your task key and add `--why "<one sentence>"`. Kairos's Schedule (Mac, iPhone and `kairos schedule list`) shows every running and waiting job with its agent, task, reason and rough times. Times are the median of the job's earlier successful runs, else of similar jobs, read from `~/Library/Caches/kairos/heavy-history.jsonl`, which the queue scripts write when a job ends.
 - **Exit codes:** the job's own code, or 75 when a guard refused to start it. `--no-wait` refuses at once instead of waiting; `--max-wait <minutes>` (default 120) bounds the wait.
 - **Long jobs:** a 24-hour soak holds the lock for its whole run. Schedule it overnight and say so in your task log first.
 - **Queue order:** waiters take the lock first in, first out. A job that gives up and re-queues goes to the back.

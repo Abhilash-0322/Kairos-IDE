@@ -5,6 +5,7 @@
 // Until lane 3's @kairos/domain/schedule (occurrences, historyRuns, intervalDescription, clipTime)
 // lands, these minimal local formatters stand in; integration swaps them.
 import { joinDisplayParts } from "@kairos/domain/format-status";
+import { buildJobs, buildStateText, buildTimesText, processTimeZone } from "@kairos/domain/schedule";
 import { REPORT_KIND_INFO, type ReportRun, type ReportSchedule } from "../api/reports.js";
 import type { Schedule, ScheduleData, ScheduleJobKind, ScheduleRunOutcome } from "../schedule/contract.js";
 
@@ -159,4 +160,14 @@ export function targetText(schedule: Schedule): string | null {
   const provider = schedule.provider.charAt(0).toUpperCase() + schedule.provider.slice(1);
   // M20-C14: separators come from the shared joinDisplayParts.
   return joinDisplayParts([t.agent_title ?? t.agent_id.slice(0, 8), provider, `session ${(t.provider_session_id ?? t.session_id).slice(0, 8)}`]);
+}
+
+/** KAI-246: one heavy build as a phone row, with the Mac timeline's words. */
+export type BuildItem = { id: string; title: string; state: string; running: boolean; who: string; when: string; taskKey: string | null; why: string };
+
+export function buildItems(data: Pick<ScheduleData, "builds">, nowMs: number, zone = processTimeZone()): BuildItem[] {
+  return buildJobs(data.builds ?? [], nowMs).map((job) => ({
+    id: job.id, title: job.title, state: buildStateText(job.build!), running: job.build!.state === "running", who: job.build!.who,
+    when: buildTimesText(job, job.anchor, zone), taskKey: job.taskKey, why: job.detail,
+  }));
 }

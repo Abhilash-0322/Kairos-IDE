@@ -566,6 +566,14 @@
         "truncated": {
           "type": "boolean",
           "$comment": "True when more schedules matched than limit."
+        },
+        "builds": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "$ref": "schedules.schema.json#/$defs/Build"
+          },
+          "$comment": "KAI-246: heavy builds in running order. Optional so an older kairosd's answer stays valid. schedule.updated on the build_queue aggregate says they changed."
         }
       },
       "required": [
@@ -770,6 +778,171 @@
         "fire_at",
         "provider",
         "provider_options"
+      ]
+    },
+    "Build": {
+      "type": "object",
+      "$comment": "KAI-246: one heavy build on this Mac, running or waiting for its turn (one runs at a time; scripts/ci-guard.mjs). task_* is the task the job's label names, else its agent's. expected_start and expected_end are estimates: own is the median of this job's past runs, similar of runs of its kind, none means no past run (expected_end is then only a drawing length). start_known is false when a job ahead has no estimate.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "kind": {
+          "enum": [
+            "ios",
+            "mac_app",
+            "ci",
+            "drain",
+            "test",
+            "other"
+          ]
+        },
+        "state": {
+          "enum": [
+            "running",
+            "waiting"
+          ]
+        },
+        "ahead": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "why": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 300
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agent_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agent_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "queued_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_start": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "expected_end": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "start_known": {
+          "type": "boolean"
+        },
+        "estimate": {
+          "enum": [
+            "own",
+            "similar",
+            "none"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "kind",
+        "state",
+        "ahead",
+        "why",
+        "task_id",
+        "task_key",
+        "task_title",
+        "project_id",
+        "agent_id",
+        "agent_title",
+        "provider",
+        "queued_at",
+        "started_at",
+        "expected_start",
+        "expected_end",
+        "start_known",
+        "estimate"
       ]
     }
   }

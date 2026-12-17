@@ -115,5 +115,6 @@ export const SCENARIOS = [
   { name: "updates-needed", query: { drain: "1" }, needs: "step", steps: [skipTour, { click: ".updates-pill" }, { waitFor: ".updates-state.needed" }] },
   { name: "updates-needed-light", query: { drain: "1" }, needs: "step", colorScheme: "light", steps: [skipTour, { click: ".updates-pill" }, { waitFor: ".updates-state.needed" }] },
   { name: "updates-confirm", query: { drain: "1" }, needs: "step", steps: [skipTour, { click: ".updates-pill" }, { click: ".updates-drain" }, { waitFor: ".updates-confirm" }] },
+  { name: "updates-waiting", query: { drain: "1", builds: "1" }, needs: "step", steps: [skipTour, { click: ".updates-pill" }, { click: ".updates-drain" }, { click: ".updates-confirm button.danger" }, { waitFor: ".updates-state.waiting" }] },
   { name: "updates-running", query: { drain: "1" }, needs: "step", steps: [skipTour, { click: ".updates-pill" }, { click: ".updates-drain" }, { click: ".updates-confirm button.danger" }, { waitFor: ".updates-state.running" }] },
 ];

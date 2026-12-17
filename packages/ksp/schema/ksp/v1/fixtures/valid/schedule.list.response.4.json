@@ -1,0 +1,54 @@
+{
+  "type": "schedule.list",
+  "direction": "response",
+  "body": {
+    "schedules": [],
+    "runs": [],
+    "now": "2026-12-04T07:05:00.000Z",
+    "truncated": false,
+    "builds": [
+      {
+        "id": "11012-1797464362869",
+        "title": "iPhone app build",
+        "kind": "ios",
+        "state": "running",
+        "ahead": 0,
+        "why": null,
+        "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708111",
+        "task_key": "KAI-236",
+        "task_title": "Add orchestrator appointment controls",
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708112",
+        "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708114",
+        "agent_title": "Lane A",
+        "provider": "claude",
+        "queued_at": "2026-12-16T23:39:22.869Z",
+        "started_at": "2026-12-16T23:39:22.869Z",
+        "expected_start": "2026-12-16T23:39:22.869Z",
+        "expected_end": "2026-12-16T23:47:07.000Z",
+        "start_known": true,
+        "estimate": "own"
+      },
+      {
+        "id": "13081-1797464210931",
+        "title": "Drain",
+        "kind": "drain",
+        "state": "waiting",
+        "ahead": 1,
+        "why": "Installs merged changes to the terminal host or the database.",
+        "task_id": null,
+        "task_key": null,
+        "task_title": null,
+        "project_id": null,
+        "agent_id": null,
+        "agent_title": null,
+        "provider": null,
+        "queued_at": "2026-12-16T23:39:22.869Z",
+        "started_at": null,
+        "expected_start": "2026-12-16T23:47:07.000Z",
+        "expected_end": "2026-12-16T23:52:07.000Z",
+        "start_known": true,
+        "estimate": "none"
+      }
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-// KAI-195: what this Mac owes a drain, and the Focus list's Drain now button (install.schema.json).
+// KAI-195: what this Mac owes a drain, and Settings › Updates' Drain now button (install.schema.json).
 //   install.status  runs the canonical checkout's scripts/install-tier.mjs (`pending --json`), the one
 //                   classifier the CI guard and the drain scripts share, and answers the commits since
 //                   the last drain that need one. The canonical checkout is the repository the newest
@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { kspError } from "@kairos/ksp/ksp";
 import { failWith, type HandlerRegistry } from "./ksp/handlers.js";
+import type { Build } from "./schedule/builds.js";
 
 export const DRAIN_LABEL = "local.kairos.drain";
 const DEFAULT_MAX_AGE_MS = 60_000;
@@ -32,6 +33,8 @@ export interface InstallOptions {
   jobRunning?: () => Promise<boolean>;
   /** The CLI the drain pauses and resumes agents with (default: this runtime's `bin/kairos`; null uses PATH). */
   cli?: string | null;
+  /** KAI-246: this Mac's heavy builds, to say what a queued drain waits for. */
+  builds?: () => Promise<Build[]>;
 }
 
 /** `<runtime>/bin/kairos` of the runtime this module runs from (an app or install-cli runtime); null in a checkout. */
@@ -100,11 +103,17 @@ interface Pending {
   drain?: { commits?: PendingCommit[] } | null;
 }
 
+/**
+ * `waiting` says the job is queued behind other heavy builds: agents still work, and nothing stops
+ * until its turn. `ahead` names those builds; the times are estimates (schedules.schema.json Build).
+ */
+export type DrainJob = { running: boolean; log: string | null; waiting: boolean; ahead: string[]; expected_start: string | null; expected_end: string | null };
+
 export type InstallStatus = {
   available: boolean; note: string | null; repository: string | null; target: string | null;
   last_drain: { commit: string; finished: string | null } | null; drain_owed: boolean;
   commits: Array<{ sha: string; subject: string; tasks: string[]; reasons: string[] }>;
-  job: { running: boolean; log: string | null }; checked_at: string;
+  job: DrainJob; checked_at: string;
 };
 type Owed = Omit<InstallStatus, "job">;
 
@@ -132,7 +141,7 @@ export class InstallMonitor {
   readonly #drains = new Map<string, Promise<Record<string, unknown>>>();
 
   constructor(options: InstallOptions) {
-    this.#o = { support: options.support, home: options.home ?? homedir(), node: options.node ?? process.execPath, now: options.now ?? Date.now, jobRunning: options.jobRunning ?? launchdJobRunning, cli: options.cli === undefined ? runtimeCli() : options.cli };
+    this.#o = { support: options.support, home: options.home ?? homedir(), node: options.node ?? process.execPath, now: options.now ?? Date.now, builds: options.builds ?? (async () => []), jobRunning: options.jobRunning ?? launchdJobRunning, cli: options.cli === undefined ? runtimeCli() : options.cli };
   }
 
   #unavailable(note: string, repository: string | null): Owed {
@@ -158,7 +167,22 @@ export class InstallMonitor {
 
   async status(maxAge = DEFAULT_MAX_AGE_MS): Promise<InstallStatus> {
     const [owed, running] = await Promise.all([this.#owed(maxAge), this.#o.jobRunning().catch(() => false)]);
-    return { ...owed, job: { running, log: newestDrainLog(this.#o.home) } };
+    return { ...owed, job: { ...(await this.#queued(running)), log: newestDrainLog(this.#o.home) } };
+  }
+
+  /** Where the running job stands in the heavy queue. Unreadable or not listed: running, with no estimate. */
+  async #queued(running: boolean): Promise<Omit<DrainJob, "log">> {
+    const builds = running ? await this.#o.builds().catch(() => []) : [];
+    const index = builds.findIndex((b) => b.kind === "drain");
+    const drain = builds[index];
+    if (drain === undefined) return { running, waiting: false, ahead: [], expected_start: null, expected_end: null };
+    const known = drain.start_known;
+    return {
+      running, waiting: drain.state === "waiting",
+      ahead: builds.slice(0, index).map((b) => clip(b.task_key === null ? b.title : `${b.task_key}: ${b.title}`, 240)),
+      expected_start: known ? drain.expected_start : null,
+      expected_end: known && drain.estimate !== "none" ? drain.expected_end : null,
+    };
   }
 
   drain(commandId: string, expected: string): Promise<Record<string, unknown>> {
@@ -189,7 +213,7 @@ export class InstallMonitor {
     if (result.code !== 0) return refuse("unavailable", `drain-launch.mjs failed (exit ${result.code}): ${tail(result.stderr || result.stdout)}`);
     let log: string | null = null;
     try { const parsed = JSON.parse(result.stdout) as { log?: unknown }; log = typeof parsed.log === "string" ? clip(parsed.log, 4096) : null; } catch { /* the job still started */ }
-    return { started: true, reason: null, message: "Drain started: agents pause, kairosd and kairos-pty stop, and install-cli installs origin/main. Kairos.app closes and reopens.", log };
+    return { started: true, reason: null, message: "Drain queued: when its turn comes, agents pause, kairosd and kairos-pty stop, and install-cli installs origin/main. Kairos.app closes and reopens.", log };
   }
 }
 

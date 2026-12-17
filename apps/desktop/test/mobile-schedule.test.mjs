@@ -111,3 +111,25 @@ test("the demo bridge answers schedule.list and refuses cancel; the shell's Task
   assert.match(open, /class="m-screen m-schedule"/);
   assert.match(open, /aria-label="Close schedule"/);
 });
+
+// KAI-246: this Mac's heavy builds.
+const buildAt = (ms) => new Date(ms).toISOString();
+const build = (over = {}) => ({
+  id: "b1", title: "iPhone app build", kind: "ios", state: "running", ahead: 0, why: "Puts the change on the phone", task_id: "t1", task_key: "KAI-236", task_title: "Orchestrator",
+  project_id: "p1", agent_id: "a1", agent_title: "Lane A", provider: "claude", queued_at: buildAt(NOW - 6 * 60_000), started_at: buildAt(NOW - 5 * 60_000),
+  expected_start: buildAt(NOW - 5 * 60_000), expected_end: buildAt(NOW + 3 * 60_000), start_known: true, estimate: "own", ...over,
+});
+const queuedDrain = (over = {}) => build({
+  id: "b2", title: "Drain", kind: "drain", state: "waiting", ahead: 1, why: "Installs merged changes", task_id: null, task_key: null, task_title: null, project_id: null,
+  agent_id: null, agent_title: null, provider: null, started_at: null, expected_start: buildAt(NOW + 3 * 60_000), expected_end: buildAt(NOW + 6 * 60_000), ...over,
+});
+
+test("the phone lists the Mac's builds above the schedule", async () => {
+  const { bridge, model } = await loadedStore({ schedules: [], runs: [], now: buildAt(NOW), truncated: false, builds: [build(), queuedDrain()] });
+  const html = renderToStaticMarkup(createElement(ScheduleScreen, { bridge, model, actionsEnabled: true, now: NOW }));
+  assert.match(html, /Builds on your Mac/);
+  assert.match(html, /Running<\/span> KAI-236 iPhone app build/);
+  assert.match(html, /Next<\/span> Drain/);
+  assert.match(html, /Claude: Lane A/);
+  assert.doesNotMatch(html, /Nothing scheduled/);
+});

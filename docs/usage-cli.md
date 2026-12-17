@@ -719,6 +719,8 @@ Registers a resume. `<AGENT-ID>` is the agent's full id.
 
 Prints a table of schedules: id, state, kind (`launch`, `repeat`, `command`, or `resume`), task, and next fire time. Under each one it shows, when set, the command, the launch options (role, permissions, Codex home, provider arguments), the window, and the last outcome. With a task, only that task's. `--json` prints the whole answer, with each run's command exit and output tail.
 
+Below the schedules it prints this Mac's heavy builds, when any run or wait: their place in line, rough times, agent and reason (KAI-246). `--json` has them as `builds`.
+
 ### `kairos schedule cancel <ID>`
 
 Cancels a schedule that has not fired yet. `<ID>` comes from `schedule list` or the `add` output. A resume that is already claimed or finished cannot be cancelled.

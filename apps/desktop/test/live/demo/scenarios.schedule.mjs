@@ -19,5 +19,8 @@ export const SCENARIOS = [
   { name: "schedule-light", query: { schedule: "1" }, colorScheme: "light", steps: [{ waitFor: ".sch-clip" }] },
   { name: "schedule-detail", query: { schedule: "1" }, steps: [{ waitFor: ".sch-clip.kind-timer.movable" }, { click: ".sch-clip.kind-timer.movable" }, { waitFor: ".sch-popover" }] },
   { name: "schedule-drag", query: { schedule: "1" }, steps: [{ waitFor: ".sch-clip.movable" }, { eval: holdDrag }, { waitFor: ".sch-clip.lifted" }] },
+  { name: "schedule-builds", query: { schedule: "1", builds: "1" }, steps: [{ waitFor: ".sch-clip.kind-build" }] },
+  { name: "schedule-builds-light", query: { schedule: "1", builds: "1" }, colorScheme: "light", steps: [{ waitFor: ".sch-clip.kind-build" }] },
+  { name: "schedule-build-detail", query: { schedule: "1", builds: "1" }, steps: [{ waitFor: ".sch-clip.kind-build" }, { click: ".sch-clip.kind-build" }, { waitFor: ".sch-popover" }] },
   { name: "schedule-narrow", query: { schedule: "1" }, width: 880, steps: [{ waitFor: ".sch-clip" }] },
 ];

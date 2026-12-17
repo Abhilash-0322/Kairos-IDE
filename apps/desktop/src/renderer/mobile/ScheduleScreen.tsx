@@ -7,6 +7,7 @@
 // reports: their KSP rows have no remote access), so the phone shows the ones it can read.
 import { useEffect, useMemo, useState } from "react";
 import { joinDisplayParts } from "@kairos/domain/format-status";
+import { KIND_COLORS } from "@kairos/domain/schedule";
 import type { KairosBridge } from "../bridge.js";
 import { useNow } from "../hooks.js";
 import { useScheduleSnapshot } from "../schedule/entry.js";
@@ -14,9 +15,11 @@ import { LIST_PARAMS } from "../api/schedule.js";
 import { scheduleModelFor, type ScheduleModel } from "../schedule/model.js";
 import { Empty } from "./common.js";
 import {
-  groupByDay, intervalText, KIND_INFO, OUTCOME_INFO, pastItems, repeatsText, RESUME_ACTION_LABEL, targetText, timeText, upcomingItems,
+  buildItems, groupByDay, intervalText, KIND_INFO, OUTCOME_INFO, pastItems, repeatsText, RESUME_ACTION_LABEL, targetText, timeText, upcomingItems,
   type PastItem, type UpcomingItem,
 } from "./schedule-list.js";
+
+const BUILD_COLOR = KIND_COLORS.build;
 
 export function ScheduleScreen(props: {
   bridge: KairosBridge;
@@ -36,6 +39,7 @@ export function ScheduleScreen(props: {
   const { data } = snap;
   const upcoming = useMemo(() => upcomingItems(data), [data]);
   const past = useMemo(() => pastItems(data, now), [data, now]);
+  const builds = useMemo(() => buildItems(data, now), [data, now]);
   const [openId, setOpenId] = useState<string | null>(null);
   const toggle = (id: string) => setOpenId((was) => (was === id ? null : id));
   const count = snap.scheduledCount;
@@ -50,8 +54,24 @@ export function ScheduleScreen(props: {
       {data.error !== null ? <div className="banner bad" role="alert">{data.error}</div> : null}
       {snap.truncated ? <div className="banner" role="note">Showing the soonest {LIST_PARAMS.limit} schedules.</div> : null}
       {!data.loaded ? <div className="muted">Loading…</div> : null}
-      {data.loaded && upcoming.length === 0 && past.length === 0 && !data.unsupported ? (
+      {data.loaded && upcoming.length === 0 && past.length === 0 && builds.length === 0 && !data.unsupported ? (
         <Empty>Nothing scheduled. Schedule an agent from New task, run <code>kairos schedule add</code>, or turn on a scheduled report in Settings on the Mac.</Empty>
+      ) : null}
+      {builds.length > 0 ? (
+        <section className="m-schedule-day" aria-label="Builds on this Mac">
+          <h3>Builds on your Mac</h3>
+          {builds.map((b) => (
+            <div key={b.id} className="m-schedule-row">
+              <div className="m-schedule-summary m-schedule-build">
+                <span className="m-schedule-main">
+                  <span className="m-schedule-title"><span className="m-schedule-kind" style={{ background: BUILD_COLOR, opacity: b.running ? 1 : 0.7 }}>{b.state}</span> {b.title}</span>
+                  <span className="m-schedule-meta">{joinDisplayParts([b.when, b.who])}</span>
+                  {b.why !== "" ? <span className="m-schedule-meta">{b.why}</span> : null}
+                </span>
+              </div>
+            </div>
+          ))}
+        </section>
       ) : null}
       {groupByDay(upcoming, now).map((group) => (
         <section key={`up-${group.label}`} className="m-schedule-day" aria-label={group.label}>

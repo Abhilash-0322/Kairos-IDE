@@ -1,0 +1,38 @@
+{
+  "type": "schedule.list",
+  "direction": "response",
+  "body": {
+    "schedules": [],
+    "runs": [],
+    "now": "2026-12-04T07:05:00.000Z",
+    "truncated": false,
+    "builds": [
+      {
+        "id": "11012-1797464362869",
+        "title": "iPhone app build",
+        "kind": "ios",
+        "state": "finished",
+        "ahead": 0,
+        "why": null,
+        "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708111",
+        "task_key": "KAI-236",
+        "task_title": "Add orchestrator appointment controls",
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708112",
+        "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708114",
+        "agent_title": "Lane A",
+        "provider": "claude",
+        "queued_at": "2026-12-16T23:39:22.869Z",
+        "started_at": "2026-12-16T23:39:22.869Z",
+        "expected_start": "2026-12-16T23:39:22.869Z",
+        "expected_end": "2026-12-16T23:47:07.000Z",
+        "start_known": true,
+        "estimate": "own"
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/builds/0/state",
+    "keyword": "enum"
+  }
+}

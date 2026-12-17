@@ -50,7 +50,7 @@ export function openReportsSettings(storage: { setItem(key: string, value: strin
   openSettings();
 }
 
-export const SCHEDULE_HELP = "A timeline of scheduled launches, existing-agent resumes, and scheduled reports. Drag to retime.";
+export const SCHEDULE_HELP = "A timeline of scheduled launches, existing-agent resumes, scheduled reports, and heavy builds on this Mac. Drag to retime.";
 
 /** The Process board's Schedule card subtitle (ProjectTabView.swift scheduleRow). */
 export const scheduleCardSubtitle = (count: number): string =>

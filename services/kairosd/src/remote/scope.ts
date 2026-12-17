@@ -171,7 +171,7 @@ export class RemoteProjectScope implements RemoteScope {
       case "schedule.list": {
         if (grant.project_scope === "all") return result;
         const keep = (row: { project_id: string | null }) => inScope(grant, row.project_id);
-        return { ...r, schedules: ((r["schedules"] as { project_id: string }[] | undefined) ?? []).filter(keep), runs: ((r["runs"] as { project_id: string | null }[] | undefined) ?? []).filter(keep) };
+        return { ...r, ...(r["builds"] === undefined ? {} : { builds: (r["builds"] as { project_id: string | null }[]).filter(keep) }), schedules: ((r["schedules"] as { project_id: string }[] | undefined) ?? []).filter(keep), runs: ((r["runs"] as { project_id: string | null }[] | undefined) ?? []).filter(keep) };
       }
       case "qchat.get": {
         // KAI-186: the request named an in-scope task's chat. The other tabs' titles and the

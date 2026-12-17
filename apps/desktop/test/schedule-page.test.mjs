@@ -201,3 +201,28 @@ test("a report clip's detail offers Open Reports settings only when the page can
   assert.match(renderToStaticMarkup(createElement(ClipDetail, { ...base, onOpenReports: () => {} })), /<button type="button">Open Reports settings<\/button>/);
   assert.doesNotMatch(renderToStaticMarkup(createElement(ClipDetail, base)), /Open Reports settings/);
 });
+
+// KAI-246: this Mac's heavy builds.
+const buildAt = (ms) => new Date(ms).toISOString();
+const build = (over = {}) => ({
+  id: "b1", title: "iPhone app build", kind: "ios", state: "running", ahead: 0, why: "Puts the change on the phone", task_id: "t1", task_key: "KAI-236", task_title: "Orchestrator",
+  project_id: "p1", agent_id: "a1", agent_title: "Lane A", provider: "claude", queued_at: buildAt(NOW - 6 * 60_000), started_at: buildAt(NOW - 5 * 60_000),
+  expected_start: buildAt(NOW - 5 * 60_000), expected_end: buildAt(NOW + 3 * 60_000), start_known: true, estimate: "own", ...over,
+});
+const queuedDrain = (over = {}) => build({
+  id: "b2", title: "Drain", kind: "drain", state: "waiting", ahead: 1, why: "Installs merged changes", task_id: null, task_key: null, task_title: null, project_id: null,
+  agent_id: null, agent_title: null, provider: null, started_at: null, expected_start: buildAt(NOW + 3 * 60_000), expected_end: buildAt(NOW + 6 * 60_000), ...over,
+});
+
+test("builds top the timeline in every project's view, with their state, agent and rough times", () => {
+  const html = render({ selectedProjectId: PROJECT_FQ, data: data({ builds: [build(), queuedDrain()] }) });
+  assert.match(html, /1 build running, 1 waiting/);
+  assert.match(html, /sch-group-title">This Mac</);
+  assert.ok(html.indexOf('sch-group-title">This Mac<') < html.indexOf('sch-group-title">App<'));
+  assert.match(html, /sch-clip-title">KAI-236 iPhone app build</);
+  assert.match(html, /Running · Claude: Lane A/);
+  assert.match(html, /sch-clip-title">Drain</);
+  assert.match(html, /Next · Kairos \(Drain now\)/);
+  assert.match(html, /≈ \d{1,2}:\d{2} [AP]M – \d{1,2}:\d{2} [AP]M/);
+  assert.doesNotMatch(render(), /builds? running/, "an idle queue adds nothing");
+});
