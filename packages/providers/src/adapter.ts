@@ -286,7 +286,7 @@ export function resolveLaunch(spec: LaunchSpec, m: ManifestEntry, base: Record<s
   }
   if (spec.argv.some((part) => !("literal" in part)) && !/^[0-9a-f]{64}$/.test(secrets.hookToken)) throw new Error("the hook token must be 256 bits of lowercase hex");
   const argv = spec.argv.map((part) =>
-    "literal" in part ? part.literal : "with_hook_token" in part ? part.with_hook_token.split(HOOK_TOKEN_PLACEHOLDER).join(secrets.hookToken) : renderCodexHookTable(part.codex_hook_table, secrets.hookToken),
+    "literal" in part ? part.literal : "with_hook_token" in part ? part.with_hook_token.split(HOOK_TOKEN_PLACEHOLDER).join(secrets.hookToken) : renderCodexHookTable(part.codex_hook_table, secrets.hookToken, platform),
   );
   return { argv, cwd: spec.cwd, env };
 }
