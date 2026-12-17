@@ -13,3 +13,7 @@ export { parseWhois, whois, type WhoisResult } from "./whois.js";
 export { TAILSCALE_APP_ID, preflight, type Check, type CheckId, type Fix, type PreflightInput } from "./preflight.js";
 export { quoteBigIntegers } from "./json.js";
 export { NODE_NAME, SSH, controlDir, isNodeName, runOnNode, shellQuote, sshCommand, sshOptions } from "./nodes/ssh.js";
+export {
+  MAX_LISTED_JOBS, NodeError, isQueuePath, listJobs, nodeConfigPath, readNodeConfig, writeNodeConfig,
+  type NodeConfig, type NodeErrorKind, type NodeJob,
+} from "./nodes/jobs.js";
