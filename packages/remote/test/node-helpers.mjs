@@ -1,0 +1,29 @@
+// A node without ssh: an executable that takes ssh's arguments, drops everything up to `--`, and gives
+// the remaining command to a local shell as sshd would, with a home folder of its own.
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { nodeRunner } from "@kairos/remote";
+
+export function fakeNode(t, { shell = "/bin/zsh", queue = false } = {}) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "kairos-node-")));
+  const home = join(dir, "home");
+  mkdirSync(home);
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+  const ssh = join(dir, "ssh");
+  const down = join(dir, "down");
+  writeFileSync(ssh, `#!/bin/sh
+[ -e '${down}' ] && { echo 'ssh: connect to host build-2 port 22: Operation timed out' >&2; exit 255; }
+while [ $# -gt 0 ]; do a=$1; shift; [ "$a" = -- ] && break; done
+cd '${home}' && exec env -i HOME='${home}' SHELL='${shell}' PATH=/usr/bin:/bin:/usr/sbin:/sbin ${shell} -c "$1"
+`);
+  chmodSync(ssh, 0o755);
+  const root = queue ? join(dir, "job folder's") : null;
+  if (root !== null) for (const name of ["queue/running", "queue/done", "queue/rejected", "out", "work"]) mkdirSync(join(root, name), { recursive: true });
+  return {
+    dir, home, ssh, root, node: "build-2", down,
+    config: root === null ? {} : { queue: root },
+    /** A Runner whose ssh is the stand-in. */
+    runner: (_file, args, opts) => nodeRunner(ssh, args, opts),
+  };
+}
