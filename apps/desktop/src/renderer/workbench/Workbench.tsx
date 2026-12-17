@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { WorkbenchHost } from "../workbench-host/WorkbenchHost.js";
 import type { ControllerSnapshot, WorkbenchController, WorkbenchSurface } from "./controller.js";
 import type { WorkMode } from "./intents.js";
+import { MenuButton } from "../queue/Menu.js";
 import { MODE_LABELS } from "./modes.js";
 import { PANEL_COMPONENTS } from "./PanelViews.js";
 import { WORK_MODES } from "./layout.js";
@@ -89,9 +90,10 @@ export function Workbench(props: { controller: WorkbenchController }) {
 }
 
 export function ModeSwitcher(props: { mode: WorkMode; onMode: (mode: WorkMode) => void; onReset: () => void; onProcess?: () => void; processDisabled?: boolean; processTitle?: string; badges?: Partial<Record<WorkMode, number>> }) {
+  const waiting = WORK_MODES.reduce((n, mode) => n + (props.badges?.[mode] ?? 0), 0);
   return (
     <span className="wb-mode-switcher">
-      <span className="wb-segmented" role="radiogroup" aria-label="Work mode">
+      <span className="wb-segmented" data-fit-hide="modes" role="radiogroup" aria-label="Work mode">
         {WORK_MODES.map((mode) => {
           const badge = props.badges?.[mode] ?? 0;
           return (
@@ -102,11 +104,20 @@ export function ModeSwitcher(props: { mode: WorkMode; onMode: (mode: WorkMode) =
           );
         })}
       </span>
+      {/* KAI-240: the same choice as one button, for a bar too narrow for all three (toolbar-fit.ts). */}
+      <span className="wb-mode-menu">
+        <MenuButton className="chrome" ariaLabel={`Work mode: ${MODE_LABELS[props.mode]}`} title="Switch the work mode" align="end"
+          label={<>{MODE_LABELS[props.mode]} ▾{waiting > 0 ? <span className="wb-mode-badge" aria-label={`${waiting} waiting on you`}>{waiting}</span> : null}</>}
+          items={() => WORK_MODES.map((mode) => {
+            const badge = props.badges?.[mode] ?? 0;
+            return { label: MODE_LABELS[mode], checked: props.mode === mode, ...(badge > 0 ? { hint: `${badge} waiting` } : {}), onSelect: () => props.onMode(mode) };
+          })} />
+      </span>
       {/* KAI-110 (the maintainer, 2026-12-02): the Process view is not a rail tab; this button opens the full-screen panel (⇧⌘D). */}
       {props.onProcess !== undefined ? (
-        <button type="button" className="chrome" title={props.processTitle ?? "Open the full-screen Process view (⇧⌘D). Experimental"} disabled={props.processDisabled === true} onClick={props.onProcess}>Process<span className="wb-experimental">Experimental</span></button>
+        <button type="button" className="chrome" data-fit-hide="process" title={props.processTitle ?? "Open the full-screen Process view (⇧⌘D). Experimental"} disabled={props.processDisabled === true} onClick={props.onProcess}>Process<span className="wb-experimental">Experimental</span></button>
       ) : null}
-      <button type="button" className="chrome" title="Restore this mode's default layout" onClick={props.onReset}>Reset layout</button>
+      <button type="button" className="chrome" data-fit-hide="reset" title="Restore this mode's default layout" onClick={props.onReset}>Reset layout</button>
     </span>
   );
 }

@@ -139,10 +139,15 @@
 .scope-empty { padding: 10px 8px; color: var(--fq-text-muted); }
 .shell-toolbar .scope-queue { flex: none; margin-top: 6px; padding: 6px 8px; text-align: left; color: var(--fq-text-muted); background: transparent; border: 0; border-top: 1px solid var(--fq-border); font: inherit; cursor: pointer; }
 .shell-toolbar .scope-queue:hover { color: var(--fq-text); }
-/* With a badge, everything else in the bar keeps its size; the badge title is what shrinks. */
-.shell-toolbar:has(.task-badge) > :not(.scope-picker):not(.spacer) {
-  flex-shrink: 0;
-}
+/* One line at every width (KAI-240): only a task's title shrinks. When that is not enough,
+   toolbar-fit.ts names in data-fit, step by step, what to hide; "⋯" then holds it. */
+.shell-toolbar > :not(.scope-picker):not(.sv-summary):not(.spacer) { flex-shrink: 0; }
+.shell-toolbar > .sv-summary { flex: 0 1 auto; }
+.shell-toolbar .sv-summary > * { flex: none; }
+.shell-toolbar .sv-summary > .sv-task { flex: 0 1 auto; }
+.shell-toolbar .title,
+.shell-toolbar button.chrome,
+.shell-toolbar .wb-segmented button { white-space: nowrap; }
 .shell-toolbar .spacer,
 .shell-statusbar .spacer {
   flex: 1;
@@ -184,6 +189,32 @@
 .shell-toolbar .search:disabled {
   opacity: 0.5;
 }
+
+/* KAI-240: what each toolbar-fit.ts step hides. After the button rules above, which it overrides. */
+.shell-toolbar .toolbar-more,
+.shell-toolbar .wb-mode-menu { display: none; }
+header.shell-toolbar[data-fit~="tag"] .wb-experimental,
+header.shell-toolbar[data-fit~="reset"] [data-fit-hide="reset"],
+header.shell-toolbar[data-fit~="title"] > .title,
+header.shell-toolbar[data-fit~="process"] [data-fit-hide="process"],
+header.shell-toolbar[data-fit~="help"] [data-fit-hide="help"],
+header.shell-toolbar[data-fit~="counts"] .sv-counts,
+header.shell-toolbar[data-fit~="modes"] [data-fit-hide="modes"],
+header.shell-toolbar[data-fit~="compact"] .sv-task { display: none; }
+header.shell-toolbar[data-fit~="reset"] .toolbar-more,
+header.shell-toolbar[data-fit~="process"] .toolbar-more,
+header.shell-toolbar[data-fit~="help"] .toolbar-more,
+header.shell-toolbar[data-fit~="counts"] .toolbar-more,
+header.shell-toolbar[data-fit~="modes"] .wb-mode-menu { display: inline-flex; }
+/* A pill keeps its dot, its tooltip and, for screen readers, its text. */
+header.shell-toolbar[data-fit~="pills"] button.sync-pill { display: inline-flex; align-items: center; height: 22px; gap: 0; padding-inline: 7px; font-size: 0; }
+header.shell-toolbar[data-fit~="compact"] { gap: 3px; padding: 0 6px; }
+header.shell-toolbar[data-fit~="compact"] button.chrome:not(.icon),
+header.shell-toolbar[data-fit~="compact"] .sv-back { padding-inline: 5px; }
+/* The back button keeps its text for screen readers and shows only the arrow. */
+header.shell-toolbar[data-fit~="compact"] .sv-back { font-size: 0; }
+header.shell-toolbar[data-fit~="compact"] .sv-back::before { content: "‹"; font-size: 12px; }
+header.shell-toolbar[data-fit~="compact"] .wb-mode-switcher { margin-left: 0; gap: 3px; }
 
 .shell-content {
   flex: 1;

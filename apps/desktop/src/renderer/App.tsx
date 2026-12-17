@@ -18,6 +18,7 @@ import { terminalDimensions, type TerminalViewHandle } from "./TerminalView.js";
 import { AppShell } from "./shell/AppShell.js";
 import { useViewPrefs, viewPrefs } from "./shell/view-prefs.js";
 import { ShellToolbar } from "./shell/ShellToolbar.js";
+import { ToolbarMore } from "./shell/ToolbarMore.js";
 import { ViewMenu } from "./shell/ViewMenu.js";
 import { StatusBar } from "./shell/StatusBar.js";
 import { UsageMeters } from "./usage-limits/UsageMeters.js"; // KAI-173
@@ -516,7 +517,9 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
                   {...(isAppProject(listState.selectedProjectId) ? { processTitle: "All spans every project and has no development process. Pick a project for its Process view." } : {})} />
                 <UpdatesPill store={updates} onOpen={openUpdates} />
                 <SyncPill store={sync} onOpen={openDevices} />
-                <button type="button" className="chrome icon tour-help" aria-label="Walkthrough" title="Replay the walkthrough" onClick={() => setTourOpen(true)}>?</button>
+                <button type="button" className="chrome icon tour-help" data-fit-hide="help" aria-label="Walkthrough" title="Replay the walkthrough" onClick={() => setTourOpen(true)}>?</button>
+                <ToolbarMore onReset={() => controller.resetLayout()} onProcess={() => intents.openDevelopment?.()}
+                  processDisabled={listState.selectedProjectId == null || isAppProject(listState.selectedProjectId)} onTour={() => setTourOpen(true)} />
               </>
             }
             content={
