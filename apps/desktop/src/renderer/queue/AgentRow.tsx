@@ -4,7 +4,11 @@
 // attention as count plus newest kind, completion, and the M15 status marker
 // ("Status wrong?" / "Status is right", surface "sidebar"). Clicking opens the
 // agent through WorkbenchIntents; attention styles the row but never selects
-// or opens it (M16 section 6).
+// or opens it (M16 section 6). KAI-296: a right-click on the row (its status pill
+// included) and its ⋯ menu offer one menu: Play or Pause, rename, scope, the
+// Supervise pane's agent and task actions (Agent done, Archive agent, Complete
+// task, …; supervise/resolve.ts), the role, and the status marker. It closes on
+// any click outside it.
 import { useRef, useState } from "react";
 import type { AgentView, AttentionRecord, StatusView } from "@kairos/ksp/ksp";
 import { attentionCounts, attentionRecordWord, attentionTone, formatStateAge, formatStatus, joinDisplayParts, leadAttention, statusTone, type StatusTone } from "@kairos/domain/format-status";
@@ -13,8 +17,10 @@ import { completionLabel, completionTone } from "../completion.js";
 import { useNow } from "../hooks.js";
 import { sendFeedback, StatusMarkerPopover } from "../StatusMarker.js";
 import type { ListModel } from "../load.js";
-import { AGENT_DESCRIPTION_MAX, AGENT_TITLE_MAX, type QueueAgent } from "../api/tasks.js";
-import { MenuButton } from "./Menu.js";
+import { AGENT_DESCRIPTION_MAX, AGENT_TITLE_MAX, type QueueAgent, type QueueTask } from "../api/tasks.js";
+import { ContextMenu, MenuButton, type MenuItem } from "./Menu.js";
+import { otherLiveAgents, resolveFailure, resolveItems, resolveMenu, runResolve, type ResolvePlan } from "../supervise/resolve.js";
+import { resolveSteps } from "../supervise/resolve-steps.js";
 import { resumeRevision, runAgentUpdate } from "./task-commands.js";
 import { IconEllipsis, ProviderGlyph, RunIcon } from "./icons.js";
 import { RUN_WORD, runAgent, runControl, runFailure, useRunState } from "../agent-run.js"; // KAI-220
@@ -71,6 +77,8 @@ export function AgentRow(props: {
   compact?: boolean | undefined;
   /** The owning task's title, summary, and agent count, for the title and scope fallbacks (KAI-104). */
   task?: AgentTaskContext | undefined;
+  /** KAI-296: the owning task, which with a model adds the agent and task actions (Archive agent, Complete task, …) to the menus. */
+  queueTask?: QueueTask | undefined;
 }) {
   const { agent } = props;
   const named = agent as QueueAgent;
@@ -115,6 +123,9 @@ export function AgentRow(props: {
   const [marker, setMarker] = useState<null | { x: number; y: number; shown: StatusView }>(null);
   const [menu, setMenu] = useState<null | { x: number; y: number; shown: StatusView }>(null);
   const [markError, setMarkError] = useState(false);
+  const [pendingResolve, setPendingResolve] = useState<ResolvePlan | null>(null);
+  const [resolving, setResolving] = useState<string | null>(null);
+  const [resolveError, setResolveError] = useState<string | null>(null);
   const status = agent.status == null ? null : props.stale ? { ...agent.status, stale: true } : agent.status;
   // KAI-127: the records decide ready for review (unread) or idle (viewed) for a finished turn.
   const records = agent.attention;
@@ -152,7 +163,7 @@ export function AgentRow(props: {
         setMarker({ x: e.clientX, y: e.clientY, shown: structuredClone(status) });
       }}
     >
-      {statusText}
+      {resolving ?? statusText}
     </span>
   );
 
@@ -171,17 +182,60 @@ export function AgentRow(props: {
     </span>
   );
   const runErrorNote = runError === null ? null : <div className="fq-agent-run-error" role="alert">{runError}</div>;
+  const resolveNotes = (
+    <>
+      {pendingResolve !== null ? (
+        <div className="fq-confirm" role="alertdialog" aria-label={pendingResolve.label} onClick={(e) => e.stopPropagation()}>
+          <span>{pendingResolve.confirm}</span>
+          <button type="button" onClick={() => setPendingResolve(null)}>Keep</button>
+          <button type="button" className={pendingResolve.danger ? "danger" : "primary"} onClick={() => { const plan = pendingResolve; setPendingResolve(null); resolve(plan); }}>{pendingResolve.label}</button>
+        </div>
+      ) : null}
+      {resolveError !== null ? <div className="fq-agent-run-error" role="alert">{resolveError} <button type="button" className="fq-link" onClick={(e) => { e.stopPropagation(); setResolveError(null); }}>Dismiss</button></div> : null}
+    </>
+  );
   // KAI-236: the orchestrator's icon in the row's bottom right corner, the row as a place to drop it, and the role in both menus.
   const roleItems = canEdit ? roleMenuItems(props.bridge, props.model, named) : [];
   const roleBadge = <RoleBadge bridge={props.bridge} model={canEdit ? props.model : undefined} agent={named} />;
   const roleClass = `${isOrchestrator(named) ? " orchestrates" : ""}${useRoleDropClass(agent.agent_id)}`;
-  const hasMenu = status !== null || canEdit || control !== null;
+  // KAI-296: the Supervise pane's resolve actions, for an agent of this Mac (another Mac's session ends on its owner).
+  const resolveTask = props.model !== undefined && props.queueTask !== undefined && host === null ? props.queueTask : null;
+  const resolve = (plan: ResolvePlan) => {
+    if (resolveTask === null || props.model === undefined) return;
+    setResolveError(null);
+    setResolving(plan.progress);
+    void runResolve(plan, resolveTask, named, resolveSteps(props.bridge, props.model)).then((result) => {
+      setResolving(null);
+      if (!result.ok) setResolveError(resolveFailure(result, title));
+    });
+  };
+  const requestResolve = (plan: ResolvePlan) => { if (plan.confirm !== null) setPendingResolve(plan); else resolve(plan); };
+  const editItems: MenuItem[] = canEdit ? [{ label: "Rename agent…", onSelect: () => begin("title") }, { label: "Edit scope…", onSelect: () => begin("description") }] : [];
+  const runItems: MenuItem[] = control === null ? [] : [
+    { label: control.label, onSelect: toggleRun, disabled: control.busy || control.blocked !== null },
+    ...(control.blocked === null ? [] : [{ kind: "note" as const, label: control.blocked }]),
+  ];
+  /** The one menu of the row's right-click and its ⋯ button; `at` places the status marker. */
+  const menuItems = (at: { x: number; y: number; shown: StatusView } | null): MenuItem[] => {
+    const statusItems: MenuItem[] = status === null || at === null ? [] : [
+      { kind: "separator" },
+      { label: "Status wrong?", onSelect: () => setMarker(at) },
+      { label: "Status is right", onSelect: () => void markRight(at.shown) },
+    ];
+    if (resolveTask !== null && resolving === null) {
+      return [...resolveItems({
+        plans: resolveMenu(resolveTask, named, title, now), roleItems, othersLive: otherLiveAgents(resolveTask, named),
+        control, onRun: toggleRun, onRequest: requestResolve, agentItems: editItems,
+      }), ...statusItems];
+    }
+    return [...runItems, ...editItems, ...roleItems, ...statusItems];
+  };
+  const hasMenu = status !== null || canEdit || control !== null || resolveTask !== null;
 
-  const markRight = async () => {
-    setMenu(null);
+  const markRight = async (shown: StatusView) => {
     if (status === null) return;
     try {
-      await sendFeedback(props.bridge, { agent_id: agent.agent_id, verdict: "right", correct: null, note: null, surface: "sidebar", shown: menu?.shown ?? status });
+      await sendFeedback(props.bridge, { agent_id: agent.agent_id, verdict: "right", correct: null, note: null, surface: "sidebar", shown });
       setMarkError(false);
     } catch {
       setMarkError(true);
@@ -190,17 +244,7 @@ export function AgentRow(props: {
 
   const popovers = (
     <>
-      {menu !== null ? (
-        <div className="popover context-menu" style={{ left: menu.x, top: menu.y }} onClick={(event) => event.stopPropagation()}>
-          <ul>
-            {control !== null ? <li aria-disabled={control.busy || control.blocked !== null} title={control.title} onClick={() => { if (control.busy || control.blocked !== null) return; setMenu(null); toggleRun(); }}>{control.label}</li> : null}
-            {canEdit ? <li onClick={() => { setMenu(null); begin("title"); }}>Rename agent…</li> : null}
-            {roleItems.map((item) => "onSelect" in item ? <li key={item.label} onClick={() => { setMenu(null); item.onSelect(); }}>{item.label}</li> : null)}
-            {status !== null ? <li onClick={() => { setMenu(null); setMarker({ x: menu.x, y: menu.y, shown: menu.shown }); }}>Status wrong?</li> : null}
-            {status !== null ? <li onClick={() => void markRight()}>Status is right</li> : null}
-          </ul>
-        </div>
-      ) : null}
+      {menu !== null ? <ContextMenu x={menu.x} y={menu.y} ariaLabel={`Actions for agent ${title}`} items={menuItems(menu)} onClose={() => setMenu(null)} /> : null}
       {marker !== null && status !== null ? (
         <div className="context-menu" style={{ left: marker.x, top: marker.y, position: "fixed" }} onClick={(event) => event.stopPropagation()}>
           <StatusMarkerPopover bridge={props.bridge} agentId={agent.agent_id} surface="sidebar" shown={marker.shown} onClose={() => { setMarker(null); props.restoreTerminalFocus?.(); }} />
@@ -212,7 +256,7 @@ export function AgentRow(props: {
   // KAI-133: the condensed card's one-line row. The provider name drops out (the
   // glyph carries it), the meta is just the model, and one rounded component
   // carries the state and its age (KAI-231). Description edits and error notes use the full row.
-  const compactRow = props.compact === true && editMessage === null && runError === null && (edit === null || (edit.field === "title" && !edit.conflict));
+  const compactRow = props.compact === true && editMessage === null && runError === null && resolveError === null && pendingResolve === null && (edit === null || (edit.field === "title" && !edit.conflict));
   if (compactRow) {
     const metaParts = agentLabelParts(agent);
     const model = metaParts.length > 1 ? metaParts[1] : null;
@@ -248,7 +292,7 @@ export function AgentRow(props: {
               setMarker({ x: e.clientX, y: e.clientY, shown: structuredClone(status) });
             }}
           >
-            {statusText}
+            {resolving ?? statusText}
           </span>
         </div>
         {roleBadge}
@@ -283,8 +327,8 @@ export function AgentRow(props: {
           {stage !== undefined ? <span className="fq-badge stage" title={`Stage: ${stage}`}>{stage}</span> : null}
           {canEdit ? (
             <span className="fq-agent-more" onClick={(e) => e.stopPropagation()}>
-              <MenuButton className="fq-more" align="end" ariaLabel={`More options for agent ${title}`} title={control === null ? "Rename or describe this agent, or change its role" : "Pause or play, rename or describe this agent, or change its role"} label={<IconEllipsis />} disabled={editBusy}
-                items={() => [...(control === null ? [] : [{ label: control.label, onSelect: toggleRun, disabled: control.busy || control.blocked !== null }, ...(control.blocked === null ? [] : [{ kind: "note" as const, label: control.blocked }])]), { label: "Rename agent…", onSelect: () => begin("title") }, { label: "Edit scope…", onSelect: () => begin("description") }, ...roleItems]} />
+              <MenuButton className="fq-more" align="end" ariaLabel={`More options for agent ${title}`} title={joinDisplayParts([control === null ? "Rename or describe this agent, or change its role" : "Pause or play, rename or describe this agent, or change its role", ...(resolveTask === null ? [] : ["archive or finish it, or complete the task"])])} label={<IconEllipsis />} disabled={editBusy}
+                items={() => menuItems(null)} />
             </span>
           ) : null}
         </div>
@@ -295,6 +339,7 @@ export function AgentRow(props: {
           {markError ? <span className="mark-error">Mark not saved</span> : null}
         </div>
         {runErrorNote}
+        {resolveNotes}
         {edit !== null && edit.field === "description" ? (
           <input className="fq-agent-input" aria-label="Agent scope" value={edit.value} maxLength={AGENT_DESCRIPTION_MAX} autoFocus placeholder="This agent's scope in the task"
             onClick={(e) => e.stopPropagation()} onChange={(e) => setEdit({ ...edit, value: e.target.value })} onBlur={() => void save()}
