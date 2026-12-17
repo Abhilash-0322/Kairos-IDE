@@ -89,8 +89,8 @@ function placeSource(commit, distro) {
     // Unpacked inside the volume: a file moved in from the container's own disk keeps that container's
     // SELinux label, and the next container may not read it.
     const script = update
-      ? "set -e; rm -rf ~/new-source; mkdir ~/new-source; tar -C ~/new-source -xf - 2>/dev/null; cd ~/kairos; rm -rf .git; mv ~/new-source/kairos/.git .git; rm -rf ~/new-source; git reset -q --hard; git clean -fdq"
-      : "set -e; cd ~; rm -rf kairos; tar -xf - 2>/dev/null";
+      ? "set -e; umask 0002; rm -rf ~/new-source; mkdir ~/new-source; tar -C ~/new-source -xf - 2>/dev/null; cd ~/kairos; rm -rf .git; mv ~/new-source/kairos/.git .git; rm -rf ~/new-source; git reset -q --hard; git clean -fdq"
+      : "set -e; umask 0002; mkdir -p ~/.local/share; cd ~; rm -rf kairos; tar -xf - 2>/dev/null; chmod -R g+w kairos";
     podman(["run", "--rm", "-i", "--user", USER, "--volume", `${at.volume}:${HOME}`, at.image(update ? "deps" : "base"), "bash", "-c", script], { input: archive, encoding: "buffer" });
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -114,7 +114,8 @@ function supervised(command, args, { log, input, minutes, floorBytes, container 
 }
 
 // The script arrives on stdin and is read whole first, so no program it starts can swallow the rest of it.
-const SHELL = ["bash", "-c", 'script=$(cat); exec bash -c "$script" check < /dev/null'];
+// Ubuntu gives its users umask 0002, so folders they make are group-writable; a container's default is stricter.
+const SHELL = ["bash", "-c", 'umask 0002; script=$(cat); exec bash -c "$script" check < /dev/null'];
 
 async function runStep(step, options, log) {
   const at = names(options.distro);
