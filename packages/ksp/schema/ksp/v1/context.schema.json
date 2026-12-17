@@ -279,7 +279,7 @@
       ]
     },
     "context.read.response": {
-      "$comment": "lines are the fact lines (^- .+) in file order, without line endings. sha256 and bytes cover the whole file; a missing file reads as empty.",
+      "$comment": "lines are the fact lines (^- .+) in file order, without line endings. sha256 and bytes cover the whole file; a missing file reads as empty. full (KAI-240) is present only while the file has no room for a long entry or keeps refusing one: how many entries its byte budget refused since it last had room, the first and last time, and the sentence to show. It never carries a refused entry's text.",
       "type": "object",
       "properties": {
         "path": {
@@ -303,6 +303,45 @@
         "limit_bytes": {
           "type": "integer",
           "minimum": 1
+        },
+        "full": {
+          "type": "object",
+          "properties": {
+            "refused": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "since": {
+              "anyOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/Timestamp"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "last_at": {
+              "anyOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/Timestamp"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "refused",
+            "since",
+            "last_at",
+            "text"
+          ]
         }
       },
       "required": [

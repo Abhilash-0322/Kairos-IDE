@@ -44,7 +44,8 @@ import { inputHash, kspError, KSP_LIMITS, type Role } from "@kairos/ksp/ksp";
 import { STORAGE_CODES, UUID_V7, type CommandMeta, type CommandOutcome } from "@kairos/storage";
 import type { ProjectView } from "../identity/index.js";
 import { failWith, KspFailure } from "../ksp/handlers.js";
-import { RECORD_COMMAND, USER_PROMPT_APPEND } from "./store.js";
+import { fullNotice, LONG_ENTRY_BYTES, type FullNotice } from "./full-notice.js";
+import { FILE_REFUSALS_QUERY, RECORD_COMMAND, USER_PROMPT_APPEND } from "./store.js";
 
 /** KAI-187: the All project's data.md is the user scope, so project scope with All's ID reads and writes user/data.md. */
 export function userScopeForApp(scope: string, targetId: string): { scope: string; target_id: string } {
@@ -189,14 +190,15 @@ function storageFailure(error: unknown): never {
 }
 
 /** Reads a scope file without following a symlink in any component. A missing file reads as empty. */
-async function readScopeFile(support: string, relativePath: string): Promise<Buffer> {
+async function readScopeFile(support: string, relativePath: string): Promise<{ bytes: Buffer; mtimeMs: number }> {
+  const missing = { bytes: Buffer.alloc(0), mtimeMs: 0 };
   const parts = relativePath.split("/");
   for (let i = 0; i < parts.length - 1; i += 1) {
     let stat;
     try {
       stat = await lstat(join(support, ...parts.slice(0, i + 1)));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return Buffer.alloc(0);
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return missing;
       throw error;
     }
     if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(`${parts.slice(0, i + 1).join("/")} is not a plain directory`);
@@ -205,12 +207,13 @@ async function readScopeFile(support: string, relativePath: string): Promise<Buf
   try {
     handle = await open(join(support, ...parts), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return Buffer.alloc(0);
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return missing;
     throw error;
   }
   try {
-    if (!(await handle.stat()).isFile()) throw new Error(`${relativePath} is not a regular file`);
-    return await handle.readFile();
+    const stat = await handle.stat();
+    if (!stat.isFile()) throw new Error(`${relativePath} is not a regular file`);
+    return { bytes: await handle.readFile(), mtimeMs: stat.mtimeMs };
   } finally {
     await handle.close();
   }
@@ -397,6 +400,17 @@ export function createContextService(options: PlacementOptions): ContextService 
     return disk();
   }
 
+  /** KAI-240: what to tell people about a scope file with no room left; null while it has room. Never fails the read. */
+  async function fullness(scope: Scope, path: string, bytes: number, mtimeMs: number): Promise<FullNotice | null> {
+    try {
+      const refusals = await storage.query<{ refused: number; since: number | null; last_at: number | null }>(FILE_REFUSALS_QUERY, { path, room: LONG_ENTRY_BYTES });
+      return fullNotice({ scope, bytes, limit: SCOPE_BUDGETS[scope], mtimeMs, ...refusals });
+    } catch (error) {
+      trace("attention.scoped_data_refusals_failed", { path, message: (error as Error).message.slice(0, 300) });
+      return fullNotice({ scope, bytes, limit: SCOPE_BUDGETS[scope], mtimeMs, refused: 0, since: null, last_at: null });
+    }
+  }
+
   /** Scope files for the user, every project, and every open task (the layout's data.md set). */
   async function ensureScopeFiles(): Promise<{ created: string[]; existing: string[] }> {
     const paths = [scopePath("user", "user"), ...context.projects.map((p) => scopePath("project", p.id)), ...context.openTasks.map((t) => scopePath("task", t.task_id))];
@@ -488,14 +502,16 @@ export function createContextService(options: PlacementOptions): ContextService 
       if (!target.ok) return failWith(kspError("E_UNKNOWN_TARGET", target.reason));
       const path = posixPath(scopePath(scope, target.target_id));
       let bytes: Buffer;
+      let mtimeMs: number;
       try {
-        bytes = await readScopeFile(support, path);
+        ({ bytes, mtimeMs } = await readScopeFile(support, path));
       } catch (error) {
         return failWith(kspError("E_IO", `${path} could not be read: ${(error as Error).message}`));
       }
       const digest = sha256(bytes);
       const lines = await indexedLines(path, digest, () => bytes.toString("utf8").split("\n").map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line)).filter((line) => FACT_LINE.test(line)));
-      return { path, lines, sha256: digest, bytes: bytes.length, limit_bytes: SCOPE_BUDGETS[scope] };
+      const full = await fullness(scope, path, bytes.length, mtimeMs);
+      return { path, lines, sha256: digest, bytes: bytes.length, limit_bytes: SCOPE_BUDGETS[scope], ...(full === null ? {} : { full }) };
     },
     capture(item) {
       // Off the caller's path: targets refresh, then the item enqueues, in arrival order, so the item is

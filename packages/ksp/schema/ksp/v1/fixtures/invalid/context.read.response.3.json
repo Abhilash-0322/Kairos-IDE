@@ -1,0 +1,22 @@
+{
+  "type": "context.read",
+  "direction": "response",
+  "body": {
+    "path": "user/data.md",
+    "lines": [],
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "bytes": 1990,
+    "limit_bytes": 2000,
+    "full": {
+      "refused": -1,
+      "since": null,
+      "last_at": null,
+      "text": "Your user data file is full."
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/full/refused",
+    "keyword": "minimum"
+  }
+}

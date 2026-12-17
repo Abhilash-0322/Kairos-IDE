@@ -48,6 +48,12 @@ function page(rows, idOf, cursor, limit = 100) {
   return { rows: rowsOut, next_cursor: from.length > rowsOut.length ? `demo:${idOf(rowsOut.at(-1))}` : null };
 }
 
+/** KAI-240: context.read's `full`, worded as kairosd words it (services/kairosd/src/context/full-notice.ts). */
+const dataFull = (scope, bytes) => ({
+  refused: 132, since: "2026-12-02T17:15:47.017Z", last_at: "2026-12-16T23:55:27.324Z",
+  text: `This ${scope}'s data file is full: ${bytes.toLocaleString("en-US")} of 8,192 bytes used. Kairos refused 132 new entries since 2026-12-02. Entries that do not fit are not saved until you remove or shorten lines in data.md.`,
+});
+
 export function createDemoDaemon(options = {}) {
   const {
     now = () => Date.now(),
@@ -514,12 +520,13 @@ export function createDemoDaemon(options = {}) {
       const found = page(rows, (row) => row.key.session_id, body.cursor, body.limit);
       return { sessions: found.rows.map((session) => session.view()), next_cursor: found.next_cursor };
     },
+    // KAI-240: a data file over the demo's limit carries kairosd's notice.
     "context.read": async (body) => {
       schema(body.kind === "facts", "/kind");
-      const key = body.scope === "task" ? `task:${body.target_id}` : body.scope === "project" ? `project:${body.target_id}` : refuse("E_UNKNOWN_SCOPE", "the demo holds task and project facts");
+      const key = body.scope === "task" ? `task:${[...tasks.values()].find((task) => task.key === body.target_id)?.task_id ?? body.target_id}` : body.scope === "project" ? `project:${body.target_id}` : refuse("E_UNKNOWN_SCOPE", "the demo holds task and project facts");
       const text = files.text(key, "data.md") ?? refuse("E_UNKNOWN_TARGET", "no facts file for that target");
       const bytes = new TextEncoder().encode(text);
-      return { path: "data.md", lines: text.split("\n").filter((line) => line !== ""), sha256: await sha256Hex(bytes), bytes: bytes.length, limit_bytes: 8_192 };
+      return { path: "data.md", lines: text.split("\n").filter((line) => line !== ""), sha256: await sha256Hex(bytes), bytes: bytes.length, limit_bytes: 8_192, ...(bytes.length > 8_192 - 203 ? { full: dataFull(body.scope, bytes.length) } : {}) };
     },
     "file.list": (body) => {
       schema(typeof body.path === "string", "/path");

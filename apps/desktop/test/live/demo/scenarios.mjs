@@ -41,7 +41,15 @@ const taskChat = [skipTour, showAgents, { agent: "working" }, { click: "[aria-la
 const pressTab = (title) => ({ eval: `(() => { const tab = [...document.querySelectorAll(".dv-tab")].find((el) => el.textContent.trim() === ${JSON.stringify(title)}); for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) tab.dispatchEvent(new (type.startsWith("pointer") ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, button: 0 })); })()` });
 const projectView = [skipTour, { clickText: "Review" }, { waitFor: "[aria-label='To pull']" }];
 
+/** KAI-240: fill the demo project's and tasks' data.md past the demo's limit, so the full notice shows. */
+const fillData = { eval: `(() => { const { daemon, ids } = window.__kairosDemo; const text = "# data\\n\\n" + Array.from({ length: 125 }, (_, i) => "- Demo entry " + i + ": heavy jobs run one at a time through the queue.").join("\\n") + "\\n";
+  for (const id of Object.values(ids.projects)) daemon.writeExternal({ kind: "project", project_id: id }, "data.md", text);
+  for (const id of Object.values(ids.tasks)) daemon.writeExternal({ kind: "task", task_id: id }, "data.md", text); })()` };
+
 export const SCENARIOS = [
+  { name: "data-full-project", query: { fresh: 1 }, steps: [fillData, ...projectView, pressTab("Docs"), { waitFor: ".files-docs .data-full-notice" }, { clickText: "data.md" }, { waitFor: ".files-editor .data-full-notice" }] },
+  { name: "data-full-task", query: { fresh: 1 }, steps: [fillData, skipTour, { clickText: "View Context" }, { clickText: "data.md" }, { waitFor: ".files-editor .data-full-notice" }] },
+  { name: "data-full-settings", query: { fresh: 1 }, steps: [fillData, skipTour, openSettings, { waitFor: ".data-full-notice" }] },
   { name: "review-project", query: { fresh: 1 }, needs: "step", steps: projectView },
   { name: "review-project-worktree", query: { fresh: 1 }, needs: "step", steps: [...projectView, pressTab("Worktree"), { waitFor: ".files-tree-row" }] },
   { name: "review-project-docs", query: { fresh: 1 }, needs: "step", steps: [...projectView, pressTab("Docs"), { waitFor: ".files-docs .files-tree-row" }, { click: ".files-docs .files-tree-row" }, { eval: "new Promise((r) => setTimeout(r, 800))" }] },

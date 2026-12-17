@@ -12,6 +12,7 @@ import { readFile, statFiles } from "../api/files.js";
 import { useWorkbenchIntents, type FileRoot } from "../workbench/intents.js";
 import { DocumentModel, type DocumentState } from "./document-model.js";
 import { DevelopmentReviewBar } from "../development/viewer-bar.js"; // KAI-110 lane 4
+import { DataFullNotice, dataRoot } from "./DataFullNotice.js"; // KAI-240
 import { rootLabel } from "./root-label.js";
 import { chooseView, fileKindFor, type FileKind } from "./view-registry.js";
 import { MARKDOWN_KIND } from "./file-kinds.js";
@@ -63,6 +64,7 @@ export function DocumentPanel(props: DocumentPanelProps) {
   const openRelative = useCallback((target: string) => intents.openDocument(root, target), [intents, root]);
   const edit = () => (intents.openEditor ?? intents.openDocument)(root, path);
   const View = view.Component;
+  const data = dataRoot(root, path);
 
   return (
     <div className="viewer-doc-panel" data-kind={kind.id} data-view={view.id}>
@@ -77,6 +79,7 @@ export function DocumentPanel(props: DocumentPanelProps) {
         {root.kind === "project" ? <DevelopmentReviewBar projectId={root.project_id} path={path} text={state.phase === "ready" ? state.read.text : null} /> : null}
         {state.phase === "ready" && state.read.tier === "binary" ? null : <button type="button" onClick={edit}>Edit</button>}
       </div>
+      {data !== null ? <DataFullNotice bridge={bridge} root={data} visible={visible} refresh={state.phase === "ready" ? state.read.disk_revision : ""} /> : null}
       {deleted ? <div className="viewer-doc-notice bad">This file was deleted on disk. The last read is still shown.</div> : null}
       <div className="viewer-doc-scroll">
         {state.phase === "loading" ? <div className="pane-empty">Loading {path}…</div> : null}

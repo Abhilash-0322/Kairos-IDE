@@ -1,0 +1,19 @@
+{
+  "type": "context.read",
+  "direction": "response",
+  "body": {
+    "path": "projects/0192f0c1-2a3b-7c4d-8e5f-60718293a4b5/data.md",
+    "lines": [
+      "- This project builds with pnpm."
+    ],
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "bytes": 2982,
+    "limit_bytes": 3000,
+    "full": {
+      "refused": 132,
+      "since": "2026-12-02T17:15:47.017Z",
+      "last_at": "2026-12-16T23:55:27.324Z",
+      "text": "This project's data file is full: 2,982 of 3,000 bytes used. Kairos refused 132 new entries since 2026-12-02. Entries that do not fit are not saved until you remove or shorten lines in data.md."
+    }
+  }
+}

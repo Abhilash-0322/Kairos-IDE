@@ -106,5 +106,8 @@ export function contextText(scope: Scope, target: string, body: Record<string, u
     `  sha256      ${show(body["sha256"])}`,
     `  facts       ${facts} (of ${lines.length} line${lines.length === 1 ? "" : "s"})`,
   ];
+  // KAI-240: kairosd's own sentence, the same one the app shows.
+  const full = body["full"] as { text?: unknown } | undefined;
+  if (typeof full?.text === "string") head.push(`  full        ${full.text}`);
   return `${[...head, ...(lines.length ? ["---", ...lines] : [])].join("\n")}\n`;
 }
