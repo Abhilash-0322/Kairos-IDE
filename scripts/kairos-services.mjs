@@ -85,7 +85,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * The commands over injectable system seams, so tests never touch the OS's service manager.
- * system: { kairos(args) -> {code,out}, processes() -> string } plus the manager's own seams
+ * system: { kairos(args) -> {code,out}, commandLines() -> string } plus the manager's own seams
  * (launchd: launchctl(args), lint(file), uid; systemd: systemctl(args)).
  */
 export function services({ layout, labels, agentsDir, system, manager = launchd, stable = false, waitMs = DRAIN_WAIT_MS, pollMs = 200 }) {
@@ -202,7 +202,7 @@ export function services({ layout, labels, agentsDir, system, manager = launchd,
       const app = versions.filter((name) => !name.startsWith("cli-")).sort(compareVersions);
       const newest = new Set(app.slice(-2));
       const named = new Set(UNITS.map(namedRuntime).filter(Boolean));
-      const commands = system.processes();
+      const commands = system.commandLines();
       const decisions = {};
       for (const version of versions) {
         const rt = join(layout.runtimeDir, version);
@@ -233,7 +233,7 @@ export async function main(argv, scriptPath = fileURLToPath(import.meta.url), en
   const labels = labelsForLayout(layout, env);
   const system = {
     kairos: (args) => run(join(layout.rt, "bin", "kairos"), args, 30_000),
-    processes: () => {
+    commandLines: () => {
       // Windows has no ps: the same command lines, one per line, from PowerShell.
       const listed = process.platform === "win32"
         ? run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }"])

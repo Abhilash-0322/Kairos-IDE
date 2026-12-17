@@ -100,7 +100,7 @@ test("kairos-services runs its commands over systemd", async (t) => {
   mkdirSync(layout.rt, { recursive: true });
   const fake = fakeSystemd(unitsDir);
   const manager = { ...systemd, file: (unit, ctx) => systemd.file(unit, { ...ctx, unitsDir }), install: (unit, ctx) => systemd.install(unit, { ...ctx, unitsDir }), stop: (unit, ctx) => systemd.stop(unit, { ...ctx, unitsDir }), remove: (unit, ctx) => systemd.remove(unit, { ...ctx, unitsDir }) };
-  const system = { systemctl: fake.systemctl, kairos: () => ({ code: 0, out: '{"sessions":[]}' }), processes: () => "" };
+  const system = { systemctl: fake.systemctl, kairos: () => ({ code: 0, out: '{"sessions":[]}' }), commandLines: () => "" };
   const svc = services({ layout, labels: LABELS, system, manager });
   assert.deepEqual(svc.ensure().actions, { host: "wrote unit", coordinator: "wrote unit, bootstrapped" });
   assert.deepEqual([...fake.enabled], ["kairosd.service"]);
