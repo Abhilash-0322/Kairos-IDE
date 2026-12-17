@@ -5,7 +5,7 @@
 import { providerBinary } from "../dist/launch/resolve-binary.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { CODEX_HOOK_CLIENT_SHA256, CODEX_HOOK_CLIENT_SOURCE, inspectHookClient, statusPolicyFor } from "@kairos/providers";
@@ -191,6 +191,24 @@ test("sink owns launch health; adoption restores recorded version and unavailabl
   adopted.observe([{ ...row, state: "exited", exit: { code: 0 } }]);
   await adopted.settled();
   assert.equal(calls.at(-1).ended.session_id, result.session_id);
+});
+
+test("KAI-240: a Codex that was never started gets its own folder, so it can ask the user to sign in", async (t) => {
+  const s = scratch("kairos-codex-first-");
+  t.after(s.cleanup);
+  const home = join(s.dir, "home"), binary = join(s.dir, "codex");
+  mkdirSync(home);
+  // As codex-cli 0.177.4 does: it stops when CODEX_HOME names a missing folder.
+  writeFileSync(binary, `#!/bin/sh\n[ -d "$CODEX_HOME" ] || { echo "CODEX_HOME points to a path that does not exist" >&2; exit 1; }\necho codex-cli 0.165.0\n`);
+  chmodSync(binary, 0o755);
+  const codex = codexBinding({ supportDir: store.dir, socketPath: join(store.dir, "run", "ksp.sock"), env: { HOME: home, PATH: "/usr/bin:/bin" } });
+  const prepare = (options) => codex.prepare({ session_id: uuidv7(), runtime_epoch: 1, cwd: s.dir, options: { binary, ...options } });
+  const prepared = await prepare({});
+  assert.equal(prepared.version, "0.165.0");
+  assert.equal(prepared.env.CODEX_HOME.literal, realpathSync(join(home, ".codex")));
+  assert.equal(statSync(join(home, ".codex")).mode & 0o777, 0o700);
+  await assert.rejects(prepare({ codex_home: join(s.dir, "typo") }), /ENOENT/, "a folder the user named is never made up");
+  assert.equal(existsSync(join(s.dir, "typo")), false);
 });
 
 test("KAI-099: a Codex launch without provider_options.binary and no installed codex is E_INVALID_ARGUMENT with remediation", async () => {
