@@ -400,6 +400,9 @@ function late(tx: DomainTx, row: ScheduleRow, now: number, zone: string): { fire
   return { fire: d.due ? (tx.get("SELECT * FROM schedules WHERE id = ?", row.id) as ScheduleRow) : null, handled: true };
 }
 
+/** Longer than one delivery takes. A claimed resume older than this ended unclear: it stays claimed and is never sent again. */
+const SENDING_MS = 60_000;
+
 /** A resume that was tried and put back, because its agent was not ready or a person's text was in the way. */
 const WAITING_SQL = `state = 'pending' AND action = 'resume' AND outcome_detail IN ('${SCHEDULE_TEXT.waitingReady.replaceAll("'", "''")}', '${SCHEDULE_TEXT.waitingDraft.replaceAll("'", "''")}')`;
 
@@ -683,7 +686,7 @@ export const queries = {
   /** KAI-240: how many prompts wait for this agent because a person's unsent text is in its input box: the one tried, and those due behind it. */
   "schedule.waiting_for_draft": (db: DomainQueryDb, raw: unknown): number => {
     const { agent_id, now } = raw as { agent_id: string; now: number };
-    const due = db.all("SELECT outcome_detail FROM schedules WHERE agent_id = ? AND action = 'resume' AND (state = 'claimed' OR (state = 'pending' AND (fire_at <= ? OR outcome_detail = ?)))", agent_id, now, SCHEDULE_TEXT.waitingDraft) as { outcome_detail: string | null }[];
+    const due = db.all("SELECT outcome_detail FROM schedules WHERE agent_id = ? AND action = 'resume' AND ((state = 'claimed' AND claimed_at > ?) OR (state = 'pending' AND (fire_at <= ? OR outcome_detail = ?)))", agent_id, now - SENDING_MS, now, SCHEDULE_TEXT.waitingDraft) as { outcome_detail: string | null }[];
     return due.some((row) => row.outcome_detail === SCHEDULE_TEXT.waitingDraft) ? due.length : 0;
   },
   "schedule.running_commands": (db: DomainQueryDb): RunningCommand[] =>

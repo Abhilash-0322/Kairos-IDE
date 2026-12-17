@@ -613,6 +613,24 @@ for (const gap of ["due together", "due later"]) test(`two messages to one agent
   assert.deepEqual(sent, ["one", "two"]);
 });
 
+test("a message whose delivery ended unclear is not counted as waiting for the agent (KAI-240)", async (t) => {
+  const answers = [{ outcome: "not_sent", reason: DRAFT_REASON }, { outcome: "unknown", reason: "the connection closed" }, { outcome: "not_sent", reason: DRAFT_REASON }];
+  const d = await boot(t, { deliver: async () => answers.shift() });
+  const { task } = await seed(d.store);
+  const { agent_id } = await liveAgent(d.store, task.task_id);
+  const waiting = () => d.store.query("schedule.waiting_for_draft", { agent_id, now: d.clock.now });
+  const expires_at = iso(T0 + 3 * HOUR);
+  await d.add(resumeInput(task.task_id, agent_id, { prompt: "one", expires_at }));
+  d.clock.now = T0 + HOUR; await d.service.runDue();
+  assert.equal(await waiting(), 1, "a person's text holds it back");
+  d.clock.now += SCHEDULE_READY_RECHECK_MS; await d.service.runDue();
+  d.clock.now += 5 * 60_000;
+  assert.equal(await waiting(), 0, "it may have been sent and is never sent again, so nothing waits");
+  await d.add(resumeInput(task.task_id, agent_id, { prompt: "two", expires_at, fire_at: iso(d.clock.now) }));
+  await d.service.runDue();
+  assert.equal(await waiting(), 1, "only the second waits");
+});
+
 test("a resume whose latest delivery time passes while it waits is never sent", async (t) => {
   // Ready only 10 s after the fire; the latest delivery is 5 s after it.
   const d = await boot(t, { port: { ready: (now) => now >= T0 + HOUR + 10_000 } });
