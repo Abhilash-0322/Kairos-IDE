@@ -277,17 +277,20 @@ pub fn run() {
     let builder = builder.register_uri_scheme_protocol(preview::SCHEME, preview::protocol);
     #[cfg(feature = "update-drill")]
     let builder = builder.plugin(update_drill::plugin());
-    builder
-        // Relay rule 6: a reload, navigation, window destruction, or web
-        // content process end closes every KSP connection that webview opened.
-        .on_page_load(|webview, payload| {
-            if payload.event() == PageLoadEvent::Started {
-                webview.state::<Arc<ksp::Relay>>().close_webview(webview.label());
-            }
-        })
-        .on_web_content_process_terminate(|webview| {
+    // Relay rule 6: a reload, navigation, window destruction, or web
+    // content process end closes every KSP connection that webview opened.
+    let builder = builder.on_page_load(|webview, payload| {
+        if payload.event() == PageLoadEvent::Started {
             webview.state::<Arc<ksp::Relay>>().close_webview(webview.label());
-        })
+        }
+    });
+    // Tauri offers the web content process hook on Apple platforms only. Elsewhere a
+    // crashed webview's connections close when its window is destroyed.
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    let builder = builder.on_web_content_process_terminate(|webview| {
+        webview.state::<Arc<ksp::Relay>>().close_webview(webview.label());
+    });
+    builder
         .on_window_event(|window, event| match event {
             WindowEvent::Destroyed => {
                 window.state::<Arc<ksp::Relay>>().close_window(window.label());
