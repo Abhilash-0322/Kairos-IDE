@@ -27,7 +27,12 @@ const MAX_BINARY_BODY: usize = 262_180;
 pub const FIRST_HELLO_TIMEOUT: Duration = Duration::from_millis(1000);
 pub const POLL_HELLO_TIMEOUT: Duration = Duration::from_millis(500);
 pub const POLL_INTERVAL: Duration = Duration::from_millis(100);
+/// Windows starts kairosd through schtasks and PowerShell process lists, which take seconds before
+/// kairosd itself starts.
+#[cfg(not(windows))]
 pub const START_DEADLINE: Duration = Duration::from_millis(5000);
+#[cfg(windows)]
+pub const START_DEADLINE: Duration = Duration::from_millis(30_000);
 /// `kairos-services ensure` and each `launchctl` call get 10 s, as in `daemon.ts`.
 const START_COMMAND_TIMEOUT: Duration = Duration::from_secs(10);
 
