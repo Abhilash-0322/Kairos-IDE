@@ -80,6 +80,7 @@ import { maxSessionsFrom } from "./launch/slots.js";
 import { registerQChat } from "./qchat/register.js";
 import type { QChatService } from "./qchat/service.js";
 import type { ScheduleService } from "./schedule/service.js";
+import { buildCacheDir, createBuildSource, type BuildSource } from "./schedule/builds.js";
 import { SCHEDULE_HANDLER_MODULE } from "./schedule/store.js";
 import { DELIVERY_READY_TIMEOUT_MS, LAUNCH_POLL_MS, LAUNCH_READY_TIMEOUT_MS, ScheduleWriter, deliverWith, sendKeysWith, antigravityInputIsReady, copilotInputIsReady, geminiInputIsReady, kimiInputIsReady, readinessCheck, readinessFor, screenLines, type DeliveryMode, type DeliveryPort } from "./schedule/deliver.js";
 import type { DeliveryResult } from "./schedule/service.js";
@@ -102,7 +103,7 @@ import type { PlacementService } from "./placement/index.js";
 import type { UsageService } from "./usage.js";
 import { createUsageAnalyticsAdapter } from "./usage-adapter.js";
 import { LeaseTable, type LeaseKey } from "./lease.js";
-import { MAX_SOCKET_PATH_BYTES, kspEndpoint, layoutFor, ptyEndpoint, type Layout } from "./paths.js";
+import { defaultSupport, MAX_SOCKET_PATH_BYTES, kspEndpoint, layoutFor, ptyEndpoint, type Layout } from "./paths.js";
 import { startBackupSchedule, type BackupTick } from "./backups.js";
 import { acquireSingletonLock } from "./lock.js";
 import type { HostPort, LaunchLifecycle } from "./launch/pipeline.js";
@@ -244,6 +245,8 @@ export type DaemonOptions = {
   testUsageLimits?: import("./usage-limits.js").UsageLimitsMonitor | undefined;
   /** KAI-195 test seam: the install monitor (a fake checkout's scripts and no launchctl in tests). */
   testInstall?: InstallMonitor | undefined;
+  /** KAI-246: the heavy-build queue folder; by default only the user's own kairosd reads one. */
+  testBuildsDir?: string | undefined;
   /** KAI-190 test seam: the launch-device reader (no Tailscale CLI in tests). */
   testLaunchDevices?: import("./launch-devices.js").LaunchDevicesMonitor | undefined;
   /** KAI-193 L5 seam: the other Macs connected now (L2's PeerLinks). Absent: none (sync off). */
@@ -519,6 +522,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   // KAI-128: the Schedules group (M8 section 3.7), built at step 4 with storage and started once
   // ready; null when it cannot be built, so schedules never block startup.
   let schedules: ScheduleService | null = null;
+  let builds: BuildSource | null = null; // KAI-246
   /** KAI-156 lane E: ends sessions launched with provider_options.idle_exit_minutes once idle. */
   let idleExit: import("./launch/idle-exit.js").IdleExitWatcher | null = null;
   let roleNotices: import("./launch/role-notices.js").RoleNoticeTeller | null = null; // KAI-236
@@ -2040,7 +2044,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     .filter((r) => r.state === "starting" || r.state === "running" || r.state === "terminating")
     .map((r) => r.agent_id)).size, undefined, async () => (launch === null ? null : await launch.pipeline.slots()));
   registerUsageLimits(handlers, options.testUsageLimits); // KAI-173: the status bar's provider usage-limit meters
-  registerInstall(handlers, options.testInstall ?? new InstallMonitor({ support: layout.support })); // KAI-195: the Focus list's Drain now notice
+  registerInstall(handlers, options.testInstall ?? new InstallMonitor({ support: layout.support, builds: async () => (await builds?.list()) ?? [] })); // KAI-195: Settings › Updates
   registerLaunchDevices(handlers, options.testLaunchDevices).usePeers(peerAgents); // KAI-190: New Task's Device box (Tailscale desktops); KAI-193 L5: peers
   registerUsage(handlers, () => usage, () => usageReady, {
     dropped: (rows, reason) => trace("analytics.dropped", { stream: "usage_events", rows, reason }),
@@ -2108,6 +2112,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     restartEngine?.stop(); // KAI-159 lane 2
     const syncEngineClosing = (syncEngine?.stop() ?? Promise.resolve()).catch(() => {}); // KAI-193 L1: awaited below, so no catch-up logs after stop
     const reportsClosing = reports?.close().catch(() => {}) ?? Promise.resolve(); // KAI-117
+    builds?.close(); // KAI-246
     const schedulesClosing = schedules?.close().catch(() => {}) ?? Promise.resolve(); // KAI-128
     const syncFilesClosing = syncFiles?.close().catch(() => {}) ?? Promise.resolve(); // KAI-193 L3
     canvasRef?.close(); // KAI-116: parked canvas long polls answer now
@@ -2535,7 +2540,19 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     // KAI-128: schedules. Built here with storage; started only once kairosd is ready (step 10).
     try {
       const { createScheduleService } = await import("./schedule/service.js");
+      // KAI-246: this Mac's heavy builds. Only the user's own kairosd reads the real queue: a test or
+      // drill daemon (its own support folder) has none unless it names one.
+      const buildsDir = options.testBuildsDir ?? (layout.support === defaultSupport() ? buildCacheDir() : null);
+      const buildQueue = buildsDir === null ? null : createBuildSource({
+        dir: buildsDir,
+        owners: (query) => opened.query("schedule.build_owners", query),
+        changed: () => {
+          void opened.apply("schedule.builds_changed", {}).then(() => eventHub?.notify(), (error: unknown) => trace("schedule.builds_event_failed", { message: String((error as Error)?.message ?? error).slice(0, 300) }));
+        },
+      });
+      builds = buildQueue;
       schedules = createScheduleService({
+        builds: buildQueue === null ? null : () => buildQueue.list(),
         storage: opened,
         trace,
         live: () => state === "ready",
@@ -2921,6 +2938,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     }
     // KAI-128: scheduled launches and resumes fire only now, after launch recovery and ready. start()
     // catches its own errors; the catch here is a second guard so nothing escapes into startup.
+    builds?.start(); // KAI-246
     void schedules?.start().catch((error: unknown) => trace("schedule.start_failed", { message: String((error as Error)?.message ?? error).slice(0, 300) }));
     // KAI-156 lane E: a launch with provider_options.idle_exit_minutes ends once its agent sits idle:
     // the provider's own quit typed through the scheduled-prompt writer, then the terminate path.

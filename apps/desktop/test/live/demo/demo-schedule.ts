@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 import { hostBridge } from "../../../src/renderer/bridge.js";
 import { reportErrorText } from "../../../src/renderer/api/reports.js";
 import { SchedulePage } from "../../../src/renderer/schedule/SchedulePage.js";
-import type { Outcome, Schedule, ScheduleData, ScheduleRun } from "../../../src/renderer/schedule/contract.js";
+import type { Build, Outcome, Schedule, ScheduleData, ScheduleRun } from "../../../src/renderer/schedule/contract.js";
 import type { ReportRun, ReportSchedule } from "../../../src/renderer/api/reports.js";
 import { uuidv7 } from "../../../src/renderer/uuid.js";
 
@@ -16,12 +16,12 @@ const EMPTY: ScheduleData = { loaded: false, error: null, unsupported: false, sc
 
 async function loadData(): Promise<ScheduleData> {
   const bridge = hostBridge();
-  const list = (await bridge.ksp.call("schedule.list", { limit: 200, runs_limit: 300 })) as { schedules: Schedule[]; runs: ScheduleRun[] };
+  const list = (await bridge.ksp.call("schedule.list", { limit: 200, runs_limit: 300 })) as { schedules: Schedule[]; runs: ScheduleRun[]; builds?: Build[] };
   const reports = (await bridge.ksp.call("report.schedules", {})) as { schedules: ReportSchedule[] };
   const runs = (await bridge.ksp.call("report.list", { limit: 200 })) as { reports: ReportRun[] };
   return {
     loaded: true, error: null, unsupported: false,
-    schedules: list.schedules ?? [], runs: list.runs ?? [],
+    schedules: list.schedules ?? [], runs: list.runs ?? [], builds: list.builds ?? [],
     reportSchedules: reports.schedules ?? [],
     reportRuns: (runs.reports ?? []).filter((r) => r.trigger === "scheduled"),
   };

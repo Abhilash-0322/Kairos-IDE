@@ -79,7 +79,7 @@ test("install.status and install.drain round-trip through a strict kairosd", { t
   assert.deepEqual([status.body.available, status.body.repository, status.body.target, status.body.drain_owed, status.body.last_drain],
     [true, repo, head, true, { commit: OLD, finished: "2026-12-11T20:00:00.000Z" }]);
   assert.deepEqual(status.body.commits, [{ sha: head, subject: "KAI-193: migration 0026", tasks: ["KAI-193"], reasons: ["services/kairosd/migrations/0026.sql"] }]);
-  assert.deepEqual(status.body.job, { running: false, log: null });
+  assert.deepEqual(status.body.job, { running: false, log: null, waiting: false, ahead: [], expected_start: null, expected_end: null });
 
   const stray = await c.request("install.drain", { command_id: uuidv7(), expected: OLD });
   assert.deepEqual([stray.ok, stray.error?.code], [false, "E_INVALID_ARGUMENT"]);

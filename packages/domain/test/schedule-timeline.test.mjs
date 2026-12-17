@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  APP_TRACK_ID, CLAIMED_DETAIL, ESTIMATED_AGENT_RUN_MS, ESTIMATED_REPORT_RUN_MS, HISTORY_MAX_RECORDS, JOB_KINDS, OCCURRENCE_LIMIT, RUN_OUTCOMES,
+  APP_TRACK_ID, BUILDS_TRACK_ID, CLAIMED_DETAIL, ESTIMATED_AGENT_RUN_MS, ESTIMATED_REPORT_RUN_MS, HISTORY_MAX_RECORDS, JOB_KINDS, OCCURRENCE_LIMIT, RUN_OUTCOMES,
   SCHEDULE_RANGES, clipLines, clipTime, clips, cronDescription, groups, historyLines, historyRuns, intervalDescription, jobs, movedFireDate,
   movedStatus, occurrences, outcomeForReportPhase, prunedRuns, rangeLabel, reportTitle, rulerMarks, runEnd, scale, snap, snapMinutes,
   startOfDay, taskInfo, tickMinutes, timeOfDay, wallClock, window, zoneLabel, zoomFactor,
@@ -199,7 +199,7 @@ const record = (id, { task = TASK_FOC1, scheduled, recorded = scheduled, outcome
 
 test("FQ outcomeBasics: outcomes label every past run and map report phases", () => {
   assert.deepEqual(RUN_OUTCOMES, ["completed", "interrupted", "failed", "skipped"]);
-  assert.deepEqual(JOB_KINDS, ["timer", "interval", "cron"]);
+  assert.deepEqual(JOB_KINDS, ["timer", "interval", "cron", "build"]);
   assert.equal(outcomeForReportPhase("completed"), "completed");
   assert.equal(outcomeForReportPhase("failed"), "failed");
   assert.equal(outcomeForReportPhase("interrupted"), "interrupted");
@@ -455,4 +455,46 @@ test("KAI-156: a command schedule and a launch window show in the job's action l
   assert.equal(by("g").title, "Command");
   assert.equal(by("g").actionLabel, "Run a command (no agent)");
   assert.equal(by("p").actionLabel, null);
+});
+
+const NOW = at("2026-12-16T23:45:00.000Z");
+// KAI-246: this Mac's heavy builds.
+const buildAt = (ms) => new Date(ms).toISOString();
+const build = (over = {}) => ({
+  id: "b1", title: "iPhone app build", kind: "ios", state: "running", ahead: 0, why: "Puts the change on the phone", task_id: "t1", task_key: "KAI-236", task_title: "Orchestrator",
+  project_id: "p1", agent_id: "a1", agent_title: "Lane A", provider: "claude", queued_at: buildAt(NOW - 6 * 60_000), started_at: buildAt(NOW - 5 * 60_000),
+  expected_start: buildAt(NOW - 5 * 60_000), expected_end: buildAt(NOW + 3 * 60_000), start_known: true, estimate: "own", ...over,
+});
+const queuedDrain = (over = {}) => build({
+  id: "b2", title: "Drain", kind: "drain", state: "waiting", ahead: 1, why: "Installs merged changes", task_id: null, task_key: null, task_title: null, project_id: null,
+  agent_id: null, agent_title: null, provider: null, started_at: null, expected_start: buildAt(NOW + 3 * 60_000), expected_end: buildAt(NOW + 6 * 60_000), ...over,
+});
+
+const buildClips = (builds, now) => {
+  const list = jobs({ schedules: [], runs: [], reportSchedules: [], builds, now });
+  const track = { id: BUILDS_TRACK_ID, title: "", subtitle: "", projectId: null, taskId: null, jobs: list };
+  return clips(track, { start: now - HOUR, end: now + HOUR }, { pastCutoff: now }).map((clip) => [clip.job, clip, clipLines(clip.job, clip.start, NY)]);
+};
+
+test("KAI-246: a running build draws from its start, though that is in the past; a waiting one names its turn", () => {
+  const [[ios, iosClip, iosLines], [drain, , drainLines]] = buildClips([build(), queuedDrain()], NOW);
+  assert.deepEqual([ios.trackId, ios.movable, iosClip.start, ios.expectedMs], [BUILDS_TRACK_ID, false, NOW - 5 * MINUTE, 8 * MINUTE]);
+  assert.deepEqual([iosLines.when, iosLines.run], ["Running · Claude: Lane A", "≈ 6:40 PM – 6:48 PM"]);
+  assert.deepEqual([drain.title, drainLines.when, drainLines.run], ["Drain", "Next · Kairos (Drain now)", "≈ 6:48 PM – 6:51 PM"]);
+});
+
+test("KAI-246: a build past its estimate says so and pushes the queue back", () => {
+  const late = NOW + 13 * MINUTE; // 10 minutes after the running job should have ended
+  const [[ios, , iosLines], [drain]] = buildClips([build(), queuedDrain()], late);
+  assert.equal(iosLines.run, "Since 6:40 PM, longer than usual");
+  assert.equal(ios.anchor + ios.expectedMs, late);
+  assert.equal(drain.anchor, late);
+});
+
+test("KAI-246: unknown lengths and starts are never shown as times", () => {
+  const line = (b) => buildClips([b], NOW)[0][2].run;
+  assert.equal(line(build({ estimate: "none" })), "Since 6:40 PM, no estimate yet");
+  assert.equal(line(queuedDrain({ estimate: "none" })), "Starts ≈ 6:48 PM, length unknown");
+  assert.equal(line(queuedDrain({ start_known: false, ahead: 3 })), "No start estimate yet");
+  assert.equal(buildClips([queuedDrain({ ahead: 3 })], NOW)[0][2].when, "Waiting for 3 jobs · Kairos (Drain now)");
 });

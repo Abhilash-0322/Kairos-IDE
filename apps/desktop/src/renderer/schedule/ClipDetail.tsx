@@ -3,15 +3,30 @@
 import type { CSSProperties, ReactNode } from "react";
 import { joinDisplayParts } from "@kairos/domain/format-status";
 import {
-  clipTime, cronDescription, intervalDescription, KIND_COLORS, KIND_INFO, OUTCOME_INFO, type TimelineClip, type TimelineJob, type TimelineOutcome,
+  buildStateText, buildTimesText, clipTime, cronDescription, intervalDescription, KIND_COLORS, KIND_INFO, OUTCOME_INFO, type TimelineClip, type TimelineJob, type TimelineOutcome,
 } from "@kairos/domain/schedule";
 import { KIND_ICONS } from "./icons.js";
 
 const lower = (text: string): string => text.toLowerCase();
 
+const ESTIMATE_TEXT = { own: "Past runs of this job", similar: "Past runs of similar jobs", none: "No past run to go by" } as const;
+
+/** KAI-246: who runs a heavy build, and when it should start and end. */
+function buildRows(clip: TimelineClip, zone: string, zoneText: string): [string, string][] {
+  const { job } = clip;
+  const b = job.build!;
+  const rows: [string, string][] = [["Status", buildStateText(b)]];
+  if (job.taskKey !== null) rows.push(["Task", joinDisplayParts([job.taskKey, job.taskTitle ?? ""].filter((part) => part !== ""))]);
+  rows.push(["Run by", b.who], ["Queued", clipTime(b.queuedAt, zone)]);
+  if (b.startedAt !== null) rows.push(["Started", clipTime(b.startedAt, zone)]);
+  rows.push(["Expected", buildTimesText(job, clip.start, zone)], ["Estimate", ESTIMATE_TEXT[b.estimate]], ["Zone", zoneText]);
+  return rows;
+}
+
 /** The details grid's rows, in Focus Queue's order. */
 export function detailRows(clip: TimelineClip, zone: string, zoneText: string, run: string): [string, string][] {
   const job = clip.job;
+  if (job.build !== undefined) return buildRows(clip, zone, zoneText);
   const rows: [string, string][] = [["Type", joinDisplayParts([KIND_INFO[job.kind].label, lower(KIND_INFO[job.kind].explanation)])]];
   if (clip.outcome !== null) rows.push(["Outcome", joinDisplayParts([OUTCOME_INFO[clip.outcome].label, lower(OUTCOME_INFO[clip.outcome].explanation)])]);
   rows.push([clip.outcome === null ? "This run" : "Scheduled", clipTime(clip.start, zone)]);
@@ -74,8 +89,8 @@ export function ClipCard(props: { job: TimelineJob; outcome: TimelineOutcome | n
       <div className="sch-card-title">{job.title}</div>
       <div>{props.when}</div>
       {props.outcome !== null ? <div className="sch-card-detail">{props.run}</div>
-        : <div>{job.expectedMs > 0 ? `${props.run} (estimate)` : "Instant: happens at this moment"}</div>}
-      <div className="sch-card-hint">{job.movable ? "Drag to retime · click for details" : "Read-only · click for details"}</div>
+        : job.build !== undefined ? <div>{props.run}</div> : <div>{job.expectedMs > 0 ? `${props.run} (estimate)` : "Instant: happens at this moment"}</div>}
+      <div className="sch-card-hint">{job.build !== undefined ? "Click for details" : job.movable ? "Drag to retime · click for details" : "Read-only · click for details"}</div>
     </div>
   );
 }

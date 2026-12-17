@@ -46,6 +46,7 @@ import { STORAGE_CODES, UUID_V7, type CommandMeta, type CommandOutcome } from "@
 import { failWith, KspFailure } from "../ksp/handlers.js";
 import { runOf, scheduleOf, type Fire, type OpenLaunch, type RunningCommand, type RunView, type ScheduleView, type TargetState } from "./store.js";
 import { NOT_READY_REASON, type DeliveryMode } from "./deliver.js";
+import type { Build } from "./builds.js";
 
 /** KAI-159: how soon a resume whose agent was busy checks readiness again (the check itself waits up to 15 s). */
 export const SCHEDULE_READY_RECHECK_MS = 5_000;
@@ -96,6 +97,8 @@ export interface ScheduleServiceOptions {
   timeZone?: string;
   /** KAI-156: where command runs write their script(1) logs; null runs commands without one (tests). */
   commandLogDir?: string | null;
+  /** KAI-246: this Mac's heavy builds, running then waiting. Absent: schedule.list has no builds. */
+  builds?: (() => Promise<Build[]>) | null;
 }
 
 export interface ScheduleService {
@@ -652,7 +655,10 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
         const at = now();
         const out = await o.storage.query<{ schedules: ScheduleView[]; runs: RunView[]; truncated: boolean }>("schedule.list", { task_id: taskId, project_id: projectId, limit, runs_limit: runsLimit, now: at });
         // Byte budget: stop adding rows before the answer could pass the relay's frame limit.
-        let bytes = 200;
+        // A build read never fails the schedule: the page then shows no builds.
+        const builds = (await (o.builds?.() ?? Promise.resolve([])).catch((error: unknown) => { trace("schedule.builds_failed", { message: message(error).slice(0, 300) }); return []; }))
+          .filter((b) => (taskId === null || b.task_id === taskId) && (projectId === null || b.project_id === projectId));
+        let bytes = 200 + Buffer.byteLength(JSON.stringify(builds));
         let truncated = out.truncated;
         const schedules: Record<string, unknown>[] = [];
         for (const v of out.schedules) {
@@ -676,7 +682,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
           bytes += size;
           runs.push(wire);
         }
-        return { schedules, runs, now: new Date(at).toISOString(), truncated };
+        return { schedules, runs, builds, now: new Date(at).toISOString(), truncated };
       } catch (error) {
         return scheduleFailure(error);
       }

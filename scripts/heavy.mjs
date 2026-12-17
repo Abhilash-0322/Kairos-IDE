@@ -4,7 +4,8 @@
 // load, so a waiting job never holds the lock while idle. It runs at
 // background priority. Phase 0 agents share one Mac, so floods, stress loops,
 // soaks, repeat runs, and packaging builds all go through here, one at a time.
-// Usage: pnpm run heavy [--label <text>] [--no-wait] [--max-wait <minutes>] [--] <command> [args...]
+// --why says what the job is for; the Kairos Schedule shows it beside the label (KAI-246).
+// Usage: pnpm run heavy [--label <text>] [--why <text>] [--no-wait] [--max-wait <minutes>] [--] <command> [args...]
 // Exit codes: the command's own code; 75 when a guard refuses to start it.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -18,7 +19,7 @@ export const REFUSED = 75;
 export function parseHeavyArgs(input) {
   // `pnpm run heavy -- ...` passes its own "--" through; drop one leading copy.
   const argv = input[0] === "--" ? input.slice(1) : input;
-  const options = { label: null, wait: true, maxWaitMs: 120 * 60_000 };
+  const options = { label: null, why: null, wait: true, maxWaitMs: 120 * 60_000 };
   let i = 0;
   for (; i < argv.length; i += 1) {
     const flag = argv[i];
@@ -31,7 +32,7 @@ export function parseHeavyArgs(input) {
     }
     if (flag === "--no-wait") {
       options.wait = false;
-    } else if (flag === "--label" || flag === "--max-wait") {
+    } else if (flag === "--label" || flag === "--why" || flag === "--max-wait") {
       const value = argv[i + 1];
       if (value === undefined) {
         throw new Error(`${flag} needs a value`);
@@ -39,6 +40,8 @@ export function parseHeavyArgs(input) {
       i += 1;
       if (flag === "--label") {
         options.label = value;
+      } else if (flag === "--why") {
+        options.why = value.slice(0, 300);
       } else {
         const minutes = Number(value);
         if (!Number.isFinite(minutes) || minutes < 0) {
@@ -51,7 +54,7 @@ export function parseHeavyArgs(input) {
     }
   }
   if (i >= argv.length) {
-    throw new Error("usage: heavy [--label <text>] [--no-wait] [--max-wait <minutes>] [--] <command> [args...]");
+    throw new Error("usage: heavy [--label <text>] [--why <text>] [--no-wait] [--max-wait <minutes>] [--] <command> [args...]");
   }
   return { ...options, command: argv[i], args: argv.slice(i + 1) };
 }
@@ -86,6 +89,7 @@ async function main() {
   mkdirSync(cacheDir, { recursive: true });
   const lockDir = join(cacheDir, "ci-local.lock");
   const label = options.label ?? [options.command, ...options.args].join(" ").slice(0, 200);
+  if (options.why === null) say('tip: add --why "<reason>"; Kairos\'s Schedule shows this job with its reason');
   const polling = { wait: options.wait, maxWaitMs: options.maxWaitMs, log: say };
 
   let lock = null;
@@ -94,7 +98,7 @@ async function main() {
     const maxLoad = maxLoadFrom();
     const acquired = await acquireWhenReady({
       lockDir,
-      details: { job: label, cwd: process.cwd() },
+      details: { job: label, cwd: process.cwd(), ...(options.why === null ? {} : { why: options.why }) },
       maxLoad,
       ...polling,
       describeLock: (owner) => `another heavy job holds ${lockDir} (pid ${owner?.pid}, ${owner?.job ?? owner?.commit ?? "unknown"})`,
@@ -117,12 +121,12 @@ async function main() {
     process.on(signal, () => child.kill(signal));
   }
   child.on("error", (error) => {
-    lock.release();
+    lock.release(127);
     say(`cannot run ${options.command}: ${error.message}`);
     process.exit(127);
   });
   child.on("close", (code, signal) => {
-    lock.release();
+    lock.release(code ?? (signal ? 1 : 0));
     process.exit(code ?? (signal ? 1 : 0));
   });
 }

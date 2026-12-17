@@ -2,10 +2,12 @@
 // 2026-12-15: out of Focus, into Updates and Settings). A plain class with subscribe/current like
 // SyncStore, so tests drive it with a fake bridge.
 // It reads install.status when the app is ready, when the window regains focus, when Settings ›
-// Updates opens, and on Check again. It never polls (M16-C4, no-polling-30). An older kairosd, or a
+// Updates opens, on Check again, and, while a drain job exists, when kairosd says the build queue
+// moved (schedule.updated), so "waiting" turns into "running" by itself. It never polls (M16-C4, no-polling-30). An older kairosd, or a
 // connection that may not read install.status, marks it unsupported: the pill hides and the card says so.
 import type { KairosBridge } from "../bridge.js";
 import { runCommand } from "../commands.js";
+import { eventMeaning } from "../load.js";
 
 export type DrainCommit = { sha: string; subject: string; tasks: string[]; reasons: string[] };
 export type InstallStatus = {
@@ -16,7 +18,8 @@ export type InstallStatus = {
   last_drain: { commit: string; finished: string | null } | null;
   drain_owed: boolean;
   commits: DrainCommit[];
-  job: { running: boolean; log: string | null };
+  /** KAI-246: `waiting` while the job is queued behind `ahead`; absent from an older kairosd. */
+  job: { running: boolean; log: string | null; waiting?: boolean; ahead?: string[]; expected_start?: string | null; expected_end?: string | null };
   checked_at: string;
 };
 
@@ -58,7 +61,10 @@ export class UpdatesStore {
     const onFocus = (): void => { void this.refresh(); };
     void this.refresh();
     target.addEventListener("focus", onFocus);
-    return () => target.removeEventListener("focus", onFocus);
+    const off = this.bridge.ksp.onEvent((msg) => {
+      if (msg.kind === "event" && this.#view.status?.job.running === true && eventMeaning(msg).type === "schedule.updated") void this.refresh();
+    });
+    return () => { off(); target.removeEventListener("focus", onFocus); };
   }
 
   /** Reads install.status; `maxAge` 0 makes kairosd recompute instead of reusing its last minute's answer. */
@@ -109,12 +115,13 @@ export class UpdatesStore {
   }
 }
 
-export type DrainState = "checking" | "unsupported" | "unknown" | "none" | "needed" | "running";
+export type DrainState = "checking" | "unsupported" | "unknown" | "none" | "needed" | "waiting" | "running";
 
 /** The one state both views show. `unknown` covers a checkout kairosd cannot read and a failed first read. */
 export function drainState(view: UpdatesView): DrainState {
   const { status } = view;
   if (view.unsupported) return "unsupported";
+  if (status?.job.running === true && status.job.waiting === true) return "waiting";
   if (status?.job.running === true || view.phase.kind === "started") return "running";
   if (status === null) return view.error === null ? "checking" : "unknown";
   if (status.drain_owed) return "needed";
@@ -124,9 +131,10 @@ export function drainState(view: UpdatesView): DrainState {
 /** The owed tasks, in commit order, each once. */
 export const drainTasks = (status: InstallStatus): string[] => [...new Set(status.commits.flatMap((c) => c.tasks))];
 
-/** The title-bar pill: only while a drain is needed or running. */
+/** The title-bar pill: only while a drain is needed, waiting or running. */
 export function updatesPill(view: UpdatesView): { text: string; tone: "attention" | "busy" } | null {
   const state = drainState(view);
+  if (state === "waiting") return { text: "Drain waiting", tone: "busy" };
   if (state === "running") return { text: "Drain running", tone: "busy" };
   if (state === "needed") return { text: `Drain needed · ${view.status!.commits.length}`, tone: "attention" };
   return null;

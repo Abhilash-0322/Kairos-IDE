@@ -2,12 +2,12 @@
 // a scratch cache, so they never touch the real machine-wide lock.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { enqueue, queueDirFor, tryLock } from "../ci-guard.mjs";
+import { enqueue, historyFileFor, queueDirFor, recordRun, tryLock } from "../ci-guard.mjs";
 import { parseHeavyArgs, REFUSED } from "../heavy.mjs";
 
 const script = fileURLToPath(new URL("../heavy.mjs", import.meta.url));
@@ -144,4 +144,29 @@ test("a dead waiter's ticket is dropped, and a job leaves no ticket behind", (t)
   const run = heavy(cache, ["--no-wait", "--", process.execPath, "-e", "process.exit(0)"], { KAIROS_CI_MAX_LOAD: "100000" });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(readdirSync(queueDirFor(lockDir)), []);
+});
+
+test("KAI-246: a finished job leaves its caller, reason, times and exit code in the history", (t) => {
+  const cache = scratch(t);
+  const session = "01a20000-0000-7000-8000-000000000246";
+  const run = heavy(cache, ["--label", "KAI-246 probe", "--why", "Checks the history", "--", process.execPath, "-e", "process.exit(3)"], { KAIROS_CI_MAX_LOAD: "100000", KAIROS_SESSION_ID: session });
+  assert.equal(run.status, 3, run.stderr);
+  const lines = readFileSync(historyFileFor(join(cache, "ci-local.lock")), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(lines.length, 1);
+  const [row] = lines;
+  assert.deepEqual({ job: row.job, why: row.why, session: row.session, code: row.code }, { job: "KAI-246 probe", why: "Checks the history", session, code: 3 });
+  assert.ok(Date.parse(row.queued) <= Date.parse(row.since) && Date.parse(row.since) <= Date.parse(row.ended));
+});
+
+test("KAI-246: a job that never ran leaves no history, and the history stays bounded", (t) => {
+  const cache = scratch(t);
+  const lockDir = join(cache, "ci-local.lock");
+  const held = tryLock(lockDir, { job: "held-by-test" });
+  assert.equal(heavy(cache, ["--no-wait", "--", process.execPath, "-e", ""], { KAIROS_CI_MAX_LOAD: "100000" }).status, REFUSED);
+  held.release();
+  assert.equal(existsSync(historyFileFor(lockDir)), false);
+  for (let i = 0; i < 40; i += 1) recordRun(lockDir, { job: `job ${i}` }, 0, { maxBytes: 1_000 });
+  const rows = readFileSync(historyFileFor(lockDir), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+  assert.ok(rows.length < 40);
+  assert.equal(rows.at(-1).job, "job 39", "the newest run is kept");
 });
