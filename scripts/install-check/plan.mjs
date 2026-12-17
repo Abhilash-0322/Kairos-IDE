@@ -37,6 +37,7 @@ export const STEPS = [
   { name: "build", needs: ["packages"], minutes: 20, image: "deps", script: guest("build"), proves: "the TypeScript, renderer and phone app build" },
   { name: "terminal-host", needs: ["build"], minutes: 30, image: "deps", heavy: true, script: guest("terminal-host"), proves: "install.sh builds kairos-pty" },
   { name: "services", needs: ["terminal-host"], minutes: 30, image: "deps", heavy: true, init: true, script: guest("services"), proves: "install-cli stages the runtime, systemd runs it, the CLI answers, a terminal starts" },
+  { name: "services-update", needs: ["services"], minutes: 30, image: "deps", heavy: true, init: true, script: guest("services-update"), proves: "a newer commit is refused while a terminal is open, and replaces both services once it is closed" },
   { name: "services-survival", needs: ["services"], minutes: 10, image: "deps", init: true, script: guest("services-survival"), proves: "agents outlive a kairosd restart and crash, and remove --drain uninstalls both services" },
   { name: "services-no-systemd", needs: ["services"], minutes: 15, image: "deps", heavy: true, script: guest("services-no-systemd"), proves: "without systemd the installer says the services are not running, and ensure starts them" },
   { name: "terminal-host-tests", needs: ["terminal-host"], minutes: 45, image: "deps", heavy: true, init: true, roomyTemp: true, script: guest("terminal-host-tests"), proves: "kairos-pty's own tests pass" },
