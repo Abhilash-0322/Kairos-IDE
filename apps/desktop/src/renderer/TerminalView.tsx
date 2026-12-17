@@ -24,7 +24,7 @@ import { TerminalStream, SNAPSHOT_MAX_BYTES } from "./terminal-stream.js";
 import { TerminalRenderer, onForceDomChange, readForceDom, type RendererState, type WebglAddonLike } from "./terminal-renderer.js";
 import { ReflowLayer, followLayout, reflowPalette, type ReflowHost, type TerminalLike } from "./terminal-reflow.js";
 import { FIRST_PROMPT_ENTER_GAP_MS, checkFirstPrompt, hasFirstPrompt } from "./first-prompt.js";
-import { DEFAULT_APPEARANCE, followTheme, onAppearanceChange, readAppTokens, readAppearance, terminalOptions, watchAppTheme, type TerminalAppearance } from "./terminal-appearance.js";
+import { onAppearanceChange, readAppTokens, readAppearance, resolveTheme, terminalOptions, watchAppTheme, type TerminalAppearance } from "./terminal-appearance.js";
 import { cellAt, clickCursorKeys } from "./terminal-click-cursor.js";
 import { useFileDropZone } from "./file-drop/useFileDrop.js"; // KAI-174
 import { terminalDropText } from "./file-drop/text.js";
@@ -227,15 +227,15 @@ export function TerminalView(props: {
     setGridNote(null);
 
     const follow = props.follow === true;
-    // KAI-128: Settings › Terminal (terminal-appearance.ts). The phone's follow
-    // mode keeps its own look and sizes the font itself, so it keeps the defaults,
-    // except its colors follow the app's light or dark mode (KAI-176, followTheme).
-    let appearance: TerminalAppearance = follow ? DEFAULT_APPEARANCE : readAppearance();
-    const fontFamily = follow ? DEFAULT_APPEARANCE.fontFamily : appearance.fontFamily;
+    // KAI-128 / KAI-161: Settings › Terminal (terminal-appearance.ts). In follow mode (phone),
+    // fontSize stays under follow scaling, while theme, colors, fontFamily, lineHeight, and cursor
+    // follow the synced (or separate phone) TerminalAppearance.
+    let appearance: TerminalAppearance = readAppearance();
+    const fontFamily = appearance.fontFamily;
     const fontSize = follow ? FOLLOW_FONT_MAX : appearance.fontSize;
-    let phoneTheme = follow ? followTheme() : null;
+    let phoneTheme = follow ? resolveTheme(appearance, readAppTokens()) : null;
     const term = new TerminalCtor({
-      ...(phoneTheme !== null ? { theme: phoneTheme } : terminalOptions(appearance, readAppTokens())),
+      ...terminalOptions(appearance, readAppTokens(), follow ? { fontSize: false } : {}),
       fontFamily, fontSize, allowProposedApi: true, disableStdin: props.readOnly === true,
     });
     termRef.current = term;
@@ -656,15 +656,31 @@ export function TerminalView(props: {
     };
     paintWrap();
     let glassAlpha = follow ? undefined : readAppTokens().glass;
-    const appearanceWatch = follow ? null : onAppearanceChange((next) => { appearance = next; applyAppearance(); });
+    const applyFollowAppearance = () => {
+      if (disposed) return;
+      const nextTheme = resolveTheme(appearance, readAppTokens());
+      const options = terminalOptions(appearance, readAppTokens(), { fontSize: false });
+      const live = term.options as unknown as Record<string, unknown>;
+      for (const [name, value] of Object.entries(options)) {
+        if (name === "theme") {
+          const key = JSON.stringify(value);
+          if (key !== themeKey) { themeKey = key; live[name] = value; }
+        } else if (live[name] !== value) live[name] = value;
+      }
+      phoneTheme = nextTheme;
+      layer?.setPalette(reflowPalette(nextTheme));
+      paintWrap();
+      fitWithLease();
+    };
+    const appearanceWatch = onAppearanceChange((next) => {
+      appearance = next;
+      if (follow) applyFollowAppearance();
+      else applyAppearance();
+    });
     const themeWatch = follow
-      // KAI-176: the phone's grid and text layer switch colors with Settings › Appearance (or iOS).
+      // KAI-176 / KAI-161: the phone's grid and text layer switch colors with Settings › Appearance (or iOS).
       ? watchAppTheme(() => {
-        const next = followTheme();
-        if (disposed || next === phoneTheme) return;
-        phoneTheme = next;
-        term.options.theme = next;
-        layer?.setPalette(reflowPalette(next));
+        if (appearance.theme === "kairos") applyFollowAppearance();
       })
       // KAI-223: Liquid Glass's opacity applies to every terminal theme, so a change to it restyles them all.
       : watchAppTheme(() => {

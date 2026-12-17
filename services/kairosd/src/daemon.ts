@@ -2124,7 +2124,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerRemote(handlers, () => remoteReady);
   registerCleanup(handlers, () => cleanupKsp, () => state === "ready");
   registerContext(handlers, () => contextServiceReady);
-  registerCoreAgents(handlers, layout.support, () => coreAgentsReady);
+  registerCoreAgents(handlers, layout.support, () => coreAgentsReady, (body) => broadcast({ type: "settings.changed", body }));
   registerFiles(handlers, () => filesReady);
   registerLatex(handlers, () => latexReady); // KAI-122 lane I: file.compile_latex
   registerLibrary(handlers, () => libraryReady); // KAI-115
