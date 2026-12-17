@@ -150,3 +150,30 @@ test("a target refused right before the first byte writes nothing; a refusal bef
   assert.deepEqual(notReady, { outcome: "not_sent", reason: "the agent was not ready for input." });
   assert.equal(d.log().filter((e) => e.type === "input" && e.key === id).length, 0);
 });
+
+test("two deliveries to one session: the second starts after the first one's Enter; another session and a person do not wait", { timeout: 60_000 }, async (t) => {
+  const d = await boot(t);
+  const desktop = await d.connect();
+  const [key, other] = [await session(desktop, "c"), await session(desktop, "d")];
+  const inputs = (k) => d.log().filter((e) => e.type === "input" && e.key === `${k.session_id}/${k.runtime_epoch}`).map((e) => e.payload);
+  const send = (k, text, enterGapMs) => d.deliver()(k, text, { scheduleId: `one-${text}`, ready: async () => true, authorize: async () => null, readyTimeoutMs: 1_000, enterGapMs });
+
+  // The second delivery arrives between the first one's paste and its Enter, as a role notice and a message did.
+  const first = send(key, "first", 1_500);
+  await waitFor("the first paste", () => inputs(key).length === 1);
+  const second = send(key, "second", 50);
+  assert.deepEqual(await send(other, "elsewhere", 50), { outcome: "sent" });
+  assert.deepEqual(inputs(key), [bracketedPaste("first")], "the other session finished while this one was between paste and Enter");
+  assert.deepEqual(await Promise.all([first, second]), [{ outcome: "sent" }, { outcome: "sent" }]);
+  assert.deepEqual(inputs(key), [bracketedPaste("first"), "\r", bracketedPaste("second"), "\r"], "one Enter for each text");
+
+  // A person who takes the terminal during a delivery gets it at once, and the next delivery still runs.
+  const interrupted = send(key, "third", 1_500);
+  await waitFor("the third paste", () => inputs(key).length === 5);
+  const waiting = send(key, "fourth", 50);
+  const person = await desktop.request("lease.acquire", { ...key, view_id: "pane-1", takeover: true });
+  assert.equal(person.ok, true, JSON.stringify(person.error));
+  assert.deepEqual(inputs(key).slice(4), [bracketedPaste("third")], "the person did not wait for the delivery");
+  assert.equal((await interrupted).outcome, "unknown");
+  assert.deepEqual(await waiting, { outcome: "sent" });
+});

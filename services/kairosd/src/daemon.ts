@@ -84,7 +84,7 @@ import type { QChatService } from "./qchat/service.js";
 import type { ScheduleService } from "./schedule/service.js";
 import { buildCacheDir, createBuildSource, type BuildSource } from "./schedule/builds.js";
 import { SCHEDULE_HANDLER_MODULE } from "./schedule/store.js";
-import { DELIVERY_READY_TIMEOUT_MS, LAUNCH_POLL_MS, LAUNCH_READY_TIMEOUT_MS, ScheduleWriter, deliverWith, sendKeysWith, antigravityInputIsReady, copilotInputIsReady, geminiInputIsReady, kimiInputIsReady, readinessCheck, readinessFor, screenLines, type DeliveryMode, type DeliveryPort } from "./schedule/deliver.js";
+import { DELIVERY_READY_TIMEOUT_MS, LAUNCH_POLL_MS, LAUNCH_READY_TIMEOUT_MS, DeliveryTurns, ScheduleWriter, deliverWith, sendKeysWith, antigravityInputIsReady, copilotInputIsReady, geminiInputIsReady, kimiInputIsReady, readinessCheck, readinessFor, screenLines, type DeliveryMode, type DeliveryPort } from "./schedule/deliver.js";
 import type { DeliveryResult } from "./schedule/service.js";
 import { DEVELOPMENT_HANDLER_MODULE } from "./development/storage.js";
 import type { DevelopmentService } from "./development/service.js";
@@ -1877,9 +1877,13 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     }
   }
 
+  /** KAI-240: one turn per session for every text and key kairosd types itself. */
+  const deliveryTurns = new DeliveryTurns();
+
   function deliveryPort(key: LeaseKey, ready: () => Promise<boolean>, authorize: () => Promise<string | null>): DeliveryPort {
     const id = keyId(key);
     return {
+      turn: () => deliveryTurns.take(id),
       ready,
       authorize,
       acquire: async (writer) => {

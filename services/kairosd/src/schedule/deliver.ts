@@ -231,8 +231,41 @@ export class ScheduleWriter {
   }
 }
 
+/** One delivery's hold on its session's input. `waited`: another delivery wrote first. */
+export interface DeliveryTurn {
+  waited: boolean;
+  end(): void;
+}
+
+/**
+ * KAI-240: kairosd's own writes to one session happen one at a time, in the order they asked. Each
+ * takes the lease over, so without this a second delivery fenced the first one's Enter and a single
+ * Enter submitted both texts. Sessions never wait for each other, and a client's lease.acquire takes
+ * no turn, so a person never waits.
+ */
+export class DeliveryTurns {
+  readonly #last = new Map<string, Promise<void>>();
+
+  async take(session: string): Promise<DeliveryTurn> {
+    const before = this.#last.get(session);
+    let finish!: () => void;
+    const mine = new Promise<void>((resolve) => { finish = resolve; });
+    this.#last.set(session, mine);
+    await before;
+    return {
+      waited: before !== undefined,
+      end: () => {
+        if (this.#last.get(session) === mine) this.#last.delete(session);
+        finish();
+      },
+    };
+  }
+}
+
 /** What the daemon closure lends one delivery. */
 export interface DeliveryPort {
+  /** Waits for this session's turn (DeliveryTurns). Absent: nothing else types into the session. */
+  turn?(): Promise<DeliveryTurn>;
   /** The readiness signal (readinessFor) read once; false or a throw means not yet. */
   ready(): Promise<boolean>;
   /** Focus Queue's authorizeFinalSubmission: a reason the target no longer holds, or null. */
@@ -257,18 +290,33 @@ export interface DeliveryTiming {
 
 const reasonOf = (e: unknown): string => String((e as { error?: { message?: string } })?.error?.message ?? (e as Error)?.message ?? e);
 
-/** The delivery (lane 1 addendum decision 4, steps 1 to 6). Never throws. */
+/**
+ * The delivery (lane 1 addendum decision 4, steps 1 to 6). Never throws. The turn is taken only once
+ * the agent is ready: a delivery waiting for readiness must not hold back the approval keys that
+ * would make it ready. After waiting for a turn, readiness is read again, since the delivery before
+ * may have started a turn or the agent may have opened a dialog.
+ */
 export async function deliverWith(port: DeliveryPort, writer: ScheduleWriter, text: string, timing: DeliveryTiming): Promise<DeliveryResult> {
   const pollMs = timing.pollMs ?? DELIVERY_POLL_MS;
-  const ackTimeoutMs = timing.ackTimeoutMs ?? DELIVERY_ACK_TIMEOUT_MS;
   // 1. Readiness, polled until the deadline.
   const deadline = port.now() + timing.readyTimeoutMs;
   for (;;) {
-    const ready = await port.ready().catch(() => false);
-    if (ready) break;
+    if (await port.ready().catch(() => false)) {
+      const turn = await port.turn?.();
+      try {
+        if (turn?.waited !== true || (await port.ready().catch(() => false))) return await writePrompt(port, writer, text, timing);
+      } finally {
+        turn?.end();
+      }
+    }
     if (port.now() >= deadline) return { outcome: "not_sent", reason: NOT_READY_REASON };
     await port.sleep(Math.max(1, Math.min(pollMs, deadline - port.now())));
   }
+}
+
+/** Steps 2 to 6 of one delivery, in its session's turn. Never throws. */
+async function writePrompt(port: DeliveryPort, writer: ScheduleWriter, text: string, timing: DeliveryTiming): Promise<DeliveryResult> {
+  const ackTimeoutMs = timing.ackTimeoutMs ?? DELIVERY_ACK_TIMEOUT_MS;
   // 2. The target, before the lease is taken (a stale target never displaces a view).
   try {
     const before = await port.authorize();
@@ -316,9 +364,19 @@ export async function deliverWith(port: DeliveryPort, writer: ScheduleWriter, te
  * KAI-159 (D4): raw keys, such as a provider's interrupt (Esc, Ctrl-C) or a lone Enter, typed into
  * a live session with no readiness wait and no paste wrapping. Same lease, ack, and release rules
  * as deliverWith. Several frames go one at a time, KEY_GAP_MS apart, so a TUI reads each as its own
- * key (ECX-030). `port.authorize` runs once the lease is held, right before the first one. Never throws.
+ * key (ECX-030). `port.authorize` runs once the lease is held, right before the first one. They take
+ * the session's turn too, so a key never lands between a prompt's paste and its Enter. Never throws.
  */
 export async function sendKeysWith(port: DeliveryPort, writer: ScheduleWriter, keys: string | readonly string[], ackTimeoutMs = DELIVERY_ACK_TIMEOUT_MS): Promise<DeliveryResult> {
+  const turn = await port.turn?.();
+  try {
+    return await writeKeys(port, writer, keys, ackTimeoutMs);
+  } finally {
+    turn?.end();
+  }
+}
+
+async function writeKeys(port: DeliveryPort, writer: ScheduleWriter, keys: string | readonly string[], ackTimeoutMs: number): Promise<DeliveryResult> {
   let leaseGen: number;
   try {
     leaseGen = await port.acquire(writer);

@@ -22,7 +22,9 @@ import {
   NOT_READY_REASON,
   ScheduleWriter,
   bracketedPaste,
+  DeliveryTurns,
   deliverWith,
+  sendKeysWith,
   kimiInputIsReady,
   copilotInputIsReady,
   antigravityInputIsReady,
@@ -155,6 +157,49 @@ test("an error after the first byte is unknown, never not-sent; the lease is sti
   assert.equal(c.outcome, "unknown");
   assert.match(c.reason, /did not acknowledge/);
   assert.equal(ops(silent).at(-1), "release");
+});
+
+test("turns: keys wait for a prompt's Enter; a prompt that waited reads readiness again; a wait for readiness holds nothing back", async () => {
+  const turns = new DeliveryTurns();
+  const written = [];
+  // One session: every port shares the turns, and the first prompt's Enter gap stays open until `enter()`.
+  const onSession = (port) => {
+    const send = port.send;
+    return Object.assign(port, { turn: () => turns.take("s/1"), send: (w, gen, seq, payload) => { written.push(payload.toString("utf8")); send(w, gen, seq, payload); } });
+  };
+  let enter;
+  const gap = new Promise((resolve) => { enter = resolve; });
+  const held = onSession(fakePort({ now: 0 }));
+  held.sleep = () => gap;
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  let ready = true;
+  const first = deliverWith(held, new ScheduleWriter("first"), "first", { readyTimeoutMs: 0 });
+  await settle();
+  const keys = sendKeysWith(onSession(fakePort({ now: 0 })), new ScheduleWriter("keys"), ["1"]);
+  const busy = onSession(fakePort({ now: 0 }, { ready: () => ready }));
+  const notice = deliverWith(busy, new ScheduleWriter("notice"), "notice", { readyTimeoutMs: 0 });
+  await settle();
+  assert.deepEqual(written, [bracketedPaste("first")], "nothing lands between the paste and its Enter");
+  ready = false; // The first prompt started a turn.
+  enter();
+  assert.deepEqual([await first, await keys], [{ outcome: "sent" }, { outcome: "sent" }]);
+  assert.deepEqual(await notice, { outcome: "not_sent", reason: NOT_READY_REASON });
+  assert.ok(!ops(busy).includes("acquire"), "no lease is taken from anyone for a prompt that will not be sent");
+  assert.deepEqual(written, [bracketedPaste("first"), "\r", "1"], "in the order they asked");
+
+  // A prompt waiting for an agent at a dialog does not hold back the key that answers it.
+  const waiting = onSession(fakePort({ now: 0 }, { ready: () => written.includes("2") }));
+  waiting.sleep = async () => { await settle(); };
+  const later = deliverWith(waiting, new ScheduleWriter("later"), "later", { readyTimeoutMs: 1_000 });
+  await settle();
+  assert.deepEqual(await sendKeysWith(onSession(fakePort({ now: 0 })), new ScheduleWriter("keys"), ["2"]), { outcome: "sent" });
+  assert.deepEqual(await later, { outcome: "sent" });
+
+  // A delivery that fails ends its turn too.
+  const failed = onSession(fakePort({ now: 0 }, { acquire: () => { throw new Error("E_HOST_LOST"); } }));
+  assert.equal((await deliverWith(failed, new ScheduleWriter("failed"), "x", { readyTimeoutMs: 0 })).outcome, "not_sent");
+  assert.equal((await turns.take("s/1")).waited, false);
 });
 
 test("readiness signals: waiting_input for Claude and Codex resumes, Kimi's input box on screen for every Kimi delivery", () => {
