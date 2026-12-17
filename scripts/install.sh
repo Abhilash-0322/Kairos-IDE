@@ -19,7 +19,8 @@ Usage: scripts/install.sh [options]
   --help
 Steps: dependencies, packages, build, terminal-host, services, app
 Exit: 0 everything asked for is installed and the services run; 2 wrong usage; 3 installed, but the
-services are not running or this system cannot take the app; anything else is a failed step's own code
+services are not running or this system cannot take the app; 4 not installed, because agents or terminals
+are open in Kairos; anything else is a failed step's own code
 TEXT
 }
 
@@ -263,6 +264,11 @@ for step in $STEPS; do
   begin=$SECONDS
   "step_$(echo "$step" | tr - _)" 2>&1 | tee "$log"
   code=${PIPESTATUS[0]}
+  if [ "$step" = services ] && [ "$code" -eq 4 ]; then
+    # Not a failure, and the text can name the user's tasks, so no report is offered.
+    printf '\nNot installed yet: Kairos is in use. The new build is ready, so this is quick once you are done: scripts/install.sh --from services%s\n' "$([ "$SKIP_APP" -eq 1 ] && echo " --skip-app")" >&2
+    exit 4
+  fi
   if [ "$code" -ne 0 ]; then
     printf '\nFAILED: step "%s" (exit %s)\nLog: %s\nTry again from there: scripts/install.sh --from %s\n' "$step" "$code" "$log" "$step" >&2
     report "$step" "$code" "$log"

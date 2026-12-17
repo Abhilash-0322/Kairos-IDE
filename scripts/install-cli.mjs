@@ -4,13 +4,14 @@
 // --commit <sha>: local macOS delivery from reviewed, clean, published main. Run under `pnpm run heavy`.
 // --from-checkout: the current commit of any clone, on macOS, Linux or Windows (KAI-240). No check of
 //   branch, origin, or which checkout it is.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { createConnection } from "node:net";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { executableName, fileManifest, LABELS, NODE_VERSION, placeKairosServices, placeReportFailure, shellQuote, signRuntime, stageBenchmarkResults, stageRuntime, syncStableExec, verifyManifest } from "./cli-runtime.mjs";
 import { selectManager } from "./service-manager/index.mjs";
 import * as launchd from "./service-manager/launchd.mjs";
@@ -185,13 +186,47 @@ export function openTerminals(hostPid, list = () => run("/bin/ps", ["-axww", "-o
 }
 
 /**
+ * Kairos is in use, so nothing was changed. Not a failure: install.sh and install.ps1 give it their own
+ * exit code and file no report, because the text can name the user's tasks.
+ */
+export class InUse extends Error {
+  exitCode = 4;
+}
+
+/**
+ * The tasks whose agents hold `count` terminals open, asked of the installed Kairos: "KAI-7 Title".
+ * Empty when it does not answer; a short list when `waitMs` ends first.
+ */
+export async function openTasks(count, kairos, waitMs = 10_000) {
+  const names = [], until = Date.now() + waitMs;
+  let found = 0;
+  try {
+    const done = (task) => ["resolved", "cancelled"].includes(task.status);
+    const tasks = (await kairos(["task", "list", "--all"])).tasks.sort((a, b) => done(a) - done(b) || String(b.updated_at).localeCompare(String(a.updated_at)));
+    const look = async () => {
+      for (let task = tasks.shift(); task && found < count && Date.now() < until; task = tasks.shift()) {
+        const open = (await kairos(["session", "list", "--task", task.task_id, "--state", "running", "--all"])).sessions.length;
+        if (open > 0) names.push(`${task.key} ${task.title}${open > 1 ? ` (${open})` : ""}`);
+        found += open;
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, look));
+  } catch { /* The count alone is enough to refuse. */ }
+  return names.sort();
+}
+
+/**
  * Refuses while a host runs. The host starts with the first agent and stays, so an install from a
  * checkout passes `terminals` and may replace a host that has none open (KAI-240).
  */
-export async function assertNoLiveHost(support, host = loadedService(LABELS.host), sockets = join(support, "run"), endpoint = join(sockets, "pty.sock"), terminals = () => null) {
-  const open = host.pid ? terminals(host.pid) : null;
+export async function assertNoLiveHost(support, host = loadedService(LABELS.host), sockets = join(support, "run"), endpoint = join(sockets, "pty.sock"), terminals = null, names = async () => []) {
+  const open = host.pid && terminals ? terminals(host.pid) : null;
   if (open === 0) return;
-  if (open) throw new Error(`${open} ${open === 1 ? "terminal is" : "terminals are"} still open in Kairos. Close your agents and terminals there, then run this again; nothing was stopped.`);
+  if (open) {
+    const tasks = await names(open);
+    throw new InUse(`${open} ${open === 1 ? "terminal is" : "terminals are"} still open in Kairos, and they keep running.${tasks.length ? `\n${tasks.map((task) => `  ${task}`).join("\n")}\n` : " "}Close your agents and terminals there, then run this again.`);
+  }
+  if (host.pid && terminals) throw new InUse("Kairos cannot tell whether agents are still open, so nothing was stopped. Close them, restart this computer, then run this again.");
   if (host.pid) throw new Error(`PTY host ${host.pid} is running. Installation must wait for an approved drain; no live session was stopped.`);
   if (endpoint && await probeHostEndpoint(endpoint)) throw new Error("A direct or development PTY host is live on the product endpoint. Installation stopped without adopting or stopping it.");
 }
@@ -217,7 +252,18 @@ async function stage(slug, work) {
   }
 }
 
-export async function install({ commit, fromCheckout = false, binDir }, repo = REPO) {
+/** Where an install goes: the user's own places, or a drill's, which must name every one of its own (macOS). */
+export function placeOf({ support = null, labels = null, agentsDir } = {}, platform = process.platform) {
+  const standard = defaultSupportFor(platform);
+  const theirs = [support, labels?.host, labels?.coordinator, agentsDir];
+  if (theirs.every((value) => !value)) return { support: standard, labels: LABELS, agentsDir: undefined };
+  const taken = resolve(support ?? standard) === standard || Object.values(LABELS).some((label) => Object.values(labels ?? {}).includes(label));
+  if (platform !== "darwin" || theirs.some((value) => !value) || taken) throw new Error("A drill needs its own support folder, both labels and agents folder, on macOS");
+  return { support, labels, agentsDir };
+}
+
+/** `place` is for drills: a Kairos beside the user's own, never in its place. */
+export async function install({ commit, fromCheckout = false, binDir }, repo = REPO, place = {}) {
   const platform = process.platform;
   if (platform !== "darwin" && !(fromCheckout && ["linux", "win32"].includes(platform))) throw new Error(fromCheckout ? `Installation from a checkout supports macOS, Linux and Windows, not ${platform}` : "Local CLI installation currently supports macOS only");
   if (process.versions.node !== NODE_VERSION) throw Object.assign(new Error(`Run the installer with pinned Node ${NODE_VERSION} (this is ${process.versions.node})`), { stage: "install-dependencies" });
@@ -225,17 +271,20 @@ export async function install({ commit, fromCheckout = false, binDir }, repo = R
   const verify = () => (fromCheckout ? checkoutSource(repo) : verifySource(repo, commit));
   const source = verify();
   commit = source.commit;
-  const support = defaultSupportFor(platform);
+  const { support, labels, agentsDir } = placeOf(place, platform);
   const runtime = join(support, "runtime", `cli-${commit}`);
   const windows = platform === "win32";
   const command = join(binDir, windows ? "kairos.cmd" : "kairos");
-  const ctx = { support, runtime, labels: LABELS, stable: platform === "darwin" };
+  const ctx = { support, runtime, labels, agentsDir, stable: platform === "darwin" };
   const { manager, reason: noManager } = await selectManager(ctx);
   const sockets = platform === "linux" ? socketDirectory(support) : join(support, "run");
   const state = (unit) => manager.status(unit, ctx);
   // Windows names its pipes after an id that exists from the first install on; before it, no host can be live.
   const pipes = () => (windows ? manager.endpoints(ctx) : undefined);
-  const noLiveHost = () => assertNoLiveHost(support, state("host"), sockets, windows ? pipes()?.host ?? null : undefined, fromCheckout && !windows ? openTerminals : undefined);
+  const ask = async (args) => JSON.parse((await promisify(execFile)(command, [...args, "--json", "--support", support], { timeout: 5_000, maxBuffer: 64 * 1024 * 1024 })).stdout);
+  // Windows has no keepers to count, so there a running host always refuses.
+  const terminals = !fromCheckout ? null : windows ? () => null : openTerminals;
+  const noLiveHost = () => assertNoLiveHost(support, state("host"), sockets, windows ? pipes()?.host ?? null : undefined, terminals, (open) => openTasks(open, ask));
   const assertCommand = () => (windows ? assertManagedCommands(binDir) : assertManagedLink(command, support));
   assertCommand();
   await noLiveHost();
@@ -409,7 +458,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     }
   } catch (error) {
     process.stderr.write(`kairos install: ${error.message}\n`);
-    if (error.stage && process.argv.includes("--from-checkout")) await reportStageFailure(error);
-    process.exitCode = 1;
+    if (error.stage && !(error instanceof InUse) && process.argv.includes("--from-checkout")) await reportStageFailure(error);
+    process.exitCode = error.exitCode ?? 1;
   }
 }

@@ -190,6 +190,11 @@ function Invoke-Install {
         $name = 'Step-' + (($step -split '-' | ForEach-Object { $_.Substring(0, 1).ToUpper() + $_.Substring(1) }) -join '')
         try { $code = [int](@(& $name)[-1]) } catch { Write-Log "$_"; $code = 1 }
         if ($step -eq 'app' -and $code -eq $SkippedCode) { $note = 'The desktop app was not installed: Windows has no package yet.'; $incomplete = $true; continue }
+        if ($step -eq 'services' -and $code -eq 4) {
+            # Not a failure, and the text can name the user's tasks, so no report is offered.
+            Write-Host "`nNot installed yet: Kairos is in use. The new build is ready, so this is quick once you are done: scripts\install.ps1 -From services"
+            return 4
+        }
         if ($code -ne 0) {
             Write-Host "`nFAILED: step `"$step`" (exit $code)`nLog: $script:Log`nTry again from there: scripts\install.ps1 -From $step"
             Send-Report $step $code $script:Log | Out-Host

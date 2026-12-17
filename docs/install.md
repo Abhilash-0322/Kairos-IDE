@@ -105,7 +105,7 @@ The script runs six steps: `dependencies`, `packages`, `build`, `terminal-host`,
 | Continue after a failure | `--from <step>` | `-From <step>` |
 | Agree to everything in advance | `--yes` | `-Yes` |
 
-**Exit codes,** for scripts: 0 means everything you asked for is installed. 3 means Kairos is installed, but its services are not running or your system cannot take the desktop app. Anything else is a failure.
+**Exit codes,** for scripts: 0 means everything you asked for is installed. 3 means Kairos is installed, but its services are not running or your system cannot take the desktop app. 4 means nothing was installed, because agents or terminals are open in Kairos. Anything else is a failure.
 
 **If you copy the app to another Mac,** macOS blocks it, because it is not signed by a registered developer. If you trust the copy, clear the block with `xattr -dr com.apple.quarantine ~/Applications/Kairos.app`.
 
@@ -122,14 +122,14 @@ The script puts it in `~/.local/bin`. If your shell does not find it, add that f
 
 ## Update
 
-Let your agents finish and quit Kairos. Then, in the `Kairos-IDE` folder:
+Let your agents finish, close their terminals and quit Kairos. Then, in the `Kairos-IDE` folder:
 
 ```sh
 git pull
 scripts/install.sh
 ```
 
-The `services` step stops if terminals are still open. On a Mac, the old app goes to the Trash.
+If something is still open, the `services` step lists the tasks it belongs to and stops nothing. Close them, then run `scripts/install.sh --from services`. On a Mac, the old app goes to the Trash.
 
 ## Failure reports
 
@@ -158,7 +158,8 @@ To skip it for one install, use `--no-report` (`-NoReport` on Windows).
 | "its services are NOT running" (Linux) | There is no systemd user session. Run the start command the script printed, and again after each restart. To avoid that, log in as a normal user, not through `sudo` or `su`. On WSL, set `systemd=true` under `[boot]` in `/etc/wsl.conf` and restart WSL |
 | Kairos does not come back after a full disk (Linux) | Free some space, then open the app, log in again, or run `"$(dirname "$(readlink ~/.local/bin/kairos)")/kairos-services" ensure` |
 | Services stop when you log out (Linux) | Run `loginctl enable-linger` |
-| The install says terminals are still open | Close your agents and terminals in Kairos, then run the script again. On Windows it says a PTY host is running: close them, sign out of Windows and back in, then run it again |
+| The install says terminals are still open | Close the agents and terminals it lists, then run `scripts/install.sh --from services`. They keep running until you do |
+| The install cannot tell whether agents are still open (always on Windows) | Close them, restart the computer, then run the script again |
 | The app opens but cannot reach its service | Quit and reopen it, then read the service logs |
 | An agent never gets your messages or scheduled prompts (Linux) | Kairos does not connect to agents while your group can change a folder it runs from, which is how Ubuntu sets up home folders. Run `chmod go-w ~/.local ~/.local/share`, then start the agent again |
 | An agent does not start | Run its CLI once in a normal terminal and sign in there |

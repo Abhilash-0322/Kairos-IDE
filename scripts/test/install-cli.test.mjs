@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { activateUnits, waitUnloaded, assertManagedLink, assertNoLiveHost, openTerminals, parseArgs, probeHostEndpoint, readinessArgs, rustArtifact, verifySource, writeAtomic } from "../install-cli.mjs";
+import { fileURLToPath } from "node:url";
+import { activateUnits, waitUnloaded, assertManagedLink, assertNoLiveHost, InUse, openTasks, openTerminals, parseArgs, placeOf, probeHostEndpoint, readinessArgs, rustArtifact, verifySource, writeAtomic } from "../install-cli.mjs";
+import { defaultSupportFor, LABELS } from "../service-units.mjs";
 
 const COMMIT = "a".repeat(40);
+const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 function temp(t) {
   const root = mkdtempSync(join(tmpdir(), "kairos-cli-install-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -168,9 +172,10 @@ test("an update from a checkout replaces a host with no open terminal, and refus
 
   const check = (terminals) => assertNoLiveHost(support, host, undefined, undefined, terminals);
   await assert.doesNotReject(check(() => 0));
-  await assert.rejects(check(() => 1), /1 terminal is still open in Kairos.*nothing was stopped/);
-  await assert.rejects(check(() => 3), /3 terminals are still open/);
-  await assert.rejects(check(() => null), /approved drain/, "unknown counts as live");
+  await assert.rejects(check(() => 1), /1 terminal is still open in Kairos, and they keep running/);
+  await assert.rejects(assertNoLiveHost(support, host, undefined, undefined, () => 3, async (open) => [`KAI-7 Fix the menu (${open})`]),
+    (error) => error instanceof InUse && error.exitCode === 4 && /^3 terminals are still open.*\n {2}KAI-7 Fix the menu \(3\)\nClose your agents/.test(error.message));
+  await assert.rejects(check(() => null), (error) => error instanceof InUse && /cannot tell whether agents are still open, so nothing was stopped/.test(error.message), "unknown counts as open");
   await assert.rejects(check(undefined), /approved drain/, "the reviewed-commit install still waits for a drain");
 
   const order = [];
@@ -178,6 +183,42 @@ test("an update from a checkout replaces a host with no open terminal, and refus
     stop: async (unit) => { order.push(`stop ${unit}`); }, start: (unit) => order.push(`start ${unit}`), write: (unit) => order.push(`write ${unit}`), remove: () => {},
     noLiveHost: async () => { order.push("count"); await check(() => 0); } });
   assert.deepEqual(order, ["stop coordinator", "count", "stop host", "write host", "start host", "write coordinator", "start coordinator"], "counted once no new terminal can start");
+});
+
+test("a refusal names the open agents' tasks, and gives up on names rather than wait (KAI-240)", async () => {
+  const tasks = [["a", "qa", 2], ["b", "resolved", 1], ["c", "backlog", 0]].map(([id, status, open]) => ({ task_id: id, key: `KAI-${id}`, title: `Task ${id}`, status, updated_at: "2026-12-16", open }));
+  const kairos = async (args) => (args[0] === "task" ? { tasks: [...tasks] } : { sessions: Array(tasks.find((task) => args.includes(task.task_id)).open).fill({}) });
+  assert.deepEqual(await openTasks(3, kairos), ["KAI-a Task a (2)", "KAI-b Task b"], "a closed task can still have an agent open");
+  assert.deepEqual(await openTasks(3, async () => { throw new Error("kairosd does not answer"); }), []);
+  assert.deepEqual(await openTasks(3, kairos, 0), []);
+});
+
+test("a drill must name all of its own places, so it never touches the user's Kairos", () => {
+  const drill = { support: "/x/support", labels: { host: "x.kairos-pty", coordinator: "x.kairosd" }, agentsDir: "/x/agents" };
+  assert.deepEqual(placeOf(drill, "darwin"), drill);
+  const own = placeOf({}, "darwin");
+  assert.deepEqual(own, { support: defaultSupportFor("darwin"), labels: LABELS, agentsDir: undefined });
+  for (const bad of [{ support: undefined }, { labels: undefined }, { agentsDir: undefined }, { support: own.support }, { support: `${own.support}/` }, { labels: LABELS }, { labels: { ...drill.labels, host: LABELS.host } }]) {
+    assert.throws(() => placeOf({ ...drill, ...bad }, "darwin"), /A drill needs its own/, JSON.stringify(bad));
+  }
+  assert.throws(() => placeOf(drill, "linux"), /on macOS/);
+});
+
+test("install.sh: Kairos in use is exit 4 with no report offered; a real failure still offers one (KAI-240)", (t) => {
+  const repo = temp(t), scripts = join(repo, "scripts");
+  mkdirSync(scripts);
+  for (const name of ["install.sh", "dependencies.json"]) writeFileSync(join(scripts, name), readFileSync(join(REPO_ROOT, "scripts", name)));
+  writeFileSync(join(scripts, "report-failure.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(join(repo, "reported"))}, "");`);
+  const attempt = (code) => {
+    writeFileSync(join(scripts, "install-cli.mjs"), `console.error("KAI-7 Private title"); process.exit(${code});`);
+    return spawnSync("bash", [join(scripts, "install.sh"), "--only", "services", "--yes"], { encoding: "utf8", env: { ...process.env, HOME: repo, XDG_DATA_HOME: join(repo, "data") } });
+  };
+  const busy = attempt(4);
+  assert.equal(busy.status, 4, busy.stderr);
+  assert.match(busy.stderr, /Not installed yet: Kairos is in use.*--from services/);
+  assert.equal(existsSync(join(repo, "reported")), false, "nothing is offered to GitHub");
+  assert.equal(attempt(1).status, 1);
+  assert.equal(existsSync(join(repo, "reported")), true);
 });
 
 test("a stop waits until launchd has dropped the job, and gives up loudly (KAI-113)", async () => {
