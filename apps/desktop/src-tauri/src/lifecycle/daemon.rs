@@ -294,12 +294,19 @@ pub fn ensure_started(
         return failed(error, Some(by));
     }
     let mut last = String::new();
+    let mut recovering = None;
     while started.elapsed() < timings.deadline {
         std::thread::sleep(timings.poll_interval);
         match answered(hello(endpoint, timings.poll_hello), Some(by), started) {
+            // A kairosd started just now answers "recovering" until its startup ends; the window
+            // shows that state without asking again, so wait here for "ready" until the deadline.
+            Ok(status) if status.state == DaemonState::Recovering => recovering = Some(status),
             Ok(status) => return status,
             Err(reason) => last = reason,
         }
+    }
+    if let Some(status) = recovering {
+        return status;
     }
     failed(
         format!(
