@@ -82,11 +82,13 @@ const ESC = "\u001b";
 /**
  * One message, line breaks kept: ESC[200~ … ESC[201~. ESC characters are dropped from the text so
  * a pasted ESC[201~ cannot end the paste early and turn the rest into keystrokes; CRLF and CR
- * become LF, which a TUI inside a paste reads as a newline, not Enter.
+ * become LF, which a TUI inside a paste reads as a newline, not Enter. A text that ends in an
+ * "@name" gets a space after it: Codex and Antigravity list files for the word at the cursor, even
+ * a pasted one, and the Enter then picks a file instead of sending (KAI-158).
  */
 export function bracketedPaste(text: string): string {
   const body = text.replace(/\r\n?/g, "\n").split(ESC).join("");
-  return `${ESC}[200~${body}${ESC}[201~`;
+  return `${ESC}[200~${body}${/@\S*$/.test(body) ? " " : ""}${ESC}[201~`;
 }
 
 /** Test seam: forget every queued prompt. */

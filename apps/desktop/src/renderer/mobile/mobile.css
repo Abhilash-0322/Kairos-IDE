@@ -329,6 +329,16 @@
 /* Box drawing and tables stay one line, as drawn at the Mac's width, and scroll sideways (KAI-157). */
 .terminal-reflow .rl.art { white-space: pre; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
 .terminal-reflow .rl.art::-webkit-scrollbar { display: none; }
+/* KAI-158: an agent that fills its screen keeps its input at the bottom, so a short screen sits there too. */
+.terminal-reflow.docked { display: flex; flex-direction: column; }
+.terminal-reflow.docked[hidden] { display: none; }
+.terminal-reflow.docked > * { flex: none; }
+.terminal-reflow.docked > :first-child { margin-top: auto; }
+.terminal-reflow .rl-earlier {
+  align-self: center; min-height: 36px; margin-bottom: 6px; padding: 6px 14px; border: 1px solid var(--m-term-dim); border-radius: 18px;
+  background: transparent; color: var(--m-term-fg); font: 13px -apple-system, system-ui, sans-serif; touch-action: manipulation;
+}
+.terminal-reflow .rl-earlier:disabled { color: var(--m-term-dim); opacity: 1; }
 .terminal-grid-note { margin: 0; padding: 3px 8px; font-size: 12px; color: #8b8d96; background: #1e1f24; border-top: 1px solid #2a2c33; }
 .m-access-note { color: var(--fg-dim); font-size: 13px; margin: 0; }
 .m-operate { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
