@@ -72,6 +72,7 @@ type SyncFilesPeer = { links: PeerLinks; syncSettings(): { enabled: boolean; kee
 import { SYNC_FILES_HANDLER_MODULE } from "./sync/files/store.js";
 import { registerCapacity } from "./capacity.js";
 import { registerUsageLimits } from "./usage-limits.js";
+import { registerModelCatalog } from "./model-catalog.js";
 import { InstallMonitor, registerInstall } from "./install.js";
 import { registerLaunchDevices } from "./launch-devices.js";
 import { installPeerAgents, NO_PEER_LINKS, PeerAgents, peerAwareResolver, PEER_AGENTS_QUERY_MODULE, type PeerLinksLike } from "./peer-agents/index.js"; // KAI-193 L5
@@ -243,6 +244,8 @@ export type DaemonOptions = {
   testScheduleService?: ((service: ScheduleService) => void) | undefined;
   /** KAI-173 test seam: the usage-limit readers (no Keychain, files, or network in tests). */
   testUsageLimits?: import("./usage-limits.js").UsageLimitsMonitor | undefined;
+  /** KAI-242: tests supply the model catalogs, so no provider CLI runs. */
+  testModelCatalog?: import("./model-catalog.js").ModelCatalog | undefined;
   /** KAI-195 test seam: the install monitor (a fake checkout's scripts and no launchctl in tests). */
   testInstall?: InstallMonitor | undefined;
   /** KAI-246: the heavy-build queue folder; by default only the user's own kairosd reads one. */
@@ -2044,6 +2047,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     .filter((r) => r.state === "starting" || r.state === "running" || r.state === "terminating")
     .map((r) => r.agent_id)).size, undefined, async () => (launch === null ? null : await launch.pipeline.slots()));
   registerUsageLimits(handlers, options.testUsageLimits); // KAI-173: the status bar's provider usage-limit meters
+  registerModelCatalog(handlers, options.testModelCatalog); // KAI-242: each CLI's own model list, for the launch menus
   registerInstall(handlers, options.testInstall ?? new InstallMonitor({ support: layout.support, builds: async () => (await builds?.list()) ?? [] })); // KAI-195: Settings › Updates
   registerLaunchDevices(handlers, options.testLaunchDevices).usePeers(peerAgents); // KAI-190: New Task's Device box (Tailscale desktops); KAI-193 L5: peers
   registerUsage(handlers, () => usage, () => usageReady, {

@@ -8,7 +8,7 @@
 // read defensively: agents launched before agent B's change carry none of them.
 import type { AgentView } from "@kairos/ksp/ksp";
 import { formatAge, joinDisplayParts } from "@kairos/domain/format-status";
-import { MODEL_CHOICES, type LaunchProfile } from "../launch-options.js";
+import { MODEL_CHOICES, modelChoiceLabel, type LaunchProfile } from "../launch-options.js";
 
 /** AgentView plus the KAI-104 launch facts and live status line (absent until agent B lands). */
 export type LabeledAgent = AgentView & {
@@ -50,9 +50,13 @@ export function agentGlyphKey(agent: AgentView): string {
 
 /** A model id's human label from the launch dropdowns (the CLI's list first), else the raw id. */
 export function modelLabel(cli: string | null, model: string): string {
-  const own = cli !== null && cli in MODEL_CHOICES ? MODEL_CHOICES[cli as LaunchProfile] : [];
-  const all = Object.values(MODEL_CHOICES).flat();
-  return (own.find((c) => c.model === model) ?? all.find((c) => c.model === model))?.label ?? model;
+  const profiles = Object.keys(MODEL_CHOICES) as LaunchProfile[];
+  const own = profiles.filter((p) => p === cli);
+  for (const profile of [...own, ...profiles]) {
+    const label = modelChoiceLabel(profile, model);
+    if (label !== undefined) return label;
+  }
+  return model;
 }
 
 /** The label line's parts: CLI, then model ("default model" for a model CLI without one), then effort when set. */

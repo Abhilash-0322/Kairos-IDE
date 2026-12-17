@@ -247,6 +247,14 @@ export function createDemoDaemon(options = {}) {
     // KAI-173: the status bar's usage-limit meters. Claude's 5-hour window resets 2 page minutes
     // after the read, inside the no-polling gate's 5 idle page minutes: the reset must turn the
     // window unknown locally and send no request (review finding 1).
+    // KAI-242: the CLIs' own model lists. "Demo Next" is in no built-in list, so seeing it proves the menus read this.
+    "models.list": () => ({ providers: [
+      { provider: "codex", models: [
+        { model: "gpt-demo-next", label: "GPT Demo Next", efforts: ["low", "medium", "high"] },
+        { model: "gpt-6.3-astra", label: "GPT-6.3 Astra", efforts: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"] },
+        { model: "gpt-6.1-terra", label: "GPT-6.1 Terra", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"] },
+      ], observed_at: new Date().toISOString(), stale: false },
+    ], unread: [] }),
     "usage.limits": () => {
       const at = (hours) => new Date(Date.now() + hours * 3_600_000).toISOString();
       return { providers: [

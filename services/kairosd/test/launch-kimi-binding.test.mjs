@@ -36,3 +36,13 @@ test("an unreviewed Kimi version gets no transcript source (manifest rule 2)", a
   assert.equal(prepared.entry.adapter, "generic-pty");
   assert.equal(kimiBinding({ env: {} }).adapter.transcriptSource(prepared.entry), null);
 });
+
+test("KAI-242: an effort Kimi's own config lists launches; any other is refused", async (t) => {
+  const { bin, done } = fakeKimi("2.8.1");
+  const home = mkdtempSync(join(tmpdir(), "kimi-home-"));
+  t.after(() => { done(); rmSync(home, { recursive: true, force: true }); });
+  writeFileSync(join(home, "config.toml"), '[models."kimi-code/k4"]\nsupport_efforts = [ "low", "medium" ]\n');
+  const prepare = (effort) => { const i = input(bin); return kimiBinding({ env: { PATH: "/usr/bin:/bin", KIMI_CODE_HOME: home } }).prepare({ ...i, options: { ...i.options, effort } }); };
+  for (const effort of ["medium", "max"]) assert.deepEqual((await prepare(effort)).env.KIMI_MODEL_THINKING_EFFORT, { literal: effort });
+  await assert.rejects(prepare("hyper"), /must be one of low, high, max, medium/);
+});

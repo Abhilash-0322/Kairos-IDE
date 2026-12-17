@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "capacity.schema.json",
-  "$comment": "Capacity group (KAI-129; the maintainer, 2026-12-04): Focus Queue's capacity panel, ported. kairosd reads the whole machine's CPU, memory, and swap (not just Kairos's processes), the way Focus Queue's SystemCapacitySampler does: CPU is busy (user + system + nice) over total per-core ticks since the previous sample, memory is active + wired + compressed pages over physical memory. kairosd keeps the last 12 samples' headroom (1 - max(cpu, memory)) for the trend. Read-only and advisory: nothing here blocks a launch, except that kairosd refuses a launch while session_slots is full (KAI-166). KAI-173 (the maintainer, 2026-12-07) adds usage.limits: each signed-in provider's 5-hour and weekly plan usage, for the status bar. KAI-203 (the maintainer, 2026-12-14) adds Copilot, Gemini, and daily and monthly windows, and (2026-12-15) Antigravity.",
+  "$comment": "Capacity group (KAI-129; the maintainer, 2026-12-04): Focus Queue's capacity panel, ported. kairosd reads the whole machine's CPU, memory, and swap (not just Kairos's processes), the way Focus Queue's SystemCapacitySampler does: CPU is busy (user + system + nice) over total per-core ticks since the previous sample, memory is active + wired + compressed pages over physical memory. kairosd keeps the last 12 samples' headroom (1 - max(cpu, memory)) for the trend. Read-only and advisory: nothing here blocks a launch, except that kairosd refuses a launch while session_slots is full (KAI-166). KAI-173 (the maintainer, 2026-12-07) adds usage.limits: each signed-in provider's 5-hour and weekly plan usage, for the status bar. KAI-203 (the maintainer, 2026-12-14) adds Copilot, Gemini, and daily and monthly windows, and (2026-12-15) Antigravity. KAI-242 (the maintainer, 2026-12-16) adds models.list: each installed CLI's own model catalog, for the launch menus.",
   "$defs": {
     "CapacityTrend": {
       "enum": ["rising", "steady", "easing"],
@@ -60,6 +60,42 @@
         "providers": { "type": "array", "items": { "$ref": "#/$defs/ProviderLimits" }, "maxItems": 8, "$comment": "Signed-in providers only, in the order claude, codex, kimi, copilot, gemini, antigravity." }
       },
       "required": ["providers"]
+    },
+    "ProviderModel": {
+      "type": "object",
+      "$comment": "KAI-242: one model a provider's CLI offers for a launch. model is what the CLI's model flag takes; efforts is empty when the model takes no effort.",
+      "properties": {
+        "model": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "efforts": { "type": "array", "maxItems": 16, "items": { "type": "string", "pattern": "^[a-z][a-z_-]{0,31}$" } }
+      },
+      "required": ["model", "label", "efforts"]
+    },
+    "ProviderModels": {
+      "type": "object",
+      "$comment": "KAI-242: one installed CLI's own model catalog, in its order. Codex: codex debug models (else its models_cache.json). Claude: the SDK handshake's model list. Kimi: the models in its config.toml. Copilot: its SDK server's models.list. Antigravity: agy models, while signed in. Gemini CLI has no such list.",
+      "properties": {
+        "provider": { "enum": ["claude", "codex", "kimi", "copilot", "gemini", "antigravity"] },
+        "models": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "#/$defs/ProviderModel" } },
+        "observed_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "stale": { "type": "boolean", "$comment": "The latest read failed, or the CLI was updated since; models is the newest list at hand." }
+      },
+      "required": ["provider", "models", "observed_at", "stale"]
+    },
+    "models.list.request": {
+      "type": "object",
+      "$comment": "KAI-242. A CLI is asked again when its binary changed (an update), or when its reading is older than max_age_ms.",
+      "properties": {
+        "max_age_ms": { "type": "integer", "minimum": 0, "maximum": 86400000, "$comment": "Reuse a reading at most this old; default 1800000. kairosd raises it to a one-minute floor, and ignores it from a paired device." }
+      }
+    },
+    "models.list.response": {
+      "type": "object",
+      "properties": {
+        "providers": { "type": "array", "items": { "$ref": "#/$defs/ProviderModels" }, "maxItems": 8, "$comment": "CLIs whose catalog was read at least once." },
+        "unread": { "type": "array", "items": { "enum": ["claude", "codex", "kimi", "copilot", "gemini", "antigravity"] }, "maxItems": 8, "$comment": "Installed CLIs with no list yet: signed out, failing, or still being read. A client keeps the list it had." }
+      },
+      "required": ["providers", "unread"]
     },
     "capacity.get.request": {
       "type": "object",

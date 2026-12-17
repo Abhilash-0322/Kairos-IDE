@@ -166,6 +166,15 @@ fn kai173_usage_limits_entry_passes_on_control_and_stays_off_terminal() {
     assert!(control().check_batch(&evt("usage.limits", json!({}))).is_err());
 }
 
+// KAI-242: the launch menus' model list is a control request, never terminal or an event.
+#[test]
+fn kai242_models_list_passes_on_control_and_stays_off_terminal() {
+    assert!(CONTROL_REQUESTS.contains(&"models.list"));
+    assert!(control().check_batch(&req("models.list", json!({}))).is_ok());
+    assert!(Policy::new(ConnKind::Terminal).check_batch(&req("models.list", json!({}))).is_err());
+    assert!(control().check_batch(&evt("models.list", json!({}))).is_err());
+}
+
 // KAI-195: the Drain now notice's read and its drain are control requests, never terminal or events.
 #[test]
 fn kai195_install_entries_pass_on_control_and_stay_off_terminal() {

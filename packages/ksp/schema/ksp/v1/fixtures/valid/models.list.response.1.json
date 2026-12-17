@@ -1,0 +1,43 @@
+{
+  "type": "models.list",
+  "direction": "response",
+  "body": {
+    "providers": [
+      {
+        "provider": "codex",
+        "models": [
+          {
+            "model": "gpt-6.3-astra",
+            "label": "GPT-6.3 Astra",
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra",
+              "persistent"
+            ]
+          }
+        ],
+        "observed_at": "2026-12-16T23:13:57.000Z",
+        "stale": false
+      },
+      {
+        "provider": "copilot",
+        "models": [
+          {
+            "model": "auto",
+            "label": "Auto",
+            "efforts": []
+          }
+        ],
+        "observed_at": "2026-12-16T23:13:57.000Z",
+        "stale": true
+      }
+    ],
+    "unread": [
+      "antigravity"
+    ]
+  }
+}
