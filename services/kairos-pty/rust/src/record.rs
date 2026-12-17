@@ -162,8 +162,11 @@ pub fn segments(dir: &Path) -> Vec<(u64, PathBuf, u64)> {
                 .filter_map(|e| {
                     let name = e.file_name().into_string().ok()?;
                     let index = name.strip_suffix(".seg")?.parse::<u64>().ok()?;
-                    let size = e.metadata().ok()?.len();
-                    Some((index, e.path(), size))
+                    // Asks the file, not its folder entry: Windows updates the entry's size only when
+                    // the file closes, and the newest segment is usually still open.
+                    let path = e.path();
+                    let size = std::fs::metadata(&path).ok()?.len();
+                    Some((index, path, size))
                 })
                 .collect()
         })
