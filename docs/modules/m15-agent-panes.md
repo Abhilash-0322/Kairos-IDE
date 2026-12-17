@@ -149,7 +149,7 @@ The view follows [M3](m3-terminal-state.md) §9 stages 1 to 8 without change. `c
 ### 5.2 Renderer and size
 
 - **DOM renderer only in Phase 1.** WebGL, its context-loss fallback, and the force-DOM setting are Phase 3 (outline 3.2), where several visible panes make them matter. This is a phase cut, not a departure from the master plan, because F1 gates in Phase 3.
-- **Fit to the container.** The view computes cols and rows from its box. A lease holder sends `resize` on the port, debounced 100 ms. A view without the lease renders at the session's dims and letterboxes; it never sends a resize.
+- **Fit to the container.** The view computes cols and rows from its box and the cell xterm draws now, less 14 px for xterm's scrollbar. The WebGL renderer draws narrower cells than the font's own width, so the view fits again when the renderer, the font, or the display changes, and not while it is off screen (KAI-240). A lease holder sends `resize` on the port, debounced 100 ms. A view without the lease renders at the session's dims and letterboxes; it never sends a resize.
 - **Dims at launch.** M16's Launch action passes the view's current dims to `session.create` (M4 §6.3), so the first frame fits.
 
 ### 5.3 Input lease
