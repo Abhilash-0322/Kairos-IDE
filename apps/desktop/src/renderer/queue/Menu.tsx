@@ -44,7 +44,7 @@ export function menuPosition(trigger: { left: number; right: number; top: number
  */
 export function useDismiss(open: boolean, inside: RefObject<HTMLElement | null>, close: (reason: "outside" | "escape") => void, also?: RefObject<HTMLElement | null>): void {
   const latest = useRef(close);
-  latest.current = close;
+  useLayoutEffect(() => { latest.current = close; });
   useEffect(() => {
     if (!open) return;
     const within = (target: EventTarget | null): boolean => target instanceof Node && (inside.current?.contains(target) === true || also?.current?.contains(target) === true);
@@ -97,27 +97,30 @@ function menuRows(items: MenuItem[], close: () => void): ReactNode[] {
     ));
 }
 
+/** A pointer position as menuPosition's trigger box: the menu opens with its corner at the point. */
+const pointAt = (x: number, y: number) => ({ left: x, right: x, top: y, bottom: y - 4 });
+
 /**
  * KAI-296: a right-click menu at a point (the pointer), with MenuButton's panel, keys, and dismissal.
- * `items` is read once when it opens. onClose runs once for any way it closes, a choice included.
+ * `items` is read on each render, like MenuButton's. onClose runs once for any way it closes, a choice included.
  */
-export function ContextMenu(props: { x: number; y: number; items: MenuItem[]; onClose: () => void; ariaLabel?: string }) {
+export function ContextMenu(props: { x: number; y: number; items: () => MenuItem[]; onClose: () => void; ariaLabel?: string }) {
   const panel = useRef<HTMLDivElement | null>(null);
-  const point = { left: props.x, right: props.x, top: props.y, bottom: props.y - 4 };
-  const [at, setAt] = useState<{ left: number; top: number }>(() => menuPosition(point, 0, { width: window.innerWidth, height: window.innerHeight }, "start"));
+  const { x, y } = props;
+  const [at, setAt] = useState<{ left: number; top: number }>(() => menuPosition(pointAt(x, y), 0, { width: window.innerWidth, height: window.innerHeight }, "start"));
   useDismiss(true, panel, props.onClose);
+  // Placed where it opened (the point, not the items, decides it), then focus on its first item.
   useLayoutEffect(() => {
     if (panel.current === null) return;
     const height = panel.current.getBoundingClientRect().height;
-    setAt(menuPosition(point, height, { width: window.innerWidth, height: window.innerHeight }, "start"));
+    setAt(menuPosition(pointAt(x, y), height, { width: window.innerWidth, height: window.innerHeight }, "start"));
     panel.current.querySelector<HTMLButtonElement>(".fq-menu-item:not(:disabled)")?.focus();
-    // Placed once, where it opened (the point, not the items, decides it).
-  }, [props.x, props.y]);
+  }, [x, y]);
   return (
     <div ref={panel} className="fq-menu" role="menu" aria-label={props.ariaLabel} style={{ left: at.left, top: at.top, width: MENU_WIDTH }}
       onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); }}
       onKeyDown={(event) => menuKeys(panel.current, event, props.onClose)}>
-      {menuRows(props.items, props.onClose)}
+      {menuRows(props.items(), props.onClose)}
     </div>
   );
 }

@@ -33,8 +33,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { formatAge, formatStateAge, formatStatus, joinDisplayParts, statusTone, type StatusTone } from "@kairos/domain/format-status";
 import { useBridge, type KairosBridge } from "../bridge.js";
-import { runCommand } from "../commands.js";
-import { RUN_WORD, runAgent, runControl, runFailure, useRunState, type RunControl } from "../agent-run.js"; // KAI-220
+import { RUN_WORD, runAgent, runControl, runFailure, useRunState } from "../agent-run.js"; // KAI-220
 import { RoleBadge, isOrchestrator, roleMenuItems, useRoleDropClass } from "../agent-role.js"; // KAI-236
 import { pausedCause, pausedText } from "../session-end-cause.js";
 import { useNow } from "../hooks.js";
@@ -42,12 +41,11 @@ import { AgentNoticeLines, useAgentNotices } from "../agent-notices.js";
 import { TerminalView, type TerminalViewHandle } from "../TerminalView.js";
 import { useMarkViewed } from "../viewed.js";
 import type { ListModel, ListState } from "../load.js";
-import type { AgentResolution, QueueAgent, QueueTask, TaskChanges } from "../api/tasks.js";
+import type { QueueAgent } from "../api/tasks.js";
 import { agentTitle } from "../queue/AgentRow.js";
 import { IconChevronDown, IconChevronRight, IconSearch, ProviderGlyph, RunIcon } from "../queue/icons.js";
 import { agentGlyphKey, agentLabel } from "../queue/agent-labels.js";
 import { MenuButton, type MenuItem } from "../queue/Menu.js";
-import { runAgentUpdate, runTaskUpdate } from "../queue/task-commands.js";
 import type { ControllerSnapshot, WorkbenchController } from "../workbench/controller.js";
 import { useWorkbenchServices } from "../workbench/services.js";
 import { ViewMenu, useViewPrefs } from "../shell/ViewMenu.js";

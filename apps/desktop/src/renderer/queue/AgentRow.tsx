@@ -182,18 +182,6 @@ export function AgentRow(props: {
     </span>
   );
   const runErrorNote = runError === null ? null : <div className="fq-agent-run-error" role="alert">{runError}</div>;
-  const resolveNotes = (
-    <>
-      {pendingResolve !== null ? (
-        <div className="fq-confirm" role="alertdialog" aria-label={pendingResolve.label} onClick={(e) => e.stopPropagation()}>
-          <span>{pendingResolve.confirm}</span>
-          <button type="button" onClick={() => setPendingResolve(null)}>Keep</button>
-          <button type="button" className={pendingResolve.danger ? "danger" : "primary"} onClick={() => { const plan = pendingResolve; setPendingResolve(null); resolve(plan); }}>{pendingResolve.label}</button>
-        </div>
-      ) : null}
-      {resolveError !== null ? <div className="fq-agent-run-error" role="alert">{resolveError} <button type="button" className="fq-link" onClick={(e) => { e.stopPropagation(); setResolveError(null); }}>Dismiss</button></div> : null}
-    </>
-  );
   // KAI-236: the orchestrator's icon in the row's bottom right corner, the row as a place to drop it, and the role in both menus.
   const roleItems = canEdit ? roleMenuItems(props.bridge, props.model, named) : [];
   const roleBadge = <RoleBadge bridge={props.bridge} model={canEdit ? props.model : undefined} agent={named} />;
@@ -242,9 +230,21 @@ export function AgentRow(props: {
     } finally { props.restoreTerminalFocus?.(); }
   };
 
+  const resolveNotes = (
+    <>
+      {pendingResolve !== null ? (
+        <div className="fq-confirm" role="alertdialog" aria-label={pendingResolve.label} onClick={(e) => e.stopPropagation()}>
+          <span>{pendingResolve.confirm}</span>
+          <button type="button" onClick={() => setPendingResolve(null)}>Keep</button>
+          <button type="button" className={pendingResolve.danger ? "danger" : "primary"} onClick={() => { const plan = pendingResolve; setPendingResolve(null); resolve(plan); }}>{pendingResolve.label}</button>
+        </div>
+      ) : null}
+      {resolveError !== null ? <div className="fq-agent-run-error" role="alert">{resolveError} <button type="button" className="fq-link" onClick={(e) => { e.stopPropagation(); setResolveError(null); }}>Dismiss</button></div> : null}
+    </>
+  );
   const popovers = (
     <>
-      {menu !== null ? <ContextMenu x={menu.x} y={menu.y} ariaLabel={`Actions for agent ${title}`} items={menuItems(menu)} onClose={() => setMenu(null)} /> : null}
+      {menu !== null ? <ContextMenu x={menu.x} y={menu.y} ariaLabel={`Actions for agent ${title}`} items={() => menuItems(menu)} onClose={() => setMenu(null)} /> : null}
       {marker !== null && status !== null ? (
         <div className="context-menu" style={{ left: marker.x, top: marker.y, position: "fixed" }} onClick={(event) => event.stopPropagation()}>
           <StatusMarkerPopover bridge={props.bridge} agentId={agent.agent_id} surface="sidebar" shown={marker.shown} onClose={() => { setMarker(null); props.restoreTerminalFocus?.(); }} />
