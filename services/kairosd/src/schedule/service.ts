@@ -197,6 +197,10 @@ async function readTail(path: string): Promise<string> {
   }
 }
 
+/** What a pass fired, and its messages still on their way. */
+interface Fired { count: number; sent: Promise<void>[] }
+const NOTHING_FIRED: Fired = { count: 0, sent: [] };
+
 export function createScheduleService(o: ScheduleServiceOptions): ScheduleService {
   const now = o.now ?? Date.now;
   const zone = o.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -205,10 +209,13 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
   const notify = o.notify ?? (() => {});
   const joinAttempts = o.launchJoinAttempts ?? 20;
   let timer: NodeJS.Timeout | null = null;
+  let arming = 0;
   let closed = false;
-  // One fire pass at a time; a tick that arrives mid-pass runs once more after it.
-  let firing: Promise<number> | null = null;
+  // One fire pass at a time; a tick that arrives mid-pass runs once more after it. A pass does not wait
+  // for its messages (KAI-240): `sending` holds each session one is being sent to, and whether a pass ran meanwhile.
+  let firing: Promise<Fired> | null = null;
   let again = false;
+  const sending = new Map<string, { again: boolean }>();
   const background = new Set<Promise<unknown>>();
 
   const locks = new Map<string, Promise<void>>();
@@ -349,8 +356,9 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
 
   async function arm(): Promise<void> {
     if (closed || o.timers === false) return;
-    const { fire_at, running } = await o.storage.query<{ fire_at: number | null; running?: number }>("schedule.next_due");
-    if (closed) return;
+    const turn = (arming += 1);
+    const { fire_at, running } = await o.storage.query<{ fire_at: number | null; running?: number }>("schedule.next_due", { held: [...sending.keys()] });
+    if (closed || turn !== arming) return; // a later call saw newer rows
     if (timer !== null) clearTimeout(timer);
     timer = null;
     // Capped, so a sleeping Mac, a clock change, or a not-yet-ready kairosd is caught within a minute;
@@ -359,7 +367,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     const wait = fire_at === null ? cap : Math.min(Math.max(fire_at - now(), 0), cap);
     timer = setTimeout(() => {
       timer = null;
-      void runDue()
+      void fireDue()
         .catch((e: unknown) => trace("schedule.fire_failed", { message: message(e).slice(0, 300) }))
         .finally(() => void arm().catch((e: unknown) => trace("schedule.arm_failed", { message: message(e).slice(0, 300) })));
     }, Math.min(wait, 2 ** 31 - 1));
@@ -536,13 +544,40 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     }
   }
 
-  async function firePass(): Promise<number> {
-    if (closed || !live()) return 0;
-    const claimed = (await o.storage.apply("schedule.claim_due", { now: now(), zone, log_dir: o.commandLogDir ?? null })) as { result: { launches: Fire[]; resumes: Fire[]; expired: number; skipped: number } };
+  /** One session's messages, then those that came due for it meanwhile. */
+  async function sendInOrder(session: string, fires: Fire[]): Promise<void> {
+    const mine = { again: false };
+    sending.set(session, mine);
+    try {
+      for (const fire of fires) await fireResume(fire);
+    } finally {
+      sending.delete(session);
+    }
+    await prune();
+    notify();
+    if (closed) return;
+    if (mine.again) await fireDue(); // not runDue: the pass may hold this very promise
+    await arm();
+  }
+
+  async function firePass(): Promise<Fired> {
+    if (closed || !live()) return NOTHING_FIRED;
+    for (const s of sending.values()) s.again = true;
+    const claimed = (await o.storage.apply("schedule.claim_due", { now: now(), zone, log_dir: o.commandLogDir ?? null, held: [...sending.keys()] })) as { result: { launches: Fire[]; resumes: Fire[]; expired: number; skipped: number } };
     const { launches, resumes, expired, skipped } = claimed.result;
-    if (launches.length + resumes.length + expired + skipped === 0) return 0;
+    if (launches.length + resumes.length + expired + skipped === 0) return NOTHING_FIRED;
     notify();
     trace("schedule.claimed", { launches: launches.length, resumes: resumes.length, expired, skipped });
+    // KAI-159: each session's resumes go in order (two pastes never interleave), sessions at once,
+    // so one busy agent's readiness wait does not hold up a message to another agent, nor
+    // (KAI-240) the next pass.
+    const bySession = new Map<string, Fire[]>();
+    for (const fire of resumes) {
+      const key = fire.schedule.session_id ?? fire.schedule.id;
+      bySession.set(key, [...(bySession.get(key) ?? []), fire]);
+    }
+    const sent = [...bySession].map(([key, fires]) => sendInOrder(key, fires));
+    for (const work of sent) track(work);
     if (launches.some((f) => f.schedule.provider === SCHEDULE_COMMAND_PROVIDER) && typeof o.commandLogDir === "string") {
       try {
         mkdirSync(o.commandLogDir, { recursive: true, mode: 0o700 });
@@ -558,31 +593,24 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
         trace("schedule.launch_failed", { schedule_id: s.id, run_id: fire.run_id, message: message(e).slice(0, 300) });
       }
     }
-    // KAI-159: each session's resumes go in order (two pastes never interleave), sessions at once,
-    // so one busy agent's readiness wait does not hold up a message to another agent.
-    const bySession = new Map<string, Fire[]>();
-    for (const fire of resumes) {
-      const key = fire.schedule.session_id ?? fire.schedule.id;
-      bySession.set(key, [...(bySession.get(key) ?? []), fire]);
-    }
-    await Promise.all([...bySession.values()].map(async (fires) => {
-      for (const fire of fires) await fireResume(fire);
-    }));
     await prune();
     notify();
-    return launches.length + resumes.length;
+    return { count: launches.length + resumes.length, sent };
   }
 
-  async function runDue(): Promise<number> {
+  /** Claims and starts everything due. The messages it started may still be waiting for their agents (`sent`). */
+  async function fireDue(): Promise<Fired> {
     if (firing !== null) {
       again = true;
       return firing;
     }
-    let total = 0;
+    const total: Fired = { count: 0, sent: [] };
     const pass = (async () => {
       do {
         again = false;
-        total += await firePass();
+        const fired = await firePass();
+        total.count += fired.count;
+        total.sent.push(...fired.sent);
         await settleCommands();
       } while (again && !closed);
       return total;
@@ -593,6 +621,13 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     } finally {
       firing = null;
     }
+  }
+
+  /** fireDue, and every message it started answered. */
+  async function runDue(): Promise<number> {
+    const { count, sent } = await fireDue();
+    await Promise.all(sent);
+    return count;
   }
 
   /**
@@ -734,7 +769,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
         // Read before the clock claims: a launch claimed by this process is already driven, and driving it
         // twice would type its prompt twice (KAI-240).
         track(redrive(await o.storage.query<OpenLaunch[]>("schedule.open_launches")));
-        await runDue();
+        await fireDue();
       } catch (e) {
         trace("schedule.start_failed", { message: message(e).slice(0, 300) });
       }
@@ -743,7 +778,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     runDue,
     async idle() {
       while (firing !== null || background.size > 0) {
-        await Promise.allSettled([firing ?? Promise.resolve(0), ...background]);
+        await Promise.allSettled([firing ?? Promise.resolve(), ...background]);
       }
     },
     async close() {
@@ -751,7 +786,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
       if (timer !== null) clearTimeout(timer);
       timer = null;
       // A launch in flight belongs to the launch pipeline; wait briefly, never past 5 s.
-      await Promise.race([Promise.allSettled([firing ?? Promise.resolve(0), ...background]), new Promise((resolve) => setTimeout(resolve, 5_000).unref())]);
+      await Promise.race([Promise.allSettled([firing ?? Promise.resolve(), ...background]), new Promise((resolve) => setTimeout(resolve, 5_000).unref())]);
     },
   };
 }

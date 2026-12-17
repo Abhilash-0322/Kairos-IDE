@@ -353,7 +353,7 @@ test("Gemini current input requires its empty prompt under the border, excluding
 // ------------------------------------------------------------------ the schedule service
 
 /** The service over a real store; its `deliver` is the real machine on a fake port sharing the clock. */
-async function boot(t, { port = {}, createSession, deliver } = {}) {
+async function boot(t, { port = {}, createSession, deliver, timers = false } = {}) {
   const store = await openIdentityStore({ modules: [SCHEDULE_HANDLER_MODULE] });
   const clock = { now: T0 };
   const launches = [];
@@ -361,8 +361,8 @@ async function boot(t, { port = {}, createSession, deliver } = {}) {
   const ports = [];
   const service = createScheduleService({
     storage: store.storage,
-    now: () => clock.now,
-    timers: false,
+    now: () => (timers ? Date.now() : clock.now),
+    timers,
     trace: () => {},
     createSession: createSession?.(store, launches) ?? (async (body) => {
       launches.push(body);
@@ -492,6 +492,103 @@ test("a busy agent's wait does not hold up a message to another agent (KAI-159)"
   d.clock.now = T0 + HOUR + 1_000;
   assert.equal(await d.service.runDue(), 2);
   assert.deepEqual(order, ["idle", "busy"], "sessions are delivered at once, not one after another");
+});
+
+test("a message that comes due during another agent's wait is sent at once (KAI-240)", async (t) => {
+  const sent = [];
+  let release;
+  const wait = new Promise((r) => { release = r; });
+  t.after(() => release());
+  const d = await boot(t, {
+    deliver: async (req) => {
+      if (req.text === "busy") { await wait; return { outcome: "not_sent", reason: NOT_READY_REASON }; }
+      sent.push(req.text);
+      return { outcome: "sent" };
+    },
+  });
+  const { task } = await seed(d.store);
+  const busy = await liveAgent(d.store, task.task_id);
+  const idle = await liveAgent(d.store, task.task_id);
+  await d.add(resumeInput(task.task_id, busy.agent_id, { prompt: "busy" }));
+  d.clock.now = T0 + HOUR + 1_000;
+  const first = d.service.runDue();
+  await new Promise((r) => setTimeout(r, 50));
+  await d.add(resumeInput(task.task_id, idle.agent_id, { prompt: "later", fire_at: iso(T0 + HOUR + 2_000) }));
+  d.clock.now = T0 + HOUR + 3_000;
+  const second = d.service.runDue();
+  await new Promise((r) => setTimeout(r, 200));
+  const during = [...sent];
+  release();
+  await Promise.all([first, second]);
+  assert.deepEqual(during, ["later"], "the busy agent was still waiting");
+});
+
+test("a second message to an agent that is being waited for stays pending, then goes by itself (KAI-240)", async (t) => {
+  const log = [];
+  let release;
+  const wait = new Promise((r) => { release = r; });
+  t.after(() => release());
+  const d = await boot(t, {
+    deliver: async (req) => {
+      log.push(`start ${req.text}`);
+      if (req.text === "one") await wait;
+      log.push(`end ${req.text}`);
+      return { outcome: "sent" };
+    },
+  });
+  const { task } = await seed(d.store);
+  const { agent_id } = await liveAgent(d.store, task.task_id);
+  await d.add(resumeInput(task.task_id, agent_id, { prompt: "one" }));
+  const two = (await d.add(resumeInput(task.task_id, agent_id, { prompt: "two", fire_at: iso(T0 + HOUR + 2_000) }))).schedule;
+  const state = async () => (await d.service.list({})).schedules.find((r) => r.id === two.id).state;
+  d.clock.now = T0 + HOUR + 1_000;
+  const first = d.service.runDue();
+  await new Promise((r) => setTimeout(r, 50));
+  d.clock.now = T0 + HOUR + 3_000;
+  assert.equal(await d.service.runDue(), 0, "its agent is taken");
+  assert.equal(await state(), "pending", "so it can still be cancelled, and a restart keeps it");
+  const due = async (held) => (await d.store.query("schedule.next_due", { held })).fire_at;
+  const session = (await d.service.list({})).schedules.find((r) => r.id === two.id).session_id;
+  assert.equal(await due([session]), null, "the timer does not spin on it");
+  assert.equal(await due([]), T0 + HOUR + 2_000);
+  release();
+  await first;
+  await d.service.idle();
+  assert.deepEqual(log, ["start one", "end one", "start two", "end two"]);
+  assert.equal(await state(), "completed");
+});
+
+test("with the real timer, a waiting message delays no other agent's and the timer does not spin (KAI-240)", async (t) => {
+  const sentAt = new Map();
+  let release;
+  const wait = new Promise((r) => { release = r; });
+  t.after(() => release());
+  const d = await boot(t, {
+    timers: true,
+    deliver: async (req) => {
+      if (req.text === "held") await wait;
+      sentAt.set(req.text, Date.now());
+      return { outcome: "sent" };
+    },
+  });
+  let claims = 0;
+  const apply = d.store.storage.apply.bind(d.store.storage);
+  d.store.storage.apply = (name, ...rest) => { if (name === "schedule.claim_due") claims += 1; return apply(name, ...rest); };
+  const { task } = await seed(d.store);
+  const held = await liveAgent(d.store, task.task_id);
+  const others = [await liveAgent(d.store, task.task_id), await liveAgent(d.store, task.task_id)];
+  const add = (agent, prompt) => d.service.add({ command_id: uuidv7(), schedule: resumeInput(task.task_id, agent.agent_id, { prompt, fire_at: iso(Date.now()), expires_at: iso(Date.now() + HOUR) }) }, "cli");
+  await d.service.start();
+  await add(held, "held");
+  await new Promise((r) => setTimeout(r, 200));
+  await add(held, "held second");
+  for (const [i, agent] of others.entries()) await add(agent, `other ${i}`);
+  await new Promise((r) => setTimeout(r, 1_000));
+  assert.deepEqual([...sentAt.keys()].sort(), ["other 0", "other 1"]);
+  assert.ok(claims <= 10, `${claims} passes in about a second`);
+  release();
+  for (let i = 0; i < 100 && !sentAt.has("held second"); i += 1) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(sentAt.get("held second") >= sentAt.get("held"), "the second goes by itself, after the first");
 });
 
 test("a resume whose latest delivery time passes while it waits is never sent", async (t) => {
