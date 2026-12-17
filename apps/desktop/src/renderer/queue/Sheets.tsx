@@ -14,11 +14,12 @@ import {
   type TaskChanges, type TaskPriority,
 } from "../api/tasks.js";
 import {
-  LAUNCH_PROFILE_ORDER, LAUNCH_PROFILES, MODEL_CHOICES, PROFILE_CAPS, effortChoices, findTaskMatch, launchFailureMessage, placedLaunchBody, placementNote,
+  LAUNCH_PROFILE_ORDER, LAUNCH_PROFILES, PROFILE_CAPS, effortChoices, findTaskMatch, launchFailureMessage, modelChoices, placedLaunchBody, placementNote,
   profilePlan, rememberChoices, rememberedChoices, rememberedProfile, rememberProfile, titleFromPrompt, validChoices,
   PERMISSION_HELP, PERMISSION_LABELS, PROVIDER_PERMISSION_MODES, PERMISSION_PROVIDERS, isProviderPermissionMode, permissionProvider,
   type LaunchChoices, type LaunchProfile, type PermissionMode, type PermissionProvider, type PlacementChoice, type ProfilePlan, type TaskMatch,
 } from "../launch-options.js";
+import { useFreshModels } from "../model-catalog.js"; // KAI-242
 import { sessionCreateBody } from "./NewAgentButton.js";
 import { ProjectWizard } from "./ProjectWizard.js";
 import { activityEnabled, loadCoreSettings, permissionSetting, recordPrompt, type PromptRecord } from "../api/core-agents.js";
@@ -317,7 +318,7 @@ export function NewTaskSheet(props: {
   const [priority, setPriority] = useState<TaskPriority | "auto">("auto");
   const [launchChoice, setLaunches] = useState(true);
   const launches = canLaunch && launchChoice;
-  const launch = useLaunchChoices();
+  const launch = useLaunchChoices(props.bridge);
   // KAI-236: launch the agent as its task's orchestrator. A shell has no prompt to read, so it cannot be one.
   const [orchestratorChoice, setOrchestrator] = useState(false);
   const orchestrates = launches && orchestratorChoice && LAUNCH_PROFILES[launch.profile].provider !== "generic";
@@ -642,9 +643,12 @@ export type LaunchChoicesState = {
   choose(profile: LaunchProfile): void; setChoices(choices: LaunchChoices): void;
   plan(prompt: string): ProfilePlan; remember(): void;
 };
-export function useLaunchChoices(): LaunchChoicesState {
+export function useLaunchChoices(bridge: KairosBridge): LaunchChoicesState {
+  useFreshModels(bridge);
   const [profile, setProfile] = useState<LaunchProfile>(() => rememberedProfile());
-  const [choices, setChoices] = useState<LaunchChoices>(() => rememberedChoices(profile));
+  const [picked, setChoices] = useState<LaunchChoices>(() => rememberedChoices(profile));
+  // KAI-242: the CLI's list can arrive while the form is open, so the form shows what a launch would run.
+  const choices = validChoices(profile, picked);
   return {
     profile, choices,
     setChoices: (next) => setChoices(validChoices(profile, next)),
@@ -663,7 +667,7 @@ export function useLaunchChoices(): LaunchChoicesState {
 export function AgentLaunchFields(props: { choices: LaunchChoicesState; disabled?: boolean; permissionDefaults?: Record<PermissionProvider, PermissionMode> | null }) {
   const { profile, choices } = props.choices;
   const caps = PROFILE_CAPS[profile];
-  const models = MODEL_CHOICES[profile];
+  const models = modelChoices(profile);
   const efforts = effortChoices(profile, choices.model);
   const set = (patch: Partial<LaunchChoices>) => props.choices.setChoices({ ...choices, ...patch });
   const permProvider = permissionProvider(profile);
@@ -741,7 +745,7 @@ export function NewAgentSheet(props: {
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const launch = useLaunchChoices();
+  const launch = useLaunchChoices(props.bridge);
   const devices = useLaunchDevices(props.bridge, true, props.task.project_id); // KAI-190: the same Device box as New Task
   const { extraction, activity, permissions } = useLaunchFeatures(props.bridge);
   const locked = useRef(false);

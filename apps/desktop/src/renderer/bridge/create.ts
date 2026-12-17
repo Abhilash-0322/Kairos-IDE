@@ -58,6 +58,8 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   "capacity.get",
   // KAI-173: the status bar's usage-limit meters.
   "usage.limits",
+  // KAI-242: each provider CLI's own model list, for the launch menus.
+  "models.list",
   // KAI-190: New Task's Device box.
   "launch.devices",
   // KAI-195: Settings › Updates and its title-bar pill.

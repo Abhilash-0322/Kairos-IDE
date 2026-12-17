@@ -21,6 +21,7 @@ import { ShellToolbar } from "./shell/ShellToolbar.js";
 import { ViewMenu } from "./shell/ViewMenu.js";
 import { StatusBar } from "./shell/StatusBar.js";
 import { UsageMeters } from "./usage-limits/UsageMeters.js"; // KAI-173
+import { useModelCatalog } from "./model-catalog.js"; // KAI-242
 import { projectProviders } from "./usage-limits/model.js";
 import { Inspector } from "./shell/Inspector.js";
 import { railForMode, railInMode, railOpened, railToggled, taskBadgeShownIn, type RailState } from "./shell/rail-visibility.js";
@@ -158,6 +159,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   const model = useMemo(() => new ListModel(bridge), [bridge]);
   const [daemonReady, setDaemonReady] = useState(false);
   const onReady = useCallback(() => setDaemonReady(true), []);
+  useModelCatalog(bridge, daemonReady);
   // KAI-094 strategy section 4: the Remote access pill (queue rail footer) and panel (a sheet over the workbench).
   const remote = useMemo(() => new RemoteStore(bridge), [bridge]);
   const [remoteOpen, setRemoteOpen] = useState(false);

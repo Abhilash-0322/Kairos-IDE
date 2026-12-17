@@ -27,7 +27,8 @@ import {
 import { joinDisplayParts } from "@kairos/domain/format-status";
 import { CORE_EFFORTS } from "../api/core-agents.js";
 import type { KairosBridge } from "../bridge.js";
-import { effortChoices, MODEL_CHOICES } from "../launch-options.js";
+import { effortChoices, modelChoiceLabel, modelChoices } from "../launch-options.js";
+import { useLiveModels } from "../model-catalog.js";
 import { MenuButton, type MenuItem } from "../queue/Menu.js";
 import { isAppProject } from "@kairos/domain/project-rules";
 import { IconArrowUp, IconChat, IconCheck, IconChevronDown, IconClose, IconCopy, IconPersonCircle, IconPlus, IconStopSquare, IconTerminal } from "../queue/icons.js";
@@ -64,15 +65,15 @@ export type QChatActions = Pick<QChatFeed, "send" | "stop" | "clear" | "createTa
 
 /** The model menu's choices: the provider's launch models plus a saved one the list lacks. */
 export function qchatModelChoices(provider: QChatProvider, current: string | null): { label: string; model: string }[] {
-  const choices = MODEL_CHOICES[provider].map((c) => ({ label: c.label, model: c.model }));
-  if (current !== null && !choices.some((c) => c.model === current)) choices.push({ label: current, model: current });
+  const choices = modelChoices(provider).map((c) => ({ label: c.label, model: c.model }));
+  if (current !== null && !choices.some((c) => c.model === current)) choices.push({ label: modelChoiceLabel(provider, current) ?? current, model: current });
   return choices;
 }
 
 /** A model's menu label; a null (unset) model is the mode's concrete default (KAI-184: never the CLI's own). */
 export function qchatModelLabel(provider: QChatProvider, model: string | null, mode: QChatMode = "assistant"): string {
   const shown = model ?? qchatModelDefaults(mode, provider).model;
-  return MODEL_CHOICES[provider].find((c) => c.model === shown)?.label ?? shown;
+  return modelChoiceLabel(provider, shown) ?? shown;
 }
 
 /** Efforts kairosd accepts for this model, in the launch sheet's order (no "" default choice). A null model asks about the one it runs. */
@@ -401,6 +402,7 @@ export type QChatPanelViewProps = {
 
 /** The panel for one feed view; split out so tests render it without a feed. */
 export function QChatPanelView(props: QChatPanelViewProps) {
+  useLiveModels(); // KAI-242
   const { view, target, actions } = props;
   const { state } = view;
   const central = target.kind === "central";
