@@ -167,9 +167,11 @@ function listLines(all: Schedule[], zone?: string): string[] {
 /** KAI-246: this Mac's heavy builds, as the app's Schedule words them; nothing when none run or wait. */
 function buildLines(builds: TimelineBuildInput[], now: number, zone = processTimeZone()): string[] {
   if (builds.length === 0) return [];
+  const reasons = new Set(builds.filter((b) => b.why !== null).map((b) => b.id));
   return ["", "heavy builds on this Mac (one at a time)", ...buildJobs(builds, now).flatMap((job) => [
     `  ${buildStateText(job.build!).padEnd(20)} ${buildTimesText(job, job.anchor, zone).padEnd(34)} ${job.title}  (${job.build!.who})`,
-    ...(job.detail === "" ? [] : [`    why         ${job.detail}`]),
+    // Without a reason the job's detail is its task's title, which is no answer to "why".
+    ...(reasons.has(job.source.id) ? [`    why         ${job.detail}`] : []),
   ])];
 }
 
