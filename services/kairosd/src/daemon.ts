@@ -6,7 +6,7 @@
 // (KAI-033) replaced the client endpoint with the KSP v1 server in ./ksp/.
 import { hostname } from "node:os";
 import { createHash, randomUUID } from "node:crypto";
-import { accessSync, appendFileSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, statSync, unlinkSync, chmodSync } from "node:fs";
+import { accessSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, statSync, unlinkSync, chmodSync } from "node:fs";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { KSP_LIMITS, PROTOCOL as KSP_PROTOCOL, SENT_LIMITS, inputHash as requestHash, kspError, kspRegistry, type BinaryFrame, type KspErr } from "@kairos/ksp/ksp";
 import { locateGit } from "@kairos/git";
@@ -26,6 +26,7 @@ import { StatusAnalyticsBridge } from "./ksp/status-analytics-bridge.js";
 import { ApprovalService, registerApprovals, type LiveAgent } from "./approvals/service.js";
 import { MAX_SNAPSHOT_BYTES, SnapshotBridge, SnapshotFailure } from "./snapshots.js";
 import { terminalModelSpec } from "./model-spec.js";
+import { openLog } from "./log.js";
 import { isHookClient, KspServer, type KspConnection } from "./ksp/server.js";
 import { registerUsage } from "./ksp/usage.js";
 import { registerSetup } from "./ksp/setup-register.js";
@@ -354,9 +355,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   mkdirSync(layout.support, { recursive: true, mode: 0o700 });
   if (process.platform === "win32") protectSupportFolder(layout.support);
   ensurePrivateDir(layout.logs);
+  const log = openLog(layout.log);
   const trace = (event: string, fields: object) => {
     const line = JSON.stringify({ t: new Date().toISOString(), pid: process.pid, event, ...fields });
-    appendFileSync(layout.log, `${line}\n`, { mode: 0o600 });
+    log(line);
     options.echo?.(line);
   };
   const step = (n: number, name: string, outcome: string, detail?: object) => trace("startup.step", { step: n, name, outcome, ...detail });

@@ -4,7 +4,7 @@
 // `--version` prints the version and exits. `--support <dir>` overrides the
 // per-user root for tests and drills. `restore --from <backup>` restores kairos.db
 // offline (outline 2.4): it takes the singleton lock, so it refuses while kairosd runs.
-import { readFileSync } from "node:fs";
+import { fstatSync, readFileSync } from "node:fs";
 import { BUILD_FLAGS } from "./build-flags.js";
 import { startDaemon } from "./daemon.js";
 import { EXIT, StartupError } from "./files.js";
@@ -92,6 +92,14 @@ if (process.argv[2] === "restore") {
 }
 
 const options = parse(process.argv.slice(2));
+/**
+ * A service manager sends stderr to `logs/kairosd.stderr.log`, which then held a second copy of every
+ * line of `kairosd.log` with no size limit (KAI-240). A terminal or a test's pipe still gets the lines.
+ */
+function stderrIsFile(): boolean {
+  try { return fstatSync(2).isFile(); } catch { return false; }
+}
+
 if (options.version) {
   console.log(`kairosd ${manifest.version}`);
   process.exit(EXIT.clean);
@@ -111,7 +119,7 @@ try {
     testContextHintOverflow: options.hintOverflow,
     ...(options.migrationsDir === undefined ? {} : { migrationsDir: options.migrationsDir }),
     runtimeTokens: options.identitySeed === null ? undefined : seedRuntimeTokens(options.identitySeed),
-    echo: (line) => process.stderr.write(`${line}\n`),
+    ...(stderrIsFile() ? {} : { echo: (line: string) => process.stderr.write(`${line}\n`) }),
     ignoredTestHooks: options.ignoredTestHooks,
   });
   process.on("SIGTERM", () => daemon.stop("SIGTERM"));

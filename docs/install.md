@@ -164,7 +164,7 @@ To skip it for one install, use `--no-report` (`-NoReport` on Windows).
 | An agent never gets your messages or scheduled prompts (Linux) | Kairos does not connect to agents while your group can change a folder it runs from, which is how Ubuntu sets up home folders. Run `chmod go-w ~/.local ~/.local/share`, then start the agent again |
 | An agent does not start | Run its CLI once in a normal terminal and sign in there |
 
-Service logs are in the `logs` folder of Kairos's data folder: `~/Library/Application Support/Kairos` on macOS, `~/.local/share/kairos` on Linux, `%LOCALAPPDATA%\Kairos` on Windows.
+Service logs are in the `logs` folder of Kairos's data folder: `~/Library/Application Support/Kairos` on macOS, `~/.local/share/kairos` on Linux, `%LOCALAPPDATA%\Kairos` on Windows. Read `kairosd.log` first, then `kairosd.stderr.log`, which says why a service could not start. Kairos keeps at most 50 MB of `kairosd.log`. An older version had no limit: you can delete a `kairosd.kept-….log` it left, and a large `kairosd.stderr.log` while Kairos is stopped.
 
 ## Uninstall
 

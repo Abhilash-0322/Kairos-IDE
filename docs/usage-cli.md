@@ -860,4 +860,4 @@ heavy jobs (`docs/developer-guide.md`, "Desktop app (Tauri)").
 | `cli/commands/` | The CLI's command journal (receipts). |
 | `runtimes/<runtime_id>/` | Per-launch generated files, owner-only. |
 | `user/data.md`, `projects/<id>/`, `tasks/<id>/` | Context files kairosd watches and selects into agent launches. |
-| `logs/` | daemon and PTY host logs. |
+| `logs/` | daemon and PTY host logs. `kairosd.log` is kairosd's log: at 10 MB it becomes `kairosd.log.1`, and four old files are kept. A log that an older version left over that size is kept as `kairosd.kept-<time>.log` until you delete it. `kairosd.stderr.log` gets only what kairosd prints when it cannot start or crashes. |
