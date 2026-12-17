@@ -6,7 +6,7 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { activateUnits, waitUnloaded, assertManagedLink, assertNoLiveHost, InUse, openTasks, openTerminals, parseArgs, placeOf, probeHostEndpoint, readinessArgs, rustArtifact, verifySource, writeAtomic } from "../install-cli.mjs";
+import { activateUnits, waitUnloaded, assertManagedLink, assertNoLiveHost, InUse, openTasks, openTerminals, parseArgs, placeOf, probeHostEndpoint, readinessArgs, rustArtifact, verifySource, writeAtomic, terminalsInUse } from "../install-cli.mjs";
 import { defaultSupportFor, LABELS } from "../service-units.mjs";
 
 const COMMIT = "a".repeat(40);
@@ -191,6 +191,16 @@ test("a refusal names the open agents' tasks, and gives up on names rather than 
   assert.deepEqual(await openTasks(3, kairos), ["KAI-a Task a (2)", "KAI-b Task b"], "a closed task can still have an agent open");
   assert.deepEqual(await openTasks(3, async () => { throw new Error("kairosd does not answer"); }), []);
   assert.deepEqual(await openTasks(3, kairos, 0), []);
+});
+
+test("the larger of the two terminal counts decides, so an update never stops an uncounted agent (KAI-240)", async (t) => {
+  const support = temp(t), listing = (open) => async (args) => { assert.deepEqual(args, ["session", "list", "--state", "running", "--all"]); return { sessions: Array(open).fill({}) }; };
+  const silent = async () => { throw new Error("kairosd does not answer"); };
+  const cases = [[3, listing(5), 5], [0, listing(2), 2], [4, listing(1), 4], [0, listing(0), 0], [2, silent, 2], [0, silent, 0], [3, null, 3], [null, listing(0), null]];
+  for (const [processes, kairos, expected] of cases) assert.equal(await terminalsInUse(700, kairos, () => processes), expected);
+  const check = (processes, kairos) => assertNoLiveHost(support, { pid: 700, loaded: true }, undefined, undefined, (pid) => terminalsInUse(pid, kairos, () => processes));
+  await assert.rejects(check(0, listing(2)), (error) => error instanceof InUse && /^2 terminals are still open/.test(error.message));
+  await assert.doesNotReject(check(0, silent));
 });
 
 test("a silent kairosd with a terminal open still refuses the update, with the number only (KAI-240)", async (t) => {

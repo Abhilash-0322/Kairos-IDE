@@ -99,7 +99,7 @@ The port carries every terminal message for one view. Binary bodies cross the Ta
 | Bridge → view | `{ kind: "snapshot_chunk", index, bytes }` | Snapshot frames |
 | Bridge → view | `{ kind: "output", seq, bytes }` | Live output frames |
 | Bridge → view | `{ kind: "resized", seq, cols, rows }` · `{ kind: "exit", seq, exit }` · `{ kind: "resync", … }` · `{ kind: "input_ack", through_input_seq, error? }` | The `terminal.*` events of M1 §8 |
-| Bridge → view | `{ kind: "lease", lease_gen }` · `{ kind: "lease_error", code }` | `lease.acquire` result; `E_LEASE_HELD` or `E_LEASE_FENCED` |
+| Bridge → view | `{ kind: "lease", lease_gen }` · `{ kind: "lease_error", code }` | `lease.acquire` result; `E_LEASE_HELD` or `E_LEASE_FENCED`. `lease` also comes unasked, after a delivery (section 5.3) |
 | Bridge → view | `{ kind: "error", code, request }` | Any other error on the terminal connection, such as `E_SESSION_UNKNOWN` on attach |
 | Bridge → view | `{ kind: "closed", reason }` | The terminal connection closed: `daemon_lost`, `daemon_epoch`, `limit`, or `error` |
 | Either | Port close | The Rust core closes the terminal connection. The view has ended |
@@ -149,7 +149,7 @@ The view follows [M3](m3-terminal-state.md) §9 stages 1 to 8 without change. `c
 ### 5.2 Renderer and size
 
 - **DOM renderer only in Phase 1.** WebGL, its context-loss fallback, and the force-DOM setting are Phase 3 (outline 3.2), where several visible panes make them matter. This is a phase cut, not a departure from the master plan, because F1 gates in Phase 3.
-- **Fit to the container.** The view computes cols and rows from its box. A lease holder sends `resize` on the port, debounced 100 ms. A view without the lease renders at the session's dims and letterboxes; it never sends a resize.
+- **Fit to the container.** The view computes cols and rows from its box and the cell xterm draws now, less 14 px for xterm's scrollbar. The WebGL renderer draws narrower cells than the font's own width, so the view fits again when the renderer, the font, or the display changes, and not while it is off screen (KAI-240). A lease holder sends `resize` on the port, debounced 100 ms. A view without the lease renders at the session's dims and letterboxes; it never sends a resize.
 - **Dims at launch.** M16's Launch action passes the view's current dims to `session.create` (M4 §6.3), so the first frame fits.
 
 ### 5.3 Input lease
@@ -158,8 +158,13 @@ The lease rules are M4's (§6.4, "Lease lifetime and fencing"). Rule 3: a lease 
 
 - The view asks for the lease with `takeover: false` when it opens, and after every reattach that **replaced its terminal connection** (section 5.4). A reattach on the same connection (a resync or a `seq` gap) keeps the lease and sends no `lease`, because a lease ends only when its connection closes (M4 §6.4). M4 §6.4 rule 2 makes such a re-acquire idempotent anyway, so either way the view keeps its `lease_gen` and sees no false "held by another client".
 - `E_LEASE_HELD` from that acquire means another live client holds it, such as a `kairos` CLI attach. The view renders "Input held by another client" and a **Take over** button. Only a click sends `takeover: true`. The view never takes over by itself (M15-C3).
-- Without the lease, the view sends no input and no resize. Keystrokes typed then are dropped locally with a visible notice, never queued.
-- `E_LEASE_FENCED` on input or resize, **with no reattach since the last acquire**, means another client took over. The view stops sending, shows "Input taken by another client", and offers Take over.
+- Without the lease, the view sends no input and no resize. Keystrokes typed then are dropped locally with a visible notice, never queued. The one exception is below.
+- **While `kairosd` types (KAI-240).** `kairosd` takes the lease to type a message or a scheduled prompt, and releases it after the Enter, about half a second later. The bridge, not the view, handles this, the same way on the desktop and the phone (`LeaseAsk`, `packages/ksp`):
+  - On `E_LEASE_FENCED` for input or a resize, the bridge asks for the lease at once, always with `takeover: false`. It keeps the refused input, and what is typed next, in order. `kairosd` never forwarded it, so it is sent once.
+  - `E_LEASE_HELD` with `details.holder: "kairosd"` means a delivery is running. The bridge asks again every 250 ms. After about 3 s it drops the kept input and tells the view, then goes on asking for as long as a delivery can last, so the view recovers by itself.
+  - With the lease back, the kept input waits 120 ms, so the agent does not read it together with the delivery's Enter.
+- `E_LEASE_HELD` without that detail, after a fence, means a person or another device took over. They keep the lease: the kept input is dropped, the view stops sending, shows "Input taken by another client", and offers Take over. Both notices clear once the view holds the lease again.
+- **Giving control back (the phone's Release).** v1 has no `lease.release`, so the bridge closes the view's connection, which is the release (M4 §6.4 rule 6). That also ends a request still under way. The view reattaches read-only and does not ask again (KAI-240).
 - `E_LEASE_FENCED` that follows a reconnect or a `kairosd` restart is not a takeover. The reattach in section 5.4 has already re-acquired, so the view retries that refused input once on the new `lease_gen` and shows nothing. This is safe, because `kairosd` refuses a fenced frame before forwarding anything (M4 §6.4).
 - **Input in flight at a drop is never resent.** `input_seq` is per connection (M1 §8), so input sent but not acknowledged by `input_ack` before the connection closed cannot be deduplicated on a new connection. The view discards it, shows "Some input may not have reached the agent", and never resends it. The user retypes if needed.
 - Takeover audit and policy are outline 2.6 ([M1](m1-coordinator.md) §8 line 313: "Audit and policy land in outline 2.6").

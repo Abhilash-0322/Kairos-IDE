@@ -186,6 +186,18 @@ export function openTerminals(hostPid, list = () => run("/bin/ps", ["-axww", "-o
 }
 
 /**
+ * The same, checked against the sessions the installed Kairos lists: the larger number counts, because too
+ * few would let an update stop an agent. On Linux the processes were once 3 for 5 sessions. A kairosd that
+ * does not answer leaves the processes alone to decide, so it cannot block its own repair.
+ */
+export async function terminalsInUse(hostPid, kairos = null, count = openTerminals) {
+  const processes = count(hostPid);
+  if (processes === null || kairos === null) return processes;
+  const listed = await kairos(["session", "list", "--state", "running", "--all"]).then((answer) => answer.sessions.length).catch(() => 0);
+  return Math.max(processes, listed);
+}
+
+/**
  * Kairos is in use, so nothing was changed. Not a failure: install.sh and install.ps1 give it their own
  * exit code and file no report, because the text can name the user's tasks.
  */
@@ -220,7 +232,7 @@ export async function openTasks(count, kairos, waitMs = 10_000) {
  * checkout passes `terminals` and may replace a host that has none open (KAI-240).
  */
 export async function assertNoLiveHost(support, host = loadedService(LABELS.host), sockets = join(support, "run"), endpoint = join(sockets, "pty.sock"), terminals = null, names = async () => []) {
-  const open = host.pid && terminals ? terminals(host.pid) : null;
+  const open = host.pid && terminals ? await terminals(host.pid) : null;
   if (open === 0) return;
   if (open) {
     const tasks = await names(open);
@@ -283,8 +295,8 @@ export async function install({ commit, fromCheckout = false, binDir }, repo = R
   const pipes = () => (windows ? manager.endpoints(ctx) : undefined);
   const ask = async (args) => JSON.parse((await promisify(execFile)(command, [...args, "--json", "--support", support], { timeout: 5_000, maxBuffer: 64 * 1024 * 1024 })).stdout);
   // Windows has no keepers to count, so there a running host always refuses.
-  const terminals = !fromCheckout ? null : windows ? () => null : openTerminals;
-  const noLiveHost = () => assertNoLiveHost(support, state("host"), sockets, windows ? pipes()?.host ?? null : undefined, terminals, (open) => openTasks(open, ask));
+  const terminals = (kairos) => (!fromCheckout ? null : windows ? () => null : (hostPid) => terminalsInUse(hostPid, kairos));
+  const noLiveHost = (kairos = ask) => assertNoLiveHost(support, state("host"), sockets, windows ? pipes()?.host ?? null : undefined, terminals(kairos), (open) => openTasks(open, ask));
   const assertCommand = () => (windows ? assertManagedCommands(binDir) : assertManagedLink(command, support));
   assertCommand();
   await noLiveHost();
@@ -380,7 +392,7 @@ export async function install({ commit, fromCheckout = false, binDir }, repo = R
       let programs = null;
       try {
         await activateUnits({
-          previous, wasLoaded, noLiveHost, state,
+          previous, wasLoaded, noLiveHost: () => noLiveHost(null), state,
           exec: () => {
             if (platform !== "darwin") return null; // Fixed program paths exist for macOS privacy entries only (KAI-113).
             programs = syncStableExec(runtime, support);
