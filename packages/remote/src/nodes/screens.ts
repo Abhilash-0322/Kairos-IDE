@@ -8,12 +8,16 @@ export type NodeScreen = { label: string; kind: "node" | "vm"; port: number; ava
 
 export const SCREEN_SHARING_PORT = 5900;
 export const NOT_ALLOWED = "This account may not use Screen Sharing there: the computer's owner has to allow it";
+/** Where a VM's VNC password is, for the note; the password itself never leaves the node through Kairos. */
+export const passwordNote = (node: string, port: number): string =>
+  `Screen Sharing asks for its password the first time: run "ssh ${node} cat .kairos-node/screens/${port}.password" in Terminal, and let Screen Sharing remember it`;
 const MAX_SCREENS = 16;
 const TIMEOUT_MS = 15_000;
 
 /**
- * Prints one line per VNC port: port, "node" or "vm", "yes" or "no", and the label in
- * ~/.kairos-node/screens/<port>, if any. /bin/sh on macOS and Linux; it changes nothing there.
+ * Prints one line per VNC port: port, "node" or "vm", "yes", "no" or "pw" (open, with a password kept in
+ * ~/.kairos-node/screens/<port>.password), and the label in ~/.kairos-node/screens/<port>, if any.
+ * /bin/sh on macOS and Linux; it changes nothing there and never prints a password.
  */
 export const SCREENS_SCRIPT = `
 rfb() { (sleep 1) | nc -w 2 127.0.0.1 "$1" 2>/dev/null | head -c 4 | grep -q '^RFB '; }
@@ -32,21 +36,23 @@ else
 fi
 for p in $(printf '%s\\n' $ports | sort -nu); do
   [ "$p" -gt ${SCREEN_SHARING_PORT} ] && [ "$p" -lt 6000 ] || continue
-  rfb "$p" && echo "$p vm yes $(head -c 80 "$HOME/.kairos-node/screens/$p" 2>/dev/null | head -n 1)"
+  rfb "$p" || continue
+  ok=yes; [ -f "$HOME/.kairos-node/screens/$p.password" ] && ok=pw
+  echo "$p vm $ok $(head -c 80 "$HOME/.kairos-node/screens/$p" 2>/dev/null | head -n 1)"
 done
 exit 0
 `;
 
 export function parseScreens(node: string, stdout: string): NodeScreen[] {
   return stdout.split("\n").flatMap((line): NodeScreen[] => {
-    const match = /^(\d{1,5}) (node|vm) (yes|no)(?: (.*))?$/.exec(line.trimEnd());
+    const match = /^(\d{1,5}) (node|vm) (yes|no|pw)(?: (.*))?$/.exec(line.trimEnd());
     if (match === null) return [];
     const port = Number(match[1]);
     if (port < 1 || port > 65_535) return [];
     const kind = match[2] as "node" | "vm";
-    const available = match[3] === "yes";
+    const available = match[3] !== "no";
     const name = printable(match[4] ?? "").trim().slice(0, 80);
-    return [{ label: kind === "node" ? node : name || `VM on port ${port}`, kind, port, available, note: available ? null : NOT_ALLOWED }];
+    return [{ label: kind === "node" ? node : name || `VM on port ${port}`, kind, port, available, note: !available ? NOT_ALLOWED : match[3] === "pw" ? passwordNote(node, port) : null }];
   }).slice(0, MAX_SCREENS);
 }
 
