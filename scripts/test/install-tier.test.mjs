@@ -80,3 +80,31 @@ test("pending measures from the newest installed install-cli receipt, ignoring f
   assert.equal(result.drain_owed, false);
   assert.equal(result.drain.tier, "frontend");
 });
+
+test("KAI-249: after a history rewrite the new root counts only for what it changed; a later drain still reports", (t) => {
+  const r = repo(t);
+  r.commit("services/kairos-pty/rust/src/a.rs", "host", "Install-Tier: drain");
+  r.commit("services/kairosd/src/a.ts", "kairosd");
+  const drained = r.commit("migrations/kairos/0001.sql", "migration", "Install-Tier: drain");
+  r.git("checkout", "-q", "--orphan", "release");
+  const root = r.commit("docs/x.md", "first public release");
+  assert.equal(r.git("rev-list", "--count", root), "1");
+  let range = classifyRange(r.dir, drained, root);
+  assert.deepEqual([range.tier, range.commits], ["none", []], "unchanged host and migrations owe nothing");
+  r.commit("services/kairosd/src/a.ts", "feat: kairosd");
+  assert.equal(classifyRange(r.dir, drained, "HEAD").tier, "coordinator");
+  const mig = r.commit("migrations/kairos/0002.sql", "feat: migration (KAI-2)", "Install-Tier: drain");
+  range = classifyRange(r.dir, drained, "HEAD");
+  assert.deepEqual([range.tier, range.commits.map((c) => c.sha)], ["drain", [mig]]);
+  // Once a drain installed the new history, its root is an ancestor and plays no part.
+  assert.equal(classifyRange(r.dir, mig, "HEAD").tier, "none");
+});
+
+test("KAI-249: a rewrite that itself changes the host still owes a drain, and names the root", (t) => {
+  const r = repo(t);
+  const drained = r.commit("services/kairos-pty/rust/src/a.rs", "host", "Install-Tier: drain");
+  r.git("checkout", "-q", "--orphan", "release");
+  const root = r.commit("services/kairos-pty/rust/src/a.rs", "release with a changed host");
+  const range = classifyRange(r.dir, drained, root);
+  assert.deepEqual([range.tier, range.commits.map((c) => [c.sha, c.reasons])], ["drain", [[root, ["services/kairos-pty/rust/src/a.rs"]]]]);
+});
