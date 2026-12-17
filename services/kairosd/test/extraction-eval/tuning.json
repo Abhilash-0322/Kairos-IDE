@@ -1,0 +1,23 @@
+[
+{"id":"T01","kind":"one-time","prompt":"Reply only \"two\".","expect":[]},
+{"id":"T02","kind":"one-time","prompt":"Answer in one word.","expect":[]},
+{"id":"T03","kind":"one-time","prompt":"Reply only with the number of files.","expect":[]},
+{"id":"T04","kind":"one-time","prompt":"Use no tools for this one.","expect":[]},
+{"id":"T05","kind":"one-time","prompt":"Keep this answer under 50 words.","expect":[]},
+{"id":"T06","kind":"one-time","prompt":"Reply in French this time.","expect":[]},
+{"id":"T07","kind":"one-time","prompt":"Just say done when it is finished.","expect":[]},
+{"id":"T08","kind":"one-time","prompt":"Write a 700 word story about a lighthouse.","expect":[]},
+{"id":"T09","kind":"one-time","prompt":"Don't run the tests now.","expect":[]},
+{"id":"T10","kind":"one-time","prompt":"Show me only the diff.","expect":[]},
+{"id":"T11","kind":"one-time","prompt":"Read the report, then reply only \"two\". Do not open any other file.","expect":[]},
+{"id":"T12","kind":"one-time","prompt":"Fix the login redirect, report in three bullets, and do not merge it.","expect":[]},
+{"id":"T13","kind":"lasting","prompt":"In this project, always use tabs for indentation.","expect":[{"scope":"project","must":["tabs"]}]},
+{"id":"T14","kind":"lasting","prompt":"For this project, never push directly to main.","expect":[{"scope":"project","must":["push","main"],"not":["review","branch and","pull request"]}]},
+{"id":"T15","kind":"lasting","prompt":"For this task, I want the report as a PDF, not a web page.","expect":[{"scope":"task","target":"HAR-12","must":["PDF"]}]},
+{"id":"T16","kind":"lasting","prompt":"Across all my projects, always explain things in plain language.","expect":[{"scope":"user","must":["plain"]}]},
+{"id":"T17","kind":"lasting","prompt":"For all tasks in the Recipes project add a heart emoji at the end of your replies.","expect":[{"scope":"project","target":"Recipes","must":["heart"]}]},
+{"id":"T18","kind":"lasting","prompt":"Keep your answers short.","expect":[{"scope":"project","must":["short"]}]},
+{"id":"T19","kind":"lasting","prompt":"I always want concise output, in every project.","expect":[{"scope":"user","must":["concise"]}]},
+{"id":"T20","kind":"mixed","prompt":"Reply only \"ok\". In this project, always run the linter before committing.","expect":[{"scope":"project","must":["lint"],"not":["ok\""]}]},
+{"id":"T21","kind":"deferred","prompt":"Fix the footer. I also need to make a company Instagram account at some point.","expect":[{"scope":"new_task","must":["Instagram"]}]}
+]
