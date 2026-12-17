@@ -69,6 +69,7 @@ export function createDemoDaemon(options = {}) {
     providers = false,
     drain = false,
     builds = false, // KAI-246
+    nodes = false, // KAI-191
     pauseMs = 2_000,
     pauseFails = false,
     registry = null,
@@ -295,9 +296,34 @@ export function createDemoDaemon(options = {}) {
         { device_id: "nDemo1CNTRL", name: "demo-mac", dns_name: "demo-mac.example-tailnet.ts.net", os: "macOS", online: true, self: true, last_seen: null, launchable: true, reason: null },
         { device_id: "nDemo2CNTRL", name: "Mac mini", dns_name: "mac-mini.example-tailnet.ts.net", os: "macOS", online: true, self: false, last_seen: null, launchable: false, reason: "Kairos cannot launch on another device yet" },
         { device_id: "nDemo3CNTRL", name: "linux-tower", dns_name: "linux-tower.example-tailnet.ts.net", os: "linux", online: false, self: false, last_seen: new Date(Date.now() - 3 * 86_400_000).toISOString(), launchable: false, reason: "Offline" },
+        // KAI-191: `?nodes=1` adds a gateway that cannot launch itself, with SSH nodes behind it.
+        ...(nodes ? [{ device_id: "nDemo4CNTRL", name: "Gateway MacBook Pro", dns_name: "gateway.example-tailnet.ts.net", os: "macOS", online: true, self: false, last_seen: null, launchable: false, reason: "Shared from another Tailscale account: Kairos launches only on your own devices", nodes: [
+          { node: "build-2", gateway: true, host: "192.0.2.2", launchable: true, reason: null },
+          { node: "build-3", gateway: true, host: "192.0.2.3", launchable: true, reason: null },
+          { node: "build-4", gateway: true, host: "192.0.2.4", launchable: false, reason: "SSH asks for a password" },
+        ] }] : []),
       ],
       observed_at: new Date().toISOString(),
     }),
+    // KAI-191: build-2 answers after a second, build-3 never does.
+    ...(nodes ? {
+      "capacity.get": async (body) => {
+        if (body.node !== undefined) await new Promise((done) => later(done, 1_000));
+        if (body.node === "build-3") refuse("E_NODE_UNREACHABLE", "build-3 did not answer over SSH");
+        const there = body.node !== undefined;
+        return { sampled_at: new Date().toISOString(), cpu_used_fraction: there ? 0.34 : 0.81, cpu_core_count: there ? 12 : 10, memory_used_fraction: there ? 0.41 : 0.79,
+          memory_used_bytes: there ? 14_100_000_000 : 20_300_000_000, memory_total_bytes: there ? 34_400_000_000 : 25_800_000_000, swap_used_bytes: there ? 0 : 1_200_000_000, live_agent_count: there ? 1 : 6, trend: "steady" };
+      },
+      "node.status": async (body) => {
+        await new Promise((done) => later(done, 600));
+        if (body.node === "build-3") refuse("E_NODE_UNREACHABLE", "build-3 did not answer over SSH");
+        return { node: body.node, reachable: true, note: null, model: "Mac18,5", os: "macOS 27.2.1", arch: "arm64", disk_free_bytes: 196_353_306_624, jobs: [], screens: [
+          { label: body.node, kind: "node", port: 5900, available: false, note: "Screen Sharing allows admins only" },
+          { label: "ubuntu", kind: "vm", port: 5901, available: true, note: null },
+        ], observed_at: new Date().toISOString() };
+      },
+      "node.screen.open": () => ({ url: "vnc://127.0.0.1:52291", local_port: 52291, reused: false }),
+    } : {}),
     "event.subscribe": (body, connection) => {
       connection.subscription = uuidv7();
       return { subscription_id: connection.subscription, cursor: `demo-cursor-${eventSeq}` };

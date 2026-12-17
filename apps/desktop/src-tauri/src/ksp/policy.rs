@@ -149,6 +149,10 @@ pub const CONTROL_REQUESTS: &[&str] = &[
     // KAI-190: New Task's Device box (this Mac and the tailnet's desktops). Read-only; an older
     // kairosd answers that it does not know it, and the box lists this Mac alone.
     "launch.devices",
+    // KAI-191: the chosen cluster node. node.status reads it over SSH; node.screen.open holds a tunnel
+    // on this Mac's loopback for Open screen. An older kairosd answers that it does not know them.
+    "node.status",
+    "node.screen.open",
     // KAI-195: the Drain now notice at the top of Focus. install.status reads what this Mac owes a
     // drain; install.drain starts one (the button press is the maintainer's approval). An older kairosd
     // answers that it does not know them, and the notice stays hidden.

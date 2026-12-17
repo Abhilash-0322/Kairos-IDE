@@ -62,6 +62,8 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   "models.list",
   // KAI-190: New Task's Device box.
   "launch.devices",
+  // KAI-191: the chosen cluster node's screens, and the tunnel Open screen uses.
+  "node.status", "node.screen.open",
   // KAI-195: Settings › Updates and its title-bar pill.
   "install.status", "install.drain",
   // KAI-193 L4: Settings › Devices and the title-bar sync pill (M21 section 10).
