@@ -217,7 +217,7 @@ export class CanvasBrowserServer {
       if (session === null) return this.#json(res, 404, { ok: false, error: kspError("E_NOT_FOUND", "this canvas link is not valid or has expired") });
       const body = await this.#body(req);
       // The token names the canvas; a body that names another one is refused, not redirected.
-      if ((body["task"] !== undefined && body["task"] !== session.task_id && String(body["task"]).toUpperCase() !== session.task_key) || (body["key"] !== undefined && body["key"] !== session.key)) {
+      if ((body["task"] !== undefined && body["task"] !== session.task_id && String(body["task"]).toUpperCase() !== session.task_key.toUpperCase()) || (body["key"] !== undefined && body["key"] !== session.key)) {
         return this.#json(res, 403, { ok: false, error: kspError("E_ROLE_FORBIDDEN", "this page reaches only its own canvas") });
       }
       body["task"] = session.task_id;

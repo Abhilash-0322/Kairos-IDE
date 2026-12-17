@@ -62,7 +62,7 @@ export class PromptLog {
   }
 
   pathFor(taskKey: string): string {
-    return join(this.#support, "tasks", taskKey.toUpperCase(), PROMPTS_FILE);
+    return join(this.#support, "tasks", taskKey, PROMPTS_FILE);
   }
 
   append(entry: PromptEntry): Promise<void> {

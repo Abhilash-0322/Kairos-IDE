@@ -225,7 +225,7 @@ export function createCanvasService(options: CanvasServiceOptions): CanvasServic
     return null;
   }
 
-  const canvasDir = (task: CanvasTaskRow) => join(support, "tasks", task.key.toUpperCase(), "canvas");
+  const canvasDir = (task: CanvasTaskRow) => join(support, "tasks", task.key, "canvas");
   const sessionPath = (task: CanvasTaskRow, key: string) => join(canvasDir(task), `${key}.json`);
   const draftPath = (task: CanvasTaskRow, key: string) => join(canvasDir(task), `${key}.draft.json`);
 
@@ -533,7 +533,7 @@ export function createCanvasService(options: CanvasServiceOptions): CanvasServic
           const wasEnded = existing?.status === "ended";
           const at = timestamp(now());
           const next: CanvasSessionFile = existing ?? {
-            key, file, task_id: task.id, task_key: task.key.toUpperCase(), title: "", viewport: "desktop", status: "open", ended_by: null,
+            key, file, task_id: task.id, task_key: task.key, title: "", viewport: "desktop", status: "open", ended_by: null,
             created_at: at, updated_at: at, revision: 0, chat: [], pending: [], feedback_counter: 0, delivered_through: 0, agent_name: null, activity: null, library: null,
           };
           if (title !== "") next.title = title;
@@ -552,7 +552,7 @@ export function createCanvasService(options: CanvasServiceOptions): CanvasServic
     async list(request, body) {
       const task = await callerTask(request, body, false);
       let folders: string[];
-      if (task !== null) folders = [task.key.toUpperCase()];
+      if (task !== null) folders = [task.key];
       else {
         try {
           // KAI-156 lane F: skip a rekeyed task's old-name link, or its canvases would list twice.

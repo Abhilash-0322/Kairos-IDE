@@ -32,7 +32,7 @@ export class CanvasTokens {
   }
 
   #file(taskKey: string, key: string): string {
-    return join(this.#support, "tasks", taskKey.toUpperCase(), "canvas", `${key}.tokens.json`);
+    return join(this.#support, "tasks", taskKey, "canvas", `${key}.tokens.json`);
   }
 
   /** Reads every canvas's token file once; later changes go through this object. */
@@ -91,7 +91,7 @@ export class CanvasTokens {
     await this.#load();
     const token = randomBytes(32).toString("base64url");
     const now = this.#now();
-    const record: CanvasTokenRecord = { hash: hashOf(token), kind, task_id: task.id, task_key: task.key.toUpperCase(), key, expires_at: now + ttlMs };
+    const record: CanvasTokenRecord = { hash: hashOf(token), kind, task_id: task.id, task_key: task.key, key, expires_at: now + ttlMs };
     const path = this.#file(task.key, key);
     await this.#withLock(path, async () => {
       const kept = (await this.#read(path)).filter((r) => r.expires_at > now);

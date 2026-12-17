@@ -439,7 +439,7 @@ export function createContextService(options: PlacementOptions): ContextService 
   async function removeOrphanTemps(): Promise<number> {
     let removed = 0;
     const mine = String(process.pid);
-    const dirs = ["user", ...context.projects.map((p) => join("projects", p.id)), ...context.openTasks.map((t) => join("tasks", t.task_id.toUpperCase()))];
+    const dirs = ["user", ...context.projects.map((p) => join("projects", p.id)), ...context.openTasks.map((t) => join("tasks", t.task_id))];
     for (const dir of [...new Set(dirs)]) {
       let names: string[];
       try {
