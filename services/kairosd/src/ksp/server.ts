@@ -126,6 +126,9 @@ type Phase = "connected" | "active" | "readonly" | "closed";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The short-lived client that agents' hooks run (packages/providers/hooks). An agent's own CLI can have the hook role too. */
+export const isHookClient = (connection: KspConnection): boolean => connection.role === "hook" && connection.clientName.startsWith("kairos-codex-hook ");
+
 export class KspConnection {
   readonly id: number;
   readonly socket: Socket;

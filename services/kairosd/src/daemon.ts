@@ -26,7 +26,7 @@ import { StatusAnalyticsBridge } from "./ksp/status-analytics-bridge.js";
 import { ApprovalService, registerApprovals, type LiveAgent } from "./approvals/service.js";
 import { MAX_SNAPSHOT_BYTES, SnapshotBridge, SnapshotFailure } from "./snapshots.js";
 import { terminalModelSpec } from "./model-spec.js";
-import { KspServer, type KspConnection } from "./ksp/server.js";
+import { isHookClient, KspServer, type KspConnection } from "./ksp/server.js";
 import { registerUsage } from "./ksp/usage.js";
 import { registerSetup } from "./ksp/setup-register.js";
 import { REMOTE_HANDLER_MODULE, registerRemote } from "./workspace/remote-register.js";
@@ -618,7 +618,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       const id = (body as { subscription_id?: unknown }).subscription_id;
       if (type === "event.subscribe" && typeof id === "string") eventHub?.activate(connection, id);
     },
-    onHello: () => void context?.reconnect(),
+    // The hook client connects on every tool call; a full rescan each time cost half a core (KAI-240).
+    onHello: (connection) => void (isHookClient(connection) ? context?.hookConnected() : context?.reconnect()),
     remoteScope,
     trace,
     strictSends: options.strictKsp ?? process.env["KAIROS_KSP_STRICT"] === "1",

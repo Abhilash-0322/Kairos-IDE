@@ -344,7 +344,7 @@ Phase 1, outline 1.4. Stated here so the §9 question has an owner and a gate.
 | `context.json`, `dashboard.json` | Generated | **Open** |
 | `canvas/<key>.json` | Generated | **Open**, M19 |
 
-**Rules that hold now.** The database indexes path and hash, and it never rewrites authored files. A missing file shows as missing, and its row survives. An immutable artifact with the wrong hash is flagged, not re-recorded. Rescans run on startup, reconnect, and suspected watcher gaps.
+**Rules that hold now.** The database indexes path and hash, and it never rewrites authored files. A missing file shows as missing, and its row survives. An immutable artifact with the wrong hash is flagged, not re-recorded. Rescans run on startup, reconnect, and suspected watcher gaps. A connection of the app or the CLI counts as a reconnect. A connection of an agent's hook client does not, because agents open one on every tool call: it only creates the files of tasks and projects that are new since the last look (KAI-240). Edits are still found by the watcher, at startup, and at the next reconnect, and a launch reads the files themselves.
 
 **The open question** (master plan §9): should the database be the source of truth for generated files?
 

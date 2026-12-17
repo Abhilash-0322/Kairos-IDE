@@ -24,6 +24,11 @@ export interface ContextRuntime {
   start(): Promise<void>;
   /** A client or the host link reconnected: pick up new tasks and rescan. Never throws. */
   reconnect(): Promise<void>;
+  /**
+   * An agent's hook connected, which happens on every tool call: create the files of tasks and projects
+   * that are new since the last look, and rescan nothing else (KAI-240). Never throws.
+   */
+  hookConnected(): Promise<void>;
   /** Start the fs watcher (step 8). Returns a function that stops it. */
   watch(): () => void;
   /**
@@ -103,13 +108,18 @@ export function createContext(options: { support: string; storage: StorageLike; 
   let chain: Promise<void> = Promise.resolve();
   let started = false;
   let queuedReconnect: Promise<void> | null = null;
+  let queuedHook: Promise<void> | null = null;
+  let ensured = ""; // the layout input whose files were last created
   let closed = false;
   const serial = (work: () => Promise<void>): Promise<void> => (chain = chain.then(work, work));
 
   /** Reads identity and creates the files of tasks and projects the index has not seen. */
-  async function ensureAll(): Promise<void> {
+  async function ensureAll(onlyNew = false): Promise<void> {
     const input = await loadLayoutInput(options.identity, trace);
+    const key = JSON.stringify(input);
+    if (onlyNew && key === ensured) return;
     const result = await files.ensure(input);
+    ensured = key;
     if (result.created.length > 0) trace("context.ensure", { created: result.created.length, existing: result.existing.length });
   }
 
@@ -145,6 +155,18 @@ export function createContext(options: { support: string; storage: StorageLike; 
         }
       });
       return queuedReconnect;
+    },
+    hookConnected() {
+      if (!started || closed) return Promise.resolve();
+      queuedHook ??= serial(async () => {
+        queuedHook = null;
+        try {
+          await ensureAll(true);
+        } catch (error) {
+          trace("attention.context_reconnect_failed", { message: (error as Error).message });
+        }
+      });
+      return queuedHook;
     },
     watch() {
       const stop = files.watch();

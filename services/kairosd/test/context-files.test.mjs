@@ -4,13 +4,17 @@
 // opens SQLite (M5-C9), so mid-run checks read kairosd's `context.rescan` trace, and index rows are
 // read through the storage API after the daemon has stopped.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { appendFileSync, existsSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { CONTEXT_HANDLER_MODULE, StorageFileIndex } from "@kairos/context";
 import { ksp } from "@kairos/ksp";
-import { openStorage } from "@kairos/storage";
+import { openStorage, uuidv7 } from "@kairos/storage";
+import { createLaunchContextSource } from "../dist/launch/context.js";
 import { socketPath, startKairosd, startReady, tempSupport } from "./helpers.mjs";
 import { seedIdentityStore } from "./identity-store.mjs";
 
@@ -238,4 +242,90 @@ test("loadLayoutInput skips an ID that is not one safe path component and traces
   const input = await loadLayoutInput(identity, (event, fields) => traced.push([event, fields.kind]));
   assert.deepEqual(input, { projects: [{ projectId: "p1" }], tasks: [{ taskId: "KAI-1", projectId: "p1", title: "ok" }] });
   assert.deepEqual(traced, [["context.skipped_id", "project"], ["context.skipped_id", "task key"], ["context.skipped_id", "project"]]);
+});
+
+const HOOK_CLIENT = fileURLToPath(new URL("../../../packages/providers/hooks/codex-hook-client.mjs", import.meta.url));
+/** A kairosd and `hook()`, which runs the hook client that agents run, with a runtime token this kairosd accepts. */
+async function withHook(t, extra = []) {
+  const { support, seed } = await seeded(t);
+  const token = "ab".repeat(32);
+  const ids = { task_id: seed.tasks[0].task_id, agent_id: "0193a6f0-7c1e-7301-9b3c-4d5e6f708101", session_id: "0193a6f0-7c1e-7401-9b3c-4d5e6f708101", runtime_epoch: 1 };
+  const tokens = join(dirname(support), "identity-seed.json");
+  writeFileSync(tokens, JSON.stringify({ version: 2, runtime_tokens: [{ sha256: sha(token), kind: "hook", ...ids }] }));
+  // Readiness is read from the trace: a readiness hello would queue a rescan of its own.
+  const started = startKairosd(t, support, ["--test-identity-seed", tokens, ...extra]);
+  await until("kairosd to be ready", () => events(started, "startup.step").some((e) => e.step === 9 && e.outcome === "ok"));
+  const proc = { ...started, token: readFileSync(join(support, "run", "ksp.token"), "utf8").trim() };
+  const opened = () => events(proc, "ksp.connection.opened").filter((e) => e.client === "kairos-codex-hook 1").length;
+  const hook = async () => {
+    const before = opened();
+    const child = spawn(process.execPath, [HOOK_CLIENT, "--socket", socketPath(support), "--token", token, "--session", ids.session_id, "--epoch", "1"], { stdio: ["pipe", "ignore", "ignore"] });
+    child.stdin.end(JSON.stringify({ hook_event_name: "PreToolUse", session_id: "x", tool_name: "Bash" }));
+    await once(child, "exit");
+    await until("the hook's connection", () => opened() > before);
+  };
+  return { support, seed, proc, token, hook };
+}
+
+test("KAI-240: a hook connection rescans nothing; the CLI, and an agent's own CLI, still do", opts, async (t) => {
+  // No watcher, so the edit stays unseen until something rescans.
+  const { support, seed, proc, token, hook } = await withHook(t, ["--test-no-context-watch"]);
+  const path = `tasks/${seed.tasks[0].key}/plan.md`;
+  const finds = () => rescans(proc).filter((r) => r.changed_paths.includes(path));
+  const at = (line) => proc.trace().findIndex((l) => JSON.stringify(l) === JSON.stringify(line));
+  const connects = async (role, name, secret) => {
+    const before = finds().length;
+    writeFileSync(abs(support, path), `# edit ${before}\n`);
+    for (let n = 0; n < 3; n += 1) await hook();
+    const c = await ksp.KspClient.connect(socketPath(support), { strict: true });
+    try {
+      assert.equal((await c.hello({ token: secret, role, capabilities: [], client: { name, version: "0" } })).ok, true);
+      const found = await until(`the rescan ${name} starts`, () => finds()[before]);
+      const line = events(proc, "ksp.connection.opened").filter((e) => e.client === `${name} 0`).at(-1);
+      assert.ok(at(found) > at(line), "no hook found the edit first");
+      assert.equal(found.reason, "reconnect");
+    } finally {
+      c.close();
+    }
+  };
+  await connects("cli", "kairos-cli", proc.token);
+  await connects("hook", "kairos-cli", token);
+});
+
+test("KAI-240: a hook connection still creates the files of a task made since the last one", opts, async (t) => {
+  const { support, seed, proc, hook } = await withHook(t, ["--test-no-context-watch"]);
+  const c = await hello(support, proc.token);
+  try {
+    const made = await c.request("task.create", { command_id: uuidv7(), project_id: seed.projects[0].project_id, title: "Made in an open app" });
+    assert.equal(made.ok, true, JSON.stringify(made.error));
+    const key = made.body.task?.key ?? made.body.key;
+    assert.ok(key, JSON.stringify(made.body));
+    await hook();
+    await until("the new task's files", () => ["plan.md", "data.md", "agent-log.md", "context.json"].every((f) => existsSync(abs(support, `tasks/${key}/${f}`))));
+  } finally {
+    c.close();
+  }
+});
+
+test("KAI-240: after an edit and a hook, the watcher finds the edit, and a launch and context.read get the new fact", opts, async (t) => {
+  const { support, seed, proc, hook } = await withHook(t);
+  const task = seed.tasks[0];
+  const path = `tasks/${task.key}/data.md`;
+  const launch = createLaunchContextSource({ support });
+  const c = await hello(support, proc.token);
+  try {
+    for (const fact of ["the first fact", "the second fact"]) {
+      writeFileSync(abs(support, path), `- ${fact}\n`);
+      await hook();
+      const selected = await launch({ task_id: task.task_id, task_key: task.key, agent_id: "a", project_id: task.project_id });
+      assert.ok(selected.text.includes(fact), "the launch block has the edit");
+      const read = await c.request("context.read", { kind: "facts", scope: "task", target_id: task.key });
+      assert.equal(read.ok, true, JSON.stringify(read.error));
+      assert.ok(JSON.stringify(read.body).includes(fact), "context.read has the edit");
+    }
+  } finally {
+    c.close();
+  }
+  const row = (await stopAndReadIndex(proc, support)).find((r) => r.path === path);
+  assert.equal(row.sha256, sha("- the second fact\n"));
 });
