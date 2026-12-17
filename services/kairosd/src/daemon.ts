@@ -418,6 +418,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   let hostStarting: Promise<HostConnection> | null = null;
   const summaries = new Map<string, Record<string, unknown>>();
   const spawnsPending = new Set<string>(); // Keys with a pty.spawn awaiting its answer.
+  /** Generations whose exit the host reported. A command that ends at once does so before its launch is recorded (KAI-240). */
+  const exits = new Map<string, unknown>();
   const attachments = new Map<string, Map<Socket, Attachment>>();
   /** Highest output seq the host has pumped for a session (KAI-062 rewind detection). */
   const streamHead = new Map<string, number>();
@@ -716,6 +718,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const record = findRecord(key);
     if (event.type === "session.state") {
       summaries.set(id, event.body);
+      if (event.body["exit"]) exits.set(id, event.body["exit"]);
       if (record?.intent) {
         // A spawn whose answer was lost has landed: finish its intent and write the receipt (review B2).
         // While our own pty.spawn is still waiting, its answer decides instead (review NB1).
@@ -733,6 +736,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         }
       }
     } else if (event.type === "stream.exit") {
+      exits.set(id, event.body["exit"]);
       if (record) {
         record.exit = event.body["exit"];
         record.state = "exited";
@@ -2737,10 +2741,14 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       usage: usageAdapter,
       ...(statusBridge === null ? {} : { statusObserver: observationSink }),
       host: async ({ start }) => hostPort(start ? await ensureHost() : requireHost()),
-      publish: (record) => {
+      publish: (read) => {
+        // The host already reported this generation's exit, so a row that says otherwise is older.
+        const exit = ["exited", "failed"].includes(read.state) ? undefined : exits.get(keyId(read));
+        const record: SessionRecord = exit === undefined ? read : { ...read, state: "exited", exit };
         const at = sessions.sessions.findIndex((r) => r.session_id === record.session_id && r.runtime_epoch === record.runtime_epoch);
         if (at === -1) sessions.sessions.push(record);
         else sessions.sessions[at] = { ...record, receipts: sessions.sessions[at]!.receipts };
+        if (exit !== undefined) save(); // Sends the exit to SQLite again: it drops one that comes before host_running.
         publishState(record);
       },
       trace,

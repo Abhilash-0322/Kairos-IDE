@@ -302,7 +302,8 @@ export function completeIntent(
   const key = { session_id: record.session_id, runtime_epoch: record.runtime_epoch };
   record.intent = null;
   if (outcome.ok) {
-    record.state = kspState(outcome.hostState);
+    // The command may have ended before the host's answer was read; the exit is the newer report (KAI-240).
+    record.state = record.exit == null ? kspState(outcome.hostState) : "exited";
     record.receipts[intent.command_id] = { type, result: intent.kind === "create" ? { ...key, created: true } : key, ...(intent.input_hash ? { input_hash: intent.input_hash } : {}) };
   } else {
     record.state = "failed";

@@ -313,6 +313,8 @@ The table is total: every state against every trigger class has a row or falls u
 | 17 | Any | Observation from a heuristic source | Unchanged; annotates activity only |
 | 18 | Any | A trigger not listed for that state | Unchanged; the observation is recorded with `applied: false` |
 
+**An exit during the launch (KAI-240).** A command that ends at once can exit while its session is still `starting`, where row 18 drops the exit. `kairosd` keeps every exit the host reports and sends it again once the launch is recorded (row 4), so row 12 applies and the session never stays listed as running.
+
 "Live" means the host reports the process `running`. In stored records, a session is live when `ended` is null, `exit_json` is null, and `state` is past `starting` and is neither `cancelled` nor `sleeping` (AP-034-2). An exit never erases an accepted completion or a reported failure: row 13 takes precedence over rows 10 to 12 (AP-034-1, the maintainer 2026-11-16). Row 11 records a crash honestly without notifying, because process exit alone never notifies ([M20](m20-attention.md)). Rows 6 and 7 never fire from process or heuristic sources.
 
 **Receipts for rows 1 to 5 and 16.** `session.create`'s receipt commits in the transaction that moves `agent.launch` to a terminal phase (M5 section 6.5): `applied` at row 4 (the host reports `running`), or `failed` at rows 3 and 5. Rows 3 and 5 write their `runtime_fault` attention, where they raise one, in that same transaction ([M20](m20-attention.md) section 5). Row 16 does the same with its `session.resume` operation. Until then, a retry gets `E_IN_PROGRESS` (section 4).
