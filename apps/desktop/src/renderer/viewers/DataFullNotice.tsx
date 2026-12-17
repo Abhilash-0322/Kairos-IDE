@@ -37,15 +37,17 @@ export function DataFullText(props: { text: string }) {
 export function DataFullNotice(props: { bridge: KairosBridge; root: DataRoot; visible?: boolean; refresh?: string | number }) {
   const { bridge, root, visible = true, refresh } = props;
   const key = rootKey(root);
+  const { kind } = root;
+  const id = root.kind === "project" ? root.project_id : root.task_id;
   const [shown, setShown] = useState<{ key: string; text: string | null } | null>(null);
   useEffect(() => {
     if (!visible) return;
     const run = { live: true };
-    readFullNotice(bridge, root)
+    readFullNotice(bridge, kind === "project" ? { kind, project_id: id } : { kind, task_id: id })
       .catch(() => null)
       .then((text) => { if (run.live) setShown({ key, text }); });
     return () => { run.live = false; };
-    // `key` stands for `root`, which callers rebuild on every render.
-  }, [bridge, key, visible, refresh]);
+    // Not `root` itself: callers rebuild it on every render.
+  }, [bridge, kind, id, key, visible, refresh]);
   return shown !== null && shown.key === key && shown.text !== null ? <DataFullText text={shown.text} /> : null;
 }
