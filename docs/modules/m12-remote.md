@@ -199,7 +199,7 @@ A **node** is a computer Kairos reaches only over SSH. It usually sits behind a 
 
 **SSH.** Every call is `/usr/bin/ssh` with `BatchMode=yes` (it never asks for a password), the alias as one argument that cannot start with a dash, and one shared connection per node (`ControlMaster`), so a reading costs no new handshake. Kairos stores no key and no password. It does exactly what the user's own `ssh <alias>` may do. Every request that reaches a node (`node.status`, `node.screen.open`, `capacity.get { node }`, a launch) names a `Host` from the SSH config, so no request can make this Mac dial any other address. Each call leads its own process group, so killing it also ends the `ssh` it started for the gateway, and nothing outlives kairosd's stop.
 
-**Launching.** `provider_options.node` names the node. It is kept with the launch, so a resume or a Relaunch uses it again. New Task and New Agent list the nodes indented under their gateway, and one line under the box says where the work runs. `kairos session create` and `kairos schedule add` take `--node`.
+**Launching.** `provider_options.node` names the node. It is kept with the launch, so a resume or a Relaunch uses it again; a relaunch that names another node replaces it, and `node: null` launches with none. The node must be a `Host` in the SSH config when the launch starts, or it is refused before anything runs. New Task and New Agent list the nodes indented under their gateway, and one line under the box says where the work runs. `kairos session create` and `kairos schedule add` take `--node`.
 
 | Launch | Runs on | How it uses the node |
 |---|---|---|
