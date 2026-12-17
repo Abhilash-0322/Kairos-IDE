@@ -81,3 +81,4 @@ On the Mac, open the remote access page and choose **Revoke** next to the device
 | `No Accounts` during the iPhone build | Sign in to your Apple Account in Xcode again |
 | `Your team has no devices` | Connect and unlock the phone, then run `pnpm --filter @kairos/desktop run ios:renew --profile-only` |
 | "No longer available" on the iPhone | Renew the app, as above |
+| A Copilot, Codex or Kimi agent shows only its current screen | These CLIs keep no scrollback. In the native app, tap **Show earlier output** above the agent's text. It takes the keyboard from the Mac, as sending a message does |
