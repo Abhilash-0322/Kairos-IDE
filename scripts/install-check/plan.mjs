@@ -17,8 +17,10 @@ const apt = (image) => `FROM ${image}\nRUN apt-get update -q && DEBIAN_FRONTEND=
 
 export const DISTROS = {
   "ubuntu-24.04": { containerfile: apt("docker.io/library/ubuntu:24.04") },
+  "ubuntu-26.04": { containerfile: apt("docker.io/library/ubuntu:26.04") },
   "debian-12": { containerfile: apt("docker.io/library/debian:12-slim") },
-  "fedora-42": { containerfile: `FROM registry.fedoraproject.org/fedora-minimal:42\nRUN dnf install -y --setopt=install_weak_deps=False sudo systemd shadow-utils util-linux dnf && dnf clean all\n${user}\n` },
+  "debian-13": { containerfile: apt("docker.io/library/debian:13-slim") },
+  "fedora-45": { containerfile: `FROM registry.fedoraproject.org/fedora-minimal:45\nRUN dnf install -y --setopt=install_weak_deps=False sudo systemd shadow-utils util-linux dnf && dnf clean all\n${user}\n` },
 };
 
 /**

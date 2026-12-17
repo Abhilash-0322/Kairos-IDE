@@ -33,6 +33,7 @@ jobs:
           - macos-15
           - windows-2025
           - ubuntu-24.04
+          - ubuntu-26.04
     env:
       # A failure prints its report and files nothing.
       KAIROS_REPORT_DRY_RUN: "1"
