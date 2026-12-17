@@ -89,6 +89,8 @@ export interface ConflictEntry {
   /** Labels for the attention text. */
   kept_label: string;
   copy_label: string;
+  /** Set when one host held both files: the copy's name before, which differs from `path` only in case. */
+  copy_was?: string;
 }
 
 const ROW_SQL = `SELECT f.*, l.synced_sha256, l.synced_hlc, l.synced_origin, l.synced_base_sha256, l.disk_size, l.disk_mtime_ms, l.fetch_state,
@@ -190,7 +192,10 @@ function conflict(tx: DomainTx, raw: unknown): { conflict_id: string; attention_
   );
   const taskId = c.scope === "task" && tx.get("SELECT 1 AS ok FROM tasks WHERE id = ?", c.owner_id) !== undefined ? c.owner_id : null;
   const title = clip(`Sync conflict: ${c.path}`, 120);
-  const body = `Both Macs changed ${c.path}. Kept ${c.kept_label}'s version at the path and saved ${c.copy_label}'s version beside it as ${c.copy_path}. Compare them, keep what you want, then delete the copy.`;
+  const twoNames = c.copy_was !== undefined;
+  const body = twoNames
+    ? `${c.copy_label} had both ${c.path} and ${c.copy_was}. A Mac treats these names as one file, so only one can sync under that name. Kept ${c.path} and renamed ${c.copy_was} to ${c.copy_path}. Compare them, keep what you want, then delete the copy.`
+    : `Both Macs changed ${c.path}. Kept ${c.kept_label}'s version at the path and saved ${c.copy_label}'s version beside it as ${c.copy_path}. Compare them, keep what you want, then delete the copy.`;
   const raised = raiseAttention(tx, {
     scope: taskId === null ? "host" : "task",
     agent_id: null,
@@ -200,7 +205,7 @@ function conflict(tx: DomainTx, raw: unknown): { conflict_id: string; attention_
     runtime_id: null,
     kind: "requested",
     reason: NOTICE_REASON,
-    summary: clip(`${title}: kept ${c.kept_label}'s version, saved ${c.copy_label}'s as a copy`, 200),
+    summary: clip(twoNames ? `${title}: ${c.copy_was} has the same name on a Mac, renamed to a copy` : `${title}: kept ${c.kept_label}'s version, saved ${c.copy_label}'s as a copy`, 200),
     source: "coordinator",
     channel: "sync:files",
     observed_at: tx.now(),
