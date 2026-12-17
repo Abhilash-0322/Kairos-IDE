@@ -252,8 +252,7 @@ pub const KAI127_CONTROL_REQUESTS: &[&str] = &[
 pub const KAI118_CONTROL_REQUESTS: &[&str] = &["notification.claim", "notification.report"];
 
 /// KAI-116's entries above (the M19 canvas panel).
-pub const KAI116_CONTROL_REQUESTS: &[&str] =
-    &["canvas.list", "canvas.get", "canvas.read", "canvas.watch", "canvas.feedback", "canvas.upload", "canvas.end"];
+pub const KAI116_CONTROL_REQUESTS: &[&str] = &["canvas.list", "canvas.get", "canvas.read", "canvas.watch", "canvas.feedback", "canvas.upload", "canvas.end"];
 
 /// KAI-119's entries above (the M19 canvas draft, Open in browser, and the frame path).
 pub const KAI119_CONTROL_REQUESTS: &[&str] = &["canvas.draft.get", "canvas.draft.put", "canvas.browser", "canvas.frame"];
@@ -509,12 +508,8 @@ fn envelope_of(map: &Map<String, Value>) -> Result<Envelope<'_>, Denied> {
 /// Outline 1.9a item 1's body rules for the control connection.
 fn control_body_rules(ty: &str, body: &Map<String, Value>) -> Result<(), Denied> {
     match ty {
-        "attention.set" if body.get("op") != Some(&Value::from("acknowledge")) => {
-            deny("attention.set is allowed only with op \"acknowledge\"")
-        }
-        "attention.list"
-            if body.get("scope") != Some(&Value::from("host")) || body.get("open") != Some(&Value::Bool(true)) =>
-        {
+        "attention.set" if body.get("op") != Some(&Value::from("acknowledge")) => deny("attention.set is allowed only with op \"acknowledge\""),
+        "attention.list" if body.get("scope") != Some(&Value::from("host")) || body.get("open") != Some(&Value::Bool(true)) => {
             deny("attention.list is allowed only with scope \"host\" and open true")
         }
         _ => Ok(()),
@@ -531,9 +526,7 @@ fn bind_terminal(envelope: &Envelope<'_>, bind: &mut Bind) -> Result<(), Denied>
         return deny("body names no canonical session_id");
     };
     // M4 `Epoch` is 0 to 2^32-1; a wider one could never match a binary frame.
-    let Some(runtime_epoch) =
-        body.get("runtime_epoch").filter(|v| v.is_u64()).and_then(Value::as_u64).and_then(|e| u32::try_from(e).ok())
-    else {
+    let Some(runtime_epoch) = body.get("runtime_epoch").filter(|v| v.is_u64()).and_then(Value::as_u64).and_then(|e| u32::try_from(e).ok()) else {
         return deny("body names no runtime_epoch from 0 to 4294967295");
     };
     let view_id = match body.get("view_id") {
@@ -549,11 +542,7 @@ fn bind_terminal(envelope: &Envelope<'_>, bind: &mut Bind) -> Result<(), Denied>
     match &bind.binding {
         None if ty == "session.attach" => {
             *bind = Bind {
-                binding: Some(Binding {
-                    session_id: session_id.to_string(),
-                    runtime_epoch,
-                    view_id: view_id.unwrap_or_default().to_string(),
-                }),
+                binding: Some(Binding { session_id: session_id.to_string(), runtime_epoch, view_id: view_id.unwrap_or_default().to_string() }),
                 confirmed: false,
                 pending: vec![attach_id()],
             };

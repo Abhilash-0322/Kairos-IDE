@@ -285,13 +285,14 @@ pub fn login_shell(account_shell: Option<String>, env_shell: Option<String>) -> 
 
 #[cfg(unix)]
 fn account_shell() -> Option<String> {
+    // SAFETY: passwd is plain data for which all zeroes (null pointers) is a valid value.
     let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
     let mut found: *mut libc::passwd = std::ptr::null_mut();
     let mut buf = vec![0 as libc::c_char; 16 * 1024];
     // SAFETY: getpwuid_r (reentrant) fills `entry` with pointers into `buf`, which outlives
     // every read below; `found` is null when there is no entry.
     unsafe {
-        let rc = libc::getpwuid_r(libc::getuid(), &mut entry, buf.as_mut_ptr(), buf.len(), &mut found);
+        let rc = libc::getpwuid_r(libc::getuid(), &raw mut entry, buf.as_mut_ptr(), buf.len(), &raw mut found);
         if rc != 0 || found.is_null() || entry.pw_shell.is_null() {
             return None;
         }
@@ -342,15 +343,11 @@ const PIPE_GRACE: Duration = Duration::from_secs(2);
 #[cfg(unix)]
 pub fn run_script(shell: &Path, script: &str, timeout: Duration) -> std::io::Result<StatusResult> {
     use std::os::unix::process::CommandExt;
-    let mut child = Command::new(shell)
-        .args(["-lic", script])
-        .process_group(0)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    let out = drain(child.stdout.take().expect("piped stdout"));
-    let err = drain(child.stderr.take().expect("piped stderr"));
+    let mut child = Command::new(shell).args(["-lic", script]).process_group(0).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
+        return Err(std::io::Error::other("the shell started without output pipes"));
+    };
+    let (out, err) = (drain(stdout), drain(stderr));
     let start = Instant::now();
     let (exit_code, timed_out) = loop {
         if let Some(status) = child.try_wait()? {
@@ -390,14 +387,13 @@ impl Reporter {
 #[cfg(unix)]
 fn command_file(shell: &Path, provider: Provider, reporter: Option<&Reporter>) -> std::io::Result<PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let dir = std::env::temp_dir().join(format!("kairos-sign-in-{}-{nanos}", std::process::id()));
     std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
     let path = dir.join(format!("{}-sign-in.command", provider.executable()));
     // The file removes itself and its directory before the login starts, so no click leaves a trace.
-    let report = reporter.map(|r| {
-        format!("export KAIROS_REPORT_NODE={} KAIROS_REPORT_SCRIPT={}\n", sh_quote(&r.node.to_string_lossy()), sh_quote(&r.script.to_string_lossy()))
-    });
+    let report = reporter
+        .map(|r| format!("export KAIROS_REPORT_NODE={} KAIROS_REPORT_SCRIPT={}\n", sh_quote(&r.node.to_string_lossy()), sh_quote(&r.script.to_string_lossy())));
     let body = format!(
         "#!/bin/sh\nrm -f \"$0\"; rmdir \"$(dirname \"$0\")\" 2>/dev/null\n{}exec {} -lic {}\n",
         report.unwrap_or_default(),
@@ -737,7 +733,11 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             let dir = std::env::temp_dir().join(format!("kairos-agy-{name}-{}", std::process::id()));
             std::fs::create_dir_all(dir.join(".gemini/antigravity-cli/cache")).unwrap();
-            let setup = if finishes_setup { "printf '{\\n  \"consumerOnboardingComplete\": true\\n}' > \"$HOME/.gemini/antigravity-cli/cache/onboarding.json\"" } else { ":" };
+            let setup = if finishes_setup {
+                "printf '{\\n  \"consumerOnboardingComplete\": true\\n}' > \"$HOME/.gemini/antigravity-cli/cache/onboarding.json\""
+            } else {
+                ":"
+            };
             let body = format!(
                 "#!/bin/sh\n[ -n \"$GEMINI_API_KEY$AGY_ADC_AUTH\" ] && {{ echo leaked; exit 0; }}\necho \"$*\" >> \"$HOME/calls\"\n\
                  if [ \"$*\" = 'login --status' ]; then [ -f \"$HOME/in\" ] && {{ echo 'Signed in as synthetic-private@example.com.'; exit 0; }}; echo \"Error: not signed in; run 'antigravity login' to sign in\" >&2; exit 1; fi\n\
@@ -854,7 +854,10 @@ mod tests {
         assert!(out.stderr.is_empty());
         std::fs::remove_file(gemini_dir.join(".env")).unwrap();
         // Shell variables never reach an agent's fresh environment: a source an agent sees wins over them,
-        assert_eq!(marker(&gemini_status_in(&dir, &[("GEMINI_API_KEY", "synthetic-private-key"), ("GOOGLE_GENAI_USE_VERTEXAI", "true")])), "kairos-gemini-auth=login\n");
+        assert_eq!(
+            marker(&gemini_status_in(&dir, &[("GEMINI_API_KEY", "synthetic-private-key"), ("GOOGLE_GENAI_USE_VERTEXAI", "true")])),
+            "kairos-gemini-auth=login\n"
+        );
         // and alone they are named as shell-only. An empty key and Vertex set to anything but true are nothing.
         std::fs::remove_file(gemini_dir.join("oauth_creds.json")).unwrap();
         std::fs::remove_file(gemini_dir.join("gemini-credentials.json")).unwrap();
@@ -1010,7 +1013,11 @@ mod tests {
             ("out", 4, "To get started with GitHub CLI, please run:  gh auth login", "none"),
         ] {
             let out = github_status_with(name, api, message);
-            assert_eq!((out.status.code(), String::from_utf8_lossy(&out.stdout).as_ref()), (Some(0), format!("kairos-github-auth={auth}\n").as_str()), "{name}");
+            assert_eq!(
+                (out.status.code(), String::from_utf8_lossy(&out.stdout).as_ref()),
+                (Some(0), format!("kairos-github-auth={auth}\n").as_str()),
+                "{name}"
+            );
             assert!(out.stderr.is_empty(), "no account, token or message gets out: {name}");
         }
         let missing = Command::new("/bin/sh").args(["-c", &status_script(Provider::Github)]).env("PATH", "/nonexistent").output().unwrap();
@@ -1038,7 +1045,13 @@ mod tests {
         std::fs::set_permissions(dir.join("node/bin/node"), std::fs::Permissions::from_mode(0o700)).unwrap();
         std::fs::write(dir.join("bin/report-failure.mjs"), "").unwrap();
         let reporter = Reporter::in_payload(&dir).unwrap();
-        for (provider, exit, reports) in [(Provider::Codex, 1, true), (Provider::Antigravity, 1, true), (Provider::Codex, 130, false), (Provider::Codex, 0, false), (Provider::Github, 1, false)] {
+        for (provider, exit, reports) in [
+            (Provider::Codex, 1, true),
+            (Provider::Antigravity, 1, true),
+            (Provider::Codex, 130, false),
+            (Provider::Codex, 0, false),
+            (Provider::Github, 1, false),
+        ] {
             let cli = dir.join(provider.executable());
             std::fs::write(&cli, format!("#!/bin/sh\nexit {exit}\n")).unwrap();
             std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -1059,7 +1072,14 @@ mod tests {
         // The window's file carries both paths, quoted.
         let file = command_file(Path::new("/bin/sh"), Provider::Codex, Some(&reporter)).unwrap();
         let body = std::fs::read_to_string(&file).unwrap();
-        assert!(body.contains(&format!("export KAIROS_REPORT_NODE={} KAIROS_REPORT_SCRIPT={}\nexec ", sh_quote(&reporter.node.to_string_lossy()), sh_quote(&reporter.script.to_string_lossy()))), "{body}");
+        assert!(
+            body.contains(&format!(
+                "export KAIROS_REPORT_NODE={} KAIROS_REPORT_SCRIPT={}\nexec ",
+                sh_quote(&reporter.node.to_string_lossy()),
+                sh_quote(&reporter.script.to_string_lossy())
+            )),
+            "{body}"
+        );
         std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
     }

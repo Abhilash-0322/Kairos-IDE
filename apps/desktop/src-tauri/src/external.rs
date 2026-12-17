@@ -65,7 +65,9 @@ pub fn parse_target(target: &str) -> Result<Target, IpcError> {
         && url.password().is_none()
         && url.query().is_none()
         && url.fragment().is_none()
-        && page.is_some_and(|p| !p.is_empty() && p.split('/').all(|seg| !seg.is_empty() && seg.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')));
+        && page.is_some_and(|p| {
+            !p.is_empty() && p.split('/').all(|seg| !seg.is_empty() && seg.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+        });
     if allowed { Ok(Target::Url(target.to_string())) } else { Err(denied(format!("{target:?} is not an allowed target"))) }
 }
 

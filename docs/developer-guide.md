@@ -43,9 +43,19 @@ pnpm run check:toolchain # running node, pnpm, and rustc match their pins
 pnpm run lint            # oxlint, including the boundary rules
 pnpm run test            # every workspace and preflight; zero tests fails
 pnpm run rust            # build, test, and run the Rust candidate (-p kairos-pty)
+pnpm run rust:fmt        # format every Rust crate (under a second; compiles nothing)
+pnpm run rust:lint       # clippy on both shipped crates, warnings denied (it compiles: run it through `pnpm run heavy`)
 ```
 
 Run one workspace's tests from its folder: `node --test "test/**/*.test.mjs"`. Tests import built output, so run `pnpm run build` first.
+
+### Rust format and lints (KAI-290)
+
+- **Style:** `rustfmt.toml`. The width is 160 because that is how this code was already written.
+- **Lints:** the `[lints]` table in `services/kairos-pty/rust/Cargo.toml` and the identical one in `apps/desktop/src-tauri/Cargo.toml`: clippy's `pedantic` group, no `unwrap` or `expect` in shipped code, and a `SAFETY` comment on every `unsafe` block. Each allowed lint has its reason beside it. At one place, use `#[expect(lint, reason = "...")]`, which fails once it is no longer needed.
+- **Where it runs:** `ci:fast` checks the format when a `.rs` file changed. `ci:quick` adds the lints. `.github/workflows/rust.yml` runs both and the tests on macOS, Linux and Windows, for pull requests and for pushes to main. A Mac never compiles the terminal host's Windows code, so read that lane after changing a `*_windows.rs` file or `win32.rs`.
+- **A plain `cargo build` never fails on a lint.** Only these checks deny warnings.
+- **Not linted:** code behind the `probe` and `update-drill` features, the iPhone shell (`src/mobile.rs`), and the desktop's Windows and Linux branches.
 
 ## Desktop app (Tauri)
 
