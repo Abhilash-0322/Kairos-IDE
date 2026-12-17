@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  claudeTurnState, codexTurnState, eligibility, findCodexRollout, INTERRUPT_KEYS, kimiTurnState, liveAtStop, MID_TURN_NOTE, noteFor, QUESTION_NOTE,
+  claudeTurnState, codexTurnState, copilotTurnState, eligibility, findCodexRollout, INTERRUPT_KEYS, kimiTurnState, liveAtStop, MID_TURN_NOTE, noteFor, noteReady, QUESTION_NOTE,
   QUIT_KEYS, readTailLines, RESUME_STAGGER_MS, resumeVerified, runAutoResume, suspendAll, SUSPEND_CANCELLED_AFTER_MS, turnStateOf,
 } from "../dist/launch/restart.js";
 import { RestartEngine } from "../dist/launch/restart-engine.js";
@@ -116,6 +116,66 @@ test("transcripts are found on disk: a Claude project file and a Codex rollout b
   const big = join(home, "big.jsonl");
   writeFileSync(big, `${"x".repeat(100)}\n{"a":1}\n{"b":2}\n`);
   assert.deepEqual(readTailLines(big, 16), ["{\"a\":1}", "{\"b\":2}"]);
+});
+
+// KAI-247: Codex marks only a turn's start and end, so a long turn's start lies far before the tail.
+test("a turn that wrote more than the transcript tail is still read: every provider's log is read further back until it answers", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "kairos-long-turn-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const j = (o) => JSON.stringify(o);
+  const big = "x".repeat(700 * 1024);
+  const thread = "01a00000-0000-7000-8000-000000000247";
+  const day = join(home, ".codex", "sessions", "2026", "12", "16");
+  mkdirSync(day, { recursive: true });
+  const rollout = join(day, `rollout-2026-12-16T12-00-00-${thread}.jsonl`);
+  const of = (provider, id) => turnStateOf({ provider, provider_session_id: id, provider_home: null, cwd: "/w", session_id: "s", runtime_epoch: 1 }, home);
+  const ev = (type) => j({ type: "event_msg", payload: { type } });
+  // Output that quotes a turn event is not one.
+  const output = j({ type: "response_item", payload: { type: "custom_tool_call_output", output: `${ev("task_complete")}${big}` } });
+  const write = (lines) => writeFileSync(rollout, `${lines.join("\n")}\n`);
+  write([ev("task_started"), ev("task_complete"), ev("task_started"), ...Array(5).fill(output), ev("token_count")]);
+  assert.equal(of("codex", thread), "mid_turn", "3.5 MB into its turn");
+  write([ev("task_started"), ...Array(5).fill(output), ev("turn_aborted"), output]);
+  assert.equal(of("codex", thread), "idle");
+  write([output, output]);
+  assert.equal(of("codex", thread), "unknown", "the whole file has no turn event");
+
+  // One record larger than the tail leaves no whole line in it.
+  const conv = "01a24e53-1bb1-73d9-a4ee-450b4b7113b6";
+  const claude = join(home, ".claude", "projects", "-w");
+  mkdirSync(claude, { recursive: true });
+  writeFileSync(join(claude, `${conv}.jsonl`), `${j({ type: "user", message: { content: "go" } })}\n${j({ type: "user", message: { content: [{ type: "tool_result", content: big }] }, toolUseResult: {} })}\n`);
+  assert.equal(of("claude", conv), "mid_turn");
+
+  // Copilot: a turn_end whose message lies before the tail may be one tool step, not the turn's end.
+  const start = j({ type: "assistant.turn_start", data: {} });
+  const message = j({ type: "assistant.message", data: { toolRequests: [{ name: "bash" }] } });
+  const done = j({ type: "tool.execution_complete", data: { result: big } });
+  const end = j({ type: "assistant.turn_end", data: {} });
+  assert.equal(copilotTurnState([done, end], false), "unknown", "cut before the message");
+  assert.equal(copilotTurnState([start, message, done, end]), "mid_turn");
+  assert.equal(copilotTurnState([start, j({ type: "assistant.message", data: {} }), end], false), "idle");
+});
+
+test("noteReady: the note waits for the new generation's output to settle; an input box left from the paused screen is no sign", async () => {
+  const at = { now: 0, head: 1, state: "waiting_input", box: true };
+  const ready = noteReady({ state: async () => at.state, headSeq: async () => at.head, box: async () => at.box, now: () => at.now });
+  assert.equal(await ready(), false, "Kimi's old box shows at once; nothing new is drawn yet");
+  Object.assign(at, { now: 3_000, head: 40 });
+  assert.equal(await ready(), false, "drawing");
+  at.now = 5_500;
+  assert.equal(await ready(), false, "quiet for 2.5 s");
+  Object.assign(at, { now: 6_100, box: false });
+  assert.equal(await ready(), false, "settled without its box");
+  at.box = true;
+  assert.equal(await ready(), true);
+  at.state = "running";
+  assert.equal(await ready(), false, "the user typed first");
+  let now = 0;
+  const codex = noteReady({ state: async () => "waiting_input", headSeq: async () => 7, now: () => now });
+  assert.equal(await codex(), false);
+  now = 5_000;
+  assert.equal(await codex(), true, "no box to read: quiet is enough");
 });
 
 function resumePorts(list, extra = {}) {

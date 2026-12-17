@@ -52,8 +52,9 @@ export const SUSPEND_CANCELLED_AFTER_MS = 120_000;
 export const SUSPEND_DEADLINE = { min: 1_000, max: 15_000, default: 10_000 } as const;
 /** The suspend answers this long before its deadline, so the reply reaches the app in time. */
 export const SUSPEND_ANSWER_MARGIN_MS = 250;
-/** How the tail of a provider transcript is read: the last bytes only. */
+/** How the tail of a provider transcript is read: the last bytes first, then (KAI-247) this many times more until they say the turn. */
 export const TRANSCRIPT_TAIL_BYTES = 512 * 1024;
+export const TRANSCRIPT_TAIL_GROWTH = 4;
 
 /**
  * `pause` (KAI-220) closes agents the same safe way, but no restart follows on its own: what it
@@ -246,6 +247,11 @@ export type TurnState = "idle" | "mid_turn" | "question" | "unknown";
 
 /** The last `bytes` of a file as whole lines (the first, partial line is dropped). */
 export function readTailLines(path: string, bytes = TRANSCRIPT_TAIL_BYTES): string[] {
+  return readTail(path, bytes).lines;
+}
+
+/** readTailLines, and whether those lines are the whole file. */
+function readTail(path: string, bytes: number): { lines: string[]; whole: boolean } {
   const fd = openSync(path, "r");
   try {
     const size = fstatSync(fd).size;
@@ -260,7 +266,7 @@ export function readTailLines(path: string, bytes = TRANSCRIPT_TAIL_BYTES): stri
     }
     const lines = buffer.subarray(0, read).toString("utf8").split("\n");
     if (start > 0) lines.shift(); // A partial line, or the empty rest of the byte before a whole one.
-    return lines.filter((l) => l.trim() !== "");
+    return { lines: lines.filter((l) => l.trim() !== ""), whole: start === 0 };
   } finally {
     closeSync(fd);
   }
@@ -292,22 +298,27 @@ export function claudeTurnState(lines: readonly string[]): TurnState {
   return "unknown";
 }
 
-/** Copilot's last parent model iteration; a tool-request iteration is still mid-turn. */
-export function copilotTurnState(lines: readonly string[]): TurnState {
+/**
+ * Copilot's last parent model iteration; a tool-request iteration is still mid-turn. `whole`: the
+ * lines are the whole file. Otherwise an iteration cut before its message may have asked for tools.
+ */
+export function copilotTurnState(lines: readonly string[], whole = true): TurnState {
   let state: TurnState = "unknown";
   let tools = false;
+  let known = whole;
   let interrupted = false;
   for (const e of records(lines)) {
     if (e["agentId"] !== undefined || e["checkpoint"] === true || e["ephemeral"] === true) continue;
     const d = e["data"] as Record<string, unknown> | undefined;
     if (!d || typeof d !== "object") continue;
     const type = e["type"];
+    if (type === "assistant.message" || type === "assistant.turn_start" || type === "abort") known = true;
     if (type === "assistant.message") tools = Array.isArray(d["toolRequests"]) && d["toolRequests"].length > 0;
     if (type === "assistant.turn_start" || type === "user.message" && d["source"] === undefined) { state = "mid_turn"; interrupted = false; }
     if (type === "tool.execution_start") state = d["toolName"] === "ask_user" ? "question" : "mid_turn";
     if (type === "permission.requested" && d["resolvedByHook"] !== true) state = "question";
     if (type === "abort") { state = "idle"; tools = false; interrupted = true; }
-    if (type === "assistant.turn_end" && (!tools || interrupted)) state = "idle";
+    if (type === "assistant.turn_end" && (!tools || interrupted)) state = known ? "idle" : "unknown";
   }
   return state;
 }
@@ -348,12 +359,16 @@ export function antigravityTurnState(lines: readonly string[]): TurnState {
   return state;
 }
 
-/** Codex: the rollout's last turn event (task_started/turn_started vs task_complete/turn_complete/turn_aborted). */
+/**
+ * Codex: the rollout's last turn event (task_started/turn_started vs task_complete/turn_complete/turn_aborted).
+ * Nothing else in it says the turn is open, so a long turn's start can lie many megabytes back; only
+ * event lines are parsed on the way there.
+ */
 export function codexTurnState(lines: readonly string[]): TurnState {
-  const all = records(lines);
-  for (let i = all.length - 1; i >= 0; i--) {
-    const r = all[i]!;
-    if (r["type"] !== "event_msg") continue;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i]!.includes('"event_msg"')) continue;
+    const r = records([lines[i]!])[0];
+    if (r?.["type"] !== "event_msg") continue;
     const kind = (r["payload"] as Record<string, unknown> | undefined)?.["type"];
     if (kind === "task_complete" || kind === "turn_complete" || kind === "turn_aborted") return "idle";
     if (kind === "task_started" || kind === "turn_started") return "mid_turn";
@@ -424,13 +439,26 @@ export function transcriptPathFor(c: Pick<RestartCandidate, "provider" | "provid
   return null;
 }
 
-/** D5: the agent's turn state at the stop, from its provider transcript tail. Never throws. */
+const TURN_READERS: Readonly<Record<string, (lines: readonly string[], whole: boolean) => TurnState>> = {
+  claude: claudeTurnState, codex: codexTurnState, kimi: kimiTurnState, copilot: copilotTurnState, gemini: geminiTurnState, antigravity: antigravityTurnState,
+};
+
+/**
+ * D5: the agent's turn state at the stop, from its provider transcript. Never throws. KAI-247: a tail
+ * that does not say (a long Codex turn, or one record larger than the tail) is read further back, to
+ * the file's start if need be; an `unknown` turn would leave a played agent idle without its note.
+ */
 export function turnStateOf(c: Parameters<typeof transcriptPathFor>[0], home = homedir()): TurnState {
   const path = transcriptPathFor(c, home);
   if (path === null) return "unknown";
   try {
-    const lines = readTailLines(path);
-    return c.provider === "claude" ? claudeTurnState(lines) : c.provider === "codex" ? codexTurnState(lines) : c.provider === "kimi" ? kimiTurnState(lines) : c.provider === "copilot" ? copilotTurnState(lines) : c.provider === "gemini" ? geminiTurnState(lines) : c.provider === "antigravity" ? antigravityTurnState(lines) : "unknown";
+    const read = TURN_READERS[c.provider];
+    if (read === undefined) return "unknown";
+    for (let bytes = TRANSCRIPT_TAIL_BYTES; ; bytes *= TRANSCRIPT_TAIL_GROWTH) {
+      const { lines, whole } = readTail(path, bytes);
+      const turn = read(lines, whole);
+      if (turn !== "unknown" || whole) return turn;
+    }
   } catch {
     return "unknown";
   }
@@ -440,6 +468,28 @@ export function turnStateOf(c: Parameters<typeof transcriptPathFor>[0], home = h
 export function noteFor(turn: TurnState, reason?: SuspendReason): string | null {
   const paused = reason === "pause" || reason === USER_PAUSE;
   return turn === "mid_turn" ? (paused ? PAUSE_MID_TURN_NOTE : MID_TURN_NOTE) : turn === "question" ? (paused ? PAUSE_QUESTION_NOTE : QUESTION_NOTE) : null;
+}
+
+/**
+ * When a resumed generation may be typed its note: its durable state is waiting_input (row 4 of a
+ * resume lands there once the process runs) and its TUI is drawn, so its output has been quiet for
+ * NOTE_QUIET_MS and NOTE_MIN_WAIT_MS have passed. `box`: the provider's input box must show as well
+ * (Kimi). KAI-247: the box alone is no sign, because a resumed screen starts as the last screen of
+ * the generation before, box included; a note typed then reaches a TUI that does not read yet.
+ */
+export function noteReady(reads: { state(): Promise<string | null>; headSeq(): Promise<number | null>; box?(): Promise<boolean>; now(): number }): () => Promise<boolean> {
+  const since = reads.now();
+  let last: number | null = null;
+  let quietSince = since;
+  return async () => {
+    if ((await reads.state()) !== "waiting_input") return false;
+    const head = await reads.headSeq();
+    const now = reads.now();
+    if (head === null) return false;
+    if (head !== last) { last = head; quietSince = now; }
+    if (now - since < NOTE_MIN_WAIT_MS || now - quietSince < NOTE_QUIET_MS) return false;
+    return reads.box === undefined || await reads.box();
+  };
 }
 
 // ---------------------------------------------------------------- the auto-resume engine
