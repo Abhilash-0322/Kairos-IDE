@@ -595,6 +595,16 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
 .fq-device-meta { grid-area: meta; font-size: 11.5px; color: var(--fq-text-muted); white-space: nowrap; }
 .fq-device-meta > span + span::before, .fq-task-fields-preview > span + span::before { content: " · "; }
 .fq-device-detail { grid-area: detail; font-size: 11px; color: var(--fq-text-muted); }
+/* KAI-191: cluster nodes, indented under the desktop they are behind, and the chosen node's screens. */
+.fq-device-heading { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px 0 9px; }
+.fq-device-heading .fq-dot { flex: none; }
+.fq-device-heading .fq-dot.online { background: var(--fq-sync-live); }
+.fq-device-heading .fq-device-name { flex: 1; }
+.fq-node-list { display: flex; flex-direction: column; gap: 4px; margin-left: 12px; padding-left: 10px; border-left: 1px solid var(--fq-border); }
+.fq-node-launch { font-size: 11.5px; }
+.fq-node-screens { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--fq-border); padding-top: 8px; min-width: 0; }
+.fq-node-screen { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name meta action" "detail detail detail"; align-items: center; column-gap: 10px; row-gap: 1px; }
+.fq-node-screen button { grid-area: action; }
 .fq-advanced { border-top: 1px solid var(--fq-border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .fq-advanced > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; user-select: none; }
 .fq-advanced[open] > summary { margin-bottom: 4px; }
