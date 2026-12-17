@@ -260,9 +260,9 @@ function validate(body: Record<string, unknown>): void {
   if (idleProblem !== null) fail("E_INVALID_ARGUMENT", `session.create: provider_options.${idleProblem}`, { field: "provider_options.idle_exit_minutes" });
   // KAI-191: a cluster node's ssh Host alias. A terminal there takes its command in argv only, never as a launch prompt.
   const node = (options as Record<string, unknown>)["node"];
-  if (node !== undefined && !isNodeName(node)) fail("E_INVALID_ARGUMENT", "session.create: provider_options.node must be a Host name from ~/.ssh/config", { field: "provider_options.node" });
+  if (node !== undefined && node !== null && !isNodeName(node)) fail("E_INVALID_ARGUMENT", "session.create: provider_options.node must be a Host name from ~/.ssh/config", { field: "provider_options.node" });
   const startArgs = (options as Record<string, unknown>)["start_args"];
-  if (node !== undefined && body["provider"] === "generic" && Array.isArray(startArgs) && startArgs.length > 0) fail("E_INVALID_ARGUMENT", "session.create: a terminal on a node takes its command in provider_options.argv, not start_args", { field: "provider_options.start_args" });
+  if (typeof node === "string" && body["provider"] === "generic" && Array.isArray(startArgs) && startArgs.length > 0) fail("E_INVALID_ARGUMENT", "session.create: a terminal on a node takes its command in provider_options.argv, not start_args", { field: "provider_options.start_args" });
   if (!Number.isInteger(body["cols"])) bad("cols");
   if (!Number.isInteger(body["rows"])) bad("rows");
   if (body["repository_id"] !== undefined && body["repository_id"] !== null && typeof body["repository_id"] !== "string") bad("repository_id");

@@ -66,7 +66,7 @@ test("an agent for a node runs here, with KAIROS_NODE and its brief lines", asyn
 
 test("session.create refuses a node name ssh could misread, and a launch prompt for a terminal there", async (t) => {
   const f = await fixture(t);
-  for (const node of ["-oProxyCommand=x", "a b", "user@host", "", 7, null]) {
+  for (const node of ["-oProxyCommand=x", "a b", "user@host", "", 7, false]) {
     assert.equal(await kspCode(f.pipeline.create(createBody(f.seeded, { provider_options: { argv: [], node } }), "cli")), "E_INVALID_ARGUMENT", JSON.stringify(node));
   }
   assert.equal(await kspCode(f.pipeline.create(createBody(f.seeded, { provider_options: { argv: [], node: "build-2", start_args: ["rm -rf ~"] } }), "cli")), "E_INVALID_ARGUMENT");
@@ -80,4 +80,25 @@ test("the node's brief lines name the node and the commands, each within 450 byt
   assert.match(lines[0], /cluster node build-2\.example \(KAIROS_NODE\)\. You run on this Mac; run builds, test suites and VMs on build-2\.example: `kairos node run -- <command>`/);
   assert.match(lines[1], /`kairos node push <path>\.\.\. \[--exclude <pattern>\]`.*`kairos node pull <path> \[--to <dir>\]`.*may belong to someone else: put no credential, token or key on it\.$/);
   assert.ok(Buffer.byteLength(kairosNodeLines("n".repeat(128))[0]) <= 700, "a 128-character name still keeps the line short");
+});
+
+test("a relaunch onto the agent that names no node keeps its node; node: null takes it away", async (t) => {
+  const f = await fixture(t);
+  const ended = (s) => f.store.apply("session.trigger", { session_id: s.session_id, runtime_epoch: s.runtime_epoch, trigger: { kind: "exit", reason: "exited" }, exit: { reason: "exited", exit_code: 0, signal: null } });
+  const argv = ["/bin/sh", "-c", "sleep 60"];
+  const first = await f.pipeline.create(createBody(f.seeded, { provider: "claude", provider_options: { argv, node: "build-2" } }), "cli");
+  await ended(first);
+  // The desktop's Relaunch sends the agent's provider and argv, and no node.
+  const again = await f.pipeline.create(createBody(f.seeded, { provider: "claude", agent_id: first.agent_id, provider_options: { argv } }), "cli");
+  assert.equal(again.agent_id, first.agent_id);
+  assert.equal(f.host.spawns[1].env.KAIROS_NODE, "build-2", "still the node's agent");
+  await ended(again);
+  const moved = await f.pipeline.create(createBody(f.seeded, { provider: "claude", agent_id: first.agent_id, provider_options: { argv, node: "build-3" } }), "cli");
+  assert.equal(f.host.spawns[2].env.KAIROS_NODE, "build-3", "a named node wins");
+  await ended(moved);
+  const cleared = await f.pipeline.create(createBody(f.seeded, { provider: "claude", agent_id: first.agent_id, provider_options: { argv, node: null } }), "cli");
+  assert.equal(f.host.spawns[3].env.KAIROS_NODE, undefined, "node: null makes it a local agent again");
+  await ended(cleared);
+  await f.pipeline.create(createBody(f.seeded, { provider: "claude", agent_id: first.agent_id, provider_options: { argv } }), "cli");
+  assert.equal(f.host.spawns[4].env.KAIROS_NODE, undefined, "and it stays local");
 });
