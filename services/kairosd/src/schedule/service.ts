@@ -198,8 +198,9 @@ async function readTail(path: string): Promise<string> {
 }
 
 /** What a pass fired, and its messages still on their way. */
-interface Fired { count: number; sent: Promise<void>[] }
-const NOTHING_FIRED: Fired = { count: 0, sent: [] };
+interface Fired { launches: number; sent: Promise<number>[] }
+const NOTHING_FIRED: Fired = { launches: 0, sent: [] };
+interface Claimed { launches: Fire[]; resumes: Fire[]; expired: number; skipped: number }
 
 export function createScheduleService(o: ScheduleServiceOptions): ScheduleService {
   const now = o.now ?? Date.now;
@@ -212,10 +213,10 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
   let arming = 0;
   let closed = false;
   // One fire pass at a time; a tick that arrives mid-pass runs once more after it. A pass does not wait
-  // for its messages (KAI-240): `sending` holds each session one is being sent to, and whether a pass ran meanwhile.
+  // for its messages (KAI-240): `sending` holds each session one is being sent to.
   let firing: Promise<Fired> | null = null;
   let again = false;
-  const sending = new Map<string, { again: boolean }>();
+  const sending = new Set<string>();
   const background = new Set<Promise<unknown>>();
 
   const locks = new Map<string, Promise<void>>();
@@ -357,7 +358,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
   async function arm(): Promise<void> {
     if (closed || o.timers === false) return;
     const turn = (arming += 1);
-    const { fire_at, running } = await o.storage.query<{ fire_at: number | null; running?: number }>("schedule.next_due", { held: [...sending.keys()] });
+    const { fire_at, running } = await o.storage.query<{ fire_at: number | null; running?: number }>("schedule.next_due", { held: [...sending] });
     if (closed || turn !== arming) return; // a later call saw newer rows
     if (timer !== null) clearTimeout(timer);
     timer = null;
@@ -544,39 +545,37 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     }
   }
 
-  /** One session's messages, then those that came due for it meanwhile. */
-  async function sendInOrder(session: string, fires: Fire[]): Promise<void> {
-    const mine = { again: false };
-    sending.set(session, mine);
+  async function claimDue(scope: { held: string[] } | { session: string }): Promise<Claimed> {
+    return ((await o.storage.apply("schedule.claim_due", { now: now(), zone, log_dir: o.commandLogDir ?? null, ...scope })) as { result: Claimed }).result;
+  }
+
+  /** One session's due messages, one after another (two pastes never interleave). How many it claimed. */
+  async function sendInOrder(session: string, first: Fire): Promise<number> {
+    let count = 0;
+    sending.add(session);
     try {
-      for (const fire of fires) await fireResume(fire);
+      for (let fire: Fire | undefined = first; fire !== undefined; fire = closed ? undefined : (await claimDue({ session })).resumes[0]) {
+        count += 1;
+        await fireResume(fire);
+      }
     } finally {
       sending.delete(session);
     }
     await prune();
     notify();
-    if (closed) return;
-    if (mine.again) await fireDue(); // not runDue: the pass may hold this very promise
-    await arm();
+    await arm(); // one may have come due since the last claim
+    return count;
   }
 
   async function firePass(): Promise<Fired> {
     if (closed || !live()) return NOTHING_FIRED;
-    for (const s of sending.values()) s.again = true;
-    const claimed = (await o.storage.apply("schedule.claim_due", { now: now(), zone, log_dir: o.commandLogDir ?? null, held: [...sending.keys()] })) as { result: { launches: Fire[]; resumes: Fire[]; expired: number; skipped: number } };
-    const { launches, resumes, expired, skipped } = claimed.result;
+    const { launches, resumes, expired, skipped } = await claimDue({ held: [...sending] });
     if (launches.length + resumes.length + expired + skipped === 0) return NOTHING_FIRED;
     notify();
     trace("schedule.claimed", { launches: launches.length, resumes: resumes.length, expired, skipped });
-    // KAI-159: each session's resumes go in order (two pastes never interleave), sessions at once,
-    // so one busy agent's readiness wait does not hold up a message to another agent, nor
-    // (KAI-240) the next pass.
-    const bySession = new Map<string, Fire[]>();
-    for (const fire of resumes) {
-      const key = fire.schedule.session_id ?? fire.schedule.id;
-      bySession.set(key, [...(bySession.get(key) ?? []), fire]);
-    }
-    const sent = [...bySession].map(([key, fires]) => sendInOrder(key, fires));
+    // KAI-159: sessions at once, so one busy agent's readiness wait does not hold up a message to
+    // another agent, nor (KAI-240) the next pass.
+    const sent = resumes.map((fire) => sendInOrder(fire.schedule.session_id ?? fire.schedule.id, fire));
     for (const work of sent) track(work);
     if (launches.some((f) => f.schedule.provider === SCHEDULE_COMMAND_PROVIDER) && typeof o.commandLogDir === "string") {
       try {
@@ -595,7 +594,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     }
     await prune();
     notify();
-    return { count: launches.length + resumes.length, sent };
+    return { launches: launches.length, sent };
   }
 
   /** Claims and starts everything due. The messages it started may still be waiting for their agents (`sent`). */
@@ -604,12 +603,12 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
       again = true;
       return firing;
     }
-    const total: Fired = { count: 0, sent: [] };
+    const total: Fired = { launches: 0, sent: [] };
     const pass = (async () => {
       do {
         again = false;
         const fired = await firePass();
-        total.count += fired.count;
+        total.launches += fired.launches;
         total.sent.push(...fired.sent);
         await settleCommands();
       } while (again && !closed);
@@ -625,9 +624,8 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
 
   /** fireDue, and every message it started answered. */
   async function runDue(): Promise<number> {
-    const { count, sent } = await fireDue();
-    await Promise.all(sent);
-    return count;
+    const { launches, sent } = await fireDue();
+    return (await Promise.all(sent)).reduce((sum, n) => sum + n, launches);
   }
 
   /**

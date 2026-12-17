@@ -545,7 +545,8 @@ test("a second message to an agent that is being waited for stays pending, then 
   const first = d.service.runDue();
   await new Promise((r) => setTimeout(r, 50));
   d.clock.now = T0 + HOUR + 3_000;
-  assert.equal(await d.service.runDue(), 0, "its agent is taken");
+  const second = d.service.runDue();
+  await new Promise((r) => setTimeout(r, 100));
   assert.equal(await state(), "pending", "so it can still be cancelled, and a restart keeps it");
   const due = async (held) => (await d.store.query("schedule.next_due", { held })).fire_at;
   const session = (await d.service.list({})).schedules.find((r) => r.id === two.id).session_id;
@@ -553,6 +554,7 @@ test("a second message to an agent that is being waited for stays pending, then 
   assert.equal(await due([]), T0 + HOUR + 2_000);
   release();
   await first;
+  assert.equal(await second, 0, "its agent was taken");
   await d.service.idle();
   assert.deepEqual(log, ["start one", "end one", "start two", "end two"]);
   assert.equal(await state(), "completed");
@@ -589,6 +591,26 @@ test("with the real timer, a waiting message delays no other agent's and the tim
   release();
   for (let i = 0; i < 100 && !sentAt.has("held second"); i += 1) await new Promise((r) => setTimeout(r, 50));
   assert.ok(sentAt.get("held second") >= sentAt.get("held"), "the second goes by itself, after the first");
+});
+
+for (const gap of ["due together", "due later"]) test(`two messages to one agent stay in order when the first must wait (${gap}, KAI-240)`, async (t) => {
+  const sent = []; let calls = 0;
+  const d = await boot(t, { deliver: async (req) => {
+    calls += 1;
+    if (calls === 1) return { outcome: "not_sent", reason: NOT_READY_REASON };
+    sent.push(req.text); return { outcome: "sent" };
+  } });
+  const { task } = await seed(d.store);
+  const { agent_id } = await liveAgent(d.store, task.task_id);
+  const x = iso(T0 + 3 * HOUR);
+  await d.add(resumeInput(task.task_id, agent_id, { prompt: "one", expires_at: x }));
+  await d.add(resumeInput(task.task_id, agent_id, { prompt: "two", expires_at: x, fire_at: iso(T0 + HOUR + (gap === "due together" ? 1 : 2000)) }));
+  d.clock.now = T0 + HOUR + 1000; await d.service.runDue();
+  d.clock.now = T0 + HOUR + 2500; await d.service.runDue();
+  assert.deepEqual(sent, [], "the second does not overtake it");
+  assert.equal((await d.store.query("schedule.next_due", {})).fire_at, T0 + HOUR + 1000 + SCHEDULE_READY_RECHECK_MS, "the timer waits for the first");
+  d.clock.now = T0 + HOUR + 600000; await d.service.runDue(); await d.service.idle();
+  assert.deepEqual(sent, ["one", "two"]);
 });
 
 test("a resume whose latest delivery time passes while it waits is never sent", async (t) => {

@@ -2098,7 +2098,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const record = findRecord(key);
     return record === undefined || ["starting", "running", "terminating"].includes(record.state) ? null : record.end_cause ?? null;
   }, agentHooksOff, async (agentId) => {
-    const count = storage === null ? 0 : await storage.query<number>("schedule.waiting_for_draft", { agent_id: agentId });
+    const count = storage === null ? 0 : await storage.query<number>("schedule.waiting_for_draft", { agent_id: agentId, now: Date.now() });
     if (count === 0) return null;
     const { SCHEDULE_TEXT } = await import("@kairos/domain/schedule");
     return { count, text: SCHEDULE_TEXT.messagesWaiting(count) };

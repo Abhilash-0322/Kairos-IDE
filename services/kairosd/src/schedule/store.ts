@@ -178,8 +178,10 @@ export interface ClaimArgs {
   zone?: string;
   /** Command runs log to `<log_dir>/<command_id>.log`; null runs them without a log (tests). */
   log_dir?: string | null;
-  /** KAI-240: sessions a message is being sent to now. Their other messages stay pending, so two pastes never interleave and a waiting one can still be cancelled. */
+  /** KAI-240: sessions a message is being sent to now; their other messages stay pending. */
   held?: string[];
+  /** KAI-240: claim only this session's next message. */
+  session?: string;
 }
 
 export interface CommandExitArgs {
@@ -352,7 +354,7 @@ function retime(tx: DomainTx, raw: unknown): { schedule: Record<string, unknown>
   const a = raw as { id: string; fire_at: number; revision: number | null; now: number };
   const view = changeable(tx, a.id, a.revision);
   if (view.action === "resume" && view.expires_at !== null && a.fire_at > view.expires_at) refuse("E_INVALID_ARGUMENT", SCHEDULE_TEXT.retimeAfterExpiry, { field: "fire_at" });
-  tx.run("UPDATE schedules SET fire_at = ?, updated_at = ?, revision = revision + 1 WHERE id = ?", a.fire_at, a.now, a.id);
+  tx.run(`UPDATE schedules SET outcome_detail = CASE WHEN ${WAITING_SQL} THEN NULL ELSE outcome_detail END, fire_at = ?, updated_at = ?, revision = revision + 1 WHERE id = ?`, a.fire_at, a.now, a.id); // a moved message no longer goes first
   const next = viewOf(tx, a.id) as ScheduleView;
   emit(tx, next);
   return { schedule: scheduleOf(next) };
@@ -398,6 +400,9 @@ function late(tx: DomainTx, row: ScheduleRow, now: number, zone: string): { fire
   return { fire: d.due ? (tx.get("SELECT * FROM schedules WHERE id = ?", row.id) as ScheduleRow) : null, handled: true };
 }
 
+/** A resume that was tried and put back, because its agent was not ready or a person's text was in the way. */
+const WAITING_SQL = `state = 'pending' AND action = 'resume' AND outcome_detail IN ('${SCHEDULE_TEXT.waitingReady.replaceAll("'", "''")}', '${SCHEDULE_TEXT.waitingDraft.replaceAll("'", "''")}')`;
+
 /**
  * Every due pending schedule fires, in fire_at order, before any side effect: Focus Queue's
  * claimDue for resumes, and the launch's advance (or one-shot completion) for launches. A launch
@@ -407,20 +412,27 @@ function claimDue(tx: DomainTx, raw: unknown): { launches: Fire[]; resumes: Fire
   const args = raw as ClaimArgs;
   const now = args.now;
   const zone = args.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const due = tx.all("SELECT * FROM schedules WHERE state = 'pending' AND fire_at <= ? ORDER BY fire_at, id", now) as ScheduleRow[];
+  const due = tx.all("SELECT * FROM schedules WHERE state = 'pending' AND fire_at <= ? AND (? IS NULL OR session_id = ?) ORDER BY fire_at, id", now, args.session ?? null, args.session ?? null) as ScheduleRow[];
+  // KAI-240: one message per session at a time, in order: one put back to wait for its agent goes before
+  // the later ones. Those stay pending, so each can still be cancelled and a restart keeps it.
+  const waiting = new Map((tx.all(`SELECT session_id, outcome_detail, id FROM schedules WHERE ${WAITING_SQL} ORDER BY fire_at DESC, id DESC`) as ScheduleRow[]).map((w) => [w.session_id, w]));
+  const taken = new Set(args.held ?? []);
   const out = { launches: [] as Fire[], resumes: [] as Fire[], expired: 0, skipped: 0 };
   for (const dueRow of due) {
     let row = dueRow;
     if (row.action === "resume") {
       if (row.expires_at !== null && now > row.expires_at) {
         // KAI-159: a resume that waited for a busy agent says so; one never fired keeps Focus Queue's text.
-        const detail = row.outcome_detail === SCHEDULE_TEXT.waitingReady ? SCHEDULE_TEXT.expiredNotReady : row.outcome_detail === SCHEDULE_TEXT.waitingDraft ? SCHEDULE_TEXT.expiredDraft : SCHEDULE_TEXT.expired;
+        const why = row.outcome_detail ?? waiting.get(row.session_id)?.outcome_detail;
+        const detail = why === SCHEDULE_TEXT.waitingReady ? SCHEDULE_TEXT.expiredNotReady : why === SCHEDULE_TEXT.waitingDraft ? SCHEDULE_TEXT.expiredDraft : SCHEDULE_TEXT.expired;
         tx.run("UPDATE schedules SET state = 'expired', finished_at = ?, outcome_detail = ?, updated_at = ?, revision = revision + 1 WHERE id = ?", now, detail, now, row.id);
         insertRun(tx, row, row.fire_at, now, "skipped", detail, row.agent_id);
         out.expired += 1;
-      } else if (row.session_id !== null && args.held?.includes(row.session_id) === true) {
+        if (waiting.get(row.session_id)?.id === row.id) waiting.delete(row.session_id);
+      } else if (row.session_id !== null && (taken.has(row.session_id) || (waiting.get(row.session_id)?.id ?? row.id) !== row.id)) {
         continue;
       } else {
+        if (row.session_id !== null) taken.add(row.session_id);
         tx.run("UPDATE schedules SET state = 'claimed', claimed_at = ?, last_fired_at = ?, updated_at = ?, revision = revision + 1 WHERE id = ?", now, now, now, row.id);
         const runId = insertRun(tx, row, row.fire_at, now, "interrupted", SCHEDULE_TEXT.interrupted, row.agent_id);
         out.resumes.push({ schedule: viewOf(tx, row.id) as ScheduleView, run_id: runId, scheduled_at: row.fire_at, launch: null });
@@ -662,14 +674,18 @@ export const queries = {
       const launch = JSON.parse(r.launch_json) as Record<string, unknown>;
       return { run_id: r.run_id, schedule_id: r.schedule_id, task_id: r.task_id, provider: typeof launch["provider"] === "string" ? launch["provider"] : null, launch };
     }),
-  /** The next pending fire (not of a `held` session, see ClaimArgs), and how many command runs are still running (kairosd checks them sooner). */
+  /** The next pending fire (not a resume claimDue would leave: of a `held` session, or behind a waiting one), and how many command runs are still running (kairosd checks them sooner). */
   "schedule.next_due": (db: DomainQueryDb, raw?: unknown): { fire_at: number | null; running: number } => ({
-    ...(db.get("SELECT min(fire_at) AS fire_at FROM schedules WHERE state = 'pending' AND (session_id IS NULL OR session_id NOT IN (SELECT value FROM json_each(?)))", JSON.stringify((raw as { held?: string[] } | undefined)?.held ?? [])) as { fire_at: number | null }),
+    ...(db.get(`SELECT min(fire_at) AS fire_at FROM schedules s WHERE state = 'pending' AND (session_id IS NULL OR (session_id NOT IN (SELECT value FROM json_each(?))
+      AND id = coalesce((SELECT id FROM schedules WHERE ${WAITING_SQL} AND session_id = s.session_id ORDER BY fire_at, id LIMIT 1), id)))`, JSON.stringify((raw as { held?: string[] } | undefined)?.held ?? [])) as { fire_at: number | null }),
     running: (db.get("SELECT count(*) AS n FROM schedule_runs WHERE is_command = 1 AND session_id IS NOT NULL AND ended_at IS NULL") as { n: number }).n,
   }),
-  /** KAI-240: how many prompts wait for this agent because a person's unsent text is in its input box. */
-  "schedule.waiting_for_draft": (db: DomainQueryDb, raw: unknown): number =>
-    (db.get("SELECT count(*) AS n FROM schedules WHERE agent_id = ? AND action = 'resume' AND state IN ('pending', 'claimed') AND outcome_detail = ?", (raw as { agent_id: string }).agent_id, SCHEDULE_TEXT.waitingDraft) as { n: number }).n,
+  /** KAI-240: how many prompts wait for this agent because a person's unsent text is in its input box: the one tried, and those due behind it. */
+  "schedule.waiting_for_draft": (db: DomainQueryDb, raw: unknown): number => {
+    const { agent_id, now } = raw as { agent_id: string; now: number };
+    const due = db.all("SELECT outcome_detail FROM schedules WHERE agent_id = ? AND action = 'resume' AND (state = 'claimed' OR (state = 'pending' AND (fire_at <= ? OR outcome_detail = ?)))", agent_id, now, SCHEDULE_TEXT.waitingDraft) as { outcome_detail: string | null }[];
+    return due.some((row) => row.outcome_detail === SCHEDULE_TEXT.waitingDraft) ? due.length : 0;
+  },
   "schedule.running_commands": (db: DomainQueryDb): RunningCommand[] =>
     db.all(
       `SELECT r.id AS run_id, r.schedule_id, r.session_id, r.log_path, r.recorded_at AS started_at,
