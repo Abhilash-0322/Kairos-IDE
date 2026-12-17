@@ -32,6 +32,16 @@ try {
       queries.set(name, query);
     }
   }
+  // One transaction for each query, so that all its reads see the same moment: without it, a commit
+  // between two of them gives an answer that is half old and half new.
+  const answer = (query: Query, params: unknown): unknown => {
+    db.exec("BEGIN");
+    try {
+      return query(queryDb, params);
+    } finally {
+      db.exec("COMMIT");
+    }
+  };
   port.on("message", (request: ReaderRequest) => {
     try {
       if (request.call === "close") {
@@ -43,7 +53,7 @@ try {
       if (query === undefined) {
         throw new StorageError("S_CONSTRAINT", `no query named ${request.name} is registered`);
       }
-      post({ id: request.id, ok: true, value: query(queryDb, request.params) });
+      post({ id: request.id, ok: true, value: answer(query, request.params) });
     } catch (error) {
       post({ id: request.id, ok: false, error: toStorageError(error).toWire() });
     }

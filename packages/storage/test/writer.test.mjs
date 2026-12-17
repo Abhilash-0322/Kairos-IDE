@@ -212,6 +212,21 @@ describe("writer queue (section 3.4)", () => {
   });
 });
 
+describe("query", () => {
+  test("every read of one query sees the same moment, although a command commits between them", async () => {
+    const id = await newTask();
+    const before = (await storage.query("task.get", { id })).title;
+    const gate = new Int32Array(new SharedArrayBuffer(8));
+    const read = storage.query("task.title_twice", { id, gate });
+    while (Atomics.load(gate, 0) === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+    await storage.command("task.rename", { id, title: "renamed between the reads" }, { ...meta("task.rename", { id }), expected_revision: 0 });
+    Atomics.store(gate, 1, 1);
+    Atomics.notify(gate, 1);
+    assert.deepEqual(await read, [before, before]);
+    assert.equal((await storage.query("task.get", { id })).title, "renamed between the reads", "the next query sees the change");
+  });
+});
+
 describe("one logical writer (M5-C9 instrumentation)", () => {
   test("health reports exactly one read-write connection and the reader is read-only", async () => {
     const health = await storage.health();

@@ -130,6 +130,15 @@ export const handlers = {
 };
 
 export const queries = {
+  /** Reads a task's title twice. Between the reads it tells the test (gate[0]) and waits for it (gate[1]). */
+  "task.title_twice"(db, { id, gate }) {
+    const title = () => db.get("SELECT title FROM tasks WHERE id = ?", id).title;
+    const first = title();
+    Atomics.store(gate, 0, 1);
+    Atomics.wait(gate, 1, 0, 10_000);
+    return [first, title()];
+  },
+
   "task.get"(db, { id }) {
     return db.get("SELECT * FROM tasks WHERE id = ?", id) ?? null;
   },

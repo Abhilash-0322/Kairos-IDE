@@ -46,7 +46,7 @@ The singleton lock is not here. It is M1's separate `<support>/run/kairosd.lock`
 
 - **Driver** `[MP]`: better-sqlite3 13.0.3, bundling SQLite 3.53.4 with FTS5.
 - **Writer:** one `worker_threads` worker inside `kairosd` owns the only read-write connection to `kairos.db`. better-sqlite3 calls are synchronous, so they run off the coordinator's control loop (master plan §5.4).
-- **Reader:** a second worker holds one read-only connection (`readonly: true`) for queries. WAL lets it read while the writer commits. Whether a separate reader earns its cost is measured by M5-C11.
+- **Reader:** a second worker holds one read-only connection (`readonly: true`) for queries. WAL lets it read while the writer commits. Each query runs in one read transaction, so all its reads see the same moment (KAI-240). Whether a separate reader earns its cost is measured by M5-C11.
 - **No other connection.** No module outside `packages/storage` imports better-sqlite3 for `kairos.db` (M5-C9). M1's lock file is the one other better-sqlite3 handle in `kairosd`, and it never opens `kairos.db`.
 - **Clients never write.** UI clients, the CLI, and provider hooks send KSP commands to `kairosd` (§2.1 rule 2). They never open the database.
 
