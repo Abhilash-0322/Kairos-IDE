@@ -1,0 +1,12 @@
+{
+  "type": "agent.get",
+  "direction": "request",
+  "body": {
+    "agent_id": 7
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/agent_id",
+    "keyword": "type"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "schedule.list",
+  "direction": "response",
+  "body": {
+    "schedules": [],
+    "runs": [],
+    "now": "2026-12-04T07:05:00.000Z"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/truncated",
+    "keyword": "required"
+  }
+}

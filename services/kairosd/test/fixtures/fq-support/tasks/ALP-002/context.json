@@ -1,0 +1,19 @@
+{
+  "subtasks": [
+    {
+      "id": "R1",
+      "initialPrompt": "Research prior art for alpha.",
+      "lastOutputAt": 815562000.0,
+      "lastPromptAt": 815559300.0,
+      "title": "Research"
+    },
+    {
+      "id": "R2",
+      "initialPrompt": "A later research prompt, not a first prompt.",
+      "lastPromptAt": 815645700.0,
+      "title": "Later"
+    }
+  ],
+  "ticketID": "ALP-002",
+  "updatedAt": 815558400.0
+}

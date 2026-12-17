@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "suite": "pty-conformance",
+  "commit": "fc0cd7b4c16c975ddd237b80bf079783b5e4d579",
+  "recordedAt": "2026-11-12T21:53:05.068Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "high-power"
+  },
+  "fixtureDigest": "sha256:4ed60e41089dac32c53268c97326100f077cccf1dd103f69db4bc48583c2ddf9",
+  "variance": {
+    "method": "stddev",
+    "sampleCount": 10,
+    "value": 0
+  },
+  "measurements": [
+    {
+      "name": "descriptors",
+      "unit": "count",
+      "samples": [
+        21,
+        21,
+        21,
+        21,
+        21,
+        21,
+        21,
+        21,
+        21,
+        21
+      ],
+      "labels": {
+        "every": "100 cycles"
+      }
+    },
+    {
+      "name": "threads",
+      "unit": "count",
+      "samples": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "labels": {
+        "every": "100 cycles"
+      }
+    },
+    {
+      "name": "zombies",
+      "unit": "count",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "every": "100 cycles"
+      }
+    }
+  ],
+  "labels": {
+    "gate": "G7",
+    "cell": "node/darwin",
+    "result": "pass"
+  }
+}

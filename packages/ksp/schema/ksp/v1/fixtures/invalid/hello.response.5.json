@@ -1,0 +1,30 @@
+{
+  "type": "hello",
+  "direction": "response",
+  "body": {
+    "protocol": {
+      "major": 1,
+      "minor": 0
+    },
+    "daemon_epoch": 4,
+    "daemon_state": "ready",
+    "capabilities": [
+      "terminal.stream"
+    ],
+    "limits": {
+      "max_control_body": 262144,
+      "max_binary_body": 262180,
+      "client_window": 2097152,
+      "max_requests_in_flight": 32,
+      "max_list_limit": 500,
+      "max_subscriptions": 64,
+      "max_input_payload": 65536
+    },
+    "host_link": "gone"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/host_link",
+    "keyword": "enum"
+  }
+}

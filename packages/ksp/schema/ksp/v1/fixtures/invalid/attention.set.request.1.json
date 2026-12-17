@@ -1,0 +1,13 @@
+{
+  "type": "attention.set",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+    "op": "acknowledge"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/attention_id",
+    "keyword": "required"
+  }
+}

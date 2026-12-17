@@ -1,0 +1,25 @@
+{
+  "type": "device.list",
+  "direction": "response",
+  "body": {
+    "devices": [
+      {
+        "device_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a1",
+        "label": "iPhone",
+        "access": "respond",
+        "project_scope": "all",
+        "tailscale_login": "owner@example.com",
+        "created_at": "2026-11-27T05:00:00.000Z",
+        "last_seen_at": null,
+        "revoked_at": null,
+        "connected": "no"
+      }
+    ],
+    "offers": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/devices/0/connected",
+    "keyword": "type"
+  }
+}

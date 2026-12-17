@@ -1,0 +1,10 @@
+{
+  "type": "usage.sessions",
+  "direction": "request",
+  "body": null,
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "",
+    "keyword": "type"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "session.suspend_for_restart",
+  "direction": "request",
+  "body": {
+    "command_id": "s-2",
+    "reason": "logout"
+  }
+}

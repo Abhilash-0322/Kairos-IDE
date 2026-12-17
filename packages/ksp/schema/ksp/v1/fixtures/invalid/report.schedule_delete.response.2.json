@@ -1,0 +1,17 @@
+{
+  "type": "report.schedule_delete",
+  "direction": "response",
+  "body": {
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101",
+      "type": "report.schedule_delete",
+      "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "committed_at": "2026-12-02T21:00:00.000Z"
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/receipt/replayed",
+    "keyword": "required"
+  }
+}

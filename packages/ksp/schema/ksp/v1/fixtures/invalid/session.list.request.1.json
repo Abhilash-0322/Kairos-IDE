@@ -1,0 +1,14 @@
+{
+  "type": "session.list",
+  "direction": "request",
+  "body": {
+    "states": [
+      "sleeping"
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/states/0",
+    "keyword": "enum"
+  }
+}

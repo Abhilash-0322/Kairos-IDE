@@ -1,0 +1,14 @@
+{
+  "type": "sync.push",
+  "direction": "response",
+  "body": {
+    "applied": 1,
+    "gap": "no",
+    "vector": {}
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/gap",
+    "keyword": "type"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "canvas.await",
+  "direction": "request",
+  "body": {
+    "key": "0123456789ab",
+    "wait_ms": -5,
+    "agent_name": "Claude Code"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/wait_ms",
+    "keyword": "minimum"
+  }
+}

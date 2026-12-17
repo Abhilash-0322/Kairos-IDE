@@ -1,0 +1,9 @@
+{
+  "type": "project.choose_path",
+  "direction": "response",
+  "body": {
+    "paths": [
+      "/Users/you/code/example"
+    ]
+  }
+}

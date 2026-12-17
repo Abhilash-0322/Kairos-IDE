@@ -1,0 +1,15 @@
+{
+  "type": "attention.list",
+  "direction": "response",
+  "body": {
+    "records": [
+      "x"
+    ],
+    "next_cursor": null
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/records/0",
+    "keyword": "type"
+  }
+}

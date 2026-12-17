@@ -1,0 +1,13 @@
+{
+  "type": "session.pause",
+  "direction": "response",
+  "body": {
+    "outcome": "paused",
+    "runtime_epoch": 1
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/outcome",
+    "keyword": "enum"
+  }
+}

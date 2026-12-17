@@ -1,0 +1,24 @@
+{
+  "type": "file.stat",
+  "direction": "response",
+  "body": {
+    "entries": [
+      {
+        "path": "a.md",
+        "exists": false,
+        "kind": null,
+        "disk_revision": null,
+        "size": null,
+        "mtime_ms": null,
+        "error": {
+          "code": "E_PATH_TRAVERSAL"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/entries/0/error/message",
+    "keyword": "required"
+  }
+}

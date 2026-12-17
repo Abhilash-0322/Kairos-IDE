@@ -1,0 +1,12 @@
+{
+  "type": "canvas.frame",
+  "direction": "response",
+  "body": {
+    "path": "/canvas/frame/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/index.html"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/expires_at",
+    "keyword": "required"
+  }
+}

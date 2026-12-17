@@ -1,0 +1,1 @@
+The Tailscale GUI failed to start: this binary is the macOS app; run it from the menu bar, or set TAILSCALE_BE_CLI=1 to use it as a CLI.

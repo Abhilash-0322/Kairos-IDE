@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qchat.schema.json",
+  "$comment": "QChat group (KAI-130; the maintainer, 2026-12-05): Focus Queue's QChat, ported. kairosd keeps the central chat's tabs and each task's orchestrator chat under <support>/qchat/ (0700 directories, 0600 files, the last 500 messages per conversation). Each message runs one fresh headless turn of the Settings provider (claude -p or codex exec) with a bounded recap, a task snapshot, and the scope; the agent changes Kairos only through the kairos CLI. A turn has no deadline: Stop, Clear, and closing its tab end it, and a turn running when kairosd stops is collected when it starts again. Every answer is a QChatState: the tabs, plus a window of one conversation's newest messages that fits the control body.",
+  "$defs": {
+    "QChatConversationKey": {
+      "type": "string",
+      "pattern": "^(tab|task|project):[A-Za-z0-9_-]{1,40}$",
+      "$comment": "tab:<tab_id> is a central QChat tab; task:<KEY> is that task's orchestrator chat (the key compares case-insensitively). KAI-227: project:<project_id> is that project's Orchestrator; tab:orchestrator is the All Orchestrator, and the built-in All project's id names it too."
+    },
+    "QChatShownProject": {
+      "type": ["string", "null"],
+      "maxLength": 64,
+      "$comment": "KAI-227: the project this client shows. While the active tab is the orchestrator tab and the request names no conversation, it picks the project's Orchestrator; the answer's orchestrator block is that project's. Absent, null, or the All project: the All Orchestrator and every project."
+    },
+    "QChatTabId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,40}$"
+    },
+    "QChatProvider": {
+      "enum": ["claude", "codex", "copilot"]
+    },
+    "QChatMode": {
+      "enum": ["orchestrator", "assistant"],
+      "$comment": "KAI-154: orchestrator (the orchestrator tab and every task chat: the project's contract, the supervised agents, and watch turns) or assistant (every other tab: the app guide, settings, open tasks, and documentation links; no orchestrator rules)."
+    },
+    "QChatEscalationReason": {
+      "enum": ["question", "decision", "failure", "design", "approval", "other"]
+    },
+    "QChatEscalationLine": {
+      "type": "object",
+      "$comment": "KAI-154: one NEEDS-YOU line of an orchestrator reply.",
+      "properties": {
+        "task_key": { "type": ["string", "null"], "maxLength": 40 },
+        "agent_id": { "type": ["string", "null"], "maxLength": 64 },
+        "reason": { "$ref": "#/$defs/QChatEscalationReason" },
+        "text": { "type": "string", "maxLength": 400 }
+      },
+      "required": ["task_key", "agent_id", "reason", "text"]
+    },
+    "QChatEscalation": {
+      "type": "object",
+      "$comment": "KAI-154: an open Needs-you card. source orchestrator: a NEEDS-YOU line; kairos: the watcher's own (a loop guard, or a watch turn that failed). It closes when its attention record resolves, or on qchat.clear with its escalation_id.",
+      "properties": {
+        "escalation_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "task_key": { "type": ["string", "null"], "maxLength": 40 },
+        "agent_id": { "type": ["string", "null"], "maxLength": 64 },
+        "reason": { "$ref": "#/$defs/QChatEscalationReason" },
+        "text": { "type": "string", "maxLength": 400 },
+        "at": { "type": "string", "maxLength": 64 },
+        "attention_id": { "type": ["string", "null"], "maxLength": 64 },
+        "source": { "enum": ["orchestrator", "kairos"] },
+        "project_id": { "type": ["string", "null"], "maxLength": 64, "$comment": "KAI-227: the project whose Orchestrator (or task chat) raised it; null or absent: the All Orchestrator." }
+      },
+      "required": ["escalation_id", "task_key", "agent_id", "reason", "text", "at", "attention_id", "source"]
+    },
+    "QChatModeModel": {
+      "type": "object",
+      "properties": {
+        "provider": { "$ref": "#/$defs/QChatProvider" },
+        "model": { "type": ["string", "null"], "maxLength": 128 },
+        "effort": { "type": ["string", "null"], "maxLength": 16 }
+      },
+      "required": ["provider", "model", "effort"]
+    },
+    "QChatLiveLine": {
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["command", "output", "tool", "text", "thinking", "error"] },
+        "text": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["kind", "text"]
+    },
+    "QChatMessage": {
+      "type": "object",
+      "properties": {
+        "message_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "role": { "enum": ["user", "agent", "watch"], "$comment": "KAI-154: watch is a note Kairos wrote when supervised agents stopped, starting an orchestrator turn." },
+        "text": { "type": "string", "maxLength": 100000, "$comment": "A view clips one message longer than the window budget and says so at its end." },
+        "at": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "failed": { "type": "boolean", "$comment": "The turn failed or was lost; text is its error, not a reply." },
+        "needs_you": { "type": "array", "items": { "$ref": "#/$defs/QChatEscalationLine" }, "maxItems": 10, "$comment": "KAI-154: the reply's NEEDS-YOU lines, removed from text." },
+        "from": { "type": "object", "properties": { "project_id": { "type": ["string", "null"], "maxLength": 64 }, "name": { "type": "string", "maxLength": 200 } }, "required": ["project_id", "name"], "$comment": "KAI-227: the other Orchestrator that wrote this message: All's request in a project's chat (project_id null), or a project's reply posted in All's chat." }
+      },
+      "required": ["message_id", "role", "text", "at"]
+    },
+    "QChatTabView": {
+      "type": "object",
+      "properties": {
+        "tab_id": { "$ref": "#/$defs/QChatTabId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "title_is_automatic": { "type": "boolean", "$comment": "True until the tab's first message names it." },
+        "mode": { "$ref": "#/$defs/QChatMode", "$comment": "KAI-154: the orchestrator tab is first and never closes. Optional so older daemons stay valid." },
+        "responding": { "type": "boolean" },
+        "has_user_message": { "type": "boolean", "$comment": "Closing a tab with a user message, or a responding one, asks first." },
+        "last_activity_at": { "type": ["string", "null"], "maxLength": 64, "$comment": "The newest message's time; auto-clear counts idle time from it." }
+      },
+      "required": ["tab_id", "title", "title_is_automatic", "responding", "has_user_message", "last_activity_at"]
+    },
+    "QChatConversationView": {
+      "type": "object",
+      "properties": {
+        "conversation": { "$ref": "#/$defs/QChatConversationKey" },
+        "mode": { "$ref": "#/$defs/QChatMode" },
+        "responding": { "type": "boolean" },
+        "turn_provider": { "enum": ["claude", "codex", "copilot", null], "$comment": "The running turn's provider, null when none runs." },
+        "turn_started_at": { "type": ["string", "null"], "maxLength": 64 },
+        "turn_kind": { "enum": ["user", "watch", null], "$comment": "KAI-154: a watch turn answers the watcher, not a message." },
+        "analyzing": { "type": "array", "maxItems": 8, "items": { "type": "object", "properties": { "task_key": { "type": "string", "maxLength": 40 }, "agent_id": { "type": "string", "maxLength": 64 }, "label": { "type": "string", "maxLength": 120 }, "reason": { "type": "string", "maxLength": 32 } }, "required": ["task_key", "agent_id", "label", "reason"] }, "$comment": "KAI-154: the agents a running watch turn handles." },
+        "live": { "type": ["object", "null"], "properties": { "headline": { "type": ["string", "null"], "maxLength": 400 }, "lines": { "type": "array", "items": { "$ref": "#/$defs/QChatLiveLine" }, "maxItems": 80 } }, "required": ["headline", "lines"], "$comment": "KAI-154: the running turn's output so far (tools, commands, their output, text), newest last, at most 16 KB; null when no turn runs or for a summary." },
+        "total": { "type": "integer", "minimum": 0, "$comment": "Messages the conversation keeps (at most 500)." },
+        "first_index": { "type": "integer", "minimum": 0, "$comment": "The index of messages[0] among all total; above 0 means earlier messages exist (ask with before = first_index)." },
+        "messages": { "type": "array", "items": { "$ref": "#/$defs/QChatMessage" }, "maxItems": 500 }
+      },
+      "required": ["conversation", "responding", "turn_provider", "turn_started_at", "total", "first_index", "messages"]
+    },
+    "QChatState": {
+      "type": "object",
+      "properties": {
+        "revision": { "type": "integer", "minimum": 0, "$comment": "Changes on every QChat change; qchat.get with this revision waits for the next one." },
+        "mode": { "$ref": "#/$defs/QChatMode", "$comment": "KAI-154: the shown conversation's mode; provider, model, and effort are that mode's." },
+        "provider": { "$ref": "#/$defs/QChatProvider", "$comment": "Settings' qchat.provider: the next turn's provider." },
+        "model": { "type": ["string", "null"], "maxLength": 128, "$comment": "The model the next turn names; null runs the provider's own default." },
+        "effort": { "type": ["string", "null"], "maxLength": 16 },
+        "auto_clear_minutes": { "type": ["integer", "null"], "minimum": 1, "maximum": 43200 },
+        "modes": { "type": "object", "properties": { "orchestrator": { "$ref": "#/$defs/QChatModeModel" }, "assistant": { "$ref": "#/$defs/QChatModeModel" } }, "required": ["orchestrator", "assistant"] },
+        "tabs": { "type": "array", "items": { "$ref": "#/$defs/QChatTabView" }, "minItems": 1, "maxItems": 24 },
+        "active_tab_id": { "$ref": "#/$defs/QChatTabId" },
+        "orchestrator": { "type": "object", "$comment": "KAI-154: the Orchestrator's switches and open escalations (newest first, at most 20). KAI-227: escalations, escalation_count, watching, and pending are the shown project's, or every project's for All.", "properties": { "watch": { "type": "boolean" }, "quiet": { "type": "boolean" }, "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }, "escalations": { "type": "array", "items": { "$ref": "#/$defs/QChatEscalation" }, "maxItems": 20 }, "escalation_count": { "type": "integer", "minimum": 0 }, "watching": { "type": ["integer", "null"], "minimum": 0, "$comment": "Open tasks with live agents the watch covers; null while watch is off." }, "pending": { "type": "integer", "minimum": 0, "$comment": "Stopped agents waiting for the next watch turn." }, "paused": { "type": ["string", "null"], "maxLength": 300, "$comment": "Why the watch holds its turns (the hourly budget), or null." }, "last_watch_at": { "type": ["string", "null"], "maxLength": 64 }, "projects": { "type": "array", "maxItems": 200, "items": { "type": "object", "properties": { "project_id": { "type": "string", "maxLength": 64 }, "responding": { "type": "boolean" }, "escalation_count": { "type": "integer", "minimum": 0 }, "last_activity_at": { "type": ["string", "null"], "maxLength": 64 } }, "required": ["project_id", "responding", "escalation_count", "last_activity_at"] }, "$comment": "KAI-227: the project Orchestrators with a chat or an open escalation, whatever project is shown." }, "looking": { "type": ["object", "null"], "properties": { "ids": { "type": "array", "items": { "type": "string", "maxLength": 64 }, "maxItems": 8 }, "keys": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 8 } }, "required": ["ids", "keys"], "$comment": "KAI-165: what the Orchestrator's running turns look at, for the Supervise pane's highlight: the agent or session ids and task keys the newest command or tool call of each running orchestrator turn names (a watch turn starts with the agents it was started for), merged; null while none runs. Raw references: the desktop matches them to agents, their sessions, and tasks." } }, "required": ["watch", "quiet", "color", "escalations", "escalation_count", "watching", "pending", "paused", "last_watch_at"] },
+        "conversation": { "$ref": "#/$defs/QChatConversationView" }
+      },
+      "required": ["revision", "provider", "model", "effort", "auto_clear_minutes", "tabs", "active_tab_id", "conversation"]
+    },
+    "qchat.get.request": {
+      "type": "object",
+      "$comment": "A read, or a long poll: with revision equal to the current one it answers when QChat next changes or after wait_ms (under the desktop bridge's 10 s request timeout). The desktop polls only while QChat shows (M16-C4).",
+      "properties": {
+        "conversation": { "$ref": "#/$defs/QChatConversationKey", "$comment": "Default: the active tab." },
+        "before": { "type": "integer", "minimum": 0, "$comment": "Return the newest messages before this index (Show earlier); default all." },
+        "revision": { "type": "integer", "minimum": 0 },
+        "wait_ms": { "type": "integer", "minimum": 0, "maximum": 8000 },
+        "sender": { "enum": ["user", "all_orchestrator"], "$comment": "KAI-227: all_orchestrator marks the replies in this project chat as read by the All Orchestrator's running turn, so they are not posted in the All chat again. Default: user." },
+        "summary": { "type": "boolean", "$comment": "KAI-154: answer without messages or live output (the desktop's orchestrator notifier)." },
+        "project_id": { "$ref": "#/$defs/QChatShownProject" }
+      }
+    },
+    "qchat.get.response": { "$ref": "#/$defs/QChatState" },
+    "qchat.send.request": {
+      "type": "object",
+      "$comment": "Appends the user's message and starts the conversation's turn; the answer returns at once with responding true. A conversation runs one turn at a time (E_BUSY). A task conversation needs an existing task (E_NOT_FOUND). The first message names an automatic tab. A replayed command_id answers the current state without a second turn.",
+      "properties": {
+        "command_id": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "conversation": { "$ref": "#/$defs/QChatConversationKey" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 32000 },
+        "project_id": { "type": ["string", "null"], "maxLength": 64, "$comment": "The project the desktop shows: the central chat's selected project." },
+        "sender": { "enum": ["user", "all_orchestrator"], "$comment": "KAI-227: all_orchestrator is the All Orchestrator asking a project's Orchestrator (conversation project:<id> only). Its reply is posted in the All chat unless the asking turn read it. Default: user." }
+      },
+      "required": ["command_id", "conversation", "text"]
+    },
+    "qchat.send.response": { "$ref": "#/$defs/QChatState" },
+    "qchat.stop.request": {
+      "type": "object",
+      "$comment": "Ends the conversation's running turn (its process group). No reply is added. Stopping an idle conversation is a no-op.",
+      "properties": {
+        "command_id": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "conversation": { "$ref": "#/$defs/QChatConversationKey" },
+        "project_id": { "$ref": "#/$defs/QChatShownProject" }
+      },
+      "required": ["command_id", "conversation"]
+    },
+    "qchat.stop.response": { "$ref": "#/$defs/QChatState" },
+    "qchat.clear.request": {
+      "type": "object",
+      "$comment": "Erases the conversation's transcript and ends any running turn; the next message starts fresh. A tab keeps its title. With escalation_id it dismisses that escalation instead.",
+      "properties": {
+        "command_id": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "conversation": { "$ref": "#/$defs/QChatConversationKey" },
+        "escalation_id": { "type": "string", "minLength": 1, "maxLength": 64, "$comment": "KAI-154: dismiss that Needs-you card; the transcript stays." },
+        "project_id": { "$ref": "#/$defs/QChatShownProject" }
+      },
+      "required": ["command_id", "conversation"]
+    },
+    "qchat.clear.response": { "$ref": "#/$defs/QChatState" },
+    "qchat.tab.create.request": {
+      "type": "object",
+      "$comment": "Opens a new, empty App-assistant tab named Chat N and selects it. At 24 tabs: E_INVALID_ARGUMENT.",
+      "properties": {
+        "command_id": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "project_id": { "$ref": "#/$defs/QChatShownProject" }
+      },
+      "required": ["command_id"]
+    },
+    "qchat.tab.create.response": { "$ref": "#/$defs/QChatState" },
+    "qchat.tab.close.request": {
+      "type": "object",
+      "$comment": "Ends the tab's turn and deletes its transcript; its neighbor becomes active. The orchestrator tab never closes (E_INVALID_ARGUMENT); the last App-assistant tab is cleared instead, so QChat always has one.",
+      "properties": {
+        "command_id": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "tab_id": { "$ref": "#/$defs/QChatTabId" },
+        "project_id": { "$ref": "#/$defs/QChatShownProject" }
+      },
+      "required": ["command_id", "tab_id"]
+    },
+    "qchat.tab.close.response": { "$ref": "#/$defs/QChatState" },
+    "qchat.tab.select.request": {
+      "type": "object",
+      "$comment": "Remembers the active tab across restarts and windows.",
+      "properties": {
+        "command_id": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "tab_id": { "$ref": "#/$defs/QChatTabId" },
+        "project_id": { "$ref": "#/$defs/QChatShownProject" }
+      },
+      "required": ["command_id", "tab_id"]
+    },
+    "qchat.tab.select.response": { "$ref": "#/$defs/QChatState" }
+  }
+}

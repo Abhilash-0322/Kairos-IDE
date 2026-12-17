@@ -1,0 +1,24 @@
+{
+  "type": "schedule.add",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708102",
+    "schedule": {
+      "action": "launch",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708111",
+      "title": "Nightly test run",
+      "prompt": "Run the nightly checks and report.",
+      "fire_at": "2026-12-04T07:00:00.000Z",
+      "repeat_every_ms": 86400000,
+      "provider": "gemini",
+      "provider_options": {
+        "argv": [
+          "--model",
+          "gemini-2.5-pro"
+        ],
+        "permissions": "plan",
+        "role": "engineering"
+      }
+    }
+  }
+}

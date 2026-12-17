@@ -1,0 +1,42 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../packages/analytics"
+    },
+    {
+      "path": "../../packages/context"
+    },
+    {
+      "path": "../../packages/domain"
+    },
+    {
+      "path": "../../packages/git"
+    },
+    {
+      "path": "../../packages/ksp"
+    },
+    {
+      "path": "../../packages/library"
+    },
+    {
+      "path": "../../packages/providers"
+    },
+    {
+      "path": "../../packages/remote"
+    },
+    {
+      "path": "../../packages/reports"
+    },
+    {
+      "path": "../../packages/storage"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "type": "schedule.list",
+  "direction": "response",
+  "body": {
+    "schedules": [],
+    "runs": [
+      {
+        "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708116",
+        "schedule_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708113",
+        "action": "resume",
+        "kind": "timer",
+        "title": "Morning follow-up",
+        "detail": "Sent the scheduled prompt to existing Claude agent Lane A.",
+        "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708111",
+        "task_key": "KAI-128",
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708112",
+        "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708114",
+        "scheduled_at": "2026-12-04T07:00:00.000Z",
+        "recorded_at": "2026-12-04T07:00:03.000Z",
+        "outcome": "running"
+      }
+    ],
+    "now": "2026-12-04T07:05:00.000Z",
+    "truncated": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/runs/0/outcome",
+    "keyword": "enum"
+  }
+}

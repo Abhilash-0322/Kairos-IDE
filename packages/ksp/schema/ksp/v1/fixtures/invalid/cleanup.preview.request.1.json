@@ -1,0 +1,12 @@
+{
+  "type": "cleanup.preview",
+  "direction": "request",
+  "body": {
+    "scope": {}
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/scope/task_id",
+    "keyword": "required"
+  }
+}

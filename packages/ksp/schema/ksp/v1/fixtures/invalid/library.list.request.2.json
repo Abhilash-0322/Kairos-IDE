@@ -1,0 +1,13 @@
+{
+  "type": "library.list",
+  "direction": "request",
+  "body": {
+    "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+    "include_history": "yes"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/include_history",
+    "keyword": "type"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "canvas.list",
+  "direction": "request",
+  "body": {
+    "task": "-bad",
+    "pending_only": true
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/task",
+    "keyword": "pattern"
+  }
+}

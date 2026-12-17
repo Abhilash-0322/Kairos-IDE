@@ -1,0 +1,358 @@
+{
+  "provider": "gemini",
+  "adapter": "full",
+  "version_range": ">=0.73.0 <0.74.0",
+  "os": "macos",
+  "version_probe": {
+    "value": [
+      "--version"
+    ],
+    "state": "verified-local",
+    "source": "gemini 0.73.0 --version printed bare '0.73.0' in 0.45 s and registered no project; KAI-218 evidence google-cli-qualification-2026-12-14.md G29"
+  },
+  "launch": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "Interactive PTY launches of gemini 0.73.0 against a local API stub, 2026-12-14; KAI-218 evidence google-cli-qualification-2026-12-14.md G1-G28"
+    },
+    "argv_template": {
+      "value": [
+        "<abs gemini path>",
+        "--session-id",
+        "<exact UUID>",
+        "--include-directories=<runtime_dir>/gemini",
+        "--approval-mode",
+        "<mode>",
+        "<user argv>",
+        "-i",
+        "<first prompt>"
+      ],
+      "state": "verified-local",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G1, G2, G16, G17"
+    },
+    "forbidden_flags": {
+      "value": [
+        "-p",
+        "--prompt",
+        "-i",
+        "--prompt-interactive",
+        "--session-id",
+        "-r",
+        "--resume",
+        "--session-file",
+        "--list-sessions",
+        "--delete-session",
+        "--acp",
+        "--experimental-acp",
+        "-w",
+        "--worktree",
+        "-o",
+        "--output-format",
+        "--approval-mode",
+        "-y",
+        "--yolo",
+        "-s",
+        "--sandbox"
+      ],
+      "state": "verified-local",
+      "source": "gemini 0.73.0 --help; KAI-218 evidence google-cli-qualification-2026-12-14.md G1",
+      "note": "The adapter also refuses any option outside its reviewed allow-list."
+    },
+    "prerequisites": {
+      "value": [
+        "provider-owned Google sign-in, Code Assist entitlement or Gemini API key"
+      ],
+      "state": "verified-source",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md row 1 (tier availability) and G10"
+    },
+    "cwd_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: the PTY spawn sets the working directory"
+    },
+    "config_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not used: Kairos never writes Gemini settings"
+    },
+    "context_config_key": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not used: Gemini takes the context folder through context_file_flag"
+    },
+    "context_file_flag": {
+      "value": "--include-directories",
+      "state": "verified-local",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G2, G13, G15, G16, G29: an owned GEMINI.md in <runtime_dir>/gemini reached the first user turn with GEMINI_CLI_TRUST_WORKSPACE=true and a per-runtime GEMINI_CLI_TRUSTED_FOLDERS_PATH; no trust dialog",
+      "note": "Kairos passes the folder holding only its context file; the file name follows the user's context.fileName setting."
+    },
+    "sandbox_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "--sandbox relaunch qualification"
+    },
+    "sandbox_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "native sandbox qualification"
+    },
+    "approval_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "covered by permission_modes"
+    },
+    "approval_policy": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "covered by permission_modes"
+    },
+    "no_alt_screen_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable"
+    },
+    "home_env": {
+      "value": "GEMINI_CLI_HOME",
+      "state": "verified-local",
+      "source": "bundle homedir(): GEMINI_CLI_HOME replaces the home folder, so the provider home is $GEMINI_CLI_HOME/.gemini; KAI-218 evidence google-cli-qualification-2026-12-14.md G29"
+    },
+    "permission_modes": {
+      "value": {
+        "ask": [
+          "--approval-mode",
+          "default"
+        ],
+        "acceptEdits": [
+          "--approval-mode",
+          "auto_edit"
+        ],
+        "plan": [
+          "--approval-mode",
+          "plan"
+        ],
+        "bypass": [
+          "--approval-mode",
+          "yolo"
+        ]
+      },
+      "state": "verified-local",
+      "source": "gemini 0.73.0 --help '--approval-mode default|auto_edit|yolo|plan'; KAI-218 evidence google-cli-qualification-2026-12-14.md G17, G31 (each mode's footer, live)",
+      "note": "plan is on by default (bundle Config planEnabled = params.plan ?? true) and falls back to default only when the user's settings set general.plan.enabled false; yolo exits when the user's settings disable it."
+    }
+  },
+  "identity": {
+    "conversation_id_sources": {
+      "value": [
+        "transcript:header.sessionId"
+      ],
+      "state": "verified-local",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G1, G9"
+    },
+    "id_in_child_env": {
+      "value": null,
+      "state": "verified-local",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G1: the id travels as --session-id only"
+    },
+    "transcript_path_pattern": {
+      "value": "$GEMINI_CLI_HOME/.gemini/tmp/<projects.json slug>/chats/session-<YYYY-MM-DDTHH-MM>-<first 8 of UUID>.jsonl",
+      "state": "verified-local",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G9, G26"
+    },
+    "rollout_session_meta_is_thread_id": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "Gemini uses a different native transcript format; no Codex rollout claim"
+    }
+  },
+  "status_sources": [
+    {
+      "kind": "hook",
+      "rank": 4,
+      "available": {
+        "value": false,
+        "state": "verified-local",
+        "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G6, G7: per-runtime hooks need root-owned system settings, the user's settings or a worktree settings file"
+      },
+      "maps_to_runtime_states": {
+        "value": "unknown",
+        "state": "unknown",
+        "settle_by": "compliant per-launch hook transport"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": "unknown",
+        "state": "unknown",
+        "settle_by": "compliant per-launch hook transport"
+      }
+    },
+    {
+      "kind": "transcript",
+      "rank": 3,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "Stub-driven interactive sessions a7785eb3, 2b5edbe8, d6715a45, b10df053, 2026-12-14; KAI-218 evidence google-cli-qualification-2026-12-14.md G9, G18-G25"
+      },
+      "maps_to_runtime_states": {
+        "value": {
+          "user": "running",
+          "gemini.tool_calls": "running",
+          "gemini": "waiting_input",
+          "gemini.tool_calls.cancelled": "waiting_input",
+          "info.cancelled": "waiting_input",
+          "error": "waiting_input"
+        },
+        "state": "verified-local",
+        "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G18-G21, G25; gemini-transcript.ts keys. A user record counts only once logs.json confirms it as typed input."
+      },
+      "expiry_seconds": {
+        "value": 300,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "not applicable"
+      },
+      "preconditions": {
+        "value": [
+          "projects.json slug owned by the worktree (.project_root)",
+          "header sessionId, kind main and projectHash match",
+          "only records after spawn"
+        ],
+        "state": "verified-local",
+        "source": "KAI-218 gemini-transcript.ts reader"
+      }
+    },
+    {
+      "kind": "process",
+      "rank": 2,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 kairos-pty host events, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 4"
+      },
+      "expiry_seconds": {
+        "value": 5,
+        "state": "inferred",
+        "source": "M8 section 8.2 (M1 reconnect window)",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    },
+    {
+      "kind": "heuristic",
+      "rank": 1,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 session.list head_seq, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 5"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    }
+  ],
+  "resume": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G4, G24: -r <uuid> reopened the same file at its prompt, refreshed the context turn and replayed no prompt"
+    },
+    "by": {
+      "value": "conversation_id",
+      "state": "verified-local",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G24"
+    },
+    "argv_template": {
+      "value": [
+        "-r",
+        "<exact recorded UUID>"
+      ],
+      "state": "verified-local",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G24"
+    }
+  },
+  "approvals": {
+    "waiting_observable_via": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "the transcript shows a pending tool as scheduled, the same as a running one (G17)"
+    },
+    "answer_in_terminal": {
+      "value": true,
+      "state": "verified-local",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G17: 'Allow execution of [Shell]?' answered in the TUI"
+    }
+  },
+  "sandbox": {
+    "available": {
+      "value": true,
+      "state": "documented",
+      "source": "gemini 0.73.0 --help: -s, --sandbox"
+    },
+    "modes": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "native sandbox qualification"
+    },
+    "default_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "provider user settings; no sandbox guarantee"
+    }
+  },
+  "hooks": {
+    "kairos_policy": {
+      "value": "none",
+      "state": "verified-local",
+      "source": "KAI-218 evidence google-cli-qualification-2026-12-14.md G6, G7: Kairos uses the read-only transcript; no per-launch hook channel without writing user or worktree settings"
+    },
+    "config_override_shape": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "no compliant per-launch hook transport"
+    },
+    "sandbox_reaches_sink": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "sandbox qualification"
+    }
+  },
+  "structured_stream": {
+    "tui_thread_subscription": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "no subscribed native TUI stream qualified"
+    }
+  },
+  "reviewed": {
+    "by_task": "KAI-218",
+    "at": "2026-12-14"
+  }
+}

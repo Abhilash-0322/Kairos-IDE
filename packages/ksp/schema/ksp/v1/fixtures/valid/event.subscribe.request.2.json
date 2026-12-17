@@ -1,0 +1,11 @@
+{
+  "type": "event.subscribe",
+  "direction": "request",
+  "body": {
+    "after": "ZTE6NDI",
+    "types": [
+      "task.created",
+      "task.updated"
+    ]
+  }
+}

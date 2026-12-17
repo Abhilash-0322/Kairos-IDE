@@ -1,0 +1,7 @@
+{
+  "type": "lease.acquire",
+  "direction": "response",
+  "body": {
+    "lease_gen": 3
+  }
+}

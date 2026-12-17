@@ -1,0 +1,279 @@
+{
+  "provider": "generic",
+  "adapter": "generic-pty",
+  "version_range": "*",
+  "os": "macos",
+  "version_probe": {
+    "value": [],
+    "state": "verified-local",
+    "source": "M8 section 7.2: any argv, no version"
+  },
+  "launch": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "M2 kairos-pty runs any argv"
+    },
+    "argv_template": {
+      "value": [
+        "<argv>"
+      ],
+      "state": "verified-local",
+      "source": "M8 section 7.2"
+    },
+    "forbidden_flags": {
+      "value": [],
+      "state": "verified-local",
+      "source": "M8 section 7.2"
+    },
+    "prerequisites": {
+      "value": [],
+      "state": "verified-local",
+      "source": "M8 section 7.2"
+    },
+    "cwd_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: the PTY spawn sets the working directory"
+    },
+    "config_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: no provider configuration"
+    },
+    "sandbox_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: no provider sandbox"
+    },
+    "sandbox_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: no provider sandbox"
+    },
+    "approval_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: no approvals"
+    },
+    "approval_policy": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: no approvals"
+    },
+    "no_alt_screen_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable"
+    },
+    "home_env": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable"
+    }
+  },
+  "identity": {
+    "conversation_id_sources": {
+      "value": [],
+      "state": "verified-local",
+      "source": "M8 section 7.2: no identity"
+    },
+    "id_in_child_env": {
+      "value": null,
+      "state": "verified-local",
+      "source": "M8 section 7.2: no identity"
+    },
+    "transcript_path_pattern": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: no transcript"
+    },
+    "rollout_session_meta_is_thread_id": {
+      "value": false,
+      "state": "verified-local",
+      "source": "M8 section 7.2: no identity"
+    }
+  },
+  "status_sources": [
+    {
+      "kind": "hook",
+      "rank": 4,
+      "available": {
+        "value": true,
+        "state": "documented",
+        "source": "M8 section 7.2: the agent's own agent.report observations through the Kairos CLI with its report token",
+        "note": "Off until the CLI verb exists (M8 section 15, outline 1.10)."
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "agent.report carries runtime states directly"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [
+          "Kairos CLI agent.report verb (outline 1.10)"
+        ],
+        "state": "reported",
+        "source": "M8 section 15",
+        "settle_by": "KAI-022, outline 1.10"
+      }
+    },
+    {
+      "kind": "transcript",
+      "rank": 3,
+      "available": {
+        "value": false,
+        "state": "verified-local",
+        "source": "M8 section 7.2: no transcript"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 7.2"
+      },
+      "expiry_seconds": {
+        "value": 300,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "not applicable"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M8 section 7.2"
+      }
+    },
+    {
+      "kind": "process",
+      "rank": 2,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 kairos-pty host events, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 4"
+      },
+      "expiry_seconds": {
+        "value": 5,
+        "state": "inferred",
+        "source": "M8 section 8.2 (M1 reconnect window)",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    },
+    {
+      "kind": "heuristic",
+      "rank": 1,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 session.list head_seq, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 5"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    }
+  ],
+  "resume": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "M8 section 6.3: relaunch only"
+    },
+    "by": {
+      "value": "relaunch",
+      "state": "verified-local",
+      "source": "M8 section 6.3"
+    },
+    "argv_template": {
+      "value": [
+        "<argv>"
+      ],
+      "state": "verified-local",
+      "source": "M8 section 6.3: the same argv as a new runtime"
+    }
+  },
+  "approvals": {
+    "waiting_observable_via": {
+      "value": [],
+      "state": "verified-local",
+      "source": "M8 section 7.2: no approvals"
+    },
+    "answer_in_terminal": {
+      "value": true,
+      "state": "verified-local",
+      "source": "the PTY is the only channel"
+    }
+  },
+  "sandbox": {
+    "available": {
+      "value": false,
+      "state": "verified-local",
+      "source": "M8 section 16: the manifest reports provider sandboxes only"
+    },
+    "modes": {
+      "value": [],
+      "state": "verified-local",
+      "source": "M8 section 16"
+    },
+    "default_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable"
+    }
+  },
+  "hooks": {
+    "kairos_policy": {
+      "value": "none",
+      "state": "verified-local",
+      "source": "M8 section 7.2: no Kairos-owned hooks"
+    },
+    "config_override_shape": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable"
+    },
+    "sandbox_reaches_sink": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: no Kairos-owned hooks"
+    }
+  },
+  "structured_stream": {
+    "tui_thread_subscription": {
+      "value": false,
+      "state": "verified-local",
+      "source": "M8 section 7.2: no structured stream"
+    }
+  },
+  "reviewed": {
+    "by_task": "KAI-036",
+    "at": "2026-11-16"
+  }
+}

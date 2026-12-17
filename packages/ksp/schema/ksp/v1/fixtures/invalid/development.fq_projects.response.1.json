@@ -1,0 +1,10 @@
+{
+  "type": "development.fq_projects",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/projects",
+    "keyword": "required"
+  }
+}

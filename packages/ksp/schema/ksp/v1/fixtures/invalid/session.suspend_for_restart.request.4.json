@@ -1,0 +1,14 @@
+{
+  "type": "session.suspend_for_restart",
+  "direction": "request",
+  "body": {
+    "command_id": "s-4",
+    "reason": "pause",
+    "hold_ms": 30000
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/hold_ms",
+    "keyword": "minimum"
+  }
+}

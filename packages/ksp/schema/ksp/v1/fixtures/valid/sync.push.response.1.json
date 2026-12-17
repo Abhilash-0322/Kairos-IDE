@@ -1,0 +1,11 @@
+{
+  "type": "sync.push",
+  "direction": "response",
+  "body": {
+    "applied": 1,
+    "gap": false,
+    "vector": {
+      "01a26737-3563-70d6-a0c4-d8b3aed3621c": 4
+    }
+  }
+}

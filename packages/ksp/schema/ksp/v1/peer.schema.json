@@ -1,0 +1,655 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "peer.schema.json",
+  "$comment": "M21 section 6 (KAI-193 lane L2): the sync switch, GitHub identity, discovery, joining with a six-digit code, and revocation. Every peer.* row is desktop and cli only: never remote (a phone) and never peer-callable (another Mac).",
+  "$defs": {
+    "GithubAccount": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "signed_in",
+            "signed_out",
+            "missing",
+            "failed"
+          ]
+        },
+        "login": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "user_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "guidance": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "state",
+        "login",
+        "user_id",
+        "guidance"
+      ],
+      "$comment": "KAI-193 (M21 section 6). `gh api user` through packages/git/src/gh.ts: no token is ever read, logged, or passed. signed_out and missing carry 'Sign in to GitHub' guidance."
+    },
+    "SyncSwitch": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "available": {
+          "type": "boolean",
+          "$comment": "False while this kairosd build has no sync engine or host key yet (ships dark); then note says why."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "host_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "peer_set_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "remote_phase": {
+          "enum": [
+            "off",
+            "starting",
+            "on",
+            "degraded",
+            "stopping"
+          ],
+          "$comment": "M12 remote access, which sync turns on: the gateway is how Macs reach each other."
+        },
+        "keep_all_evidence": {
+          "type": "boolean",
+          "$comment": "L3: sync every evidence file, not just recent ones; default false."
+        }
+      },
+      "required": [
+        "enabled",
+        "available",
+        "note",
+        "host_id",
+        "label",
+        "peer_set_id",
+        "remote_phase",
+        "keep_all_evidence"
+      ]
+    },
+    "PeerMember": {
+      "type": "object",
+      "properties": {
+        "host_id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "github_user_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "self": {
+          "type": "boolean"
+        },
+        "approved_by": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "approved_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "revoked_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "online": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "$comment": "Tailscale's online state; null when this Mac cannot read it."
+        },
+        "connected": {
+          "type": "boolean",
+          "$comment": "This Mac holds an authenticated outbound peer link to it."
+        },
+        "dns_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 253
+        }
+      },
+      "required": [
+        "host_id",
+        "label",
+        "github_user_id",
+        "self",
+        "approved_by",
+        "approved_at",
+        "revoked_at",
+        "online",
+        "connected",
+        "dns_name"
+      ]
+    },
+    "PeerCandidate": {
+      "type": "object",
+      "properties": {
+        "host_id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "dns_name": {
+          "type": "string",
+          "maxLength": 253
+        },
+        "github_user_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "same_account": {
+          "type": "boolean"
+        },
+        "peer_set_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "member": {
+          "type": "boolean",
+          "$comment": "Already an approved member of this Mac's peer set."
+        },
+        "sync_protocol": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "host_id",
+        "label",
+        "dns_name",
+        "github_user_id",
+        "same_account",
+        "peer_set_id",
+        "member",
+        "sync_protocol"
+      ],
+      "$comment": "A Mac on the tailnet whose /.well-known/kairos answered with sync host fields."
+    },
+    "PeerJoin": {
+      "type": "object",
+      "properties": {
+        "join_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "direction": {
+          "enum": [
+            "in",
+            "out"
+          ],
+          "$comment": "in: another Mac asks this member to join; out: this Mac asked a member."
+        },
+        "host_id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "member_host_id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "member_label": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$",
+          "$comment": "The six-digit short authentication string both Macs show (peer/crypto.ts shortAuthString)."
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "approved",
+            "denied",
+            "expired"
+          ]
+        },
+        "attention_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "created_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "expires_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "decided_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "join_id",
+        "direction",
+        "host_id",
+        "label",
+        "member_host_id",
+        "member_label",
+        "code",
+        "state",
+        "attention_id",
+        "created_at",
+        "expires_at",
+        "decided_at"
+      ]
+    },
+    "peer.list.request": {
+      "type": "object",
+      "properties": {
+        "refresh": {
+          "type": "boolean",
+          "$comment": "Probe the tailnet now instead of reusing a reading up to 30 s old."
+        }
+      },
+      "required": [],
+      "$comment": "KAI-193."
+    },
+    "peer.list.response": {
+      "type": "object",
+      "properties": {
+        "sync": {
+          "$ref": "#/$defs/SyncSwitch"
+        },
+        "github": {
+          "$ref": "#/$defs/GithubAccount"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PeerMember"
+          },
+          "maxItems": 64
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PeerCandidate"
+          },
+          "maxItems": 64
+        },
+        "joins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PeerJoin"
+          },
+          "maxItems": 50
+        },
+        "observed_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "my_join": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PeerJoin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "This Mac's newest outbound join while pending or decided in the last ten minutes; kairosd polls the member and dials once approved."
+        },
+        "pending_joins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PeerJoin"
+          },
+          "maxItems": 50,
+          "$comment": "Incoming joins waiting for this Mac's decision (each with its attention_id)."
+        }
+      },
+      "required": [
+        "sync",
+        "github",
+        "members",
+        "candidates",
+        "joins",
+        "my_join",
+        "pending_joins",
+        "observed_at"
+      ]
+    },
+    "peer.configure.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "keep_all_evidence": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command_id"
+      ],
+      "$comment": "KAI-193: a patch of the sync switch: enabled (sync.enabled) and/or keep_all_evidence (sync.keep_all_evidence), desktop and cli only.",
+      "anyOf": [
+        {
+          "required": [
+            "enabled"
+          ]
+        },
+        {
+          "required": [
+            "keep_all_evidence"
+          ]
+        }
+      ]
+    },
+    "peer.configure.response": {
+      "type": "object",
+      "properties": {
+        "sync": {
+          "$ref": "#/$defs/SyncSwitch"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "sync",
+        "receipt"
+      ]
+    },
+    "peer.github.request": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "$comment": "KAI-193: re-reads `gh api user` now."
+    },
+    "peer.github.response": {
+      "type": "object",
+      "properties": {
+        "github": {
+          "$ref": "#/$defs/GithubAccount"
+        }
+      },
+      "required": [
+        "github"
+      ]
+    },
+    "peer.join_request.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "host_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "peer_set_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "command_id"
+      ],
+      "$comment": "KAI-193: on a joining Mac, ask a member to let this Mac in: host_id (from peer.list candidates), or peer_set_id (any reachable same-account member of that set).",
+      "anyOf": [
+        {
+          "required": [
+            "host_id"
+          ]
+        },
+        {
+          "required": [
+            "peer_set_id"
+          ]
+        }
+      ]
+    },
+    "peer.join_request.response": {
+      "type": "object",
+      "properties": {
+        "join": {
+          "$ref": "#/$defs/PeerJoin"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "join",
+        "receipt"
+      ]
+    },
+    "peer.join_approve.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "join_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "join_id"
+      ],
+      "$comment": "KAI-193: on a member Mac (desktop or cli, never a phone), after the user checked both Macs show the same code."
+    },
+    "peer.join_approve.response": {
+      "type": "object",
+      "properties": {
+        "join": {
+          "$ref": "#/$defs/PeerJoin"
+        },
+        "member": {
+          "$ref": "#/$defs/PeerMember"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "join",
+        "member",
+        "receipt"
+      ]
+    },
+    "peer.join_deny.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "join_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "join_id"
+      ]
+    },
+    "peer.join_deny.response": {
+      "type": "object",
+      "properties": {
+        "join": {
+          "$ref": "#/$defs/PeerJoin"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "join",
+        "receipt"
+      ]
+    },
+    "peer.revoke.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "host_id": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "command_id",
+        "host_id"
+      ],
+      "$comment": "KAI-193: from any member. Final for that host key: rejoining needs a new key and a new approval. Closes the host's sockets within 1 s."
+    },
+    "peer.revoke.response": {
+      "type": "object",
+      "properties": {
+        "member": {
+          "$ref": "#/$defs/PeerMember"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "member",
+        "receipt"
+      ]
+    },
+    "peer.state.event": {
+      "type": "object",
+      "$comment": "KAI-193: pushed to desktop and cli when the switch, this Mac's join, pending joins, or live links change.",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "member": {
+          "type": "boolean",
+          "$comment": "true when this Mac's peer set has another live member"
+        },
+        "peer_set_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sync": {
+          "$ref": "#/$defs/SyncSwitch"
+        },
+        "my_join": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PeerJoin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pending_joins": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "connected": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 64
+        },
+        "observed_at": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "enabled",
+        "member",
+        "peer_set_id",
+        "sync",
+        "my_join",
+        "pending_joins",
+        "connected",
+        "observed_at"
+      ]
+    }
+  }
+}

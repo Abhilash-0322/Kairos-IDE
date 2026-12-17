@@ -1,0 +1,12 @@
+{
+  "message": {
+    "v": 1,
+    "kind": "evt",
+    "type": "connection.error",
+    "body": {
+      "code": "E_FRAME",
+      "message": "m",
+      "retryable": false
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "type": "approval.list",
+  "direction": "response",
+  "body": {
+    "prompts": [
+      {
+        "dialog_id": "0123456789abcdef",
+        "agent_id": "01a278ad-dc60-7615-a09b-6ebda8577370",
+        "agent_title": "Review W01",
+        "provider": "codex",
+        "task_id": "01a278a8-0000-7000-8000-000000000001",
+        "task_key": "KAI-7",
+        "session_id": "01a278ad-dc61-7422-9d62-6c5a72e690a2",
+        "runtime_epoch": 1,
+        "detail": "Would you like to run the following command?\n$ gh run view 1",
+        "options": [
+          "Yes, proceed (y)",
+          "No, and tell Codex what to do differently (esc)"
+        ],
+        "can_always": false,
+        "risk": null,
+        "truncated": false
+      }
+    ],
+    "scanned": 3,
+    "unreadable": [
+      {
+        "agent_id": "01a278ad-dc60-7615-a09b-6ebda8577370",
+        "task_key": "KAI-7",
+        "reason": "snapshot already in flight for session"
+      }
+    ]
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "type": "usage.sessions",
+  "direction": "response",
+  "body": {
+    "sessions": [
+      {
+        "agent_id": "0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b",
+        "task_id": "0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c",
+        "task_key": "KAI-127",
+        "title": "Analytics backend",
+        "provider": "kimi",
+        "provider_session_id": "0b0e2c58-6c1e-4f7e-9a51-2f5f6b1d7a01",
+        "turns": 3,
+        "first_context_tokens": 24200,
+        "peak_context_tokens": 31000,
+        "context_window": 200000,
+        "totals": {
+          "uncached_input": 20,
+          "cache_read": 61700,
+          "cache_write": 3200,
+          "output": 240
+        },
+        "days": {
+          "2026-11-29": {
+            "turns": 2,
+            "uncached_input": 12,
+            "cache_read": 40000,
+            "cache_write": 3200,
+            "output": 160
+          },
+          "2026-12-01": {
+            "turns": 1,
+            "uncached_input": 8,
+            "cache_read": 21700,
+            "cache_write": 0,
+            "output": 80
+          }
+        }
+      }
+    ],
+    "files_read": 1,
+    "files_skipped": 0,
+    "bytes_read": 10,
+    "data_quality": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/sessions/0/provider",
+    "keyword": "enum"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "file.compile_latex",
+  "direction": "response",
+  "body": {
+    "status": "failed",
+    "reason": "errors",
+    "message": "LaTeX stopped with 1 error.",
+    "path": "paper/chapter.tex",
+    "main_path": "paper/main.tex",
+    "output_id": "0a2c1e0b7a4d3c2b1a09f8e7d6c5b4a39f2c1e0b7a4d3c2b1a09f8e7d6c5b4a3",
+    "cached": true,
+    "engine": { "name": "tectonic", "version": "0.17.0" },
+    "duration_ms": 82,
+    "compiled_at": "2026-12-04T23:30:00.000Z",
+    "log": "error: main.tex:3: Undefined control sequence\n",
+    "log_truncated": false,
+    "errors": [{ "file": "main.tex", "line": 3, "message": "Undefined control sequence" }],
+    "pdf": null
+  }
+}

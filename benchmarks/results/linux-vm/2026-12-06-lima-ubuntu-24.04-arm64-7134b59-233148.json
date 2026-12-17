@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "suite": "linux-vm",
+  "commit": "7134b592312e6cc5b3b90bad9f95950e6a9769a5",
+  "recordedAt": "2026-12-07T04:47:27.340Z",
+  "platform": {
+    "os": "linux",
+    "osVersion": "#147-Ubuntu SMP PREEMPT_DYNAMIC Thu Sep 24 11:39:52 UTC 2026 (6.8.0-147-generic)",
+    "arch": "arm64",
+    "lane": "lima-ubuntu-24.04-arm64",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Apple Virtualization Generic Platform",
+    "cpu": "unknown",
+    "logicalCores": 6,
+    "memoryBytes": 8306593792,
+    "gpu": null,
+    "displayRefreshHz": null
+  },
+  "powerMode": {
+    "source": "unknown",
+    "profile": null
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "total",
+      "unit": "s",
+      "samples": [
+        924.017
+      ]
+    },
+    {
+      "name": "provision",
+      "unit": "s",
+      "samples": [
+        1.379
+      ]
+    },
+    {
+      "name": "sync",
+      "unit": "s",
+      "samples": [
+        7.357
+      ]
+    },
+    {
+      "name": "toolchain",
+      "unit": "s",
+      "samples": [
+        22.141
+      ]
+    },
+    {
+      "name": "build",
+      "unit": "s",
+      "samples": [
+        8.915
+      ]
+    },
+    {
+      "name": "install",
+      "unit": "s",
+      "samples": [
+        0.672
+      ]
+    },
+    {
+      "name": "units",
+      "unit": "s",
+      "samples": [
+        29.127
+      ]
+    },
+    {
+      "name": "test-unit",
+      "unit": "s",
+      "samples": [
+        732.697
+      ]
+    },
+    {
+      "name": "test-rust",
+      "unit": "s",
+      "samples": [
+        2.407
+      ]
+    },
+    {
+      "name": "test-conformance",
+      "unit": "s",
+      "samples": [
+        119.322
+      ]
+    }
+  ],
+  "labels": {
+    "result": "fail",
+    "runId": "2026-12-06-7134b59-233148",
+    "vm": "kairos-linux (Lima 2.3.0, vz)",
+    "image": "ubuntu-24.04-minimal-cloudimg-arm64 release-20261105",
+    "x64": "untested (arm64 host; emulation not used)",
+    "hostFreeGiBStart": "7.7",
+    "hostFreeGiBEnd": "5.0",
+    "step.provision": "pass",
+    "step.sync": "pass",
+    "step.toolchain": "pass",
+    "step.build": "pass",
+    "step.install": "fail",
+    "step.units": "pass",
+    "step.test-unit": "fail",
+    "step.test-rust": "pass",
+    "step.test-conformance": "fail",
+    "step.smoke-cli": "refused",
+    "step.app-xvfb": "refused"
+  }
+}

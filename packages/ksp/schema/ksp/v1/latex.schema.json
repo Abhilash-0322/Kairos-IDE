@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "latex.schema.json",
+  "$comment": "file.compile_latex (KAI-122 lane I; the maintainer, 2026-12-04): kairosd compiles a .tex file under a Files root to PDF with Tectonic, an external process (services/kairosd/src/latex). The path follows file.read's rules (relative, no .., no .git, symlinks only inside the root). The main file is the opened .tex, compiled from its own folder, unless its first lines name another with a `% !TEX root = <relative path>` comment. Tectonic runs with --untrusted (shell escape off) inside a macOS sandbox that may read only the root, Tectonic's own cache, and system files, and may write only a private temp folder and Tectonic's cache: nothing is written into the root. Outputs live in kairosd's cache, keyed by the content hashes of every input file, so reopening an unchanged document answers from the cache. A PDF reaches the client in windows of at most 131,072 bytes (a KSP control body is at most 262,144 bytes): the first answer names output_id, later windows pass it back with an offset. Limits: 90 s per compile, a 25,000,000-byte PDF, 49,152 bytes of log text.",
+  "$defs": {
+    "LatexStatus": {
+      "enum": ["compiled", "failed", "unavailable"],
+      "$comment": "compiled: a PDF exists (warnings may be in the log). failed: Tectonic ran and produced no usable PDF (errors, timeout, a PDF over the cap); log and errors say why. unavailable: nothing ran; reason says why (tectonic_missing: no Tectonic binary was found)."
+    },
+    "LatexReason": {
+      "enum": ["errors", "timeout", "output_too_large", "tectonic_missing", "spawn_failed", "not_tex", "not_main"],
+      "$comment": "Why the status is not compiled. not_tex: the path does not end in .tex. not_main: the file has no \\documentclass and no % !TEX root comment, so it is a part of a larger document; nothing ran."
+    },
+    "LatexError": {
+      "type": "object",
+      "properties": {
+        "file": { "type": ["string", "null"], "maxLength": 240, "$comment": "As Tectonic names it: relative to the main file's folder, or a bundle file name." },
+        "line": { "type": ["integer", "null"], "minimum": 0 },
+        "message": { "type": "string", "maxLength": 240 }
+      },
+      "required": ["file", "line", "message"]
+    },
+    "LatexPdfWindow": {
+      "type": "object",
+      "properties": {
+        "size": { "type": "integer", "minimum": 0, "maximum": 25000000 },
+        "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "offset": { "type": "integer", "minimum": 0 },
+        "data_base64": { "type": "string", "maxLength": 174764, "$comment": "At most 131,072 bytes of the PDF, from offset." },
+        "eof": { "type": "boolean", "$comment": "True when this window reaches the end of the PDF." }
+      },
+      "required": ["size", "sha256", "offset", "data_base64", "eof"]
+    },
+    "file.compile_latex.request": {
+      "type": "object",
+      "properties": {
+        "root": { "$ref": "files.schema.json#/$defs/FileRoot" },
+        "path": { "$ref": "files.schema.json#/$defs/FilePath" },
+        "force": { "type": "boolean", "$comment": "Compile again even when the cache holds an answer for the same inputs (the viewer's Recompile)." },
+        "output_id": { "type": "string", "pattern": "^[0-9a-f]{64}$", "$comment": "A later window of an output an earlier answer named; nothing compiles. An output that is gone answers E_NOT_FOUND with details.reason output_gone." },
+        "offset": { "type": "integer", "minimum": 0, "$comment": "The PDF byte the window starts at; default 0." }
+      },
+      "required": ["root", "path"]
+    },
+    "file.compile_latex.response": {
+      "type": "object",
+      "properties": {
+        "status": { "$ref": "#/$defs/LatexStatus" },
+        "reason": { "oneOf": [{ "$ref": "#/$defs/LatexReason" }, { "type": "null" }] },
+        "message": { "type": ["string", "null"], "maxLength": 1024, "$comment": "One plain sentence for the viewer when status is not compiled." },
+        "path": { "type": "string", "$comment": "The file asked for." },
+        "main_path": { "type": "string", "$comment": "The file compiled: path, or the target of its % !TEX root comment." },
+        "output_id": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "cached": { "type": "boolean", "$comment": "True when the answer came from the cache without running Tectonic." },
+        "engine": {
+          "oneOf": [
+            { "type": "object", "properties": { "name": { "const": "tectonic" }, "version": { "type": "string", "maxLength": 128 } }, "required": ["name", "version"] },
+            { "type": "null" }
+          ]
+        },
+        "duration_ms": { "type": "integer", "minimum": 0, "$comment": "How long the compile that produced this output took." },
+        "compiled_at": { "oneOf": [{ "$ref": "common.schema.json#/$defs/Timestamp" }, { "type": "null" }] },
+        "log": { "type": "string", "$comment": "Tectonic's output (its own notes and errors, then the TeX transcript), at most 49,152 bytes; the start is cut first." },
+        "log_truncated": { "type": "boolean" },
+        "errors": { "type": "array", "maxItems": 20, "$comment": "Sent with the window at offset 0; later windows carry an empty list and an empty log.", "items": { "$ref": "#/$defs/LatexError" } },
+        "pdf": { "oneOf": [{ "$ref": "#/$defs/LatexPdfWindow" }, { "type": "null" }] }
+      },
+      "required": ["status", "reason", "message", "path", "main_path", "output_id", "cached", "engine", "duration_ms", "compiled_at", "log", "log_truncated", "errors", "pdf"]
+    }
+  }
+}

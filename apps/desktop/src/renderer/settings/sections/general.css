@@ -1,0 +1,39 @@
+/* KAI-127 lane 2: Settings › General (GeneralTab.tsx) and its Notifications card
+   (queue/NotificationSettings.tsx). Colors and radii are --fq-* tokens only. */
+.general-subheading { margin: 4px 0 0; font-size: 12px; font-weight: 650; color: var(--fq-text-muted); }
+
+.general-info { display: grid; gap: 4px; margin: 0; }
+.general-info > div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; font-size: 13px; }
+.general-info dt { color: var(--fq-text-muted); }
+.general-info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; user-select: text; }
+
+.general-code {
+  font-family: var(--fq-mono); font-size: 11.5px;
+  overflow-wrap: anywhere; user-select: all;
+}
+.general-path { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--fq-border); }
+.general-path-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; }
+.general-path > .general-code { padding: 5px 8px; background: var(--fq-surface-sunken); border-radius: var(--fq-radius-sm); }
+
+.general-project-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.general-project-head select { min-width: 0; max-width: 60%; }
+.general-project-facts { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--fq-text-muted); }
+.general-project-folder { overflow-wrap: anywhere; }
+.general-active { color: var(--fq-accent-text); }
+
+.general-shortcut-group { display: flex; flex-direction: column; gap: 8px; }
+.general-kbd {
+  padding: 2px 8px; white-space: nowrap;
+  font: 600 12px/1.4 var(--fq-font); color: var(--fq-text);
+  background: var(--fq-surface-2); border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm);
+}
+
+.general-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.general-field > span { font-size: 12px; font-weight: 650; }
+.general-field input, .general-field select { width: 100%; box-sizing: border-box; }
+.general-notify-grid { width: 100%; border-collapse: collapse; font-size: 13px; }
+.general-notify-grid th, .general-notify-grid td { padding: 6px 4px; border-bottom: 1px solid var(--fq-border); text-align: center; font-weight: normal; }
+.general-notify-grid thead th { font-size: 12px; color: var(--fq-text-muted); }
+.general-notify-grid th[scope="row"], .general-notify-grid thead th:first-child { text-align: left; }
+.general-notify-grid th[scope="row"] > span { display: block; margin-bottom: 2px; }
+.general-notify-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }

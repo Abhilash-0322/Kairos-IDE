@@ -1,0 +1,28 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "workbench",
+  "description": "The workbench webview: the Kairos app commands only. No core, fs, shell, http, or dialog permission (M13 section 9.1); the drop commands read and save only paths the user dropped onto the window (KAI-174).",
+  "local": true,
+  "webviews": ["workbench"],
+  "permissions": [
+    "allow-window-ready",
+    "allow-security-report",
+    "allow-daemon-status",
+    "allow-daemon-ensure-started",
+    "allow-ksp-open",
+    "allow-ksp-send",
+    "allow-ksp-credit",
+    "allow-ksp-close",
+    "allow-open-external",
+    "allow-provider-status",
+    "allow-provider-sign-in",
+    "allow-notification-show",
+    "allow-notification-clicks",
+    "allow-open-compact-queue",
+    "allow-file-drops",
+    "allow-dropped-file-stat",
+    "allow-dropped-file-read",
+    "allow-dropped-file-write",
+    "allow-window-glass"
+  ]
+}

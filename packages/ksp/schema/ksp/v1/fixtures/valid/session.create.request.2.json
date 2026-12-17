@@ -1,0 +1,18 @@
+{
+  "type": "session.create",
+  "direction": "request",
+  "body": {
+    "command_id": "c-1",
+    "argv": [
+      "/bin/cat"
+    ],
+    "cwd": "/tmp",
+    "env": {
+      "PATH": "/usr/bin:/bin"
+    },
+    "cols": 80,
+    "rows": 24,
+    "task_id": "KAI-010",
+    "agent_id": "dev"
+  }
+}

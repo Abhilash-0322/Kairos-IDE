@@ -1,0 +1,13 @@
+{
+  "type": "usage.record",
+  "direction": "request",
+  "body": {
+    "id": "wire-usage-fixture-1",
+    "revision": 1,
+    "ts": 1795032000000,
+    "source": "kairosd",
+    "component": "agent_launch",
+    "characters": 8,
+    "component_detail": null
+  }
+}

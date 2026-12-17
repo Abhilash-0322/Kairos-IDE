@@ -1,0 +1,17 @@
+{
+  "type": "project.discover",
+  "direction": "response",
+  "body": {
+    "remotes": [
+      {
+        "name": "origin"
+      }
+    ],
+    "documents": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/remotes/0/url",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "session.resume",
+  "direction": "response",
+  "body": {
+    "runtime_epoch": 1
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/session_id",
+    "keyword": "required"
+  }
+}

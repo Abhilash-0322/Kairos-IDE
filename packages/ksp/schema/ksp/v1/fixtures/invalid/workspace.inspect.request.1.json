@@ -1,0 +1,10 @@
+{
+  "type": "workspace.inspect",
+  "direction": "request",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/workspace_id",
+    "keyword": "required"
+  }
+}

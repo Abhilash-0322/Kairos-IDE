@@ -1,0 +1,18 @@
+{
+  "type": "library.unlink",
+  "direction": "response",
+  "body": {
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+      "type": "library.commit",
+      "input_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "committed_at": "2026-12-02T10:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/link",
+    "keyword": "required"
+  }
+}

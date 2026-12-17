@@ -1,0 +1,9 @@
+{
+  "message": {
+    "v": 2,
+    "kind": "req",
+    "id": "1",
+    "type": "hello",
+    "body": {}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "session.resume_paused",
+  "direction": "response",
+  "body": {
+    "paused": -1
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/paused",
+    "keyword": "minimum"
+  }
+}

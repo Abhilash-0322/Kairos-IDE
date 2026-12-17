@@ -1,0 +1,7 @@
+{
+  "type": "development.steward_state",
+  "direction": "response",
+  "body": {
+    "running": false
+  }
+}

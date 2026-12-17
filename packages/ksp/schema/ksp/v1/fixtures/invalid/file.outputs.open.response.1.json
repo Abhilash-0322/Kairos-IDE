@@ -1,0 +1,13 @@
+{
+  "type": "file.outputs.open",
+  "direction": "response",
+  "body": {
+    "path": "REPORT.md",
+    "action": "open"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/receipt",
+    "keyword": "required"
+  }
+}

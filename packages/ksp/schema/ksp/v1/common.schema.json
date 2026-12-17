@@ -1,0 +1,599 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "$comment": "M4 section 4.5 and M1 section 8 shared types. Value ranges KSP owns are enforced here, so an out-of-range value is E_SCHEMA at kairosd, never a host error.",
+  "$defs": {
+    "Uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "$comment": "Canonical lowercase (M4 section 4.5). Project, task, and agent IDs are UUIDv7 by M8; any canonical UUID passes the schema and an unknown one is E_NOT_FOUND."
+    },
+    "Epoch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295,
+      "$comment": "M2 section 7: runtime_epoch starts at 1; the host refuses 0."
+    },
+    "Seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "LeaseGen": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "Timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$",
+      "$comment": "RFC 3339 UTC with milliseconds (M4 section 4.5)."
+    },
+    "CommandId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "$comment": "M4 section 7.2: any string of at most 64 characters in Phase 0; kairosd enforces UUIDv7 from outline 1.2."
+    },
+    "ViewId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "Cursor": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "$comment": "Opaque to clients (M4 section 6.2)."
+    },
+    "ListLimit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "$comment": "1 to max_list_limit (M4 section 8.1)."
+    },
+    "Capability": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "Key": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "runtime_epoch": {
+          "$ref": "common.schema.json#/$defs/Epoch"
+        }
+      },
+      "required": [
+        "session_id",
+        "runtime_epoch"
+      ]
+    },
+    "Dims": {
+      "type": "object",
+      "properties": {
+        "cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "cols",
+        "rows"
+      ]
+    },
+    "Protocol": {
+      "type": "object",
+      "properties": {
+        "major": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "minor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "major",
+        "minor"
+      ]
+    },
+    "Err": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^E_[A-Z_]+$"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "details": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ]
+    },
+    "SchemaErrorDetails": {
+      "type": "object",
+      "properties": {
+        "pointer": {
+          "type": "string"
+        },
+        "keyword": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pointer",
+        "keyword"
+      ]
+    },
+    "ProtocolMajorDetails": {
+      "type": "object",
+      "properties": {
+        "daemon": {
+          "$ref": "common.schema.json#/$defs/Protocol"
+        },
+        "client": {
+          "$ref": "common.schema.json#/$defs/Protocol"
+        },
+        "action": {
+          "enum": [
+            "update_client",
+            "restart_daemon"
+          ]
+        },
+        "guidance": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "daemon",
+        "client",
+        "action",
+        "guidance"
+      ]
+    },
+    "CapabilityDetails": {
+      "type": "object",
+      "properties": {
+        "capability": {
+          "$ref": "common.schema.json#/$defs/Capability"
+        }
+      },
+      "required": [
+        "capability"
+      ]
+    },
+    "Exit": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "enum": [
+            "exited",
+            "terminated",
+            "killed",
+            "host_drain"
+          ]
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "signal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "output_complete": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "tree_clean": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "survivors": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "final_seq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        }
+      },
+      "required": [
+        "reason",
+        "exit_code",
+        "signal",
+        "output_complete",
+        "tree_clean",
+        "survivors",
+        "final_seq"
+      ]
+    },
+    "SnapshotMeta": {
+      "$comment": "M3 section 6, as pty/v1 carries it.",
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "runtime_epoch": {
+          "$ref": "common.schema.json#/$defs/Epoch"
+        },
+        "snapshot_id": {
+          "type": "string"
+        },
+        "format": {
+          "const": 1
+        },
+        "seq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        },
+        "cols": {
+          "type": "integer"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "bytes": {
+          "type": "integer"
+        },
+        "chunks": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "fidelity": {
+          "enum": [
+            "declared",
+            "gap"
+          ]
+        },
+        "approximations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scrollback_rows": {
+          "type": "integer"
+        },
+        "scrollback_dropped_rows": {
+          "type": "integer"
+        },
+        "active_buffer": {
+          "enum": [
+            "normal",
+            "alternate"
+          ]
+        },
+        "sync_active": {
+          "type": "boolean"
+        },
+        "carry_bytes": {
+          "type": "integer"
+        },
+        "engine": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "adapter_version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "version",
+            "adapter_version"
+          ]
+        },
+        "captured_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "runtime_epoch",
+        "snapshot_id",
+        "format",
+        "seq",
+        "cols",
+        "rows",
+        "bytes",
+        "chunks",
+        "sha256",
+        "fidelity",
+        "approximations",
+        "scrollback_rows",
+        "scrollback_dropped_rows",
+        "active_buffer",
+        "sync_active",
+        "carry_bytes",
+        "engine",
+        "captured_at"
+      ]
+    },
+    "HostLink": {
+      "enum": [
+        "absent",
+        "starting",
+        "attached",
+        "readonly",
+        "reconnecting",
+        "unresponsive",
+        "draining",
+        "lost"
+      ]
+    },
+    "DaemonState": {
+      "enum": [
+        "recovering",
+        "ready"
+      ]
+    },
+    "SessionState": {
+      "enum": [
+        "starting",
+        "running",
+        "terminating",
+        "exited",
+        "failed",
+        "orphaned",
+        "unmanaged"
+      ],
+      "$comment": "M1 section 8. Outline 1.7 adds created (M4 section 6.3) as a minor change."
+    },
+    "SessionEndCause": {
+      "$comment": "KAI-156 lane E: present only when kairosd is ending, or ended, the generation itself. idle_exit: the launch's provider_options.idle_exit_minutes elapsed with the agent idle (turn ended, nothing pending); idle_since is when the idle time began. KAI-220 paused: a pause closed the generation and it sleeps until resumed.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "enum": [
+                "idle_exit"
+              ]
+            },
+            "idle_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "idle_since": {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            }
+          },
+          "required": [
+            "reason",
+            "idle_minutes",
+            "idle_since"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "enum": [
+                "paused"
+              ]
+            },
+            "by": {
+              "enum": [
+                "user",
+                "kairos"
+              ],
+              "$comment": "user: the agent's Pause button (session.pause); it waits for Play. kairos: a pause for a drain (session.suspend_for_restart reason pause); it resumes when Kairos comes back."
+            },
+            "paused_at": {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            }
+          },
+          "required": [
+            "reason",
+            "by",
+            "paused_at"
+          ]
+        }
+      ]
+    },
+    "SessionView": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "$ref": "common.schema.json#/$defs/SessionState"
+            },
+            "head_seq": {
+              "anyOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/Seq"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "fidelity": {
+              "enum": [
+                "declared",
+                "gap",
+                "none"
+              ]
+            },
+            "lease_gen": {
+              "anyOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/LeaseGen"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "exit": {
+              "anyOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/Exit"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "remediation": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "end_cause": {
+              "$ref": "common.schema.json#/$defs/SessionEndCause"
+            },
+            "host": {
+              "$ref": "owner.schema.json#/$defs/HostTag",
+              "$comment": "M21 section 8 (KAI-193 L5): present only on another Mac's mirrored row."
+            },
+            "task_id": {
+              "$ref": "common.schema.json#/$defs/Uuid",
+              "$comment": "M21 section 8: set on a mirrored row only."
+            },
+            "agent_id": {
+              "$ref": "common.schema.json#/$defs/Uuid",
+              "$comment": "M21 section 8: set on a mirrored row only."
+            }
+          },
+          "required": [
+            "state",
+            "head_seq",
+            "fidelity",
+            "lease_gen",
+            "exit",
+            "remediation"
+          ]
+        }
+      ]
+    },
+    "KspLimits": {
+      "$comment": "M1 section 8's four fields plus the three client-bound limits of M4 section 5.1 (max_list_limit, max_subscriptions, max_input_payload).",
+      "type": "object",
+      "properties": {
+        "max_control_body": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_binary_body": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "client_window": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_requests_in_flight": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_list_limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_subscriptions": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_input_payload": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "max_control_body",
+        "max_binary_body",
+        "client_window",
+        "max_requests_in_flight",
+        "max_list_limit",
+        "max_subscriptions",
+        "max_input_payload"
+      ]
+    },
+    "Receipt": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "committed_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "replayed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command_id",
+        "type",
+        "input_hash",
+        "committed_at",
+        "replayed"
+      ]
+    }
+  }
+}

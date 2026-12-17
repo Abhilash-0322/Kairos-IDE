@@ -1,0 +1,19 @@
+{
+  "type": "task.get",
+  "direction": "response",
+  "body": {
+    "task": {
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+      "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708192",
+      "title": "KSP core",
+      "status": "in_progress",
+      "order_key": "a0",
+      "revision": -1
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/task/revision",
+    "keyword": "minimum"
+  }
+}

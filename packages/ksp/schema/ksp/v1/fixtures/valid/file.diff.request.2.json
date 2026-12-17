@@ -1,0 +1,12 @@
+{
+  "type": "file.diff",
+  "direction": "request",
+  "body": {
+    "root": {
+      "kind": "workspace",
+      "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193"
+    },
+    "path": "src/new.ts",
+    "old_path": "src/old.ts"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "project.add_repository",
+  "direction": "response",
+  "body": {
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+      "type": "project.add_repository",
+      "input_hash": "ABC",
+      "committed_at": "2026-11-16T05:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/receipt/input_hash",
+    "keyword": "pattern"
+  }
+}

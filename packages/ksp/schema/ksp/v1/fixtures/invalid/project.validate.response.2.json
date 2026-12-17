@@ -1,0 +1,10 @@
+{
+  "type": "project.validate",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/ok",
+    "keyword": "required"
+  }
+}

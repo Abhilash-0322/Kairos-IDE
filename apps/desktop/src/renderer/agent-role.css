@@ -1,0 +1,74 @@
+/* KAI-236: a task's orchestrator (agent-role.tsx): its icon, where the icon can be dropped, the card a
+   click opens, and the result note. Purple, so it reads as neither a status color nor the QChat
+   Orchestrator's own color. */
+:root { --fq-role: #bf8cff; --fq-role-soft: rgba(191, 140, 255, 0.18); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --fq-role: #7b3fc4; --fq-role-soft: rgba(123, 63, 196, 0.13); } }
+:root[data-theme="light"] { --fq-role: #7b3fc4; --fq-role-soft: rgba(123, 63, 196, 0.13); }
+
+.role-badge-slot { display: inline-flex; flex: none; }
+.role-badge, .queue-rail .role-badge {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; min-width: 20px; padding: 0 3px; justify-content: center;
+  border: none; border-radius: var(--fq-radius-sm); background: var(--fq-role-soft); color: var(--fq-role); font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;
+}
+button.role-badge { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+button.role-badge:hover, button.role-badge[aria-expanded="true"] { box-shadow: 0 0 0 1px var(--fq-role); }
+button.role-badge:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--fq-role); }
+.role-badge-label { padding-right: 3px; }
+
+/* The row's bottom right corner. The last line ends before it, so it covers no text and moves no other line. */
+.queue-rail .fq-agent.orchestrates { position: relative; }
+.queue-rail .fq-agent.orchestrates:not(.compact) > .fq-agent-body > :last-child { padding-right: 24px; }
+.queue-rail .fq-agent > .role-badge-slot, .queue-rail .fq-agent > .role-badge { position: absolute; right: 6px; bottom: 6px; }
+.queue-rail .fq-agent.compact > .role-badge-slot, .queue-rail .fq-agent.compact > .role-badge { position: static; margin: 0 -4px 0 -2px; }
+.queue-rail .fq-agent.compact .role-badge { height: 18px; min-width: 18px; padding: 0 2px; }
+.queue-rail .fq-agent.compact .role-badge .fq-icon { width: 12px; height: 12px; }
+.sv-tile-foot > .role-badge-slot, .sv-tile-foot > .role-badge { margin-left: auto; }
+.sv-tile-foot .role-badge { height: 18px; }
+
+/* While the icon is dragged: the agents that can take it, and the one under the pointer. Outlines, so nothing moves. */
+.queue-rail .fq-agent.role-target, /* Not inset: inside, the terminal would cover it. */
+.sv-tile.role-target { outline: 1.5px dashed var(--fq-role); outline-offset: 0; }
+.queue-rail .fq-agent.role-target.role-over, .sv-tile.role-target.role-over { outline: 2px solid var(--fq-role); }
+.queue-rail .fq-agent.role-target.role-over, .sv-tile.role-target.role-over > .sv-tile-head, .sv-tile.role-target.role-over > .sv-tile-foot { background: var(--fq-role-soft); }
+
+.role-ghost {
+  position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; max-width: 260px;
+  background: var(--fq-surface); border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-pill); box-shadow: var(--fq-shadow);
+  color: var(--fq-text-muted); font: 600 12px/1.3 var(--fq-font);
+}
+.role-ghost .fq-icon { flex: none; color: var(--fq-role); }
+.role-ghost.ok { border-color: var(--fq-role); color: var(--fq-text); }
+
+.role-note {
+  position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 80; display: flex; align-items: baseline; gap: 12px; max-width: min(520px, calc(100vw - 32px)); padding: 8px 14px;
+  background: var(--fq-surface); border: 1px solid var(--fq-border-strong); border-left: 3px solid var(--fq-role); border-radius: var(--fq-radius); box-shadow: var(--fq-shadow);
+  color: var(--fq-text); font: 12.5px/1.4 var(--fq-font);
+}
+.role-note.failed { border-left-color: var(--fq-danger); }
+
+.role-card {
+  position: fixed; z-index: 60; box-sizing: border-box; max-height: 70vh; overflow-y: auto; padding: 12px 14px; outline: none;
+  background: var(--fq-surface); border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius); box-shadow: var(--fq-shadow);
+  color: var(--fq-text); font: 12.5px/1.45 var(--fq-font);
+}
+.role-card p { margin: 6px 0; color: var(--fq-text-muted); }
+.role-card p.role-card-own { color: var(--fq-text); }
+.role-card-head { display: flex; align-items: center; gap: 6px; }
+.role-card-head .fq-icon { flex: none; color: var(--fq-role); }
+.role-card-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.role-card-section { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin-top: 8px; font-size: 11px; font-weight: 600; color: var(--fq-text-muted); }
+.role-card ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.role-card li { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.role-card li > .fq-icon { flex: none; color: var(--fq-text-muted); }
+.role-card-agent { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.role-card-agent > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.role-card-agent small { color: var(--fq-text-muted); font-size: 11px; }
+.role-card button {
+  flex: none; height: 24px; padding: 0 9px; background: var(--fq-surface-2); border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm);
+  color: var(--fq-text); font: 600 11.5px/1 var(--fq-font); cursor: pointer;
+}
+.role-card button:hover { background: var(--fq-surface-hover); border-color: var(--fq-border-strong); }
+.role-card button:focus-visible { outline: none; box-shadow: var(--fq-focus-ring); }
+.role-card button.danger { color: var(--fq-danger); }
+.role-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--fq-border); }
+.role-card-foot > span { color: var(--fq-text-muted); font-size: 11px; }

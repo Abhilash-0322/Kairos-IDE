@@ -1,0 +1,15 @@
+{
+  "type": "canvas.watch",
+  "direction": "request",
+  "body": {
+    "task": "KAI-116",
+    "key": "0123456789ab",
+    "artifact_sha256": "abababababababababababababababababababababababababababababababab",
+    "wait_ms": 20000
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/revision",
+    "keyword": "required"
+  }
+}

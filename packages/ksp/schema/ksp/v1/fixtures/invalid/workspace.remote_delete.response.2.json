@@ -1,0 +1,22 @@
+{
+  "type": "workspace.remote_delete",
+  "direction": "response",
+  "body": {
+    "workspace_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708192",
+    "remote": "origin",
+    "branch": "kairos/kai-1-0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+    "deleted": true,
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+      "type": "workspace.remote_delete",
+      "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "committed_at": "2026-11-26T05:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/expected_oid",
+    "keyword": "required"
+  }
+}

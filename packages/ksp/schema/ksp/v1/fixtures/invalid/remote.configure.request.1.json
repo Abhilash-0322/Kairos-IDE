@@ -1,0 +1,12 @@
+{
+  "type": "remote.configure",
+  "direction": "request",
+  "body": {
+    "enabled": true
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/command_id",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "sync.changed",
+  "direction": "event",
+  "body": {
+    "host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+    "head": 42
+  }
+}

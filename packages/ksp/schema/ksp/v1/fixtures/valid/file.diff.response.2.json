@@ -1,0 +1,15 @@
+{
+  "type": "file.diff",
+  "direction": "response",
+  "body": {
+    "path": "src/new.ts",
+    "old_path": "src/old.ts",
+    "base_oid": "1111111111111111111111111111111111111111",
+    "base_text": "a\n",
+    "work_text": "b\n",
+    "binary": false,
+    "too_large": false,
+    "eol_changed": false,
+    "bom_changed": false
+  }
+}

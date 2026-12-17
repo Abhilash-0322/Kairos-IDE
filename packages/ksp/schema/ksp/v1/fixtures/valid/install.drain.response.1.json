@@ -1,0 +1,10 @@
+{
+  "type": "install.drain",
+  "direction": "response",
+  "body": {
+    "started": true,
+    "reason": null,
+    "message": "Drain job started",
+    "log": "/Users/me/Library/Caches/kairos/drain-20261214T193000Z/drain.log"
+  }
+}

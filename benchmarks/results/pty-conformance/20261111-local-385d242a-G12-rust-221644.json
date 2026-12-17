@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "suite": "pty-conformance",
+  "commit": "385d242aa973a8f959bd1bf8ab2dd07fd564b2c7",
+  "recordedAt": "2026-11-11T22:16:44.002Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "high-power"
+  },
+  "fixtureDigest": "sha256:28947974472b634fc8fa6b1320d3ffa8958b82f3a4cd107c11cfa499ae125f93",
+  "variance": {
+    "method": "stddev",
+    "sampleCount": 3,
+    "value": 6.658328118479393
+  },
+  "measurements": [
+    {
+      "name": "attempts",
+      "unit": "count",
+      "samples": [
+        326,
+        339,
+        335
+      ],
+      "labels": {
+        "order": "stale-epoch,stale-controller,stale-lease"
+      }
+    }
+  ],
+  "labels": {
+    "gate": "G12",
+    "cell": "rust/darwin",
+    "result": "pass",
+    "failures": "[]"
+  }
+}

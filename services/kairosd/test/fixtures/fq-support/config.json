@@ -1,0 +1,23 @@
+{
+  "focusQueueProjects": [
+    {
+      "dashboardPath": "@FQ@/projects/alpha/dashboard.json",
+      "id": "alpha",
+      "name": "Alpha",
+      "remote": null,
+      "repositoryPath": "@REPO@",
+      "taskPrefix": "ALP",
+      "workspacePath": "@REPO@"
+    },
+    {
+      "dashboardPath": "@FQ@/projects/beta/dashboard.json",
+      "id": "beta",
+      "name": "Beta",
+      "remote": null,
+      "repositoryPath": "",
+      "taskPrefix": "BET",
+      "workspacePath": ""
+    }
+  ],
+  "otherSetting": true
+}

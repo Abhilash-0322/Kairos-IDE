@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {providerCreateBody, USAGE} from '@kairos/cli';
+import {launchBody, promptArgs, startArgsProblem, SCHEDULED_LAUNCH_PROVIDERS, ARGV_PROMPT_PROVIDERS} from '@kairos/domain/schedule';
+const input={task:'t',agent:null,provider:'copilot',argv:['--model','auto'],cols:160,rows:50,prompt:'-synthetic',role:'orchestrator'};
+test('Copilot CLI and scheduler use interactive first prompt, preserve role and argv, and discover the installed binary',()=>{
+  const cli=providerCreateBody(input);
+  assert.deepEqual(cli.provider_options,{argv:input.argv,start_args:['-i','-synthetic'],role:'orchestrator'});
+  assert.deepEqual(providerCreateBody({...input,binary:'/opt/homebrew/bin/copilot'}).provider_options.binary,'/opt/homebrew/bin/copilot');
+  assert.throws(()=>providerCreateBody({...input,binary:'copilot'}),/absolute/);
+  assert.throws(()=>providerCreateBody({...input,codexHome:'/tmp/codex'}),/codex/);
+  const scheduled=launchBody({command_id:'c',task_id:'t',provider:'copilot',provider_options:{argv:input.argv,role:'orchestrator'},prompt:input.prompt,title:'synthetic'});
+  assert.deepEqual(scheduled.provider_options,cli.provider_options);
+  assert.ok(SCHEDULED_LAUNCH_PROVIDERS.includes('copilot'));
+  assert.ok(ARGV_PROMPT_PROVIDERS.includes('copilot'));
+  assert.deepEqual(promptArgs('-synthetic','copilot'),['-i','-synthetic']);
+  assert.match(USAGE,/copilot/);
+  assert.equal(startArgsProblem('x'.repeat(65534),'copilot'),null);
+  assert.match(startArgsProblem('x'.repeat(65535),'copilot'),/65537/);
+  assert.match(startArgsProblem('bad\0','copilot'),/NUL/);
+});

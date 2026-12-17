@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "suite": "pty-conformance",
+  "commit": "7fa7527eb28b4727bedfac11d15e8956b47c641d",
+  "recordedAt": "2026-11-12T07:07:43.109Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "high-power"
+  },
+  "fixtureDigest": "sha256:263273127c3f6d3e49dfb7b7baed0eccf3f4e7b754033951c006f74613a73ff5",
+  "variance": {
+    "method": "stddev",
+    "sampleCount": 10,
+    "value": 7.409520902190639
+  },
+  "measurements": [
+    {
+      "name": "suite-duration",
+      "unit": "s",
+      "samples": [
+        119.6,
+        131.6,
+        122,
+        125.9,
+        123.9,
+        132.3,
+        140.7,
+        132.7,
+        140.9,
+        125.3
+      ]
+    },
+    {
+      "name": "failures",
+      "unit": "count",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "labels": {
+    "gate": "G2",
+    "cell": "node/darwin",
+    "result": "pass",
+    "runs": "10",
+    "failed": "[]"
+  }
+}

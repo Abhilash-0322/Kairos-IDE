@@ -1,0 +1,12 @@
+{
+  "type": "project.discover",
+  "direction": "request",
+  "body": {
+    "path": "relative/folder"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/path",
+    "keyword": "pattern"
+  }
+}

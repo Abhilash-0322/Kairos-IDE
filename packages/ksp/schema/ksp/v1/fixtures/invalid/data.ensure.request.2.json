@@ -1,0 +1,12 @@
+{
+  "type": "data.ensure",
+  "direction": "request",
+  "body": {
+    "command_id": ""
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/command_id",
+    "keyword": "minLength"
+  }
+}

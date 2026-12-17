@@ -1,0 +1,12 @@
+{
+  "type": "canvas.typing",
+  "direction": "response",
+  "body": {
+    "presence": "busy"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/presence",
+    "keyword": "enum"
+  }
+}

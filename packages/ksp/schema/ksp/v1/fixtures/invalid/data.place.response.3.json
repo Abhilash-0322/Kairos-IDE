@@ -1,0 +1,32 @@
+{
+  "type": "data.place",
+  "direction": "response",
+  "body": {
+    "receipt_id": "kairosd-explicit:0193a6f0-7c1e-7d2a-9b3c-4d5e6f708200",
+    "item_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708200",
+    "placer_id": "kairosd-explicit",
+    "stage": "budget",
+    "outcome": "rejected",
+    "code": "R_FULL",
+    "reason": "The file would hold 2010 bytes; the task budget is 2000.",
+    "scope": "task",
+    "target_id": "KAI-088",
+    "path": "tasks/KAI-088/data.md",
+    "added": false,
+    "file_bytes": 2010,
+    "limit_bytes": 2000,
+    "placed_at": null,
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708200",
+      "type": "data.place",
+      "input_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "committed_at": "2026-11-24T21:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/code",
+    "keyword": "enum"
+  }
+}

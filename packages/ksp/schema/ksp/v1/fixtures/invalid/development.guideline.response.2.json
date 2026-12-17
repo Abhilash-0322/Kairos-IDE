@@ -1,0 +1,14 @@
+{
+  "type": "development.guideline",
+  "direction": "response",
+  "body": {
+    "name": "a",
+    "path": "",
+    "text": "t"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/path",
+    "keyword": "minLength"
+  }
+}

@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events.schema.json",
+  "$comment": "Event bodies keyed by event type. stream.ack travels controller to host; every other event travels host to controller.",
+  "$defs": {
+    "stream.ack": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "through_seq": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "through_seq"
+          ]
+        }
+      ]
+    },
+    "host.draining": {
+      "type": "object",
+      "properties": {
+        "remaining": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "remaining"
+      ]
+    },
+    "host.superseded": {
+      "type": "object",
+      "properties": {
+        "by_epoch": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "by_epoch"
+      ]
+    },
+    "connection.error": {
+      "$ref": "common.schema.json#/$defs/Err"
+    },
+    "session.state": {
+      "$ref": "common.schema.json#/$defs/SessionSummary"
+    },
+    "pty.input_ack": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "through_input_seq": {
+              "type": "integer"
+            },
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "through_input_seq"
+          ]
+        }
+      ]
+    },
+    "stream.resize": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "seq": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "seq"
+          ]
+        }
+      ]
+    },
+    "stream.exit": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "seq": {
+              "type": "integer"
+            },
+            "exit": {
+              "$ref": "common.schema.json#/$defs/Exit"
+            }
+          },
+          "required": [
+            "seq",
+            "exit"
+          ]
+        }
+      ]
+    },
+    "stream.overrun": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lost_from_seq": {
+              "type": "integer"
+            },
+            "lost_through_seq": {
+              "type": "integer"
+            },
+            "head_seq": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "lost_from_seq",
+            "lost_through_seq",
+            "head_seq"
+          ]
+        }
+      ]
+    },
+    "flow.state": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reads_paused": {
+              "type": "boolean"
+            },
+            "reason": {
+              "enum": [
+                "model",
+                "subscriber",
+                "none"
+              ]
+            },
+            "unapplied_bytes": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "reads_paused",
+            "reason",
+            "unapplied_bytes"
+          ]
+        }
+      ]
+    },
+    "model.state": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string"
+        },
+        "restarts": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state",
+        "restarts"
+      ]
+    },
+    "model.reset": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lost_through_seq": {
+              "type": "integer"
+            },
+            "fidelity": {
+              "const": "gap"
+            }
+          },
+          "required": [
+            "lost_through_seq",
+            "fidelity"
+          ]
+        }
+      ]
+    }
+  }
+}

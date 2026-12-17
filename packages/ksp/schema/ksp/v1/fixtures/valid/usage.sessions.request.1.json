@@ -1,0 +1,9 @@
+{
+  "type": "usage.sessions",
+  "direction": "request",
+  "body": {
+    "from": "2026-11-01T04:00:00.000Z",
+    "to": "2026-12-01T05:00:00.000Z",
+    "time_zone": "America/New_York"
+  }
+}

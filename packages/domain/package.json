@@ -1,0 +1,72 @@
+{
+  "name": "@kairos/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./agent-permissions": {
+      "types": "./src/agent-permissions.ts",
+      "default": "./dist/agent-permissions.js"
+    },
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./format-status": {
+      "types": "./src/format-status.ts",
+      "default": "./dist/format-status.js"
+    },
+    "./notifications": {
+      "types": "./src/notifications.ts",
+      "default": "./dist/notifications.js"
+    },
+    "./agent-fields": {
+      "types": "./src/agent-fields.ts",
+      "default": "./dist/agent-fields.js"
+    },
+    "./project-rules": {
+      "types": "./src/project-rules.ts",
+      "default": "./dist/project-rules.js"
+    },
+    "./development": {
+      "types": "./src/development/index.ts",
+      "default": "./dist/development/index.js"
+    },
+    "./schedule": {
+      "types": "./src/schedule/index.ts",
+      "default": "./dist/schedule/index.js"
+    },
+    "./capacity": {
+      "types": "./src/capacity.ts",
+      "default": "./dist/capacity.js"
+    },
+    "./approval-dialog": {
+      "types": "./src/approval-dialog.ts",
+      "default": "./dist/approval-dialog.js"
+    },
+    "./qchat": {
+      "types": "./src/qchat.ts",
+      "default": "./dist/qchat.js"
+    },
+    "./canvas": {
+      "types": "./src/canvas.ts",
+      "default": "./dist/canvas.js"
+    },
+    "./canvas-editor": {
+      "types": "./src/canvas-editor.generated.ts",
+      "default": "./dist/canvas-editor.generated.js"
+    },
+    "./builtin-prompts": {
+      "types": "./src/builtin-prompts.ts",
+      "default": "./dist/builtin-prompts.js"
+    },
+    "./builtin-agent-instructions": {
+      "types": "./src/builtin-agent-instructions.ts",
+      "default": "./dist/builtin-agent-instructions.js"
+    },
+    "./task-matching": {
+      "types": "./src/task-matching.ts",
+      "default": "./dist/task-matching.js"
+    }
+  }
+}

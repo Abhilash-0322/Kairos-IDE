@@ -1,0 +1,23 @@
+{
+  "type": "agent.get",
+  "direction": "response",
+  "body": {
+    "agent": {
+      "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708194",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+      "provider": "codex",
+      "provider_session_id": "thread-1",
+      "runtime": null,
+      "status_runtime": {
+        "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195",
+        "runtime_epoch": 1,
+        "runtime_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196"
+      },
+      "end_cause": {
+        "reason": "paused",
+        "by": "user",
+        "paused_at": "2026-12-15T22:00:00.000Z"
+      }
+    }
+  }
+}

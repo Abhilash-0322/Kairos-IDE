@@ -1,0 +1,495 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sessions.schema.json",
+  "$comment": "M1 section 8's Phase 0 body and M4 section 6.3's Phase 1 body both stay valid during the transition (D1 = A, outline 1.7).",
+  "$defs": {
+    "session.create.request": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Dims"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "command_id": {
+                  "$ref": "common.schema.json#/$defs/CommandId"
+                },
+                "argv": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "cwd": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "task_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "agent_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "resume_argv": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "command_id",
+                "argv",
+                "cwd",
+                "env",
+                "task_id",
+                "agent_id"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Dims"
+            },
+            {
+              "type": "object",
+              "$comment": "M4 section 6.3: provider names an M8 adapter; provider_options is validated by that adapter's schema, never by KSP. M9 chooses the workspace, so there is no cwd. KAI-088: task_id may be omitted when placement (cwd, prompt, optional provider_session_id) is given; kairosd then runs placement.resolve first and launches only a `placed` result with a repository. KAI-091 lane 10: optional title and description label a new agent; a relaunch (agent_id set) ignores them, so a rename goes through agent.update.",
+              "properties": {
+                "command_id": {
+                  "$ref": "common.schema.json#/$defs/CommandId"
+                },
+                "task_id": {
+                  "$ref": "common.schema.json#/$defs/Uuid"
+                },
+                "agent_id": {
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/Uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "repository_id": {
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/Uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "base": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "provider": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "provider_options": {
+                  "type": "object"
+                },
+                "title": {
+                  "$ref": "identity.schema.json#/$defs/AgentTitle"
+                },
+                "description": {
+                  "$ref": "identity.schema.json#/$defs/AgentDescription"
+                },
+                "placement": {
+                  "$ref": "placement.schema.json#/$defs/PlacementInput"
+                }
+              },
+              "required": [
+                "command_id",
+                "agent_id",
+                "provider",
+                "provider_options"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "task_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "placement"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "session.create.response": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "created": {
+              "type": "boolean"
+            },
+            "agent_id": {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            "receipt": {
+              "$ref": "common.schema.json#/$defs/Receipt"
+            },
+            "placement": {
+              "$ref": "placement.schema.json#/$defs/PlacementRecord"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "$comment": "since 1.0: KAI-156 lane H. Requested launch options that will not apply to the installed provider CLI (permissions, idle_exit_minutes); absent when there are none. The launch or schedule still went ahead."
+            }
+          },
+          "required": [
+            "created"
+          ],
+          "$comment": "Phase 1 (outline 1.7) adds agent_id and receipt; the Phase 0 path does not return them, so they stay optional."
+        }
+      ]
+    },
+    "session.attach.request": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "after_seq": {
+              "anyOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/Seq"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_id": {
+              "$ref": "common.schema.json#/$defs/ViewId"
+            }
+          },
+          "required": [
+            "after_seq",
+            "view_id"
+          ]
+        }
+      ]
+    },
+    "session.attach.response": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "tail",
+            "snapshot"
+          ]
+        },
+        "snapshot": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/SnapshotMeta"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_seq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        },
+        "dims": {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        "lease_gen": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/LeaseGen"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "common.schema.json#/$defs/SessionState"
+        }
+      },
+      "required": [
+        "mode",
+        "snapshot",
+        "first_seq",
+        "dims",
+        "lease_gen",
+        "state"
+      ]
+    },
+    "session.list.request": {
+      "$comment": "Empty means all (M4 section 6.3). Part of the compatibility core.",
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/SessionState"
+          },
+          "maxItems": 8
+        },
+        "cursor": {
+          "$ref": "common.schema.json#/$defs/Cursor"
+        },
+        "limit": {
+          "$ref": "common.schema.json#/$defs/ListLimit"
+        }
+      },
+      "required": []
+    },
+    "session.list.response": {
+      "$comment": "Part of the compatibility core.",
+      "type": "object",
+      "properties": {
+        "sessions": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/SessionView"
+          },
+          "maxItems": 500
+        },
+        "next_cursor": {
+          "$ref": "common.schema.json#/$defs/Cursor"
+        }
+      },
+      "required": [
+        "sessions",
+        "next_cursor"
+      ]
+    },
+    "session.terminate.request": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command_id": {
+              "$ref": "common.schema.json#/$defs/CommandId"
+            },
+            "grace_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30000,
+              "$comment": "The host range (M2 section 7.4), so a KSP-valid body is never a host error."
+            }
+          },
+          "required": [
+            "command_id",
+            "grace_ms"
+          ]
+        }
+      ]
+    },
+    "session.terminate.response": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "common.schema.json#/$defs/SessionState"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    "session.resume.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "session_id"
+      ]
+    },
+    "session.resume.response": {
+      "$ref": "common.schema.json#/$defs/Key"
+    },
+    "session.suspend_for_restart.request": {
+      "$comment": "KAI-159 D4: before macOS restarts, logs out or shuts down, Kairos.app asks kairosd to close every live agent safely: the provider's interrupt, its own quit, then the terminal session. Idempotent by command_id; answered before deadline_ms. KAI-220: reason pause closes agent sessions only (shells and command sessions keep running) and no restart follows: what it closed stays paused until kairosd next starts, session.resume_paused, or hold_ms expires.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "deadline_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 15000,
+          "$comment": "Default 10000."
+        },
+        "reason": {
+          "enum": [
+            "restart",
+            "logout",
+            "shutdown",
+            "pause"
+          ]
+        },
+        "hold_ms": {
+          "type": "integer",
+          "minimum": 60000,
+          "maximum": 86400000,
+          "$comment": "KAI-220, reason pause only: with kairosd still running after this long, what the pause closed resumes. A newer pause or session.resume_paused replaces the hold. Absent: no hold."
+        }
+      },
+      "required": [
+        "command_id",
+        "reason"
+      ]
+    },
+    "session.suspend_for_restart.response": {
+      "type": "object",
+      "properties": {
+        "suspended": {
+          "type": "integer",
+          "minimum": 0,
+          "$comment": "Sessions whose CLI ended on its own after the interrupt and quit."
+        },
+        "forced": {
+          "type": "integer",
+          "minimum": 0,
+          "$comment": "Sessions the terminate path ended (or is ending) at the deadline."
+        },
+        "already_ended": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "suspended",
+        "forced",
+        "already_ended"
+      ]
+    },
+    "session.resume_paused.request": {
+      "$comment": "KAI-220: every agent a pause (session.suspend_for_restart reason pause) left sleeping resumes into the same conversation, as after a restart, whatever sessions.resume_after_restart says. Idempotent by command_id; answered at once, the resumes run in the background.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        }
+      },
+      "required": [
+        "command_id"
+      ]
+    },
+    "session.resume_paused.response": {
+      "type": "object",
+      "properties": {
+        "paused": {
+          "type": "integer",
+          "minimum": 0,
+          "$comment": "Paused agent sessions found; each resumes unless its task, agent, or workspace no longer allows it."
+        }
+      },
+      "required": [
+        "paused"
+      ]
+    },
+    "session.pause.request": {
+      "$comment": "KAI-220: the user pauses one agent (the agent's Pause button). Its session closes the safe KAI-159 way (the provider's interrupt, its own quit, the terminal session as a last resort) and records session.suspended with reason user_pause. A user pause never resumes on its own: not when kairosd starts, not on session.resume_paused, not when a hold expires; only session.resume (the agent's Play button), which types the paused-mid-turn note when the agent was working. Agent sessions only (not provider generic). Idempotent by command_id; answered before deadline_ms.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "deadline_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 15000,
+          "$comment": "How long the closure may take; default 10000."
+        }
+      },
+      "required": [
+        "command_id",
+        "session_id"
+      ]
+    },
+    "session.pause.response": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "enum": [
+            "suspended",
+            "forced",
+            "already_ended"
+          ],
+          "$comment": "suspended: the agent quit on its own; forced: the terminate path ended it; already_ended: it had ended before the pause."
+        },
+        "runtime_epoch": {
+          "$ref": "common.schema.json#/$defs/Epoch",
+          "$comment": "The paused generation."
+        }
+      },
+      "required": [
+        "outcome",
+        "runtime_epoch"
+      ]
+    }
+  }
+}

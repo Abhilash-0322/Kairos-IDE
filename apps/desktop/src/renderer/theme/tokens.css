@@ -1,0 +1,286 @@
+/* KAI-091 design tokens (Lane 3 owns this file). Focus Queue-style palette:
+   every renderer surface reads --fq-* variables only, so one file switches
+   themes. Dark follows the Focus Queue queue window; light follows the macOS
+   light appearance. KAI-112: the greys carry a slight green tint. No Apple assets: system font stack only.
+
+   Theme selection: the OS appearance by default; data-theme="light" or
+   data-theme="dark" on <html> forces one. Names here are stable: lanes may
+   rely on any of them, and new tokens are only ever added.
+
+   The queue rail's stylesheet is pulled in here so main.tsx (Lane 4) needs
+   no extra import; CSS @import must precede every other rule. */
+@import "../queue/queue.css";
+
+:root {
+  color-scheme: dark;
+  --fq-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --fq-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --fq-font-size: 13px;
+  --fq-radius: 10px;
+  --fq-radius-sm: 6px;
+  --fq-radius-card: 16px;
+  --fq-radius-pill: 999px;
+
+  /* Dark (Focus Queue queue window). */
+  --fq-bg: #141816;
+  --fq-chrome: rgba(24, 29, 27, 0.92);
+  --fq-sidebar-bg: #191e1c;
+  --fq-surface: #1f2422;
+  --fq-surface-2: #2a302d;
+  --fq-surface-hover: #333a37;
+  --fq-surface-sunken: #171b19;
+  --fq-border: rgba(255, 255, 255, 0.09);
+  --fq-border-strong: rgba(255, 255, 255, 0.16);
+  --fq-text: #f2f5f3;
+  --fq-text-muted: #9ea8a3;
+  --fq-text-faint: #6b7570;
+  --fq-accent: #0a84ff;
+  --fq-accent-text: #4aa3ff;
+  --fq-accent-soft: rgba(10, 132, 255, 0.18);
+  --fq-on-accent: #ffffff;
+  --fq-success: #30d158;
+  --fq-warning: #ff9f0a;
+  --fq-warning-soft: rgba(255, 159, 10, 0.16);
+  --fq-danger: #ff453a;
+  --fq-danger-soft: rgba(255, 69, 58, 0.16);
+  /* KAI-127: agent status colors, one per tone (statusTone in @kairos/domain). */
+  --fq-agent-working: #4aa3ff;
+  --fq-agent-working-soft: rgba(10, 132, 255, 0.18);
+  --fq-agent-needs-you: #ff9f0a;
+  --fq-agent-needs-you-soft: rgba(255, 159, 10, 0.16);
+  --fq-agent-review: #30d158;
+  --fq-agent-review-soft: rgba(48, 209, 88, 0.16);
+  --fq-agent-idle: #9ea8a3;
+  --fq-agent-idle-soft: rgba(158, 168, 163, 0.14);
+  --fq-agent-error: #ff453a;
+  --fq-agent-error-soft: rgba(255, 69, 58, 0.16);
+  --fq-priority-critical: #ff453a;
+  --fq-priority-high: #ff9f0a;
+  --fq-priority-medium: #4aa3ff;
+  --fq-priority-low: #9ea8a3;
+  --fq-status-backlog: #cfd6d2;
+  --fq-status-in-progress: #4aa3ff;
+  --fq-status-qa: #bf5af2;
+  --fq-status-resolved: #30d158;
+  --fq-status-cancelled: #8a948f;
+  --fq-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --fq-overlay: rgba(0, 0, 0, 0.45);
+  --fq-focus-ring: 0 0 0 3px rgba(10, 132, 255, 0.45);
+  /* KAI-127 lane 2: the queue's sync dot and progress marks, which the accent styles recolor.
+     Aliases, so each follows the theme's semantic color unless an accent style sets it. */
+  --fq-sync-live: var(--fq-success);
+  --fq-sync-degraded: var(--fq-warning);
+  --fq-sync-down: var(--fq-danger);
+  --fq-progress-done: var(--fq-success);
+  --fq-progress-active: var(--fq-warning);
+}
+
+/* Light, by OS appearance unless forced dark. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --fq-bg: #eef2f0;
+    --fq-chrome: rgba(244, 247, 245, 0.92);
+    --fq-sidebar-bg: #e6ebe8;
+    --fq-surface: #ffffff;
+    --fq-surface-2: #e7ece9;
+    --fq-surface-hover: #dde4e0;
+    --fq-surface-sunken: #f3f6f4;
+    --fq-border: rgba(0, 0, 0, 0.1);
+    --fq-border-strong: rgba(0, 0, 0, 0.18);
+    --fq-text: #1b201d;
+    --fq-text-muted: #67716c;
+    --fq-text-faint: #9da7a2;
+    --fq-accent: #007aff;
+    --fq-accent-text: #0066d6;
+    --fq-accent-soft: rgba(0, 122, 255, 0.12);
+    --fq-success: #248a3d;
+    --fq-warning: #c75f00;
+    --fq-warning-soft: rgba(255, 149, 0, 0.14);
+    --fq-danger: #d70015;
+    --fq-danger-soft: rgba(255, 59, 48, 0.12);
+    --fq-agent-working: #0066d6;
+    --fq-agent-working-soft: rgba(0, 122, 255, 0.12);
+    --fq-agent-needs-you: #c75f00;
+    --fq-agent-needs-you-soft: rgba(255, 149, 0, 0.14);
+    --fq-agent-review: #248a3d;
+    --fq-agent-review-soft: rgba(52, 199, 89, 0.14);
+    --fq-agent-idle: #67716c;
+    --fq-agent-idle-soft: rgba(103, 113, 108, 0.12);
+    --fq-agent-error: #d70015;
+    --fq-agent-error-soft: rgba(255, 59, 48, 0.12);
+    --fq-priority-critical: #d70015;
+    --fq-priority-high: #c75f00;
+    --fq-priority-medium: #0066d6;
+    --fq-priority-low: #67716c;
+    --fq-status-backlog: #38403c;
+    --fq-status-in-progress: #0066d6;
+    --fq-status-qa: #8944ab;
+    --fq-status-resolved: #248a3d;
+    --fq-status-cancelled: #8a948f;
+    --fq-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+    --fq-overlay: rgba(0, 0, 0, 0.25);
+    --fq-focus-ring: 0 0 0 3px rgba(0, 122, 255, 0.35);
+  }
+}
+
+/* Forced light: the same values as the light media block. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --fq-bg: #eef2f0;
+  --fq-chrome: rgba(244, 247, 245, 0.92);
+  --fq-sidebar-bg: #e6ebe8;
+  --fq-surface: #ffffff;
+  --fq-surface-2: #e7ece9;
+  --fq-surface-hover: #dde4e0;
+  --fq-surface-sunken: #f3f6f4;
+  --fq-border: rgba(0, 0, 0, 0.1);
+  --fq-border-strong: rgba(0, 0, 0, 0.18);
+  --fq-text: #1b201d;
+  --fq-text-muted: #67716c;
+  --fq-text-faint: #9da7a2;
+  --fq-accent: #007aff;
+  --fq-accent-text: #0066d6;
+  --fq-accent-soft: rgba(0, 122, 255, 0.12);
+  --fq-success: #248a3d;
+  --fq-warning: #c75f00;
+  --fq-warning-soft: rgba(255, 149, 0, 0.14);
+  --fq-danger: #d70015;
+  --fq-danger-soft: rgba(255, 59, 48, 0.12);
+  --fq-agent-working: #0066d6;
+  --fq-agent-working-soft: rgba(0, 122, 255, 0.12);
+  --fq-agent-needs-you: #c75f00;
+  --fq-agent-needs-you-soft: rgba(255, 149, 0, 0.14);
+  --fq-agent-review: #248a3d;
+  --fq-agent-review-soft: rgba(52, 199, 89, 0.14);
+  --fq-agent-idle: #67716c;
+  --fq-agent-idle-soft: rgba(103, 113, 108, 0.12);
+  --fq-agent-error: #d70015;
+  --fq-agent-error-soft: rgba(255, 59, 48, 0.12);
+  --fq-priority-critical: #d70015;
+  --fq-priority-high: #c75f00;
+  --fq-priority-medium: #0066d6;
+  --fq-priority-low: #67716c;
+  --fq-status-backlog: #38403c;
+  --fq-status-in-progress: #0066d6;
+  --fq-status-qa: #8944ab;
+  --fq-status-resolved: #248a3d;
+  --fq-status-cancelled: #8a948f;
+  --fq-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  --fq-overlay: rgba(0, 0, 0, 0.25);
+  --fq-focus-ring: 0 0 0 3px rgba(0, 122, 255, 0.35);
+}
+
+/* KAI-127 (the maintainer, 2026-12-03): the agent status colors. A surface marks a status line or an
+   attention badge with tone-<tone> (statusTone and attentionTone in @kairos/domain) and paints it
+   with --fq-agent-tone: blue working, orange needs you (a permission prompt, a question, or a
+   reported block), green ready for review (a finished turn or completion not yet viewed), gray idle
+   (viewed), red error (a failure, a provider's API error, a lost runtime). These rules only set
+   the variables, so the class names are safe beside other tone-* classes. */
+.tone-working { --fq-agent-tone: var(--fq-agent-working); --fq-agent-tone-soft: var(--fq-agent-working-soft); }
+.tone-needs-you { --fq-agent-tone: var(--fq-agent-needs-you); --fq-agent-tone-soft: var(--fq-agent-needs-you-soft); }
+.tone-review { --fq-agent-tone: var(--fq-agent-review); --fq-agent-tone-soft: var(--fq-agent-review-soft); }
+.tone-idle { --fq-agent-tone: var(--fq-agent-idle); --fq-agent-tone-soft: var(--fq-agent-idle-soft); }
+.tone-error { --fq-agent-tone: var(--fq-agent-error); --fq-agent-tone-soft: var(--fq-agent-error-soft); }
+.tone-stale, .tone-unknown { --fq-agent-tone: var(--fq-text-faint); --fq-agent-tone-soft: transparent; }
+
+/* The window background follows the theme (app.css sets a dark body; these
+   win because tokens.css loads after it). */
+html, body {
+  background: var(--fq-bg);
+  color: var(--fq-text);
+  font-family: var(--fq-font);
+}
+
+/* KAI-127 lane 2: Settings › Appearance › Accent colors (Focus Queue's QueueAccentStyle and
+   QueueAccentPalette). As in Focus Queue, a style recolors only the queue's status, priority,
+   attention, sync, and progress marks: the agent status tones, priority, task status, the sync
+   dot, and progress. Errors, warnings, diffs, and destructive buttons keep the semantic colors
+   (--fq-success, --fq-warning, --fq-danger), which no rule here may set. The four roles: danger
+   (error, critical, sync down), warning (needs you, high priority, QA, degraded sync, in progress),
+   info (working, medium priority, task in progress), success (ready for review, resolved, live
+   sync, done). Vibrant is the palette above and needs no block. Dark uses Focus Queue's own
+   values; light darkens them until they read on white (Muted to 3.6:1, Pastel to 3:1). */
+:root[data-accent="muted"] {
+  --fq-agent-working: #6396ad; --fq-agent-working-soft: rgba(99, 150, 173, 0.16);
+  --fq-agent-needs-you: #b88c57; --fq-agent-needs-you-soft: rgba(184, 140, 87, 0.16);
+  --fq-agent-review: #639e80; --fq-agent-review-soft: rgba(99, 158, 128, 0.16);
+  --fq-agent-error: #ba6b73; --fq-agent-error-soft: rgba(186, 107, 115, 0.16);
+  --fq-priority-critical: #ba6b73; --fq-priority-high: #b88c57; --fq-priority-medium: #6396ad;
+  --fq-status-in-progress: #6396ad; --fq-status-qa: #b88c57; --fq-status-resolved: #639e80;
+  --fq-sync-live: #639e80; --fq-sync-degraded: #b88c57; --fq-sync-down: #ba6b73;
+  --fq-progress-done: #639e80; --fq-progress-active: #b88c57;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-accent="muted"]:not([data-theme="dark"]) {
+    --fq-agent-working: #5b8aa0; --fq-agent-working-soft: rgba(91, 138, 160, 0.14);
+    --fq-agent-needs-you: #a57e4e; --fq-agent-needs-you-soft: rgba(165, 126, 78, 0.14);
+    --fq-agent-review: #5b9175; --fq-agent-review-soft: rgba(91, 145, 117, 0.14);
+    --fq-agent-error: #ba6b73; --fq-agent-error-soft: rgba(186, 107, 115, 0.14);
+    --fq-priority-critical: #ba6b73; --fq-priority-high: #a57e4e; --fq-priority-medium: #5b8aa0;
+    --fq-status-in-progress: #5b8aa0; --fq-status-qa: #a57e4e; --fq-status-resolved: #5b9175;
+    --fq-sync-live: #5b9175; --fq-sync-degraded: #a57e4e; --fq-sync-down: #ba6b73;
+    --fq-progress-done: #5b9175; --fq-progress-active: #a57e4e;
+  }
+}
+:root[data-accent="muted"][data-theme="light"] {
+  --fq-agent-working: #5b8aa0; --fq-agent-working-soft: rgba(91, 138, 160, 0.14);
+  --fq-agent-needs-you: #a57e4e; --fq-agent-needs-you-soft: rgba(165, 126, 78, 0.14);
+  --fq-agent-review: #5b9175; --fq-agent-review-soft: rgba(91, 145, 117, 0.14);
+  --fq-agent-error: #ba6b73; --fq-agent-error-soft: rgba(186, 107, 115, 0.14);
+  --fq-priority-critical: #ba6b73; --fq-priority-high: #a57e4e; --fq-priority-medium: #5b8aa0;
+  --fq-status-in-progress: #5b8aa0; --fq-status-qa: #a57e4e; --fq-status-resolved: #5b9175;
+  --fq-sync-live: #5b9175; --fq-sync-degraded: #a57e4e; --fq-sync-down: #ba6b73;
+  --fq-progress-done: #5b9175; --fq-progress-active: #a57e4e;
+}
+:root[data-accent="pastel"] {
+  --fq-agent-working: #7db3f2; --fq-agent-working-soft: rgba(125, 179, 242, 0.16);
+  --fq-agent-needs-you: #f5b86e; --fq-agent-needs-you-soft: rgba(245, 184, 110, 0.16);
+  --fq-agent-review: #7dc999; --fq-agent-review-soft: rgba(125, 201, 153, 0.16);
+  --fq-agent-error: #f291a3; --fq-agent-error-soft: rgba(242, 145, 163, 0.16);
+  --fq-priority-critical: #f291a3; --fq-priority-high: #f5b86e; --fq-priority-medium: #7db3f2;
+  --fq-status-in-progress: #7db3f2; --fq-status-qa: #f5b86e; --fq-status-resolved: #7dc999;
+  --fq-sync-live: #7dc999; --fq-sync-degraded: #f5b86e; --fq-sync-down: #f291a3;
+  --fq-progress-done: #7dc999; --fq-progress-active: #f5b86e;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-accent="pastel"]:not([data-theme="dark"]) {
+    --fq-agent-working: #6996cb; --fq-agent-working-soft: rgba(105, 150, 203, 0.14);
+    --fq-agent-needs-you: #ba8c53; --fq-agent-needs-you-soft: rgba(186, 140, 83, 0.14);
+    --fq-agent-review: #64a17a; --fq-agent-review-soft: rgba(100, 161, 122, 0.14);
+    --fq-agent-error: #cb7a89; --fq-agent-error-soft: rgba(203, 122, 137, 0.14);
+    --fq-priority-critical: #cb7a89; --fq-priority-high: #ba8c53; --fq-priority-medium: #6996cb;
+    --fq-status-in-progress: #6996cb; --fq-status-qa: #ba8c53; --fq-status-resolved: #64a17a;
+    --fq-sync-live: #64a17a; --fq-sync-degraded: #ba8c53; --fq-sync-down: #cb7a89;
+    --fq-progress-done: #64a17a; --fq-progress-active: #ba8c53;
+  }
+}
+:root[data-accent="pastel"][data-theme="light"] {
+  --fq-agent-working: #6996cb; --fq-agent-working-soft: rgba(105, 150, 203, 0.14);
+  --fq-agent-needs-you: #ba8c53; --fq-agent-needs-you-soft: rgba(186, 140, 83, 0.14);
+  --fq-agent-review: #64a17a; --fq-agent-review-soft: rgba(100, 161, 122, 0.14);
+  --fq-agent-error: #cb7a89; --fq-agent-error-soft: rgba(203, 122, 137, 0.14);
+  --fq-priority-critical: #cb7a89; --fq-priority-high: #ba8c53; --fq-priority-medium: #6996cb;
+  --fq-status-in-progress: #6996cb; --fq-status-qa: #ba8c53; --fq-status-resolved: #64a17a;
+  --fq-sync-live: #64a17a; --fq-sync-degraded: #ba8c53; --fq-sync-down: #cb7a89;
+  --fq-progress-done: #64a17a; --fq-progress-active: #ba8c53;
+}
+/* No Color: every role is the secondary text color, in either theme. */
+:root[data-accent="monochrome"] {
+  --fq-agent-working: var(--fq-text-muted); --fq-agent-working-soft: var(--fq-agent-idle-soft);
+  --fq-agent-needs-you: var(--fq-text-muted); --fq-agent-needs-you-soft: var(--fq-agent-idle-soft);
+  --fq-agent-review: var(--fq-text-muted); --fq-agent-review-soft: var(--fq-agent-idle-soft);
+  --fq-agent-error: var(--fq-text-muted); --fq-agent-error-soft: var(--fq-agent-idle-soft);
+  --fq-priority-critical: var(--fq-text-muted); --fq-priority-high: var(--fq-text-muted); --fq-priority-medium: var(--fq-text-muted);
+  --fq-status-in-progress: var(--fq-text-muted); --fq-status-qa: var(--fq-text-muted); --fq-status-resolved: var(--fq-text-muted);
+  --fq-sync-live: var(--fq-text-muted); --fq-sync-degraded: var(--fq-text-muted); --fq-sync-down: var(--fq-text-muted);
+  --fq-progress-done: var(--fq-text-muted); --fq-progress-active: var(--fq-text-muted);
+}
+
+/* KAI-127 lane 2: Settings › Appearance › Advanced › Opaque backgrounds (OpaqueBackgrounds.swift).
+   The translucent chrome (toolbar, status bar, floating pills) becomes the same color, solid. */
+:root[data-opaque="on"] { --fq-chrome: #181d1b; }
+@media (prefers-color-scheme: light) {
+  :root[data-opaque="on"]:not([data-theme="dark"]) { --fq-chrome: #f4f7f5; }
+}
+:root[data-opaque="on"][data-theme="light"] { --fq-chrome: #f4f7f5; }

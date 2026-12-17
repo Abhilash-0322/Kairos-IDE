@@ -1,0 +1,13 @@
+{
+  "type": "session.suspend_for_restart",
+  "direction": "request",
+  "body": {
+    "command_id": "s-1",
+    "reason": "sleep"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/reason",
+    "keyword": "enum"
+  }
+}

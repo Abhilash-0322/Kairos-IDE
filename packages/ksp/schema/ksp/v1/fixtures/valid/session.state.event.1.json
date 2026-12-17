@@ -1,0 +1,16 @@
+{
+  "type": "session.state",
+  "direction": "event",
+  "body": {
+    "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195",
+    "runtime_epoch": 1,
+    "cols": 80,
+    "rows": 24,
+    "state": "running",
+    "head_seq": 10,
+    "fidelity": "none",
+    "lease_gen": 2,
+    "exit": null,
+    "remediation": null
+  }
+}

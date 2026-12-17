@@ -1,0 +1,12 @@
+{
+  "type": "development.steward_state",
+  "direction": "request",
+  "body": {
+    "project_id": 7
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/project_id",
+    "keyword": "type"
+  }
+}

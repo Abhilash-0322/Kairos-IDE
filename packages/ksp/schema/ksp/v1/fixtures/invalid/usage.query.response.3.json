@@ -1,0 +1,27 @@
+{
+  "type": "usage.query",
+  "direction": "response",
+  "body": {
+    "rows": [
+      {
+        "key": {
+          "session": "x"
+        },
+        "estimated_input_tokens": 2,
+        "estimate_method": "chars/4",
+        "reported_input_tokens": null,
+        "reported_output_tokens": null,
+        "reported_total_tokens": null,
+        "cached_input_tokens": null,
+        "runs": 1,
+        "estimated_only_runs": 1
+      }
+    ],
+    "data_quality": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/rows/0/key/session",
+    "keyword": "propertyNames"
+  }
+}

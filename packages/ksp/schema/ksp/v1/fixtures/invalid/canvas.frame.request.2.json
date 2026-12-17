@@ -1,0 +1,13 @@
+{
+  "type": "canvas.frame",
+  "direction": "request",
+  "body": {
+    "task": "../KAI",
+    "key": "0123456789ab"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/task",
+    "keyword": "pattern"
+  }
+}

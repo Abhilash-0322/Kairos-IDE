@@ -1,0 +1,12 @@
+{
+  "type": "device.list",
+  "direction": "response",
+  "body": {
+    "devices": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/offers",
+    "keyword": "required"
+  }
+}

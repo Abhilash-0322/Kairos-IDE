@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "suite": "linux-vm",
+  "commit": "5a2b9825461dc39b27f70ff1784de42069f16783",
+  "recordedAt": "2026-12-16T17:04:39.319Z",
+  "platform": {
+    "os": "linux",
+    "osVersion": "#155-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 12:46:24 UTC 2026 (6.8.0-155-generic)",
+    "arch": "arm64",
+    "lane": "lima-ubuntu-24.04-arm64",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Apple Virtualization Generic Platform",
+    "cpu": "unknown",
+    "logicalCores": 6,
+    "memoryBytes": 8306597888,
+    "gpu": null,
+    "displayRefreshHz": null
+  },
+  "powerMode": {
+    "source": "unknown",
+    "profile": null
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "total",
+      "unit": "s",
+      "samples": [
+        19117.201
+      ]
+    },
+    {
+      "name": "provision",
+      "unit": "s",
+      "samples": [
+        9.248
+      ]
+    },
+    {
+      "name": "sync",
+      "unit": "s",
+      "samples": [
+        9.005
+      ]
+    },
+    {
+      "name": "toolchain",
+      "unit": "s",
+      "samples": [
+        8.257
+      ]
+    },
+    {
+      "name": "build",
+      "unit": "s",
+      "samples": [
+        18.185
+      ]
+    },
+    {
+      "name": "install",
+      "unit": "s",
+      "samples": [
+        0.931
+      ]
+    },
+    {
+      "name": "units",
+      "unit": "s",
+      "samples": [
+        676.163
+      ]
+    },
+    {
+      "name": "test-unit",
+      "unit": "s",
+      "samples": [
+        18395.412
+      ]
+    }
+  ],
+  "labels": {
+    "result": "fail",
+    "runId": "2026-12-16-5a2b982-064251",
+    "vm": "kairos-linux (Lima 2.3.0, vz)",
+    "image": "ubuntu-24.04-minimal-cloudimg-arm64 release-20261105",
+    "x64": "untested (arm64 host; emulation not used)",
+    "hostFreeGiBStart": "18.9",
+    "hostFreeGiBEnd": "17.7",
+    "step.provision": "pass",
+    "step.sync": "pass",
+    "step.toolchain": "pass",
+    "step.build": "pass",
+    "step.install": "fail",
+    "step.units": "pass",
+    "step.test-unit": "timeout",
+    "step.test-rust": "refused",
+    "step.test-conformance": "refused",
+    "step.smoke-cli": "refused",
+    "step.app-xvfb": "refused"
+  }
+}

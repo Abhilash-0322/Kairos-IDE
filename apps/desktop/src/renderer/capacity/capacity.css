@@ -1,0 +1,45 @@
+/* KAI-129: Focus Queue's capacity panel (CapacityView.swift CapacityPanelView): a 10 px rounded
+   card, 4% primary fill with an 8% border, a 7 px readiness dot, two 6 px meters, a fact row, and
+   one cycling tip that fades in. Colors use the theme's success, warning, and danger tokens. */
+.capacity-panel {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fq-text) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fq-text) 8%, transparent);
+  font-size: 11px; color: var(--fq-text);
+  min-width: 0;
+}
+.fq-sheet .capacity-panel { margin-bottom: 12px; }
+.capacity-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.capacity-head .spacer { flex: 1; }
+.capacity-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--fq-success); }
+.capacity-dot.readiness-cautious { background: var(--fq-warning); }
+.capacity-dot.readiness-strained { background: var(--fq-danger); }
+.capacity-headline { font-size: 11px; font-weight: 600; white-space: nowrap; }
+.capacity-panel .fq-scheduled-link { color: var(--fq-text-muted); font-size: 10px; font-weight: 500; white-space: nowrap; background: none; border: none; padding: 0; }
+.capacity-panel button.fq-scheduled-link { text-decoration: underline; cursor: pointer; }
+.capacity-panel button.fq-scheduled-link:hover { color: var(--fq-text); }
+.capacity-trend, .capacity-facts span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.capacity-trend, .capacity-facts { font-size: 10px; font-weight: 500; color: var(--fq-text-muted); }
+.capacity-meters { display: flex; gap: 12px; }
+.capacity-meter { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.capacity-meter-head { display: flex; align-items: baseline; gap: 6px; font-size: 10px; }
+.capacity-meter-label { font-weight: 600; }
+.capacity-meter-detail { margin-left: auto; color: var(--fq-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.capacity-bar { height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--fq-text) 8%, transparent); }
+.capacity-bar-fill { height: 100%; border-radius: 3px; background: var(--fq-success); transition: width 0.3s ease; }
+.capacity-bar-fill.tone-busy { background: var(--fq-warning); }
+.capacity-bar-fill.tone-full { background: var(--fq-danger); }
+.capacity-facts { display: flex; flex-wrap: wrap; gap: 10px; }
+.capacity-tip, .capacity-note { margin: 0; font-size: 11px; color: var(--fq-text-muted); }
+.capacity-tip { animation: capacity-fade 0.3s ease-in-out; }
+.capacity-loading { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--fq-text-muted); }
+.capacity-spinner {
+  width: 10px; height: 10px; border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--fq-text) 20%, transparent); border-top-color: var(--fq-text-muted);
+  animation: capacity-spin 0.8s linear infinite;
+}
+@keyframes capacity-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes capacity-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .capacity-tip, .capacity-spinner, .capacity-bar-fill { animation: none; transition: none; } }

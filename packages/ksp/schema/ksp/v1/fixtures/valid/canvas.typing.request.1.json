@@ -1,0 +1,8 @@
+{
+  "type": "canvas.typing",
+  "direction": "request",
+  "body": {
+    "key": "0123456789ab",
+    "state": "typing"
+  }
+}

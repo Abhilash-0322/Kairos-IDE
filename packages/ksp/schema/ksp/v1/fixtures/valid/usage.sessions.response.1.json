@@ -1,0 +1,14 @@
+{
+  "type": "usage.sessions",
+  "direction": "response",
+  "body": {
+    "sessions": [],
+    "files_read": 3,
+    "files_skipped": 1,
+    "bytes_read": 10240,
+    "data_quality": [
+      "2 agents have no local transcript (e.g. 0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b, 0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c)",
+      "1 transcript files or folders could not be read"
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "$comment": "TEST ONLY (decision D1). Read by kairosd only with --test-identity-seed. Runtime tokens only: projects, tasks, and agents come from M5 storage since outline 1.3, and M5 stores token hashes from outline 1.7. Hashes are SHA-256 of the fixture strings fixture-<kind>-token-<n>[-revoked]; no real token is here. Bound task and agent IDs are fixture values.",
+  "version": 2,
+  "runtime_tokens": [
+    {
+      "sha256": "2753a152c10b7aa966650a9612780ec07b7711f7963c6c2fcb57449fd0459510",
+      "kind": "hook",
+      "task_id": "0193a6f0-7c1e-7201-9b3c-4d5e6f708101",
+      "agent_id": "0193a6f0-7c1e-7301-9b3c-4d5e6f708101",
+      "session_id": "0193a6f0-7c1e-7401-9b3c-4d5e6f708101",
+      "runtime_epoch": 1
+    },
+    {
+      "sha256": "bf14cb262db0f8420d783a8b7cf1a001b16c3b68ad3a87d1213eac54881eb9bb",
+      "kind": "report",
+      "task_id": "0193a6f0-7c1e-7201-9b3c-4d5e6f708101",
+      "agent_id": "0193a6f0-7c1e-7301-9b3c-4d5e6f708101",
+      "session_id": "0193a6f0-7c1e-7401-9b3c-4d5e6f708101",
+      "runtime_epoch": 1
+    },
+    {
+      "sha256": "7560a14436b723871f5a0649b4cee172fd45539f9e568aa35e22ebb9e7949bda",
+      "kind": "hook",
+      "task_id": "0193a6f0-7c1e-7202-9b3c-4d5e6f708102",
+      "agent_id": "0193a6f0-7c1e-7302-9b3c-4d5e6f708102",
+      "session_id": "0193a6f0-7c1e-7402-9b3c-4d5e6f708102",
+      "runtime_epoch": 1
+    },
+    {
+      "sha256": "24a74ae96a05b140c1487c42f9f420cd45571b767e1eafd965a386039dfcc5e2",
+      "kind": "report",
+      "task_id": "0193a6f0-7c1e-7202-9b3c-4d5e6f708102",
+      "agent_id": "0193a6f0-7c1e-7302-9b3c-4d5e6f708102",
+      "session_id": "0193a6f0-7c1e-7402-9b3c-4d5e6f708102",
+      "runtime_epoch": 1
+    },
+    {
+      "sha256": "3e7161586e92a120cdd155c2d062960d4a2fd8d8fedd6590ac9f929545cea7dd",
+      "kind": "report",
+      "task_id": "0193a6f0-7c1e-7203-9b3c-4d5e6f708103",
+      "agent_id": "0193a6f0-7c1e-7303-9b3c-4d5e6f708103",
+      "session_id": "0193a6f0-7c1e-7403-9b3c-4d5e6f708103",
+      "runtime_epoch": 1,
+      "revoked": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "type": "file.save",
+  "direction": "response",
+  "body": {
+    "path": "a.md",
+    "disk_revision": "sha256:abababababababababababababababababababababababababababababababab",
+    "bytes": 1
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/receipt",
+    "keyword": "required"
+  }
+}

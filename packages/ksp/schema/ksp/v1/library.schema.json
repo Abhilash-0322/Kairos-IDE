@@ -1,0 +1,1025 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "library.schema.json",
+  "$comment": "M7 agent resource library (docs/modules/m7-library.md section 5, KAI-115): library.* rows in the Context group. Resources belong to a project and optionally a module; a task is provenance (migration 0018). Mutations carry command_id and a receipt; the hook role with the report token may commit, document, link, list, and get within its own task's project.",
+  "$defs": {
+    "ArtifactKind": {
+      "enum": [
+        "document",
+        "evidence",
+        "prototype",
+        "report",
+        "other"
+      ]
+    },
+    "LibraryRetentionClass": {
+      "enum": [
+        "pinned",
+        "task",
+        "cache"
+      ]
+    },
+    "LibraryDocRole": {
+      "enum": [
+        "guide",
+        "architecture",
+        "reference",
+        "plan",
+        "decision"
+      ]
+    },
+    "LibraryProducerKind": {
+      "enum": [
+        "agent",
+        "user",
+        "system"
+      ]
+    },
+    "LibraryRelativePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^/]",
+      "$comment": "M7 section 4.1: a safe relative POSIX name; kairosd refuses . and .. segments, empty segments, backslashes, and control characters (E_INVALID_ARGUMENT)."
+    },
+    "LibraryDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "LibraryAbsolutePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^/"
+    },
+    "LibraryModuleId": {
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]{1,32}$",
+      "$comment": "A development-process module ID as stored (lowercase), for example m7. Migration 0018."
+    },
+    "LibraryModuleRef": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,32}$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "$comment": "A request's module: a module of the project's development process (kairosd lowercases it; an unknown one answers E_NOT_FOUND), or null for project-wide. Absent on a write means the task's linked module, else project-wide."
+    },
+    "LibraryProjectBrief": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "name"
+      ]
+    },
+    "LibraryDesignDoc": {
+      "type": "object",
+      "properties": {
+        "module_id": {
+          "$ref": "#/$defs/LibraryModuleId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^/"
+        },
+        "location": {
+          "enum": [
+            "repository",
+            "project"
+          ]
+        },
+        "relative_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "module_id",
+        "name",
+        "path",
+        "location",
+        "relative_path"
+      ]
+    },
+    "ArtifactView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "module_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryModuleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin_task_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "Provenance only: the task that committed it."
+        },
+        "workspace_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ArtifactKind"
+        },
+        "relative_path": {
+          "$ref": "#/$defs/LibraryRelativePath"
+        },
+        "hash": {
+          "$ref": "#/$defs/LibraryDigest"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "media_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "retention_class": {
+          "$ref": "#/$defs/LibraryRetentionClass"
+        },
+        "redaction": {
+          "enum": [
+            "clean",
+            "redacted"
+          ]
+        },
+        "producer_kind": {
+          "$ref": "#/$defs/LibraryProducerKind"
+        },
+        "producer_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "doc_role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryDocRole"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "supersedes": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "head": {
+          "type": "boolean"
+        },
+        "verification": {
+          "enum": [
+            "ok",
+            "mismatch",
+            "missing"
+          ],
+          "$comment": "library.list with verify: true only."
+        }
+      },
+      "required": [
+        "id",
+        "project_id",
+        "module_id",
+        "origin_task_id",
+        "workspace_id",
+        "kind",
+        "relative_path",
+        "hash",
+        "size",
+        "media_type",
+        "retention_class",
+        "redaction",
+        "producer_kind",
+        "producer_id",
+        "label",
+        "doc_role",
+        "supersedes",
+        "created_at",
+        "head"
+      ]
+    },
+    "LinkView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "module_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryModuleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin_task_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target_kind": {
+          "enum": [
+            "url",
+            "file"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "link_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z_]+$"
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "producer_kind": {
+          "$ref": "#/$defs/LibraryProducerKind"
+        },
+        "producer_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "removed_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "project_id",
+        "module_id",
+        "origin_task_id",
+        "target_kind",
+        "target",
+        "label",
+        "link_type",
+        "position",
+        "producer_kind",
+        "producer_id",
+        "created_at",
+        "removed_at"
+      ]
+    },
+    "LibraryValidationReport": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "format": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "enum": [
+            "project",
+            "module",
+            "task",
+            null
+          ]
+        },
+        "task_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "enum": [
+                  "manifest_invalid",
+                  "path_unsafe",
+                  "symlink",
+                  "missing_file",
+                  "extra_file",
+                  "size_mismatch",
+                  "hash_mismatch",
+                  "record_invalid",
+                  "relationship_broken",
+                  "secret_detected"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        }
+      },
+      "required": [
+        "ok",
+        "format",
+        "version",
+        "project_id",
+        "scope",
+        "task_id",
+        "files",
+        "errors"
+      ]
+    },
+    "LibraryExcluded": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "reason": {
+          "enum": [
+            "secret_detected",
+            "blob_missing",
+            "blob_mismatch",
+            "symlink",
+            "not_regular_file",
+            "too_large"
+          ]
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "source",
+        "reason"
+      ]
+    },
+    "library.commit.request": {
+      "$comment": "M7 section 5. The owner is project_id, or task_id's project (the task is recorded as provenance); give at least one (kairosd: E_INVALID_ARGUMENT). module_id absent means the task's linked module, else project-wide. Exactly one of text, content_base64, or path. On a bound hook connection task_id defaults to the agent's task, and project_id must be its project.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "module_id": {
+          "$ref": "#/$defs/LibraryModuleRef"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "relative_path": {
+          "$ref": "#/$defs/LibraryRelativePath"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 163840,
+          "$comment": "UTF-8 content; kairosd caps it at 160 KiB encoded (M7 section 5)."
+        },
+        "content_base64": {
+          "type": "string",
+          "maxLength": 218456,
+          "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+        },
+        "path": {
+          "$ref": "#/$defs/LibraryAbsolutePath"
+        },
+        "media_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "retention_class": {
+          "$ref": "#/$defs/LibraryRetentionClass"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "redact": {
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/ArtifactKind"
+        }
+      },
+      "required": [
+        "command_id",
+        "kind",
+        "relative_path"
+      ]
+    },
+    "library.commit.response": {
+      "type": "object",
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/ArtifactView"
+        },
+        "deduplicated": {
+          "type": "boolean"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "artifact",
+        "deduplicated",
+        "receipt"
+      ]
+    },
+    "library.document.request": {
+      "$comment": "M7 section 5: library.commit with kind fixed to document and a doc_role (default reference).",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "module_id": {
+          "$ref": "#/$defs/LibraryModuleRef"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "relative_path": {
+          "$ref": "#/$defs/LibraryRelativePath"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 163840,
+          "$comment": "UTF-8 content; kairosd caps it at 160 KiB encoded (M7 section 5)."
+        },
+        "content_base64": {
+          "type": "string",
+          "maxLength": 218456,
+          "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+        },
+        "path": {
+          "$ref": "#/$defs/LibraryAbsolutePath"
+        },
+        "media_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "retention_class": {
+          "$ref": "#/$defs/LibraryRetentionClass"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "redact": {
+          "type": "boolean"
+        },
+        "doc_role": {
+          "$ref": "#/$defs/LibraryDocRole"
+        }
+      },
+      "required": [
+        "command_id",
+        "relative_path"
+      ]
+    },
+    "library.document.response": {
+      "type": "object",
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/ArtifactView"
+        },
+        "deduplicated": {
+          "type": "boolean"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "artifact",
+        "deduplicated",
+        "receipt"
+      ]
+    },
+    "library.list.request": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "module_id": {
+          "$ref": "#/$defs/LibraryModuleRef"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "kind": {
+          "$ref": "#/$defs/ArtifactKind"
+        },
+        "include_history": {
+          "type": "boolean"
+        },
+        "include_removed_links": {
+          "type": "boolean"
+        },
+        "verify": {
+          "type": "boolean"
+        }
+      },
+      "required": []
+    },
+    "library.list.response": {
+      "$comment": "M7 section 4.3. With task_id: the task's view (project-wide, its linked module's, and what it committed), its module in modules, and that module's design file. With project_id: the whole project (design_docs for every module), or with module_id one module (null: project-wide only).",
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/$defs/LibraryProjectBrief"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "task_id": {
+                  "$ref": "common.schema.json#/$defs/Uuid"
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "task_id",
+                "key",
+                "title"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "module_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryModuleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LibraryModuleId"
+          }
+        },
+        "design_docs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LibraryDesignDoc"
+          }
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ArtifactView"
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LinkView"
+          }
+        }
+      },
+      "required": [
+        "project",
+        "task",
+        "modules",
+        "design_docs",
+        "artifacts",
+        "links"
+      ]
+    },
+    "library.get.request": {
+      "type": "object",
+      "properties": {
+        "artifact_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "content": {
+          "type": "boolean"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "$comment": "With content: the first byte of the 128 KiB chunk returned."
+        }
+      },
+      "required": [
+        "artifact_id"
+      ]
+    },
+    "library.get.response": {
+      "type": "object",
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/ArtifactView"
+        },
+        "verification": {
+          "enum": [
+            "ok",
+            "mismatch",
+            "missing"
+          ]
+        },
+        "content_base64": {
+          "type": "string"
+        },
+        "content_truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "artifact",
+        "verification"
+      ]
+    },
+    "library.link.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "module_id": {
+          "$ref": "#/$defs/LibraryModuleRef"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "target_kind": {
+          "enum": [
+            "url",
+            "file"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "link_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z_]+$"
+        }
+      },
+      "required": [
+        "command_id",
+        "target_kind",
+        "target",
+        "label"
+      ]
+    },
+    "library.link.response": {
+      "type": "object",
+      "properties": {
+        "link": {
+          "$ref": "#/$defs/LinkView"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "link",
+        "receipt"
+      ]
+    },
+    "library.unlink.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "link_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "link_id"
+      ]
+    },
+    "library.unlink.response": {
+      "type": "object",
+      "properties": {
+        "link": {
+          "$ref": "#/$defs/LinkView"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "link",
+        "receipt"
+      ]
+    },
+    "library.delete.request": {
+      "$comment": "KAI-156: deletes one library item. An artifact id removes every version of its name and the blobs no other artifact names; a link id removes the link (an unlinked one too). expected_revision, when given, must be the item's revision (an artifact's version count less one; 0 for a link) or nothing changes (E_REVISION_CONFLICT). An unknown id is E_NOT_FOUND.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "expected_revision": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "command_id",
+        "id"
+      ]
+    },
+    "library.delete.response": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "enum": ["artifact", "link"]
+        },
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "artifact": {
+          "$comment": "item artifact: the name's head as it was before the delete.",
+          "$ref": "#/$defs/ArtifactView"
+        },
+        "versions": {
+          "$comment": "item artifact: how many versions were deleted.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "link": {
+          "$comment": "item link: the link as it was before the delete.",
+          "$ref": "#/$defs/LinkView"
+        },
+        "blobs_removed": {
+          "$comment": "Stored files removed from the blob store by this answer (a replay removes only what a crash left).",
+          "type": "integer",
+          "minimum": 0
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "item",
+        "id",
+        "revision",
+        "blobs_removed",
+        "receipt"
+      ]
+    },
+    "library.export.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "module_id": {
+          "$ref": "#/$defs/LibraryModuleRef"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "destination": {
+          "$ref": "#/$defs/LibraryAbsolutePath"
+        }
+      },
+      "required": [
+        "command_id"
+      ]
+    },
+    "library.export.response": {
+      "type": "object",
+      "properties": {
+        "bundle": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "manifest_sha256": {
+              "$ref": "#/$defs/LibraryDigest"
+            },
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "excluded": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/LibraryExcluded"
+              }
+            }
+          },
+          "required": [
+            "path",
+            "manifest_sha256",
+            "files",
+            "bytes",
+            "excluded"
+          ]
+        },
+        "validation": {
+          "$ref": "#/$defs/LibraryValidationReport"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "bundle",
+        "validation",
+        "receipt"
+      ]
+    },
+    "library.validate.request": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/LibraryAbsolutePath"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "library.validate.response": {
+      "$ref": "#/$defs/LibraryValidationReport"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "peer.github",
+  "direction": "request",
+  "body": "x",
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "",
+    "keyword": "type"
+  }
+}

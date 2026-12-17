@@ -1,0 +1,10 @@
+{
+  "type": "attention.notice_file",
+  "direction": "request",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/attention_id",
+    "keyword": "required"
+  }
+}

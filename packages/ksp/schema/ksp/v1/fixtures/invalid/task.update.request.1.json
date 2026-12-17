@@ -1,0 +1,14 @@
+{
+  "type": "task.update",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708197",
+    "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+    "title": "No revision"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/expected_revision",
+    "keyword": "required"
+  }
+}

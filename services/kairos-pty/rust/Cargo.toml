@@ -1,0 +1,13 @@
+[package]
+name = "kairos-pty"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# The portable-pty candidate host (KAI-019). Every dependency is pinned with `=`
+# and approved in the KAI-019 launch brief; any other crate needs approval first.
+[dependencies]
+portable-pty = "=0.9.0"
+serde_json = "=1.0.154"
+sha2 = "=0.11.1"
+libc = "=0.2.191"

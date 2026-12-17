@@ -1,0 +1,7 @@
+{
+  "type": "session.resume_paused",
+  "direction": "response",
+  "body": {
+    "paused": 12
+  }
+}

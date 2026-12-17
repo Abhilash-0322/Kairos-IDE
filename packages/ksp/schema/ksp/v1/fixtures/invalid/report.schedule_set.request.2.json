@@ -1,0 +1,17 @@
+{
+  "type": "report.schedule_set",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101",
+    "schedule": {
+      "kind": "user",
+      "cadence": "daily",
+      "at_minute": 1440
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/schedule/at_minute",
+    "keyword": "maximum"
+  }
+}

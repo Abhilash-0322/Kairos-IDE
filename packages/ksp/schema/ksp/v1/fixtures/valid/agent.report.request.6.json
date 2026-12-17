@@ -1,0 +1,16 @@
+{
+  "type": "agent.report",
+  "direction": "request",
+  "body": {
+    "kind": "observation",
+    "session_id": "0193a3c4-5d6e-7f80-9a1b-2c3d4e5f6a7b",
+    "runtime_epoch": 1,
+    "observation": {
+      "session_id": "512d7d63-e859-4442-a954-30b77cfd8f75",
+      "agent_state": "idle",
+      "conversation_id": "512d7d63-e859-4442-a954-30b77cfd8f75",
+      "tool_confirmation_pending": false,
+      "kairos_observed_at": 1797382371000
+    }
+  }
+}

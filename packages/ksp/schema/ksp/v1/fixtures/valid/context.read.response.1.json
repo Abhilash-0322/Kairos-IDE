@@ -1,0 +1,13 @@
+{
+  "type": "context.read",
+  "direction": "response",
+  "body": {
+    "path": "user/data.md",
+    "lines": [
+      "- Prefers concise reports."
+    ],
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "bytes": 27,
+    "limit_bytes": 2000
+  }
+}

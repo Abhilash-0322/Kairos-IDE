@@ -1,0 +1,12 @@
+{
+  "type": "task.list",
+  "direction": "request",
+  "body": {
+    "cursor": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/cursor",
+    "keyword": "type"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "type": "sync.status",
+  "direction": "response",
+  "body": {
+    "host": {
+      "host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+      "label": "Mac Mini",
+      "schema_version": 24,
+      "protocol_version": "1.0",
+      "app_version": "0.1.0",
+      "log_entries": 120,
+      "pending": [],
+      "subscriptions": [
+        "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110"
+      ],
+      "needs_snapshot": [],
+      "conflicts": {}
+    },
+    "peers": [
+      {
+        "host_id": "01a26724-8084-7719-b73a-121a0c3fea4f",
+        "label": "MacBook",
+        "online": true,
+        "app_version": "0.1.0",
+        "schema_version": 24,
+        "protocol_version": "1.0",
+        "last_sync_at": 1765492000000,
+        "hello_at": 1765491990000,
+        "behind_by": 0,
+        "missing_here": 3,
+        "clock_skew_ms": -120,
+        "clock_warning": false,
+        "needs_update": null,
+        "last_error": null
+      }
+    ],
+    "host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+    "pending_changes": 0,
+    "projects": [
+      {
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110",
+        "cells": [
+          {
+            "host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+            "state": "up_to_date",
+            "synced_at": "2026-12-11T22:00:00.000Z",
+            "pending_changes": 0,
+            "pending_bytes": 0,
+            "conflicts": 0,
+            "update_host": null,
+            "last_seen_at": null,
+            "behind_by": null
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/hosts",
+    "keyword": "required"
+  }
+}

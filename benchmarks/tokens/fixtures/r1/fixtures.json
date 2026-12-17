@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "note": "Synthetic, counts-only provider transcripts for the R1 harness (KAI-117). No record holds prompt, message, or tool text. Each launch pairs a Kairos launch manifest's counts with its transcript.",
+  "transcripts": [
+    {
+      "fixture": "claude-launch",
+      "provider": "claude",
+      "provider_session_id": "5f2c1a9e-8b47-4d3a-9e61-0c7b2d4f8a13",
+      "launch": {
+        "scenario": "typical",
+        "prompt_characters": 3120,
+        "scoped_context_characters": 3120,
+        "x_tokens": 800,
+        "cap_tokens": 799
+      }
+    },
+    {
+      "fixture": "codex-launch",
+      "provider": "codex",
+      "provider_session_id": "019a9e10-5c2b-7d4e-9f30-1a2b3c4d5e6f",
+      "launch": {
+        "scenario": "saturated",
+        "prompt_characters": 3196,
+        "scoped_context_characters": 3196,
+        "x_tokens": 800,
+        "cap_tokens": 799
+      }
+    }
+  ]
+}

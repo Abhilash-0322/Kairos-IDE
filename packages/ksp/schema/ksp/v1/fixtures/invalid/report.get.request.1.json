@@ -1,0 +1,10 @@
+{
+  "type": "report.get",
+  "direction": "request",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/report_id",
+    "keyword": "required"
+  }
+}

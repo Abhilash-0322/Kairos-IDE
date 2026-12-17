@@ -1,0 +1,16 @@
+{
+  "type": "sync.blob.get",
+  "direction": "response",
+  "body": {
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "size": 5,
+    "offset": 0,
+    "length": 5,
+    "data_base64": "aGVsbG8="
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/eof",
+    "keyword": "required"
+  }
+}

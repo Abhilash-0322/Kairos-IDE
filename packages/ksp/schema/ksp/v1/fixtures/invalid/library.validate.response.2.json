@@ -1,0 +1,19 @@
+{
+  "type": "library.validate",
+  "direction": "response",
+  "body": {
+    "ok": "yes",
+    "format": "kairos.library.bundle",
+    "version": 2,
+    "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081d1",
+    "scope": "task",
+    "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+    "files": 6,
+    "errors": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/ok",
+    "keyword": "type"
+  }
+}

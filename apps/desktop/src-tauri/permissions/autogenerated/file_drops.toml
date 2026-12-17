@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-file-drops"
+description = "Enables the file_drops command without any pre-configured scope."
+commands.allow = ["file_drops"]
+
+[[permission]]
+identifier = "deny-file-drops"
+description = "Denies the file_drops command without any pre-configured scope."
+commands.deny = ["file_drops"]

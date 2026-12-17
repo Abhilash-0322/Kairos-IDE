@@ -1,0 +1,16 @@
+{
+  "type": "project.create",
+  "direction": "response",
+  "body": {
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+      "type": "project.create",
+      "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "committed_at": "2026-11-16T05:00:00.000Z",
+      "replayed": true
+    },
+    "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+    "name": "First project",
+    "revision": 0
+  }
+}

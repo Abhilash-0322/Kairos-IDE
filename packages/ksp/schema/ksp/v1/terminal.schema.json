@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "terminal.schema.json",
+  "$comment": "M1 section 8 Terminal bodies, unchanged (M4 section 6.4). terminal.input is a binary input frame and has no schema.",
+  "$defs": {
+    "terminal.resize.request": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lease_gen": {
+              "$ref": "common.schema.json#/$defs/LeaseGen"
+            }
+          },
+          "required": [
+            "lease_gen"
+          ]
+        }
+      ]
+    },
+    "terminal.resize.response": {
+      "type": "object",
+      "properties": {
+        "seq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        }
+      },
+      "required": [
+        "seq"
+      ]
+    },
+    "terminal.snapshot.request": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "max_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 268435456
+            }
+          },
+          "required": [
+            "max_bytes"
+          ]
+        }
+      ]
+    },
+    "terminal.snapshot.response": {
+      "type": "object",
+      "properties": {
+        "snapshot": {
+          "$ref": "common.schema.json#/$defs/SnapshotMeta"
+        }
+      },
+      "required": [
+        "snapshot"
+      ]
+    },
+    "lease.acquire.request": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "view_id": {
+              "$ref": "common.schema.json#/$defs/ViewId"
+            },
+            "takeover": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "view_id",
+            "takeover"
+          ]
+        }
+      ]
+    },
+    "lease.acquire.response": {
+      "type": "object",
+      "properties": {
+        "lease_gen": {
+          "$ref": "common.schema.json#/$defs/LeaseGen"
+        }
+      },
+      "required": [
+        "lease_gen"
+      ]
+    },
+    "terminal.ack.event": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "view_id": {
+              "$ref": "common.schema.json#/$defs/ViewId"
+            },
+            "through_seq": {
+              "$ref": "common.schema.json#/$defs/Seq"
+            }
+          },
+          "required": [
+            "view_id",
+            "through_seq"
+          ]
+        }
+      ]
+    }
+  }
+}

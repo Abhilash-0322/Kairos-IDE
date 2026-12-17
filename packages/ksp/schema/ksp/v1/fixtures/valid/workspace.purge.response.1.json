@@ -1,0 +1,14 @@
+{
+  "type": "workspace.purge",
+  "direction": "response",
+  "body": {
+    "items": [
+      {
+        "workspace_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708202",
+        "outcome": "held",
+        "code": null,
+        "purge_after": "2026-12-03T21:00:00.000Z"
+      }
+    ]
+  }
+}

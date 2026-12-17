@@ -1,0 +1,369 @@
+{
+  "provider": "codex",
+  "adapter": "full",
+  "version_range": ">=0.177.0 <0.178.0",
+  "os": "macos",
+  "version_probe": {
+    "value": [
+      "--version"
+    ],
+    "state": "verified-local",
+    "source": "/opt/homebrew/bin/codex --version -> 'codex-cli 0.177.4' (KAI-156 2026-12-15)"
+  },
+  "launch": {
+    "context_config_key": {
+      "value": "developer_instructions",
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md A: the developer_instructions text arrived as a developer message in the rollout; openai/codex rust-v0.177.4 (50c90d2e) codex-rs/core/src/config/mod.rs:4520, and the key is in -c's fixed field list (utils/cli/src/legacy_fields.rs:12)"
+    },
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: Homebrew cask binary, Mach-O arm64, ran three launches through kairosd"
+    },
+    "argv_template": {
+      "value": [
+        "<abs codex path>",
+        "-C",
+        "<worktree>",
+        "-s",
+        "workspace-write",
+        "-a",
+        "on-request"
+      ],
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md C: this argv in the running process list",
+      "note": "Descriptive only. The launch spec adds each flag from its own fact below, and only when that fact is verified."
+    },
+    "forbidden_flags": {
+      "value": [
+        "--dangerously-bypass-approvals-and-sandbox",
+        "--yolo",
+        "--dangerously-bypass-hook-trust",
+        "--worktree"
+      ],
+      "state": "verified-source",
+      "source": "openai/codex rust-v0.177.4 (50c90d2e) codex-rs/utils/cli/src/shared_options.rs:59-60,67,75; codex --help (KAI-156 2026-12-15)"
+    },
+    "prerequisites": {
+      "value": [],
+      "state": "inferred",
+      "source": "KAI-026 draft 3.2 shell_requirement; nothing extra was needed on 0.177.4",
+      "settle_by": "a launch on a Mac with no other Codex setup"
+    },
+    "cwd_flag": {
+      "value": "-C",
+      "state": "verified-local",
+      "source": "codex --help: '-C, --cd <DIR>'; KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: the rollout's cwd is the agent's worktree"
+    },
+    "config_flag": {
+      "value": "-c",
+      "state": "verified-local",
+      "source": "codex --help: '-c, --config <key=value>', now marked Deprecated and checked against a fixed field list (openai/codex rust-v0.177.4 (50c90d2e) codex-rs/utils/cli/src/legacy_fields.rs), which holds every key Kairos passes (hooks, projects, developer_instructions, sandbox_workspace_write); KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md"
+    },
+    "sandbox_flag": {
+      "value": "-s",
+      "state": "verified-local",
+      "source": "codex --help: '-s, --sandbox <SANDBOX_MODE>' [read-only, workspace-write, danger-full-access]; KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: turn_context.sandbox_policy"
+    },
+    "sandbox_mode": {
+      "value": "workspace-write",
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md B and C: turn_context.sandbox_policy.type = workspace-write",
+      "note": "The mode Kairos asks for. The provider's own default stays unknown (sandbox.default_mode)."
+    },
+    "approval_flag": {
+      "value": "-a",
+      "state": "verified-local",
+      "source": "codex --help: '-a, --ask-for-approval <APPROVAL_POLICY>' [on-request, never]; KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: turn_context.approval_policy"
+    },
+    "approval_policy": {
+      "value": "on-request",
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md C: turn_context.approval_policy = on-request; openai/codex rust-v0.177.4 (50c90d2e) codex-rs/protocol/src/protocol.rs:1174-1175 (#[default])"
+    },
+    "no_alt_screen_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "M3 terminal conformance with Codex (M8 section 7.4); the flag exists (codex --help) but whether Kairos should pass it is open"
+    },
+    "home_env": {
+      "value": "CODEX_HOME",
+      "state": "verified-source",
+      "source": "openai/codex rust-v0.177.4 (50c90d2e) codex-rs/utils/home-dir/src/lib.rs:6-18"
+    },
+    "permission_modes": {
+      "value": {
+        "ask": [
+          "-s",
+          "workspace-write",
+          "-a",
+          "on-request"
+        ],
+        "auto": [
+          "-s",
+          "workspace-write",
+          "-a",
+          "never"
+        ],
+        "bypass": [
+          "-s",
+          "danger-full-access",
+          "-a",
+          "never"
+        ]
+      },
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: bypass (A, --permissions bypass), auto (B, the Settings default) and ask (C, the Settings default) each read back from the rollout's turn_context; in A a command wrote outside the worktree",
+      "note": "ask is the launch's sandbox_mode and approval_policy facts. bypass reaches the same state as the forbidden --dangerously-bypass-approvals-and-sandbox through the two verified flags, only when the user picks it."
+    }
+  },
+  "identity": {
+    "conversation_id_sources": {
+      "value": [
+        "hook:SessionStart.session_id",
+        "rollout:session_meta.payload.id",
+        "env:CODEX_THREAD_ID"
+      ],
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md A: the SessionStart hook's session_id, the rollout's session_meta.payload.id and the child's CODEX_THREAD_ID are one value"
+    },
+    "id_in_child_env": {
+      "value": "CODEX_THREAD_ID",
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md A: the agent's shell printed it; openai/codex rust-v0.177.4 (50c90d2e) codex-rs/protocol/src/shell_environment.rs:7,174"
+    },
+    "transcript_path_pattern": {
+      "value": "$CODEX_HOME/sessions/YYYY/MM/DD/rollout-YYYY-MM-DDTHH-MM-SS-<thread_id>.jsonl",
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: the file names of all three sessions; openai/codex rust-v0.177.4 (50c90d2e) codex-rs/rollout/src/recorder.rs:1665-1688",
+      "note": "0.177 can also write rollout-<time>-<thread_id>_<rollout_id>.jsonl (rollout_file_name.rs:68-76). Kairos does not match that name, so such a session's rollout identity stays unknown."
+    },
+    "rollout_session_meta_is_thread_id": {
+      "value": true,
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: payload.id equals the file name's thread id and the hook's session_id in all three sessions, and stays the same after resume"
+    }
+  },
+  "status_sources": [
+    {
+      "kind": "hook",
+      "rank": 4,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: session-flag hooks with session-flag trust fire on 0.177.4; hooks/list trusts all 14; without the trust table it reports all 14 untrusted, and openai/codex rust-v0.177.4 (50c90d2e) codex-rs/hooks/src/engine/discovery.rs:956-962 runs only trusted ones"
+      },
+      "maps_to_runtime_states": {
+        "value": {
+          "SessionStart": "running",
+          "UserPromptSubmit": "running",
+          "PreToolUse": "running",
+          "PostToolUse": "running",
+          "PreCompact": "running",
+          "PostCompact": "running",
+          "PreModelRequest": "running",
+          "PostModelRequest": "running",
+          "PermissionRequest": "waiting_approval",
+          "Stop": "waiting_input",
+          "Interrupt": "waiting_input"
+        },
+        "state": "verified-local",
+        "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: A fired SessionStart, UserPromptSubmit, Pre/PostModelRequest, Pre/PostToolUse, Stop and SessionEnd in turn order; C fired PermissionRequest at the approval prompt, Interrupt without Stop on Escape, and Pre/PostCompact on /compact",
+        "note": "SessionEnd, SubagentStart, and SubagentStop stay unmapped: they never set the parent's state. Exit comes from the PTY, not SessionEnd."
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "KAI-026 trust review mitigation M6",
+        "settle_by": "outline 1.6 measurement of real Codex hook gaps (M8 section 8.2)"
+      },
+      "preconditions": {
+        "value": [
+          "the installed hook client passes M3 at launch",
+          "CODEX_HOME outside every agent-writable root (M11)"
+        ],
+        "state": "verified-local",
+        "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md; the hook client checks and the CODEX_HOME check are Kairos's own (codex-hooks.ts, trust review M3 and M11)"
+      }
+    },
+    {
+      "kind": "transcript",
+      "rank": 3,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: one rollout per session, appended to on resume; absent under codex exec --ephemeral"
+      },
+      "maps_to_runtime_states": {
+        "value": {
+          "task_started": "running",
+          "turn_started": "running",
+          "task_complete": "waiting_input",
+          "turn_complete": "waiting_input",
+          "turn_aborted": "waiting_input"
+        },
+        "state": "verified-local",
+        "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: task_started and task_complete (A, B), turn_aborted (C); openai/codex rust-v0.177.4 (50c90d2e) codex-rs/protocol/src/protocol.rs:1593,1602 (turn_started and turn_complete are accepted aliases),1732",
+        "note": "The format is not a stable interface."
+      },
+      "expiry_seconds": {
+        "value": 300,
+        "state": "inferred",
+        "source": "KAI-026 draft 3.4",
+        "settle_by": "outline 1.6 measurement of real Codex rollout gaps"
+      },
+      "preconditions": {
+        "value": [
+          "not --ephemeral",
+          "rollout readable by the user"
+        ],
+        "state": "verified-source",
+        "source": "openai/codex rust-v0.177.4 (50c90d2e) codex-rs/exec/src/cli.rs:72-73"
+      }
+    },
+    {
+      "kind": "process",
+      "rank": 2,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 kairos-pty host events, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 4: a live process alone is running, activity unknown"
+      },
+      "expiry_seconds": {
+        "value": 5,
+        "state": "inferred",
+        "source": "M8 section 8.2 (M1 reconnect window)",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    },
+    {
+      "kind": "heuristic",
+      "rank": 1,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 session.list head_seq, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 5: activity only"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    }
+  ],
+  "resume": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md B: kairos session resume continued the conversation and it recalled a word from before the exit"
+    },
+    "by": {
+      "value": "conversation_id",
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md B; codex resume --help: 'Session id (UUID) or session name. UUIDs take precedence if it parses'"
+    },
+    "argv_template": {
+      "value": [
+        "<abs codex path>",
+        "resume",
+        "<provider_session_id>",
+        "-C",
+        "<worktree>",
+        "-s",
+        "workspace-write",
+        "-a",
+        "on-request"
+      ],
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md B: codex resume <id> -C <worktree> -s workspace-write -a never, with the hook table; codex resume --help",
+      "note": "Never --last or the picker."
+    }
+  },
+  "approvals": {
+    "waiting_observable_via": {
+      "value": [
+        "hook:PermissionRequest"
+      ],
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md C: the session became waiting_approval at the prompt"
+    },
+    "answer_in_terminal": {
+      "value": true,
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md C: Escape in the terminal declined the request. Accepting in the terminal was not exercised"
+    }
+  },
+  "sandbox": {
+    "available": {
+      "value": true,
+      "state": "verified-source",
+      "source": "openai/codex rust-v0.177.4 (50c90d2e) codex-rs/sandboxing/src/seatbelt.rs:59,105"
+    },
+    "modes": {
+      "value": [
+        "read-only",
+        "workspace-write",
+        "danger-full-access"
+      ],
+      "state": "verified-local",
+      "source": "codex --help (KAI-156 2026-12-15)"
+    },
+    "default_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "a launch without -s on 0.177 (KAI-026 live test E6 answered it for 0.165 only)"
+    }
+  },
+  "hooks": {
+    "kairos_policy": {
+      "value": "enabled",
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: KAI-026's E1 (hooks fire), E2 (order, payload, resume, interrupt, compact) and the trust part of E4 re-run on 0.177.4; the maintainer E2 = B (2026-11-15); the trust review mitigations in packages/providers are unchanged",
+      "note": "A launch carries the hooks only when hookPlan's checks pass; otherwise it runs without them and says why (runtime.hooks = \"off\")."
+    },
+    "config_override_shape": {
+      "value": "inline-table:hooks+state:session-flags",
+      "state": "verified-local",
+      "source": "KAI-156 tasks/KAI-156/evidence/H/codex-live-0.177.4-2026-12-15.md: the one -c inline table is trusted 14 of 14 by hooks/list and fires; a dotted hooks.state.\"<key>\" flag is still ignored with a stderr warning",
+      "note": "Rendered by renderCodexHookTable; trust hashes by codexHookHash, which reproduces 0.177.4's hooks/list currentHash (14 of 14, codex-0177.test.mjs)."
+    },
+    "sandbox_reaches_sink": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "re-run KAI-026 live test E3 (forgery reach from inside the sandbox) on 0.177"
+    }
+  },
+  "structured_stream": {
+    "tui_thread_subscription": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "re-run KAI-026 live test E5 (app-server subscription to a TUI-driven thread) on 0.177"
+    }
+  },
+  "reviewed": {
+    "by_task": "KAI-156",
+    "at": "2026-12-15"
+  }
+}

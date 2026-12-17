@@ -1,0 +1,25 @@
+{
+  "type": "project.discover",
+  "direction": "response",
+  "body": {
+    "repository_path": "/Users/you/code/example",
+    "remotes": [
+      {
+        "name": "origin",
+        "url": "git@github.com:example/product.git"
+      },
+      {
+        "name": "upstream",
+        "url": "https://github.com/example/base.git"
+      }
+    ],
+    "suggested_remote": {
+      "name": "origin",
+      "url": "git@github.com:example/product.git"
+    },
+    "documents": [
+      "/Users/you/code/example/README.md",
+      "/Users/you/code/example/docs/requirements/PRD.md"
+    ]
+  }
+}

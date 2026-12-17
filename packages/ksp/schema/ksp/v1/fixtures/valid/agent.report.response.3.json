@@ -1,0 +1,19 @@
+{
+  "type": "agent.report",
+  "direction": "response",
+  "body": {
+    "kind": "completion",
+    "completion_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e651",
+    "verified": true,
+    "failing_rules": [],
+    "state": "completed",
+    "attention_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e652",
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708210",
+      "type": "agent.report",
+      "input_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "committed_at": "2026-11-24T21:30:00.000Z",
+      "replayed": false
+    }
+  }
+}

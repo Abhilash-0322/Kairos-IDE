@@ -1,0 +1,90 @@
+[package]
+name = "kairos-desktop"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# The Tauri 2 desktop shell (M13). This crate is its own Cargo workspace with
+# its own Cargo.lock, so the root workspace (kairos-pty) never builds Tauri and
+# Tauri's resolution never fights kairos-pty's exact pins (KAI-073 inventory
+# section 1.2). Every direct dependency is pinned with `=` and pre-approved in
+# KAI-073's crate decision (KAI-077); any other crate needs approval first.
+[workspace]
+
+[lib]
+name = "kairos_desktop"
+path = "src/lib.rs"
+# staticlib for the iOS app (Xcode links it), cdylib for Android, rlib for the
+# desktop binary (KAI-097, master plan M13 "Post-MVP mobile").
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "kairos-desktop"
+path = "src/main.rs"
+
+[features]
+# KAI-116 (M19): the preview surface is on by default from the canvas item on,
+# as M13 section 9.4 planned ("Phase 3 (M19) turns it on"). Build without it
+# with --no-default-features.
+default = ["preview"]
+# Test-only probe return path (`probe_report`, KAIROS_PROBE_OUT) for the launch
+# smoke and the CSP and terminal probes. Off by default: a default build has no
+# probe command, app-manifest entry, permission, or capability.
+probe = []
+# The M13 section 9.4 preview surface (candidate A, qualified by KAI-083
+# against M13-C16). Gated off by the maintainer (2026-11-24) until Phase 3; M19
+# (KAI-116) turns it on by default, with the six terminal jobs and the launch
+# smoke re-run. Without it (--no-default-features) a build has no preview
+# scheme, capability, module, command, or child webview, and compiles against
+# stable tauri APIs only.
+preview = ["tauri/unstable"]
+# Drill-only updater run (KAI-081, M13-C6): `update_drill.rs` and
+# tauri-plugin-updater. Off by default, so a release build has no updater code,
+# no drill entry point, and no insecure-transport setting (M13 section 3, "The
+# update feed"). Drill builds pass the feed and the drill public key through
+# `tauri build --config`; nothing drill-specific is in tauri.conf.json.
+update-drill = ["dep:tauri-plugin-updater"]
+
+[dependencies]
+# KAI-083's preview prototype used tauri/unstable; it now sits behind the
+# off-by-default `preview` feature (see [features] above). Exact pin unchanged.
+tauri = { version = "=2.12.7", features = [] }
+tauri-plugin-updater = { version = "=2.14.1", optional = true }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+# Runtime staging (M13 section 7): payload hashes and free space. Approved by
+# the maintainer 2026-11-24 (master plan, M13 Pins).
+sha2 = "=0.10.9"
+libc = "=0.2.191"
+
+# Desktop only: the plugin has no iOS or Android implementation, and a phone
+# app is single-instance by its OS (KAI-097).
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+tauri-plugin-single-instance = "=2.5.5"
+# KAI-118: M20's native OS notifications (M13 section 9.6), pre-approved (master plan M13 Pins) and
+# pinned at first use. Desktop only: phone notifications are M20's post-MVP companion push. 2.8.1
+# reports a click on macOS to a Rust `on_action` handler, which navigates to the agent.
+tauri-plugin-notification = "=2.8.1"
+
+# KAI-159 lane 4 (D6, approved by the maintainer 2026-12-07 as direct crates at exact
+# pins): the restart hold (src/restart_hold) observes
+# NSWorkspaceWillPowerOffNotification and answers applicationShouldTerminate:
+# on tao's delegate, neither of which Tauri 2.12.7 or tao 0.37.3 exposes.
+# Tauri already builds these versions (Cargo.lock), so no new crate enters.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSGeometry", "NSNotification", "NSObject", "NSString", "NSThread"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSColor", "NSControl", "NSFont", "NSGraphics", "NSPanel", "NSProgressIndicator", "NSResponder", "NSText", "NSTextField", "NSView", "NSWindow", "NSWorkspace"] }
+
+# Phone only: the kairos://pair link the desktop's pairing QR code opens
+# (KAI-094 lane D). Approved by the maintainer as a new direct crate at an exact pin,
+# 2026-11-30 ("Native app, QR opens it"). The desktop build never links it.
+[target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
+tauri-plugin-deep-link = "=2.6.3"
+
+# KAI-174: Tauri's mock runtime for the window lookup test. `cargo test` only.
+[dev-dependencies]
+tauri = { version = "=2.12.7", features = ["test"] }
+
+[build-dependencies]
+tauri-build = { version = "=2.7.6", features = [] }

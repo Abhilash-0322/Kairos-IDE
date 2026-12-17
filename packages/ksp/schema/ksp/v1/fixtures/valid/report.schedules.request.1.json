@@ -1,0 +1,5 @@
+{
+  "type": "report.schedules",
+  "direction": "request",
+  "body": {}
+}

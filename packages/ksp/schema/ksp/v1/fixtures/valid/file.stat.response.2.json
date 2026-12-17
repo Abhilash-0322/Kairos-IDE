@@ -1,0 +1,28 @@
+{
+  "type": "file.stat",
+  "direction": "response",
+  "body": {
+    "entries": [
+      {
+        "path": "ok.md",
+        "exists": true,
+        "kind": "file",
+        "disk_revision": "sha256:abababababababababababababababababababababababababababababababab",
+        "size": 2,
+        "mtime_ms": 1764185400000
+      },
+      {
+        "path": "../escape.md",
+        "exists": false,
+        "kind": null,
+        "disk_revision": null,
+        "size": null,
+        "mtime_ms": null,
+        "error": {
+          "code": "E_PATH_TRAVERSAL",
+          "message": "a path may not contain .."
+        }
+      }
+    ]
+  }
+}

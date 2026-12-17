@@ -1,0 +1,448 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "development-tools.schema.json",
+  "$comment": "Development tools (KAI-110 lane 2): the background steward, role-scoped agent contracts, the planning guideline bundle, and the project map, ported from Focus Queue. Every mutation is receipted (effect first, then receipt). Process shapes are development.schema.json's.",
+  "$defs": {
+    "AgentContractRole": {
+      "enum": [
+        "engineering",
+        "orchestrator"
+      ]
+    },
+    "AgentContractState": {
+      "$comment": "missing: no file and no sign-off; unsigned: a file nobody signed (never injected); pending: the file differs from the signed text (the signed text is injected); live: the file is the signed text.",
+      "enum": [
+        "missing",
+        "unsigned",
+        "pending",
+        "live"
+      ]
+    },
+    "AgentContractListing": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "$ref": "development-tools.schema.json#/$defs/AgentContractRole"
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file_exists": {
+          "type": "boolean"
+        },
+        "draft_file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "has_draft": {
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "development-tools.schema.json#/$defs/AgentContractState"
+        },
+        "signoff": {
+          "$ref": "development.schema.json#/$defs/AgentContractSignoff"
+        },
+        "lint": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          },
+          "$comment": "contract-review.md's deterministic lint of the draft when there is one, else the file. Warns, never blocks."
+        }
+      },
+      "required": [
+        "role",
+        "file",
+        "file_exists",
+        "draft_file",
+        "has_draft",
+        "state",
+        "lint"
+      ]
+    },
+    "development.guideline.request": {
+      "type": "object",
+      "$comment": "A bundled planning guideline (README.md or <artifact>-guideline.md). kairosd installs read-only copies under <support>/development-guidelines/; an unknown name answers E_NOT_FOUND.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "development.guideline.response": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "text"
+      ]
+    },
+    "development.sync.request": {
+      "type": "object",
+      "$comment": "One steward pass now, whatever the signature (Focus Queue's `development <project> sync`). A model failure is recorded in steward.error, not refused. Refusals answer E_REFUSED with details.code: process_off (no enabled process), steward_off (Settings turned the steward off), missing_file, missing_draft, changed_on_disk (the file no longer holds the text read), or generator_failed. A symlinked project file answers E_PATH_SYMLINK.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "project_id"
+      ]
+    },
+    "development.sync.response": {
+      "type": "object",
+      "properties": {
+        "process": {
+          "$ref": "development.schema.json#/$defs/DevelopmentProcess"
+        },
+        "steward": {
+          "$ref": "development.schema.json#/$defs/DevelopmentStewardRun"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "process",
+        "steward",
+        "receipt"
+      ]
+    },
+    "development.steward_state.request": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "project_id"
+      ]
+    },
+    "development.steward_state.response": {
+      "type": "object",
+      "properties": {
+        "running": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "running"
+      ]
+    },
+    "development.contracts.request": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "project_id"
+      ]
+    },
+    "development.contracts.response": {
+      "type": "object",
+      "properties": {
+        "contracts": {
+          "type": "array",
+          "items": {
+            "$ref": "development-tools.schema.json#/$defs/AgentContractListing"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "review_file": {
+          "type": "string",
+          "minLength": 1,
+          "$comment": "contract-review.md, when it exists."
+        }
+      },
+      "required": [
+        "contracts"
+      ]
+    },
+    "development.contract_sign.request": {
+      "type": "object",
+      "$comment": "The owner signs exactly the text read; the file (or draft) must still hold it. Signing checks the document off in the Planning contract step. Refusals answer E_REFUSED with details.code: process_off (no enabled process), steward_off (Settings turned the steward off), missing_file, missing_draft, changed_on_disk (the file no longer holds the text read), or generator_failed. A symlinked project file answers E_PATH_SYMLINK.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "role": {
+          "$ref": "development-tools.schema.json#/$defs/AgentContractRole"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "from_draft": {
+          "type": "boolean",
+          "$comment": "Sign the .draft.md text: it replaces the live file, then the draft is removed."
+        }
+      },
+      "required": [
+        "command_id",
+        "project_id",
+        "role",
+        "text"
+      ]
+    },
+    "development.contract_sign.response": {
+      "type": "object",
+      "properties": {
+        "contracts": {
+          "type": "array",
+          "items": {
+            "$ref": "development-tools.schema.json#/$defs/AgentContractListing"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "review_file": {
+          "type": "string",
+          "minLength": 1,
+          "$comment": "contract-review.md, when it exists."
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "contracts",
+        "receipt"
+      ]
+    },
+    "development.contract_revoke.request": {
+      "type": "object",
+      "$comment": "Stops injecting the contract until it is signed again; unchecks it in the contract step.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "role": {
+          "$ref": "development-tools.schema.json#/$defs/AgentContractRole"
+        }
+      },
+      "required": [
+        "command_id",
+        "project_id",
+        "role"
+      ]
+    },
+    "development.contract_revoke.response": {
+      "type": "object",
+      "properties": {
+        "contracts": {
+          "type": "array",
+          "items": {
+            "$ref": "development-tools.schema.json#/$defs/AgentContractListing"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "review_file": {
+          "type": "string",
+          "minLength": 1,
+          "$comment": "contract-review.md, when it exists."
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "contracts",
+        "receipt"
+      ]
+    },
+    "development.contract_discard_draft.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "role": {
+          "$ref": "development-tools.schema.json#/$defs/AgentContractRole"
+        }
+      },
+      "required": [
+        "command_id",
+        "project_id",
+        "role"
+      ]
+    },
+    "development.contract_discard_draft.response": {
+      "type": "object",
+      "properties": {
+        "contracts": {
+          "type": "array",
+          "items": {
+            "$ref": "development-tools.schema.json#/$defs/AgentContractListing"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "review_file": {
+          "type": "string",
+          "minLength": 1,
+          "$comment": "contract-review.md, when it exists."
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "contracts",
+        "receipt"
+      ]
+    },
+    "development.contract_generate.request": {
+      "type": "object",
+      "$comment": "One read-only generator turn (Read, Grep, Glob) on the placement provider's default model, usage source contract_generator, up to 10 minutes. A contract with no file is written in place, unsigned; an existing one gets .draft.md. Writes contract-review.md. Refusals answer E_REFUSED with details.code: process_off (no enabled process), steward_off (Settings turned the steward off), missing_file, missing_draft, changed_on_disk (the file no longer holds the text read), or generator_failed. A symlinked project file answers E_PATH_SYMLINK.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "project_id"
+      ]
+    },
+    "development.contract_generate.response": {
+      "type": "object",
+      "properties": {
+        "contracts": {
+          "type": "array",
+          "items": {
+            "$ref": "development-tools.schema.json#/$defs/AgentContractListing"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "review_file": {
+          "type": "string",
+          "minLength": 1,
+          "$comment": "contract-review.md, when it exists."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "model": {
+          "type": "string"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "contracts",
+        "review_file",
+        "files",
+        "model",
+        "receipt"
+      ]
+    },
+    "development.map.request": {
+      "type": "object",
+      "$comment": "Writes <support>/projects/<id>/project-map.html (0600), a deterministic page from the development plan, tasks, agents, and planning files. A change of only the generated time leaves the file alone (written false). Refusals answer E_REFUSED with details.code: process_off (no enabled process), steward_off (Settings turned the steward off), missing_file, missing_draft, changed_on_disk (the file no longer holds the text read), or generator_failed. A symlinked project file answers E_PATH_SYMLINK.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "project_id"
+      ]
+    },
+    "development.map.response": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tasks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ghosts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "documents": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "edges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "written": {
+          "type": "boolean"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "path",
+        "tasks",
+        "ghosts",
+        "edges",
+        "receipt"
+      ]
+    }
+  }
+}

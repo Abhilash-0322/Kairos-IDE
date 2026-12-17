@@ -1,0 +1,12 @@
+{
+  "type": "canvas.upload",
+  "direction": "response",
+  "body": {
+    "received": 1
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/count",
+    "keyword": "required"
+  }
+}

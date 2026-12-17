@@ -1,0 +1,22 @@
+[
+  {
+    "label": "KAI-011 persistence proxy: WAL synchronous=FULL + fullfsync commit cost",
+    "argv": ["node", "benchmarks/budget/wal-commit.mjs"],
+    "timeoutMin": 20
+  },
+  {
+    "label": "KAI-011 idle CPU proxy (Rust host + keepers): 1 idle shell, 5 x 5 min",
+    "argv": ["node", "benchmarks/budget/idle-cpu.mjs", "--sessions", "1"],
+    "timeoutMin": 35
+  },
+  {
+    "label": "KAI-011 idle CPU proxy (Rust host + keepers): 10 idle shells, 5 x 5 min",
+    "argv": ["node", "benchmarks/budget/idle-cpu.mjs", "--sessions", "10"],
+    "timeoutMin": 35
+  },
+  {
+    "label": "KAI-011 idle CPU proxy (Rust host + keepers): 30 idle shells, 5 x 5 min",
+    "argv": ["node", "benchmarks/budget/idle-cpu.mjs", "--sessions", "30"],
+    "timeoutMin": 35
+  }
+]

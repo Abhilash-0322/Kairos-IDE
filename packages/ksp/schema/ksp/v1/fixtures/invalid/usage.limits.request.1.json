@@ -1,0 +1,12 @@
+{
+  "type": "usage.limits",
+  "direction": "request",
+  "body": {
+    "max_age_ms": 3600001
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/max_age_ms",
+    "keyword": "maximum"
+  }
+}

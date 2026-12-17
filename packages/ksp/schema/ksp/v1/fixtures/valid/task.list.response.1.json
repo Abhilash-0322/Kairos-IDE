@@ -1,0 +1,18 @@
+{
+  "type": "task.list",
+  "direction": "response",
+  "body": {
+    "tasks": [
+      {
+        "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708192",
+        "key": "KSP-1",
+        "title": "KSP core",
+        "status": "in-progress",
+        "order_key": "a0",
+        "revision": 3
+      }
+    ],
+    "next_cursor": null
+  }
+}

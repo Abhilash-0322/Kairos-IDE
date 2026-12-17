@@ -1,0 +1,13 @@
+{
+  "type": "sync.blob.get",
+  "direction": "request",
+  "body": {
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "length": 147457
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/length",
+    "keyword": "maximum"
+  }
+}

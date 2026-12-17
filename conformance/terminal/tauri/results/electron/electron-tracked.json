@@ -1,0 +1,70 @@
+{
+  "job": "tracked",
+  "electron": "45.2.3",
+  "xterm": "@xterm/xterm@6.0.0",
+  "exit": 0,
+  "lines": [
+    {
+      "summary": "pass M3-C6 (mouse_encoding): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C7 (margins): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C7 (alternate) (margins): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 ?25 (cursor_visibility): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C17 (sync_output): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 DECSC (saved_cursor): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 charsets (charsets): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 DECSCUSR (cursor_style): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 ?12 (cursor_style): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 tab stops (tab_stops): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C21 pending wrap (pending_wrap): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C21 origin mode (modes): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C3 modes (modes): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C3 pen after saved cursor (pen): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C5 carry (parser_carry): on match, off fails"
+    },
+    {
+      "summary": "pass join state (combining mark after cut) (pending_wrap): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 normal saved cursor under alt (normal_extras): on match, off fails"
+    },
+    {
+      "final": true,
+      "ok": true,
+      "outcome": {
+        "tracked": {
+          "ok": true,
+          "failed": 0
+        }
+      }
+    }
+  ],
+  "generated_at": "2026-11-24T22:02:54.361Z"
+}

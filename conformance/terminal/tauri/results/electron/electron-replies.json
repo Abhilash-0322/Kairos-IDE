@@ -1,0 +1,32 @@
+{
+  "job": "replies",
+  "electron": "45.2.3",
+  "xterm": "@xterm/xterm@6.0.0",
+  "exit": 0,
+  "lines": [
+    {
+      "summary": "pass replies cut 0: bound client 0 replies, unbound control 9"
+    },
+    {
+      "summary": "pass replies cut 5: bound client 0 replies, unbound control 9"
+    },
+    {
+      "summary": "pass replies cut 20: bound client 0 replies, unbound control 3"
+    },
+    {
+      "summary": "pass replies cut 40: bound client 0 replies, unbound control 0"
+    },
+    {
+      "final": true,
+      "ok": true,
+      "outcome": {
+        "replies": {
+          "ok": true,
+          "failed": 0,
+          "exercised": 3
+        }
+      }
+    }
+  ],
+  "generated_at": "2026-11-24T22:28:25.026Z"
+}

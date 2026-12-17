@@ -1,0 +1,10 @@
+{
+  "type": "usage.sessions",
+  "direction": "request",
+  "body": "2026-11-01",
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "",
+    "keyword": "type"
+  }
+}

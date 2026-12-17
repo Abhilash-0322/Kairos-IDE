@@ -1,0 +1,12 @@
+{
+  "message": {
+    "v": 1,
+    "kind": "req",
+    "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "type": "anything",
+    "body": {
+      "a": 1
+    },
+    "extra": true
+  }
+}

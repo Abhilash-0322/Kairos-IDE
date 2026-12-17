@@ -1,0 +1,14 @@
+{
+  "type": "session.pause",
+  "direction": "request",
+  "body": {
+    "command_id": "p-1",
+    "session_id": "01a277a5-97d1-72f0-bc57-f16c69ec7dad",
+    "deadline_ms": 60000
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/deadline_ms",
+    "keyword": "maximum"
+  }
+}

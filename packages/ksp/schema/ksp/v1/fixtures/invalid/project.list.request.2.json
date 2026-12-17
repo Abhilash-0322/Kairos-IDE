@@ -1,0 +1,13 @@
+{
+  "type": "project.list",
+  "direction": "request",
+  "body": {
+    "cursor": null,
+    "limit": 501
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/limit",
+    "keyword": "maximum"
+  }
+}

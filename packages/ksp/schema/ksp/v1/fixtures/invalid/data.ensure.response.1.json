@@ -1,0 +1,13 @@
+{
+  "type": "data.ensure",
+  "direction": "response",
+  "body": {
+    "created": [],
+    "existing": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/receipt",
+    "keyword": "required"
+  }
+}

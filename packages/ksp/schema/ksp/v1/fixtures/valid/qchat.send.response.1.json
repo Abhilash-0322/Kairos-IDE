@@ -1,0 +1,46 @@
+{
+  "type": "qchat.send",
+  "direction": "response",
+  "body": {
+    "revision": 1764970000000,
+    "provider": "claude",
+    "model": "claude-sonnet-5",
+    "effort": "low",
+    "auto_clear_minutes": null,
+    "tabs": [
+      {
+        "tab_id": "main",
+        "title": "Release notes",
+        "title_is_automatic": false,
+        "responding": true,
+        "has_user_message": true,
+        "last_activity_at": "2026-12-05T10:00:00.000Z"
+      },
+      {
+        "tab_id": "a1b2c3d4",
+        "title": "Chat 2",
+        "title_is_automatic": true,
+        "responding": false,
+        "has_user_message": false,
+        "last_activity_at": null
+      }
+    ],
+    "active_tab_id": "main",
+    "conversation": {
+      "conversation": "tab:main",
+      "responding": true,
+      "turn_provider": "claude",
+      "turn_started_at": "2026-12-05T10:00:00.000Z",
+      "total": 1,
+      "first_index": 0,
+      "messages": [
+        {
+          "message_id": "m-0193a6f0",
+          "role": "user",
+          "text": "What is next in the queue?",
+          "at": "2026-12-05T10:00:00.000Z"
+        }
+      ]
+    }
+  }
+}

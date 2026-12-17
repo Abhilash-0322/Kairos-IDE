@@ -1,0 +1,17 @@
+{
+  "type": "development.fq_projects",
+  "direction": "response",
+  "body": {
+    "projects": [
+      {
+        "fq_project_id": "kairos",
+        "name": "Kairos",
+        "task_prefix": "KAI",
+        "repository_path": "/Users/me/Kairos",
+        "phase": "planning",
+        "links": 110,
+        "modules": 4
+      }
+    ]
+  }
+}

@@ -1,0 +1,757 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remote.schema.json",
+  "$comment": "M12 remote access (KAI-094 strategy section 6.3): remote.* and device.* rows for desktop and cli, remote.whoami for the remote role, and the remote.state push. Device and remote administration never reach a remote connection (remote_access null).",
+  "$defs": {
+    "RemoteAccess": {
+      "$comment": "Strategy section 2 decision 6: observe reads; respond also answers attention and status feedback; operate also types into terminals under a writer lease and starts, resumes, and terminates sessions.",
+      "enum": [
+        "observe",
+        "respond",
+        "operate"
+      ]
+    },
+    "ProjectScope": {
+      "$comment": "\"all\", or the project IDs a device may see. Every list and event a remote connection receives is filtered to it.",
+      "anyOf": [
+        {
+          "const": "all"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        }
+      ]
+    },
+    "RemoteCheckId": {
+      "$comment": "Strategy section 6.1 order: the adapter's nine preflight checks, then kairosd's three live checks.",
+      "enum": [
+        "tailscale_installed",
+        "daemon_running",
+        "logged_in",
+        "node_online",
+        "magicdns",
+        "https_certs",
+        "not_tagged",
+        "port_available",
+        "funnel_off",
+        "gateway_listening",
+        "route_published",
+        "route_reachable"
+      ]
+    },
+    "RemoteFix": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "open_url",
+            "copy_command",
+            "open_app",
+            "action"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "value"
+      ]
+    },
+    "RemoteCheck": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RemoteCheckId"
+        },
+        "state": {
+          "enum": [
+            "ok",
+            "fail",
+            "pending",
+            "skipped"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "fix": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemoteFix"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "summary",
+        "fix"
+      ]
+    },
+    "RemoteStatus": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "$comment": "Saved intent; never flips because a check failed (strategy section 1 lesson 4).",
+          "type": "boolean"
+        },
+        "phase": {
+          "enum": [
+            "off",
+            "starting",
+            "on",
+            "degraded",
+            "stopping"
+          ]
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "pattern": "^https://"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "https_port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "owner_only": {
+          "type": "boolean"
+        },
+        "keep_awake": {
+          "type": "boolean"
+        },
+        "ack_ct_notice": {
+          "type": "boolean"
+        },
+        "owner_login": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 320
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RemoteCheck"
+          },
+          "maxItems": 12
+        },
+        "active_connections": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "checked_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "enabled",
+        "phase",
+        "url",
+        "https_port",
+        "owner_only",
+        "keep_awake",
+        "ack_ct_notice",
+        "owner_login",
+        "checks",
+        "active_connections",
+        "checked_at"
+      ]
+    },
+    "Device": {
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "\\S"
+        },
+        "access": {
+          "$ref": "#/$defs/RemoteAccess"
+        },
+        "project_scope": {
+          "$ref": "#/$defs/ProjectScope"
+        },
+        "tailscale_login": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 320
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "last_seen_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "connected": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "device_id",
+        "label",
+        "access",
+        "project_scope",
+        "tailscale_login",
+        "created_at",
+        "last_seen_at",
+        "revoked_at",
+        "connected"
+      ]
+    },
+    "PairingOfferView": {
+      "type": "object",
+      "properties": {
+        "offer_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "access": {
+          "$ref": "#/$defs/RemoteAccess"
+        },
+        "project_scope": {
+          "$ref": "#/$defs/ProjectScope"
+        },
+        "expires_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "consumed",
+            "cancelled",
+            "expired",
+            "burned"
+          ]
+        }
+      },
+      "required": [
+        "offer_id",
+        "access",
+        "project_scope",
+        "expires_at",
+        "state"
+      ]
+    },
+    "PairingCode": {
+      "$comment": "XXXX-XXXX, Crockford base32 (no I, L, O, U): 40 bits. Returned once by device.pair_begin; only its SHA-256 is stored.",
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$"
+    },
+    "TailscaleUnavailableDetails": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/RemoteCheckId"
+        }
+      },
+      "required": [
+        "check"
+      ]
+    },
+    "remote.status.request": {
+      "type": "object",
+      "properties": {}
+    },
+    "remote.status.response": {
+      "$ref": "#/$defs/RemoteStatus"
+    },
+    "remote.configure.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "https_port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "keep_awake": {
+          "type": "boolean"
+        },
+        "owner_only": {
+          "type": "boolean"
+        },
+        "ack_ct_notice": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command_id"
+      ]
+    },
+    "remote.configure.response": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/RemoteStatus"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "receipt": {
+              "$ref": "common.schema.json#/$defs/Receipt"
+            }
+          },
+          "required": [
+            "receipt"
+          ]
+        }
+      ]
+    },
+    "device.pair_begin.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "access": {
+          "$ref": "#/$defs/RemoteAccess"
+        },
+        "project_scope": {
+          "$ref": "#/$defs/ProjectScope"
+        }
+      },
+      "required": [
+        "command_id",
+        "access",
+        "project_scope"
+      ]
+    },
+    "device.pair_begin.response": {
+      "type": "object",
+      "properties": {
+        "offer_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "code": {
+          "$ref": "#/$defs/PairingCode"
+        },
+        "pair_url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "^https://[^#]+/pair#c="
+        },
+        "expires_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "offer_id",
+        "code",
+        "pair_url",
+        "expires_at",
+        "receipt"
+      ]
+    },
+    "device.pair_cancel.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "offer_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "offer_id"
+      ]
+    },
+    "device.pair_cancel.response": {
+      "type": "object",
+      "properties": {
+        "offer_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "consumed",
+            "cancelled",
+            "expired",
+            "burned"
+          ]
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "offer_id",
+        "state",
+        "receipt"
+      ]
+    },
+    "device.list.request": {
+      "type": "object",
+      "properties": {
+        "include_revoked": {
+          "type": "boolean"
+        }
+      },
+      "required": []
+    },
+    "device.list.response": {
+      "type": "object",
+      "properties": {
+        "devices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Device"
+          },
+          "maxItems": 500
+        },
+        "offers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PairingOfferView"
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "devices",
+        "offers"
+      ]
+    },
+    "device.update.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "device_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "\\S"
+        },
+        "access": {
+          "$ref": "#/$defs/RemoteAccess"
+        },
+        "project_scope": {
+          "$ref": "#/$defs/ProjectScope"
+        }
+      },
+      "required": [
+        "command_id",
+        "device_id"
+      ]
+    },
+    "device.update.response": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Device"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "receipt": {
+              "$ref": "common.schema.json#/$defs/Receipt"
+            }
+          },
+          "required": [
+            "receipt"
+          ]
+        }
+      ]
+    },
+    "device.revoke.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "device_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "command_id",
+        "device_id"
+      ]
+    },
+    "device.revoke.response": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Device"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "receipt": {
+              "$ref": "common.schema.json#/$defs/Receipt"
+            }
+          },
+          "required": [
+            "receipt"
+          ]
+        }
+      ]
+    },
+    "remote.whoami.request": {
+      "type": "object",
+      "properties": {}
+    },
+    "remote.whoami.response": {
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "\\S"
+        },
+        "access": {
+          "$ref": "#/$defs/RemoteAccess"
+        },
+        "project_scope": {
+          "$ref": "#/$defs/ProjectScope"
+        }
+      },
+      "required": [
+        "device_id",
+        "label",
+        "access",
+        "project_scope"
+      ]
+    },
+    "remote.state.event": {
+      "$ref": "#/$defs/RemoteStatus"
+    },
+    "LaunchDevice": {
+      "type": "object",
+      "$comment": "KAI-190: one desktop on the tailnet (macOS, Linux, Windows; phones and tablets are never listed). This Mac is first, self true, always online and launchable. KAI-193 L5: another Mac is launchable when it is online, in the peer set (host_id), and has the request's project installed; otherwise launchable is false with a reason.",
+      "properties": {
+        "device_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "$comment": "Tailscale's stable node ID, or \"local\" when Tailscale cannot name this Mac."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "dns_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 256
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "os": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "self": {
+          "type": "boolean"
+        },
+        "last_seen": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "When Tailscale last saw an offline device; null while online or never reported."
+        },
+        "launchable": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "Why launchable is false, in a few words."
+        },
+        "host_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "M21 section 8 (KAI-193 L5): the Kairos host behind this device when it is in the peer set; a launch there sends owner.request with this host_id. Absent or null otherwise."
+        }
+      },
+      "required": [
+        "device_id",
+        "name",
+        "dns_name",
+        "os",
+        "online",
+        "self",
+        "last_seen",
+        "launchable",
+        "reason"
+      ]
+    },
+    "launch.devices.request": {
+      "type": "object",
+      "$comment": "KAI-190. kairosd runs `tailscale status --json` only on request and reuses a reading at most max_age_ms old.",
+      "properties": {
+        "max_age_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000,
+          "$comment": "Default 5000."
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "$comment": "M21 section 8 (KAI-193 L5): the project New Task launches in. Another Mac is launchable only when it is a connected peer with this project installed."
+        }
+      }
+    },
+    "launch.devices.response": {
+      "type": "object",
+      "properties": {
+        "tailscale": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "running",
+                "stopped",
+                "logged_out",
+                "needs_approval",
+                "not_installed",
+                "unavailable"
+              ]
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "note"
+          ]
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LaunchDevice"
+          },
+          "minItems": 1,
+          "maxItems": 512
+        },
+        "observed_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "tailscale",
+        "devices",
+        "observed_at"
+      ]
+    }
+  }
+}

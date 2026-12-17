@@ -1,0 +1,586 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleanup.schema.json",
+  "$comment": "M9 section 7.3 cleanup, M9 section 6.4 purge, and M8's task.update (KAI-088 lane B; outline 5.1 pulled forward by plan.md 2026-11-26).",
+  "$defs": {
+    "CleanupItem": {
+      "$comment": "M9 section 7.3 CleanupItem, plus integrated_via and branch_kept (amended 2026-11-26, KAI-088). KAI-189 (2026-12-11): disposal, held_until, step remove_worktree, refusal R_HELD (M9 section 6.4's worktree rule).",
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head_oid": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "merged": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "integrated_via": {
+          "anyOf": [
+            {
+              "enum": [
+                "ancestor",
+                "cherry",
+                "merge-tree"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "branch_kept": {
+          "anyOf": [
+            {
+              "enum": [
+                "unintegrated",
+                "claimed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dirty": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "staged": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unstaged": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "untracked": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "conflicted": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "staged",
+                "unstaged",
+                "untracked",
+                "conflicted"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "archive",
+              "remove_worktree",
+              "move_to_trash",
+              "detach",
+              "delete_branch",
+              "delete_remote_branch",
+              "end_sessions"
+            ]
+          },
+          "maxItems": 6
+        },
+        "archive_ref": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^refs/kairos/archive/"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trash_path": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disposal": {
+          "$comment": "KAI-189: remove (integrated and clean: removed at once, no trash) or trash; null when refused before planning.",
+          "anyOf": [
+            {
+              "enum": [
+                "remove",
+                "trash"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "held_until": {
+          "$comment": "KAI-189: with refusal R_HELD, when the 48-hour hold after the task's completion ends.",
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sessions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "session_id": {
+                "$ref": "common.schema.json#/$defs/Uuid"
+              },
+              "state": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "session_id",
+              "state"
+            ]
+          }
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "enum": [
+                "R_PRIMARY",
+                "R_LIVE_SESSION",
+                "R_OWNERSHIP",
+                "R_OPEN_OPERATION",
+                "R_LOCKED",
+                "R_SUBMODULES",
+                "R_MISSING",
+                "R_HELD"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "workspace_id",
+        "path",
+        "branch",
+        "head_oid",
+        "merged",
+        "dirty",
+        "steps",
+        "archive_ref",
+        "trash_path",
+        "sessions",
+        "refused"
+      ]
+    },
+    "CleanupExecuteItem": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "outcome": {
+          "enum": [
+            "done",
+            "skipped",
+            "review"
+          ]
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "workspace_id",
+        "outcome",
+        "code"
+      ]
+    },
+    "RetiredItem": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "repository_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "primary_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head_oid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "merged": {
+          "type": "boolean"
+        },
+        "integrated_via": {
+          "anyOf": [
+            {
+              "enum": [
+                "ancestor",
+                "cherry",
+                "merge-tree"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "branch_deleted": {
+          "type": "boolean"
+        },
+        "archive_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "archive_oid": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trash_path": {
+          "$comment": "KAI-189: null when the worktree was removed at once (disposal remove).",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disposal": {
+          "$comment": "KAI-189",
+          "enum": [
+            "remove",
+            "trash"
+          ]
+        }
+      },
+      "required": [
+        "workspace_id",
+        "branch",
+        "head_oid",
+        "branch_deleted",
+        "archive_ref",
+        "trash_path"
+      ]
+    },
+    "cleanup.preview.request": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "task_id": {
+                  "$ref": "common.schema.json#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "task_id"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "repository_id": {
+                  "$ref": "common.schema.json#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "repository_id"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "workspace_ids": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/Uuid"
+                  },
+                  "minItems": 1,
+                  "maxItems": 500
+                }
+              },
+              "required": [
+                "workspace_ids"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "scope"
+      ]
+    },
+    "cleanup.preview.response": {
+      "type": "object",
+      "properties": {
+        "plan_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "plan_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "expires_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CleanupItem"
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "plan_id",
+        "plan_hash",
+        "expires_at",
+        "items"
+      ]
+    },
+    "cleanup.execute.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "plan_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "plan_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "command_id",
+        "plan_id",
+        "plan_hash"
+      ]
+    },
+    "cleanup.execute.response": {
+      "type": "object",
+      "properties": {
+        "plan_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CleanupExecuteItem"
+          }
+        },
+        "retired": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RetiredItem"
+          }
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "plan_id",
+        "items",
+        "receipt"
+      ]
+    },
+    "workspace.purge.request": {
+      "$comment": "Purges every trashed workspace past the 7-day hold now, instead of waiting for the daily run (M9 section 6.4).",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        }
+      },
+      "required": [
+        "command_id"
+      ]
+    },
+    "workspace.purge.response": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "workspace_id": {
+                "$ref": "common.schema.json#/$defs/Uuid"
+              },
+              "outcome": {
+                "enum": [
+                  "purged",
+                  "held",
+                  "review"
+                ]
+              },
+              "code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "purge_after": {
+                "$ref": "common.schema.json#/$defs/Timestamp"
+              }
+            },
+            "required": [
+              "workspace_id",
+              "outcome",
+              "code",
+              "purge_after"
+            ]
+          }
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "TaskCleanup": {
+      "$comment": "The cleanup a task.update to resolved or cancelled started (plan.md 2026-11-26). Not part of the task.update receipt; error is set when cleanup could not run.",
+      "type": "object",
+      "properties": {
+        "plan_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CleanupExecuteItem"
+          }
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "plan_id",
+        "items"
+      ]
+    }
+  }
+}

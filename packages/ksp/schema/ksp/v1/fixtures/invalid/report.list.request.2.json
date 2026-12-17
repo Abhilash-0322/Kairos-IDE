@@ -1,0 +1,12 @@
+{
+  "type": "report.list",
+  "direction": "request",
+  "body": {
+    "kind": "weekly"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/kind",
+    "keyword": "enum"
+  }
+}

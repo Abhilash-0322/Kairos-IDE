@@ -1,0 +1,26 @@
+{
+  "name": "@kairos/benchmarks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./result-schema": "./result-schema/validate.mjs",
+    "./system-info": "./result-schema/system-info.mjs"
+  },
+  "bin": {
+    "kairos-validate-result": "./result-schema/validate.mjs"
+  },
+  "scripts": {
+    "budget:evaluate": "node budget/evaluate.mjs",
+    "budget:plan": "node budget/suite.mjs --plan",
+    "latency": "node latency/run.mjs",
+    "system-info": "node result-schema/system-info.mjs --validate",
+    "tokens:r1": "node tokens/r1.mjs",
+    "validate": "node result-schema/validate.mjs"
+  },
+  "dependencies": {
+    "@kairos/context": "workspace:*",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}

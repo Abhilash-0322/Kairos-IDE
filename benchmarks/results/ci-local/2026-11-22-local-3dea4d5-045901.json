@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "suite": "ci-local",
+  "commit": "3dea4d59e73ac91c1bba92d068e9ee84ac8c19bf",
+  "recordedAt": "2026-11-22T05:14:03.390Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 144
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "automatic"
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "total",
+      "unit": "s",
+      "samples": [
+        899.377
+      ]
+    },
+    {
+      "name": "clone",
+      "unit": "s",
+      "samples": [
+        0.219
+      ]
+    },
+    {
+      "name": "checkout",
+      "unit": "s",
+      "samples": [
+        1.311
+      ]
+    },
+    {
+      "name": "rust-host",
+      "unit": "s",
+      "samples": [
+        41.059
+      ]
+    },
+    {
+      "name": "verify",
+      "unit": "s",
+      "samples": [
+        856.592
+      ]
+    }
+  ],
+  "labels": {
+    "result": "fail",
+    "rerunReason": "Original first full run was interrupted by supervisor global-process-table observation TimeoutExpired before test summaries; reviewed monitor-only complete-sample recovery preserves all product bounds and strict audits; finish missing integrated native/workspace/Rust/Electron coverage, not repeat-to-green timing retry.",
+    "failedStep": "verify",
+    "log": "2026-11-22-local-3dea4d5-045901.log",
+    "load1mStart": "4.5",
+    "load1mEnd": "4.9",
+    "maxLoad": "12",
+    "lockWaitSeconds": "0",
+    "loadWaitSeconds": "0",
+    "priority": "taskpolicy -b",
+    "skips": "[\"services/kairos-pty: Linux uses a node-pty binary compiled from source — true (/private/tmp/kf-2398ce/kairos-ci-18HJue/services/kairos-pty/test/node-pty.smoke.test.mjs)\",\"packages/git: M9-C7 LFS: not tested when git-lfs is absent, and the run says so — git-lfs not installed: LFS not tested (/private/tmp/kf-2398ce/kairos-ci-18HJue/packages/git/test/environment.test.mjs)\"]",
+    "ptyHostBin": "~/Library/Caches/kairos/integration-ci/KAI-021-3dea4d5-r2/kairos-pty-release/530e4457ea687cda881b89e758d183e83afb6d78/kairos-pty",
+    "historyRecorded": "true"
+  }
+}

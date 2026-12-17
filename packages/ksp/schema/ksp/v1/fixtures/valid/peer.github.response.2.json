@@ -1,0 +1,12 @@
+{
+  "type": "peer.github",
+  "direction": "response",
+  "body": {
+    "github": {
+      "state": "missing",
+      "login": null,
+      "user_id": null,
+      "guidance": "Sign in to GitHub: install the GitHub CLI (`brew install gh`), then run `gh auth login` in Terminal."
+    }
+  }
+}

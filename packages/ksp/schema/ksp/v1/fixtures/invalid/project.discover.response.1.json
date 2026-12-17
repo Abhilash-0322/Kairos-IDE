@@ -1,0 +1,12 @@
+{
+  "type": "project.discover",
+  "direction": "response",
+  "body": {
+    "remotes": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/documents",
+    "keyword": "required"
+  }
+}

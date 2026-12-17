@@ -1,0 +1,10 @@
+{
+  "type": "canvas.typing",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/presence",
+    "keyword": "required"
+  }
+}

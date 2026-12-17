@@ -1,0 +1,14 @@
+{
+  "type": "context.read",
+  "direction": "request",
+  "body": {
+    "scope": "user",
+    "target_id": "user",
+    "kind": "documents"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/kind",
+    "keyword": "const"
+  }
+}

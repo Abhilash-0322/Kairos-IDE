@@ -1,0 +1,21 @@
+{
+  "type": "file.outputs.list",
+  "direction": "response",
+  "body": {
+    "exists": true,
+    "entries": [
+      {
+        "path": "REPORT.md",
+        "name": "REPORT.md",
+        "size": null,
+        "mtime_ms": 1
+      }
+    ],
+    "truncated": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/entries/0/size",
+    "keyword": "type"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "session.terminate",
+  "direction": "response",
+  "body": {
+    "state": "done"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/state",
+    "keyword": "enum"
+  }
+}

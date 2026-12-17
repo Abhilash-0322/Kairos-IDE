@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "lib": ["es2024", "dom", "dom.iterable"]
+  },
+  "include": ["apps/*/src", "apps/*/vite.config.ts", "apps/*/vite.mobile.config.ts", "services/*/src", "packages/*/src"]
+}

@@ -1,0 +1,91 @@
+/* KAI-193 L4: the Devices and sync screen (M21 section 10) and its title-bar pill. Tokens only,
+   so light and dark follow theme/tokens.css. */
+.settings-column.wide { max-width: 1120px; }
+.devices-sync { display: flex; flex-direction: column; gap: 14px; }
+.devices-sync .ds-muted, .ds-sheet .ds-muted { color: var(--fq-text-muted); font-size: 12.5px; }
+.devices-sync .ds-ok, .ds-sheet .ds-ok { color: var(--fq-success); }
+.devices-sync .ds-warn { color: var(--fq-warning); }
+.devices-sync code, .ds-sheet code { font-family: var(--fq-mono); font-size: 11.5px; }
+.ds-switch-row { display: flex; align-items: center; gap: 10px; }
+.ds-switch-row.ds-sub { flex-wrap: wrap; margin: 6px 0 10px; }
+.settings-toggle-inline { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.settings-toggle-inline input[role="switch"] { accent-color: var(--fq-accent); }
+.ds-live { font-size: 12.5px; color: var(--fq-text-muted); }
+.ds-live.on { color: var(--fq-success); }
+.ds-live.paused { color: var(--fq-warning); }
+.ds-line { display: flex; align-items: center; gap: 10px; font-size: 13px; flex-wrap: wrap; }
+.ds-line .ds-key { width: 84px; flex: none; color: var(--fq-text-muted); font-size: 12px; }
+.ds-line button { margin-left: auto; }
+.ds-request { background: var(--fq-warning-soft); border-radius: var(--fq-radius-sm); padding: 6px 8px; }
+.ds-error-line { margin: 6px 0 0; }
+.ds-spacer { flex: 1; }
+.devices-sync .ds-reload { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+
+/* The matrix: device columns, project rows. Scrolls sideways when devices outgrow the card. */
+.ds-matrix-scroll { overflow-x: auto; margin-top: 4px; }
+.ds-matrix { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12.5px; }
+.ds-matrix th, .ds-matrix td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--fq-border); }
+.ds-matrix thead th { border-bottom: 1px solid var(--fq-border-strong); font-weight: 400; min-width: 150px; }
+.ds-matrix .ds-corner { min-width: 120px; color: var(--fq-text-muted); font-size: 12px; vertical-align: bottom; }
+.ds-host { display: table-cell; }
+.ds-host .ds-host-name { display: block; font-weight: 650; font-size: 13px; margin-bottom: 2px; }
+.ds-host.this .ds-host-name { color: var(--fq-accent-text); }
+.ds-fact { display: block; color: var(--fq-text-muted); font-size: 11.5px; line-height: 1.45; }
+.ds-fact.ok { color: var(--fq-success); }
+.ds-fact.warn { color: var(--fq-warning); }
+.ds-fact.off { color: var(--fq-text-faint); }
+.ds-matrix tbody th { font-weight: 600; }
+.ds-matrix tr.selected th, .ds-matrix tr.selected td { background: var(--fq-accent-soft); }
+/* settings.css styles every page button at specificity (0,6,3); the buttons below repeat their class
+   to reach (0,7,1) and win, as reports.css does. */
+.settings-page .devices-sync button.ds-project.ds-project.ds-project.ds-project.ds-project {
+  background: none; border: none; padding: 0; cursor: pointer; font: inherit; font-weight: 600; color: var(--fq-text); text-align: left;
+}
+.settings-page .devices-sync button.ds-project.ds-project.ds-project.ds-project.ds-project:hover { text-decoration: underline; }
+.ds-project:focus-visible { box-shadow: var(--fq-focus-ring); border-radius: 3px; }
+.ds-cell .ds-cell-label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.ds-cell .ds-cell-label::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.ds-cell .ds-cell-detail { display: block; color: var(--fq-text-muted); font-size: 11.5px; margin-top: 1px; }
+.ds-cell.ok .ds-cell-label { color: var(--fq-success); }
+.ds-cell.busy .ds-cell-label { color: var(--fq-accent-text); }
+.ds-cell.muted .ds-cell-label { color: var(--fq-text); }
+.ds-cell.muted .ds-cell-label::before { background: var(--fq-text-muted); }
+.ds-cell.warn .ds-cell-label { color: var(--fq-warning); }
+.ds-cell.off .ds-cell-label { color: var(--fq-text-faint); }
+.ds-host .ds-revoke { margin-top: 6px; font-size: 11.5px; padding: 2px 8px; }
+.ds-cell .ds-add, .ds-cell .ds-link { margin-top: 5px; font-size: 11.5px; padding: 2px 8px; }
+.settings-page .devices-sync button.ds-add.ds-add.ds-add.ds-add.ds-add { background: var(--fq-accent); color: var(--fq-on-accent); border-color: transparent; font-weight: 600; }
+.devices-sync .settings-card-body > button, .devices-sync .ds-detail .settings-card-title button { align-self: flex-start; width: auto; }
+.settings-page .devices-sync button.primary.primary.primary.primary.primary, .ds-sheet button.primary { background: var(--fq-accent); color: var(--fq-on-accent); border-color: transparent; font-weight: 600; }
+.settings-page .devices-sync button.danger.danger.danger.danger.danger, .ds-sheet button.danger { background: var(--fq-danger-soft); color: var(--fq-danger); border-color: transparent; }
+
+/* Project detail. */
+.ds-detail h4 { margin: 6px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fq-text-muted); }
+.ds-detail ul { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.ds-repo-name { font-weight: 600; font-size: 13px; }
+.ds-path { margin-left: 8px; color: var(--fq-text-muted); }
+.ds-conflicts li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+
+/* Sheets. */
+.ds-sheet { max-width: 560px; }
+.ds-sheet p { font-size: 13px; }
+.ds-sheet-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.ds-code { font-family: var(--fq-mono); font-size: 34px; font-weight: 700; letter-spacing: 0.12em; text-align: center; padding: 14px 0; margin: 8px 0; border-radius: var(--fq-radius-card); background: var(--fq-surface-sunken); }
+.ds-repos { display: flex; flex-direction: column; gap: 10px; }
+.ds-repo-field { display: flex; flex-direction: column; gap: 4px; }
+.ds-repo-field input { font-family: var(--fq-mono); font-size: 12px; }
+.ds-joinable { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ds-joinable li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm); }
+.ds-joinable li button { margin-left: auto; }
+.ds-check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.fq-sheet .ds-check input[type="checkbox"] { width: auto; flex: none; margin: 0; }
+.ds-sheet progress { width: 100%; }
+
+/* The title-bar pill. */
+.sync-pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--fq-border); border-radius: var(--fq-radius-pill); font-size: 12px; padding: 1px 10px; background: transparent; color: var(--fq-text-muted); }
+.sync-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+/* (0,3,1) to win over shell.css's .shell-toolbar button.chrome (0,2,1). */
+.shell-toolbar button.sync-pill { border-color: var(--fq-border); border-radius: var(--fq-radius-pill); padding: 1px 10px; font-size: 12px; }
+.shell-toolbar button.sync-pill.ok { color: var(--fq-success); }
+.shell-toolbar button.sync-pill.busy { color: var(--fq-accent-text); }
+.shell-toolbar button.sync-pill.attention { color: var(--fq-warning); border-color: var(--fq-warning); }

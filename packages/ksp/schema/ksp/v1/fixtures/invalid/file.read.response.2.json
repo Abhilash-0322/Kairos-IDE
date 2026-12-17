@@ -1,0 +1,23 @@
+{
+  "type": "file.read",
+  "direction": "response",
+  "body": {
+    "path": "a.md",
+    "tier": "huge",
+    "encoding": "utf-8",
+    "eol": "lf",
+    "text": "x",
+    "bytes": 1,
+    "disk_revision": "sha256:abababababababababababababababababababababababababababababababab",
+    "truncated": false,
+    "long_lines": false,
+    "offset": 0,
+    "length": 1,
+    "mtime_ms": 0
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/tier",
+    "keyword": "enum"
+  }
+}

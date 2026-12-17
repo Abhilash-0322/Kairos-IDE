@@ -1,0 +1,10 @@
+{
+  "type": "lease.acquire",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/lease_gen",
+    "keyword": "required"
+  }
+}

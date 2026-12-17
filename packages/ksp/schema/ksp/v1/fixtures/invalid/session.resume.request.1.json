@@ -1,0 +1,13 @@
+{
+  "type": "session.resume",
+  "direction": "request",
+  "body": {
+    "command_id": "r-1",
+    "session_id": "s-1"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/session_id",
+    "keyword": "pattern"
+  }
+}

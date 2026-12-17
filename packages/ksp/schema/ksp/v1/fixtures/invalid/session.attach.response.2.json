@@ -1,0 +1,19 @@
+{
+  "type": "session.attach",
+  "direction": "response",
+  "body": {
+    "mode": "tail",
+    "snapshot": null,
+    "first_seq": 1,
+    "dims": {
+      "rows": 24
+    },
+    "lease_gen": 1,
+    "state": "running"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/dims/cols",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": "truecolor-grid-200x2000",
+  "kind": "generated",
+  "purpose": "A unique truecolour fg and bg per cell over 200 columns and 2,050 lines: the snapshot-size worst case (M3-C20).",
+  "catches": [
+    "snapshot exceeds snapshot_max_bytes",
+    "scrollback halving drops the viewport"
+  ],
+  "covers": [
+    "size-cap"
+  ],
+  "program": {
+    "name": "synthetic",
+    "version": "generators.mjs truecolor-grid@1"
+  },
+  "platform": "any",
+  "recorded_at": "2026-11-10",
+  "term": "xterm-256color",
+  "cols": 200,
+  "rows": 50,
+  "generator": "truecolor-grid",
+  "params": {
+    "cols": 200,
+    "lines": 2050
+  }
+}

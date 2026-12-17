@@ -1,0 +1,12 @@
+{
+  "type": "settings.get",
+  "direction": "request",
+  "body": {
+    "scope": 1
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/scope",
+    "keyword": "const"
+  }
+}

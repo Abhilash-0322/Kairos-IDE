@@ -1,0 +1,7 @@
+{
+  "type": "terminal.resize",
+  "direction": "response",
+  "body": {
+    "seq": 5
+  }
+}

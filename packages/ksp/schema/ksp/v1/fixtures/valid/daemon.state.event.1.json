@@ -1,0 +1,8 @@
+{
+  "type": "daemon.state",
+  "direction": "event",
+  "body": {
+    "state": "ready",
+    "daemon_epoch": 3
+  }
+}

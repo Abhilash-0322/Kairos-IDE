@@ -1,0 +1,8 @@
+{
+  "type": "canvas.upload",
+  "direction": "response",
+  "body": {
+    "received": 1,
+    "count": 1
+  }
+}

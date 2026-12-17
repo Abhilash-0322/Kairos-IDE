@@ -1,0 +1,10 @@
+{
+  "type": "project.add_repository",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/receipt",
+    "keyword": "required"
+  }
+}

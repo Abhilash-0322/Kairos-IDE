@@ -1,0 +1,3 @@
+# Packaging outputs (KAI-008): the assembled daemon payload and built installers.
+build/
+release/

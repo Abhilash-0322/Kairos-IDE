@@ -1,0 +1,12 @@
+{
+  "type": "terminal.resize",
+  "direction": "response",
+  "body": {
+    "seq": 1.5
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/seq",
+    "keyword": "type"
+  }
+}

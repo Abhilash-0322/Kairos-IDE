@@ -1,0 +1,22 @@
+{
+  "type": "file.outputs.list",
+  "direction": "response",
+  "body": {
+    "exists": true,
+    "entries": [
+      {
+        "path": "REPORT.md",
+        "name": "REPORT.md",
+        "size": 2048,
+        "mtime_ms": 1765065600000
+      },
+      {
+        "path": "runs/2026-12-07/ledger.csv",
+        "name": "ledger.csv",
+        "size": 0,
+        "mtime_ms": 1765062000000
+      }
+    ],
+    "truncated": false
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "file.save",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a0",
+    "root": {
+      "kind": "task",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708192"
+    },
+    "path": "evidence/notes.md",
+    "text": "",
+    "expected_disk_revision": null
+  }
+}

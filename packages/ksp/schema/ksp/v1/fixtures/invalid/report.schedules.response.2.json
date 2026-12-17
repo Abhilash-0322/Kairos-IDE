@@ -1,0 +1,27 @@
+{
+  "type": "report.schedules",
+  "direction": "response",
+  "body": {
+    "schedules": [
+      {
+        "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708104",
+        "kind": "user",
+        "scope": {
+          "type": "all",
+          "id": null
+        },
+        "params": {},
+        "cadence": "weekly",
+        "at_minute": 540,
+        "weekday": 1,
+        "enabled": true,
+        "last_run_at": null
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/schedules/0/next_run_at",
+    "keyword": "required"
+  }
+}

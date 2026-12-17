@@ -1,0 +1,14 @@
+{
+  "type": "project.github_check",
+  "direction": "request",
+  "body": {
+    "directory": "/Users/you/code/example",
+    "repository": "new-product",
+    "create": "yes"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/create",
+    "keyword": "type"
+  }
+}

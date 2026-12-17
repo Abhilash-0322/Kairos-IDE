@@ -1,0 +1,8 @@
+{
+  "type": "usage.query",
+  "direction": "response",
+  "body": {
+    "rows": [],
+    "data_quality": []
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "attention.notice_file",
+  "direction": "request",
+  "body": {
+    "attention_id": "not-a-uuid"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/attention_id",
+    "keyword": "pattern"
+  }
+}

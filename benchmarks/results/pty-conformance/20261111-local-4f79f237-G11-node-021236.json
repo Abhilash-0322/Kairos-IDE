@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "suite": "pty-conformance",
+  "commit": "4f79f2372f4abe992d12eaeed950776b653be8f2",
+  "recordedAt": "2026-11-11T02:12:36.480Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "high-power"
+  },
+  "fixtureDigest": "sha256:0068bde955543ed31c000cf00fc8e21400425a72c60da5bcf772f291f1558763",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "max-write-gap",
+      "unit": "ms",
+      "samples": [
+        114.29279099999985
+      ]
+    },
+    {
+      "name": "beats",
+      "unit": "count",
+      "samples": [
+        106
+      ]
+    }
+  ],
+  "labels": {
+    "gate": "G11",
+    "cell": "node/darwin",
+    "result": "pass",
+    "overruns": "1",
+    "audit": "[]"
+  }
+}

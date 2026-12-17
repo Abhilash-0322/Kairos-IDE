@@ -1,0 +1,62 @@
+{
+  "type": "development.import_fq",
+  "direction": "response",
+  "body": {
+    "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101",
+    "project_name": "Kairos",
+    "project_created": false,
+    "fq_project_id": "kairos",
+    "rehearsal": false,
+    "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "imported": {
+      "tasks_created": 110,
+      "tasks_updated": 0,
+      "tasks_unchanged": 0,
+      "steps": 11,
+      "links": 110,
+      "dependencies": 27,
+      "modules": 4,
+      "contracts": 2,
+      "documents_copied": 9,
+      "documents_unchanged": 0,
+      "concept_prompts": 103
+    },
+    "contracts": [
+      {
+        "role": "engineering",
+        "state": "live"
+      },
+      {
+        "role": "orchestrator",
+        "state": "live"
+      }
+    ],
+    "backups": {
+      "database": "/Users/me/Library/Application Support/Kairos/backups/fq-import/kairos-v15-to-v15-20261202T190000Z.db",
+      "project_folder": "/Users/me/Library/Application Support/Kairos/backups/fq-import/project-0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101-20261202T190000Z"
+    },
+    "kept": [
+      "prd.md.kairos-backup-20261202T190000Z"
+    ],
+    "kairos_only": {
+      "links": [],
+      "dependencies": [],
+      "modules": []
+    },
+    "reconcile_changes": [],
+    "report_path": "/Users/me/Library/Application Support/Kairos/projects/0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101/fq-import-report.md",
+    "notes": [],
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708102",
+      "type": "development.import_fq",
+      "input_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "committed_at": "2026-12-02T19:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/quarantine",
+    "keyword": "required"
+  }
+}

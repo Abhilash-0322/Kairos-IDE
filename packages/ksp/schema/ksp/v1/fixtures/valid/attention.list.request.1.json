@@ -1,0 +1,10 @@
+{
+  "type": "attention.list",
+  "direction": "request",
+  "body": {
+    "scope": "host",
+    "open": true,
+    "cursor": null,
+    "limit": 50
+  }
+}

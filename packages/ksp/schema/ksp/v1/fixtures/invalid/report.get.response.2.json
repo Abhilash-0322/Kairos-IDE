@@ -1,0 +1,42 @@
+{
+  "type": "report.get",
+  "direction": "response",
+  "body": {
+    "report": {
+      "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708102",
+      "kind": "user",
+      "scope": {
+        "type": "task",
+        "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708103"
+      },
+      "period": {
+        "from": "2026-12-01T05:00:00.000Z",
+        "to": "2026-12-02T05:00:00.000Z"
+      },
+      "params": {},
+      "trigger": "on_demand",
+      "schedule_id": null,
+      "phase": "completed",
+      "message": "completed",
+      "error": null,
+      "started_at": "2026-12-02T21:00:00.000Z",
+      "updated_at": "2026-12-02T21:00:00.000Z",
+      "finished_at": "2026-12-02T21:00:00.000Z",
+      "artifact": {
+        "path": "/x",
+        "sha256": "zz",
+        "bytes": 1,
+        "data_sha256": null
+      },
+      "provenance": {
+        "schema": "kairos.report.provenance.v1"
+      },
+      "unread": true
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/report/artifact/sha256",
+    "keyword": "pattern"
+  }
+}

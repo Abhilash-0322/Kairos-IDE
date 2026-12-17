@@ -1,0 +1,40 @@
+{
+  "job": "mouse",
+  "electron": "45.2.3",
+  "xterm": "@xterm/xterm@6.0.0",
+  "exit": 0,
+  "lines": [
+    {
+      "summary": "pass mouse 1000+1006: reference 1b5b3c303b31333b364d1b5b3c303b31333b366d restored 1b5b3c303b31333b364d1b5b3c303b31333b366d"
+    },
+    {
+      "summary": "pass mouse 1000+1006 (restoration off): reference 1b5b3c303b31333b364d1b5b3c303b31333b366d restored 1b5b4d202d261b5b4d232d26"
+    },
+    {
+      "summary": "pass mouse 1002+1006 in alt screen: reference 1b5b3c303b37313b32314d1b5b3c303b37313b32316d restored 1b5b3c303b37313b32314d1b5b3c303b37313b32316d"
+    },
+    {
+      "summary": "pass mouse 1002+1006 in alt screen (restoration off): reference 1b5b3c303b37313b32314d1b5b3c303b37313b32316d restored 1b5b4d2067351b5b4d236735"
+    },
+    {
+      "summary": "pass mouse 1003+1016 pixels: reference 1b5b3c303b33313b34354d1b5b3c303b33313b34356d restored 1b5b3c303b33313b34354d1b5b3c303b33313b34356d"
+    },
+    {
+      "summary": "pass mouse 1003+1016 pixels (restoration off): reference 1b5b3c303b33313b34354d1b5b3c303b33313b34356d restored 1b5b4d2024231b5b4d232423"
+    },
+    {
+      "summary": "pass mouse vim-edit-session cut 20: reference 1b5b3c303b32313b394d1b5b3c303b32313b396d restored 1b5b3c303b32313b394d1b5b3c303b32313b396d"
+    },
+    {
+      "final": true,
+      "ok": true,
+      "outcome": {
+        "mouse": {
+          "ok": true,
+          "failed": 0
+        }
+      }
+    }
+  ],
+  "generated_at": "2026-11-24T21:02:01.274Z"
+}

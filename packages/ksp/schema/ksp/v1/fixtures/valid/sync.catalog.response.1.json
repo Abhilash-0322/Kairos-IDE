@@ -1,0 +1,38 @@
+{
+  "type": "sync.catalog",
+  "direction": "response",
+  "body": {
+    "host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+    "projects": [
+      {
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110",
+        "name": "Kairos",
+        "task_prefix": "KAI",
+        "settings_scope": null,
+        "origin_urls": [
+          "https://github.com/haelyra/kairos-ide"
+        ],
+        "hosts": [
+          {
+            "host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+            "label": "Mac Mini",
+            "online": true,
+            "subscribed": false,
+            "repositories": [
+              {
+                "origin_url": "https://github.com/haelyra/kairos-ide",
+                "present": false,
+                "path": null
+              }
+            ],
+            "unmatched_repositories": 0,
+            "conflicts": 0,
+            "installed": false,
+            "running_agents": 0
+          }
+        ],
+        "prefix": "KAI"
+      }
+    ]
+  }
+}

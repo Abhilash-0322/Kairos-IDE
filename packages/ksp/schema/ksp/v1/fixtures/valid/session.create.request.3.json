@@ -1,0 +1,17 @@
+{
+  "type": "session.create",
+  "direction": "request",
+  "body": {
+    "command_id": "c-1",
+    "task_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e643",
+    "agent_id": null,
+    "provider": "generic",
+    "provider_options": {
+      "argv": [
+        "/bin/cat"
+      ]
+    },
+    "cols": 80,
+    "rows": 24
+  }
+}

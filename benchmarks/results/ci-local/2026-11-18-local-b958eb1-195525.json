@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "suite": "ci-local",
+  "commit": "b958eb12812f030637e94162b7dcb74dd5b7ff46",
+  "recordedAt": "2026-11-18T20:09:40.624Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "automatic"
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "total",
+      "unit": "s",
+      "samples": [
+        655.415
+      ]
+    },
+    {
+      "name": "clone",
+      "unit": "s",
+      "samples": [
+        0.151
+      ]
+    },
+    {
+      "name": "checkout",
+      "unit": "s",
+      "samples": [
+        1.245
+      ]
+    },
+    {
+      "name": "rust-host",
+      "unit": "s",
+      "samples": [
+        0.111
+      ]
+    },
+    {
+      "name": "verify",
+      "unit": "s",
+      "samples": [
+        653.903
+      ]
+    }
+  ],
+  "labels": {
+    "result": "fail",
+    "failedStep": "verify",
+    "log": "2026-11-18-local-b958eb1-195525.log",
+    "load1mStart": "19.9",
+    "load1mEnd": "13.6",
+    "maxLoad": "24",
+    "lockWaitSeconds": "168",
+    "loadWaitSeconds": "30",
+    "priority": "taskpolicy -b",
+    "skips": "[\"services/kairos-pty: Linux uses a node-pty binary compiled from source — true (/private/var/folders/55/y9zb_tf51cb2jdlxr9cn9g900000gq/T/kairos-ci-BU3ebs/services/kairos-pty/test/node-pty.smoke.test.mjs)\",\"services/kairosd: M4-C5 and M4-C9 flood: 30 flooding sessions; a hook and a no-capability client get zero terminal frames; a stalled view gets terminal.resync; input on another connection is still acknowledged — flood row: set KAIROS_KSP_FLOOD=1 and run through pnpm run heavy (/private/var/folders/55/y9zb_tf51cb2jdlxr9cn9g900000gq/T/kairos-ci-BU3ebs/services/kairosd/test/ksp-host.test.mjs)\"]",
+    "ptyHostBin": "~/Library/Caches/kairos/kairos-pty-release/530e4457ea687cda881b89e758d183e83afb6d78/kairos-pty"
+  }
+}

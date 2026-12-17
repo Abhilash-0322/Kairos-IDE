@@ -1,0 +1,206 @@
+/* KAI-107 Supervise multiplexer: page tabs when a level has more than six
+   tiles, and a grid of terminal tiles. KAI-123: the counts and back button live
+   in the window toolbar (.sv-summary), and the page tabs take the row of
+   Dockview's hidden tab strip, at its height. KAI-125: tiles are absolutely
+   positioned siblings in .sv-stage (their boxes come from supervise/layout.ts
+   through React's CSSOM styles, which the M13 section 9.1 CSP allows); a drag
+   draws .sv-preview over them. */
+.sv { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; background: var(--fq-bg); }
+
+.sv-summary { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+.sv-task { min-width: 0; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fq-text); font-weight: 600; }
+.sv-zoomed-agent { max-width: 30vw; font-weight: 500; }
+.sv-counts { color: var(--fq-text-muted); white-space: nowrap; }
+.sv-back {
+  border: 1px solid var(--fq-border); background: var(--fq-surface-2); color: var(--fq-text);
+  border-radius: var(--fq-radius-sm); padding: 1px 8px; font-size: 12px; white-space: nowrap;
+}
+.sv-back:hover { background: var(--fq-surface-hover); }
+
+.sv-tab-row {
+  display: flex; align-items: stretch; flex: none; height: 30px; min-width: 0; box-sizing: border-box;
+  border-bottom: 1px solid var(--fq-border); background: var(--fq-surface);
+}
+.sv-tabs { display: flex; align-items: stretch; min-width: 0; overflow-x: auto; }
+.sv-search { display: flex; align-items: center; flex: 0 1 auto; min-width: 30px; border-right: 1px solid var(--fq-border); }
+.sv-search button {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 100%; padding: 0;
+  border: none; border-radius: 0; background: transparent; color: var(--fq-text-muted); cursor: pointer;
+}
+.sv-search button:hover, .sv-search button[aria-expanded="true"] { color: var(--fq-text); background: var(--fq-surface-hover); }
+.sv-search input {
+  flex: 0 1 230px; width: 230px; min-width: 70px; height: 24px; box-sizing: border-box; padding: 2px 6px;
+  border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm); background: var(--fq-bg); color: var(--fq-text); font: inherit; font-size: 12px;
+}
+.sv-search input::placeholder { color: var(--fq-text-muted); }
+.sv-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.sv-search :focus-visible { outline: 1px solid var(--fq-accent); outline-offset: -2px; }
+.sv-search .sv-search-clear { width: 26px; font-size: 16px; }
+.sv-tabs button {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  border: none; border-right: 1px solid var(--fq-border); background: transparent; color: var(--fq-text-muted);
+  border-radius: 0; padding: 0 14px; font-size: 12px;
+}
+.sv-tabs button:hover { color: var(--fq-text); background: var(--fq-surface-hover); }
+.sv-tabs button[aria-selected="true"] { color: var(--fq-text); background: var(--fq-bg); box-shadow: inset 0 -1px 0 var(--fq-accent); }
+/* KAI-127: the page's most urgent attention color (tokens.css, tone-*). */
+.sv-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fq-agent-tone, var(--fq-agent-needs-you)); }
+
+.sv-grid { flex: 1; min-height: 0; padding: 2px; display: flex; }
+.sv-stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.sv-grid.dragging, .sv-grid.dragging * { cursor: grabbing !important; user-select: none; }
+
+.sv-tile {
+  position: absolute; box-sizing: border-box;
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+  border-radius: var(--fq-radius-sm); background: var(--fq-surface-sunken);
+}
+.sv-tile.dragging { opacity: 0.35; }
+.sv-tile.focused { outline: 1px solid var(--fq-accent); }
+/* KAI-165: the pane the QChat Orchestrator is looking at, in the Orchestrator's own color (its
+   theme color, set on the tile as --sv-orchestrator). A ring and a soft glow that breathes. */
+.sv-tile.orchestrator {
+  box-shadow: 0 0 0 2px var(--sv-orchestrator, var(--fq-accent)), 0 0 14px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 55%, transparent);
+  animation: sv-orchestrator-breathe 1.8s ease-in-out infinite;
+}
+.sv-tile.orchestrator > .sv-tile-head { background: color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 14%, var(--fq-surface)); }
+.sv-orchestrator {
+  flex: none; padding: 0 6px; border-radius: var(--fq-radius-pill);
+  background: var(--sv-orchestrator, var(--fq-accent)); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 16px;
+}
+@keyframes sv-orchestrator-breathe {
+  0%, 100% { box-shadow: 0 0 0 2px var(--sv-orchestrator, var(--fq-accent)), 0 0 14px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 55%, transparent); }
+  50% { box-shadow: 0 0 0 2px var(--sv-orchestrator, var(--fq-accent)), 0 0 4px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 25%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .sv-tile.orchestrator { animation: none; } }
+
+.sv-tile-head {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 8px; font-size: 12px;
+  background: var(--fq-surface); color: var(--fq-text);
+}
+.sv-tile-head.two-rows { flex-direction: column; align-items: stretch; gap: 3px; padding: 4px 8px; }
+.sv-tile-meta { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.sv-tile-head.draggable { cursor: grab; touch-action: none; }
+.sv-grip { flex: none; color: var(--fq-text-faint); font-size: 12px; line-height: 1; letter-spacing: -1px; }
+.sv-tile-head.draggable:hover .sv-grip { color: var(--fq-text-muted); }
+.sv-tile-open {
+  display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%;
+  border: 1px solid var(--fq-border); background: var(--fq-surface-2); color: var(--fq-text);
+  border-radius: var(--fq-radius-sm); padding: 1px 6px 1px 8px; font-size: 12px; font-weight: 600;
+}
+.sv-tile-open:hover { background: var(--fq-surface-hover); border-color: var(--fq-border-strong); }
+.sv-tile-task { flex: 1 1 auto; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-count { flex: none; color: var(--fq-text-muted); font-weight: 400; white-space: nowrap; }
+.sv-tile-agent { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; color: var(--fq-text-muted); }
+.sv-tile-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-status { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fq-text-muted); }
+/* KAI-127: the status and the attention bubble take their status color (tokens.css, tone-*). */
+.sv-status[class*="tone-"] { color: var(--fq-agent-tone, var(--fq-text-muted)); }
+.sv-status.tone-stale, .sv-status.tone-unknown { font-style: italic; }
+.sv-attention {
+  flex: none; min-width: 18px; padding: 0 5px; border-radius: var(--fq-radius-pill); text-align: center;
+  background: var(--fq-agent-tone-soft, var(--fq-agent-needs-you-soft)); color: var(--fq-agent-tone, var(--fq-agent-needs-you)); font-size: 11px; font-weight: 600;
+}
+
+/* KAI-231 minimal pane: one header row (name fills all free space up to agent count right before state and age) and the agent's icon at the bottom left. */
+.sv-tile-head.minimal { flex-wrap: wrap; gap: 2px 8px; }
+.sv-min-name { flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sv-state {
+  flex: none; margin-left: 0; padding: 0 7px; border-radius: var(--fq-radius-pill); font-size: 11px; font-weight: 600; line-height: 17px; white-space: nowrap;
+  background: var(--fq-agent-tone-soft, var(--fq-surface-2)); color: var(--fq-agent-tone, var(--fq-text-muted));
+}
+.sv-tile-head.minimal > .sv-run-error, .sv-tile-head.minimal > .sv-confirm { flex: 1 0 100%; box-sizing: border-box; }
+.sv-tile-foot { flex: none; display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 11px; background: var(--fq-surface); }
+
+/* Clipped, so a terminal that has not refitted yet never covers the strip below it (KAI-236). */
+.sv-tile-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.sv-tile-body > .terminal-wrap { flex: 1; min-height: 0; }
+.sv-tile-body > .pane-empty { flex: 1; }
+
+.sv-empty { max-width: 520px; margin: 48px auto; padding: 0 24px; color: var(--fq-text); }
+
+/* KAI-220: the agent's Pause or Play, in the header and in the body of a pane whose agent ended.
+   KAI-231: the header's is the provider glyph itself. Glyph and action share one grid cell and swap by
+   opacity, so nothing moves; the negative margin keeps the glyph about where the plain one sits. */
+.sv-run-icon {
+  flex: none; display: inline-grid; place-items: center; width: 22px; height: 20px; margin: 0 -2px 0 -4px; padding: 0; cursor: pointer;
+  border: none; border-radius: var(--fq-radius-sm); background: none; color: var(--fq-text-muted);
+}
+.sv-run-glyph, .sv-run-action { grid-area: 1 / 1; display: inline-flex; }
+.sv-run-action { opacity: 0; }
+.sv-run-icon:focus-visible .sv-run-glyph, .sv-run-icon.busy .sv-run-glyph { opacity: 0; }
+.sv-run-icon:focus-visible .sv-run-action, .sv-run-icon.busy .sv-run-action { opacity: 1; }
+@media (hover: hover) {
+  .sv-run-icon:hover .sv-run-glyph { opacity: 0; }
+  .sv-run-icon:hover .sv-run-action { opacity: 1; }
+  .sv-run-icon:hover:not(:disabled) { background: var(--fq-surface-hover); color: var(--fq-text); }
+}
+/* Disabled, the glyph still names the provider at full strength; only the action dims. */
+.sv-run-icon:disabled { opacity: 1; cursor: default; }
+.sv-run-icon:disabled .sv-run-action .fq-icon { opacity: 0.55; }
+.sv-play {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; cursor: pointer;
+  border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm); background: var(--fq-surface-2); color: var(--fq-text);
+}
+.sv-play:hover:not(:disabled) { background: var(--fq-surface-hover); border-color: var(--fq-border-strong); }
+.sv-play:disabled { color: var(--fq-text-muted); cursor: default; }
+.sv-tile-body > .pane-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.sv-play-why { max-width: 360px; text-align: center; font-size: 11.5px; color: var(--fq-text-muted); }
+.sv-run-error { padding: 3px 6px; font-size: 11.5px; color: var(--fq-danger); overflow-wrap: anywhere; }
+
+/* KAI-125 resolve button: Done, with a menu for Close, Archive, and Cancel task. */
+.sv-resolve { display: inline-flex; flex: none; align-items: stretch; }
+.sv-resolve-main, .sv-resolve .sv-resolve-more {
+  border: 1px solid var(--fq-border); background: var(--fq-surface-2); color: var(--fq-text);
+  font-size: 11px; line-height: 16px; padding: 1px 8px; white-space: nowrap; cursor: pointer;
+}
+.sv-resolve-main { border-radius: var(--fq-radius-sm) 0 0 var(--fq-radius-sm); }
+.sv-resolve .sv-resolve-more { border-left: none; border-radius: 0 var(--fq-radius-sm) var(--fq-radius-sm) 0; padding: 1px 5px; display: inline-flex; align-items: center; }
+.sv-resolve-main:only-child { border-radius: var(--fq-radius-sm); }
+.sv-resolve-main:hover:not(:disabled), .sv-resolve .sv-resolve-more:hover:not(:disabled) { background: var(--fq-surface-hover); border-color: var(--fq-border-strong); }
+.sv-resolve-main:disabled { color: var(--fq-text-muted); cursor: progress; }
+
+.sv-confirm {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 6px; margin-top: 3px;
+  border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm); background: var(--fq-surface-2); cursor: default;
+}
+.sv-confirm-text { flex: 1 1 200px; min-width: 0; color: var(--fq-text); }
+.sv-confirm button {
+  border: 1px solid var(--fq-border); background: var(--fq-surface); color: var(--fq-text);
+  border-radius: var(--fq-radius-sm); padding: 1px 10px; font-size: 11px; cursor: pointer;
+}
+.sv-confirm button.primary { background: var(--fq-accent); border-color: var(--fq-accent); color: var(--fq-on-accent); }
+.sv-confirm button.danger { background: var(--fq-danger); border-color: var(--fq-danger); color: var(--fq-on-accent); }
+
+/* A failed resolve, over the grid's bottom left (the pane may have left). */
+.sv-failures { position: absolute; z-index: 9; left: 8px; bottom: 8px; max-width: min(560px, 90%); display: flex; flex-direction: column; gap: 4px; }
+.sv-failure {
+  display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; font-size: 12px; color: var(--fq-text);
+  border: 1px solid var(--fq-danger); border-radius: var(--fq-radius-sm); background: var(--fq-chrome); box-shadow: var(--fq-shadow);
+}
+
+/* KAI-125 drag preview: boxes slide to the layout a drop would make; the landing box is the dragged pane's. */
+.sv-preview { position: absolute; inset: 0; z-index: 5; background: var(--fq-overlay); pointer-events: none; }
+.sv-preview-box {
+  position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 8px;
+  border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm); background: var(--fq-surface);
+  color: var(--fq-text-muted); font-size: 12px;
+  transition: left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease;
+}
+.sv-preview-box.landing {
+  border: 2px dashed var(--fq-accent); color: var(--fq-accent-text); font-weight: 600;
+  background: linear-gradient(var(--fq-accent-soft), var(--fq-accent-soft)), var(--fq-surface);
+}
+.sv-preview-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-drop-caption {
+  position: absolute; z-index: 7; left: 50%; top: 10px; transform: translateX(-50%); max-width: 80%;
+  padding: 3px 10px; border-radius: var(--fq-radius-pill); background: var(--fq-chrome); color: var(--fq-text);
+  border: 1px solid var(--fq-border); box-shadow: var(--fq-shadow); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+}
+.sv-drop-caption.at-bottom { top: auto; bottom: 10px; }
+.sv-ghost {
+  position: absolute; z-index: 8; left: 0; top: 0; max-width: 240px; padding: 3px 10px; pointer-events: none;
+  border-radius: var(--fq-radius-sm); background: var(--fq-accent); color: var(--fq-on-accent); box-shadow: var(--fq-shadow);
+  font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) { .sv-preview-box { transition: none; } }

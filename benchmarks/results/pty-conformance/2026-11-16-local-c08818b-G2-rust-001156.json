@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "suite": "pty-conformance",
+  "commit": "c08818bf11c1f7ea1bd84d9ed1139559d8135f97",
+  "recordedAt": "2026-11-16T00:11:56.178Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "automatic"
+  },
+  "fixtureDigest": "sha256:4ed60e41089dac32c53268c97326100f077cccf1dd103f69db4bc48583c2ddf9",
+  "variance": {
+    "method": "stddev",
+    "sampleCount": 9,
+    "value": 2.718353259685802
+  },
+  "measurements": [
+    {
+      "name": "suite-duration",
+      "unit": "s",
+      "samples": [
+        134.8,
+        136.6,
+        136.5,
+        136.1,
+        135.8,
+        135.7,
+        139.7,
+        137.6,
+        143.6
+      ]
+    },
+    {
+      "name": "failures",
+      "unit": "count",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "labels": {
+    "gate": "G2",
+    "cell": "rust/darwin",
+    "result": "fail",
+    "runs": "20",
+    "failed": "[{\"run\":9,\"status\":1,\"pass\":124,\"fail\":1,\"failed\":[\"EX-03 [M2 §7.6 steps 1-2] terminate asks with SIGHUP and SIGTERM; a cooperative \"],\"errors\":[\"EX-03: 'M2 §7.6 step 1: the ask reached the child'\"]}]"
+  }
+}

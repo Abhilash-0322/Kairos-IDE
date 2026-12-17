@@ -1,0 +1,12 @@
+{
+  "type": "sync.blob.get",
+  "direction": "request",
+  "body": {
+    "offset": 0
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/sha256",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "development.guideline",
+  "direction": "request",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/name",
+    "keyword": "required"
+  }
+}

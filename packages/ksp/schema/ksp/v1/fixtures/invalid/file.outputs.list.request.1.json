@@ -1,0 +1,10 @@
+{
+  "type": "file.outputs.list",
+  "direction": "request",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/task_id",
+    "keyword": "required"
+  }
+}

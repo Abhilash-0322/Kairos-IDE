@@ -1,0 +1,10 @@
+{
+  "type": "canvas.draft.get",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/draft",
+    "keyword": "required"
+  }
+}

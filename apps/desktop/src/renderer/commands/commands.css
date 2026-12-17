@@ -1,0 +1,67 @@
+/* KAI-091 lane 10: the Cmd+K palette. Tokens only (theme/tokens.css); class prefix cmd-*. */
+.cmd-scrim {
+  position: fixed; inset: 0; z-index: 70;
+  display: flex; justify-content: center; align-items: flex-start;
+  padding-top: 12vh;
+  background: var(--fq-overlay);
+}
+.cmd-palette {
+  width: min(620px, calc(100vw - 32px));
+  max-height: 66vh;
+  display: flex; flex-direction: column;
+  background: var(--fq-surface);
+  border: 1px solid var(--fq-border-strong);
+  border-radius: var(--fq-radius-card);
+  box-shadow: var(--fq-shadow);
+  overflow: hidden;
+  font-family: var(--fq-font);
+  font-size: var(--fq-font-size);
+  color: var(--fq-text);
+}
+.cmd-input {
+  flex: none;
+  margin: 0; padding: 12px 16px;
+  border: none; border-bottom: 1px solid var(--fq-border);
+  background: transparent;
+  color: var(--fq-text);
+  font: inherit; font-size: 15px;
+  outline: none;
+}
+.cmd-input::placeholder { color: var(--fq-text-faint); }
+.cmd-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1 1 auto; }
+.cmd-group {
+  padding: 8px 10px 4px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--fq-text-faint);
+}
+.cmd-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--fq-radius-sm);
+  cursor: default;
+}
+.cmd-item.selected { background: var(--fq-accent-soft); }
+.cmd-item.disabled { opacity: 0.45; }
+.cmd-item-main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.cmd-item-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd-item-title mark { background: none; color: var(--fq-accent-text); font-weight: 650; }
+.cmd-item-detail { font-size: 12px; color: var(--fq-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd-item-kind { flex: none; font-size: 11px; color: var(--fq-text-faint); }
+.cmd-kbd, .cmd-footer kbd {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--fq-border);
+  border-radius: var(--fq-radius-sm);
+  background: var(--fq-surface-2);
+  color: var(--fq-text-muted);
+  font-family: var(--fq-font); font-size: 11px;
+}
+.cmd-empty { padding: 14px 10px; color: var(--fq-text-muted); }
+.cmd-footer {
+  flex: none; display: flex; gap: 6px; align-items: center;
+  padding: 7px 12px;
+  border-top: 1px solid var(--fq-border);
+  background: var(--fq-surface-sunken);
+  font-size: 11px; color: var(--fq-text-faint);
+}
+.cmd-footer kbd:not(:first-child) { margin-left: 4px; }

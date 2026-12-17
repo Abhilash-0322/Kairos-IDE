@@ -1,0 +1,12 @@
+{
+  "type": "sync.files.conflicts",
+  "direction": "request",
+  "body": {
+    "include_resolved": "yes"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/include_resolved",
+    "keyword": "type"
+  }
+}

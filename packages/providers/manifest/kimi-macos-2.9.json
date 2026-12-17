@@ -1,0 +1,328 @@
+{
+  "provider": "kimi",
+  "adapter": "full",
+  "version_range": ">=2.9.0 <2.10.0",
+  "os": "macos",
+  "version_probe": {
+    "value": [
+      "--version"
+    ],
+    "state": "verified-local",
+    "source": "KAI-139 2026-12-04: ~/.kimi-code/bin/kimi --version -> 2.9.0"
+  },
+  "launch": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "KAI-139 2026-12-04: kimi 2.9.0 --version and --help; managed launch/parser sanity in docs/evidence/kai-139-provider-permissions.md"
+    },
+    "argv_template": {
+      "value": [
+        "<abs kimi path>",
+        "<user argv>"
+      ],
+      "state": "verified-local",
+      "source": "kimi --help (KAI-105, 2026-11-30): every option is the user's choice; Kairos adds none",
+      "note": "Descriptive only. The launch spec adds each Kairos flag from its own fact below, and only when that fact is verified."
+    },
+    "forbidden_flags": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "trust review of kimi 2.8.1 flags (KAI-026-equivalent): hidden --environment/--environment-cwd, --yes, --auto-approve (apps/kimi-code/src/cli/commands.ts:129-139 at kimi-code tag @moonshot-ai/kimi-code@2.8.1 (commit 62402f17)), and the web, rc, acp, and app subcommands escape the worktree model"
+    },
+    "prerequisites": {
+      "value": [
+        "kimi login (OAuth device flow) or an equivalent credential under KIMI_CODE_HOME"
+      ],
+      "state": "documented",
+      "source": "https://www.kimi.com/code/docs/en/kimi-code-cli/reference/kimi-command.html (kimi login)"
+    },
+    "cwd_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: kimi --help (KAI-068, 2026-11-21) lists no cwd flag; the PTY spawn sets the working directory"
+    },
+    "config_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: kimi 2.8.1 has no config-file flag or variable; config is always $KIMI_CODE_HOME/config.toml (agent-core-v2/src/app/bootstrap/bootstrap.ts:115-116 at kimi-code tag @moonshot-ai/kimi-code@2.8.1 (commit 62402f17))"
+    },
+    "context_config_key": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "find Kimi Code's scoped-context injection point (config.toml or a flag); KAI-040-equivalent review for kimi"
+    },
+    "sandbox_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: kimi has permission modes (--yolo, --auto), not a sandbox (kimi --help, KAI-068 2026-11-21)"
+    },
+    "sandbox_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable"
+    },
+    "approval_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "decide whether Kairos launches pass --yolo (2.8.x meaning: Ask When Needed, risky actions still ask) or --auto (Never Ask), or keep the default, which asks before every command (kimi --help and live probe, KAI-105 2026-11-30)"
+    },
+    "approval_policy": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "same review as approval_flag"
+    },
+    "no_alt_screen_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "M3 terminal conformance with kimi (M8 section 7.4)"
+    },
+    "home_env": {
+      "value": "KIMI_CODE_HOME",
+      "state": "verified-source",
+      "source": "KAI-139 2026-12-04: installed Kimi 2.9.0 embedded bootstrap and --help, continuing KIMI_CODE_HOME and ~/.kimi-code behavior"
+    },
+    "permission_modes": {
+      "value": {
+        "ask": [],
+        "auto": [
+          "--yolo"
+        ],
+        "bypass": [
+          "--auto"
+        ]
+      },
+      "state": "verified-local",
+      "source": "KAI-139 2026-12-04: kimi 2.9.0 --help: --yolo is Ask When Needed; --auto is Never Ask; installed bootstrap applies config.defaultPermissionMode ?? manual without either flag. https://www.kimi.com/code/docs/en/kimi-code-cli/reference/kimi-command.html",
+      "note": "No flag explicitly selects Always Ask; no flags uses Kimi default_permission_mode (normally manual). User configuration and managed policy remain authoritative."
+    }
+  },
+  "identity": {
+    "conversation_id_sources": {
+      "value": [
+        "transcript:session_index.sessionId"
+      ],
+      "state": "verified-local",
+      "source": "KAI-105 kimi-wire.ts locateKimiWire binds provider_session_id from the session index row of this worktree; live: 8 Kimi agents in kairos.db hold bound session_<uuid> ids that name their wire logs (KAI-159 lane 1, 2026-12-07: tasks/KAI-159/evidence/lane1-resume-continuity.md)"
+    },
+    "id_in_child_env": {
+      "value": "KIMI_CODE_SESSION_ID",
+      "state": "verified-source",
+      "source": "agent-core-v2/src/agent/tools/os/bash/bashTool.ts:180 at kimi-code tag @moonshot-ai/kimi-code@2.8.1 (commit 62402f17): every Bash tool shell gets KIMI_CODE_SESSION_ID and KIMI_CODE_WORKSPACE_ID",
+      "note": "The fresh launch environment drops it (M8 section 7.1), so a Kimi launched from inside another Kimi never carries the parent session."
+    },
+    "transcript_path_pattern": {
+      "value": "$KIMI_CODE_HOME/sessions/wd_<workspace>_<hash>/session_<uuid>/agents/main/wire.jsonl",
+      "state": "verified-source",
+      "source": "KAI-139 2026-12-04: installed kimi 2.9.0 bundle SHA256 48e4904da7c3ca18dc58851312982dd8743b782b83c9bb5b8e4f4327c3aa2030; embedded agent-core-v2 interactionEvents, turnEvents, contextEvents, addressing, sessionIndex, and wire/record modules; docs/evidence/kai-139-provider-permissions.md"
+    },
+    "rollout_session_meta_is_thread_id": {
+      "value": false,
+      "state": "verified-local",
+      "source": "KAI-105: Kimi has no rollout session_meta; the wire log's first record is metadata {protocol_version 1.5, created_at}"
+    }
+  },
+  "status_sources": [
+    {
+      "kind": "hook",
+      "rank": 4,
+      "available": {
+        "value": true,
+        "state": "documented",
+        "source": "M8 section 7.2: the agent's own agent.report observations through the Kairos CLI with its report token",
+        "note": "Off until the CLI verb exists (M8 section 15, outline 1.10)."
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "agent.report carries runtime states directly"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [
+          "Kairos CLI agent.report verb (outline 1.10)"
+        ],
+        "state": "reported",
+        "source": "M8 section 15",
+        "settle_by": "KAI-022, outline 1.10"
+      }
+    },
+    {
+      "kind": "transcript",
+      "rank": 3,
+      "available": {
+        "value": true,
+        "state": "verified-source",
+        "source": "KAI-139 2026-12-04: installed kimi 2.9.0 bundle SHA256 48e4904da7c3ca18dc58851312982dd8743b782b83c9bb5b8e4f4327c3aa2030; embedded agent-core-v2 interactionEvents, turnEvents, contextEvents, addressing, sessionIndex, and wire/record modules; docs/evidence/kai-139-provider-permissions.md",
+        "note": "The 1.5 wire schema, indexed session directory, agents/main/wire.jsonl path, and interaction/turn event fields match the reader. This is source verification; no 2.9 latency claim is made."
+      },
+      "maps_to_runtime_states": {
+        "value": {
+          "turn.prompt": "running",
+          "loop.step.begin": "running",
+          "interaction.resolved": "running",
+          "interaction.request.approval": "waiting_approval",
+          "interaction.request.question": "waiting_input",
+          "interaction.request.user_tool": "waiting_input",
+          "turn.ended.completed": "waiting_input",
+          "turn.ended.cancelled": "waiting_input",
+          "turn.ended.blocked": "waiting_input",
+          "turn.ended.failed": "blocked"
+        },
+        "state": "verified-source",
+        "source": "KAI-139 2026-12-04: installed kimi 2.9.0 bundle SHA256 48e4904da7c3ca18dc58851312982dd8743b782b83c9bb5b8e4f4327c3aa2030; embedded agent-core-v2 interactionEvents, turnEvents, contextEvents, addressing, sessionIndex, and wire/record modules; docs/evidence/kai-139-provider-permissions.md"
+      },
+      "expiry_seconds": {
+        "value": 300,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "not applicable"
+      },
+      "preconditions": {
+        "value": [
+          "kairosd transcript driver (KAI-105)"
+        ],
+        "state": "verified-local",
+        "source": "KAI-105"
+      }
+    },
+    {
+      "kind": "process",
+      "rank": 2,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 kairos-pty host events, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 4"
+      },
+      "expiry_seconds": {
+        "value": 5,
+        "state": "inferred",
+        "source": "M8 section 8.2 (M1 reconnect window)",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    },
+    {
+      "kind": "heuristic",
+      "rank": 1,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 session.list head_seq, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 5"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    }
+  ],
+  "resume": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "M8 section 6.3; KAI-159 lane 1, 2026-12-07: tasks/KAI-159/evidence/lane1-resume-continuity.md"
+    },
+    "by": {
+      "value": "conversation_id",
+      "state": "verified-local",
+      "source": "kimi 2.9.0 in a scratch folder (KAI-159 lane 1, 2026-12-07: tasks/KAI-159/evidence/lane1-resume-continuity.md): `kimi --session session_5faeebce-...` continued the same session; its agents/main/wire.jsonl grew 158944 -> 162351 bytes and no new session folder or index row appeared. /clear starts a new session (session_f16473c9-...).",
+      "note": "Kairos resumes the bound provider_session_id. A Kimi /clear inside a runtime is not followed yet (no Kimi hook reports it), so such a resume continues the pre-clear session."
+    },
+    "argv_template": {
+      "value": [
+        "<abs kimi path>",
+        "--session",
+        "<provider_session_id>",
+        "<permission flags>",
+        "<user argv minus --session/-S, --continue, --prompt, --agent, --agent-file>"
+      ],
+      "state": "verified-local",
+      "source": "KAI-159 kimi.ts resumeSpec"
+    }
+  },
+  "approvals": {
+    "waiting_observable_via": {
+      "value": [
+        "transcript:interaction.request.approval"
+      ],
+      "state": "verified-source",
+      "source": "KAI-139 2026-12-04: installed kimi 2.9.0 bundle SHA256 48e4904da7c3ca18dc58851312982dd8743b782b83c9bb5b8e4f4327c3aa2030; embedded agent-core-v2 interactionEvents, turnEvents, contextEvents, addressing, sessionIndex, and wire/record modules; docs/evidence/kai-139-provider-permissions.md"
+    },
+    "answer_in_terminal": {
+      "value": true,
+      "state": "verified-local",
+      "source": "the PTY is the only channel"
+    }
+  },
+  "sandbox": {
+    "available": {
+      "value": false,
+      "state": "verified-local",
+      "source": "M8 section 16: the manifest reports provider sandboxes only; kimi has permission modes, not a sandbox"
+    },
+    "modes": {
+      "value": [],
+      "state": "verified-local",
+      "source": "M8 section 16"
+    },
+    "default_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable"
+    }
+  },
+  "hooks": {
+    "kairos_policy": {
+      "value": "none",
+      "state": "verified-source",
+      "source": "agent-core-v2/src/features/externalHooks/app/externalHooksRunnerService.ts load() at kimi-code tag @moonshot-ai/kimi-code@2.8.1 (commit 62402f17): hooks come only from $KIMI_CODE_HOME/config.toml [[hooks]] and enabled plugins in $KIMI_CODE_HOME/plugins/installed.json; agent files and flags carry none. Per-session injection would need the user's config or a replacement home (M8 section 7.1), so Kimi has no Kairos-owned hooks (KAI-105 decision D1, 2026-11-30)"
+    },
+    "config_override_shape": {
+      "value": "none",
+      "state": "verified-source",
+      "source": "as kairos_policy: no flag, variable, or session-scoped file declares a hook in kimi 2.8.1"
+    },
+    "sandbox_reaches_sink": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: no Kairos-owned hooks"
+    }
+  },
+  "structured_stream": {
+    "tui_thread_subscription": {
+      "value": false,
+      "state": "verified-source",
+      "source": "kimi acp is a separate stdio server per IDE client (apps/kimi-code/src/cli/commands.ts acp at kimi-code tag @moonshot-ai/kimi-code@2.8.1 (commit 62402f17)); it cannot attach to a session a TUI is driving"
+    }
+  },
+  "reviewed": {
+    "by_task": "KAI-139",
+    "at": "2026-12-04"
+  }
+}

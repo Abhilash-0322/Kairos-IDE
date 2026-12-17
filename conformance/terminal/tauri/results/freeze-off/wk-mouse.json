@@ -1,0 +1,87 @@
+{
+  "job": "mouse",
+  "engine": "wkwebview",
+  "page": "index",
+  "renderer": "dom",
+  "freeze_prototype": false,
+  "fixtures": null,
+  "window_focused": false,
+  "background_throttling": "disabled",
+  "csp_config": "apps/desktop/src-tauri/tauri.conf.json",
+  "tauri": "2.12.7",
+  "wry": "0.57.3",
+  "xterm": "@xterm/xterm@6.0.0",
+  "webgl": "@xterm/addon-webgl@0.19.0",
+  "commit": "2ff0281129a058b78bee19fc70ff4ad7deca751f",
+  "exit": 1,
+  "started_at": "2026-11-24T20:28:31.114Z",
+  "generated_at": "2026-11-24T20:28:59.168Z",
+  "lines": [
+    {
+      "harness": "start",
+      "pid": 51156,
+      "page": "index.html"
+    },
+    {
+      "engine": {
+        "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+        "visibility": "hidden",
+        "has_focus": false,
+        "device_pixel_ratio": 2,
+        "page_csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "object_prototype_frozen": false,
+        "webgl2": true,
+        "renderer": "Apple GPU"
+      },
+      "params": {
+        "env": {
+          "KAI007_SERIALIZER": "extended"
+        },
+        "freeze_prototype": false,
+        "job": "mouse",
+        "mode": "jobs",
+        "renderer": "dom"
+      }
+    },
+    {
+      "summary": "pass mouse 1000+1006: reference 1b5b3c303b31333b364d1b5b3c303b31333b366d restored 1b5b3c303b31333b364d1b5b3c303b31333b366d"
+    },
+    {
+      "summary": "pass mouse 1000+1006 (restoration off): reference 1b5b3c303b31333b364d1b5b3c303b31333b366d restored 1b5b4d202d261b5b4d232d26"
+    },
+    {
+      "summary": "pass mouse 1002+1006 in alt screen: reference 1b5b3c303b37313b32314d1b5b3c303b37313b32316d restored 1b5b3c303b37313b32314d1b5b3c303b37313b32316d"
+    },
+    {
+      "summary": "pass mouse 1002+1006 in alt screen (restoration off): reference 1b5b3c303b37313b32314d1b5b3c303b37313b32316d restored 1b5b4d2067351b5b4d236735"
+    },
+    {
+      "summary": "pass mouse 1003+1016 pixels: reference 1b5b3c303b33313b34324d1b5b3c303b33313b34326d restored 1b5b3c303b33313b34324d1b5b3c303b33313b34326d"
+    },
+    {
+      "summary": "pass mouse 1003+1016 pixels (restoration off): reference 1b5b3c303b33313b34324d1b5b3c303b33313b34326d restored 1b5b4d2024231b5b4d232423"
+    },
+    {
+      "summary": "FAIL mouse vim-edit-session cut 20: reference 1b5b491b5b3c303b32313b394d1b5b3c303b32313b396d restored 1b5b491b5b3c303b32313b394d1b5b3c303b32313b396d"
+    },
+    {
+      "renderer": "dom",
+      "webgl_stats": {
+        "opened": 0,
+        "loaded": 0,
+        "load_errors": 0,
+        "context_losses": 0
+      }
+    },
+    {
+      "final": true,
+      "ok": false,
+      "outcome": {
+        "mouse": {
+          "ok": false,
+          "failed": 1
+        }
+      }
+    }
+  ]
+}

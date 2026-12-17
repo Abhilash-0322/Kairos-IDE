@@ -1,0 +1,388 @@
+{
+  "provider": "claude",
+  "adapter": "full",
+  "version_range": ">=2.1.332 <2.2.0",
+  "os": "macos",
+  "version_probe": {
+    "value": [
+      "--version"
+    ],
+    "state": "verified-local",
+    "source": "~/.local/bin/claude --version -> '2.1.332 (Claude Code)' and, after Claude's auto-update during the run, '2.1.333 (Claude Code)' (KAI-105 2026-11-30)"
+  },
+  "launch": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "~/.local/bin/claude -> ~/.local/share/claude/versions/2.1.332 and 2.1.333, Mach-O arm64; launched through kairosd in KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md"
+    },
+    "argv_template": {
+      "value": [
+        "<abs claude path>",
+        "--session-id",
+        "<derived uuid>",
+        "--settings",
+        "<kairos hooks json>",
+        "<user argv>"
+      ],
+      "state": "inferred",
+      "source": "KAI-105 claude.ts",
+      "settle_by": "re-verify on the next Claude minor version",
+      "note": "Descriptive only. Each Kairos flag comes from its own fact below."
+    },
+    "forbidden_flags": {
+      "value": [
+        "--worktree",
+        "-w",
+        "--tmux"
+      ],
+      "state": "verified-local",
+      "source": "claude --help: '-w, --worktree [name] Create a git worktree for this session'; '--tmux ... (requires --worktree)' (KAI-105 2026-11-30)",
+      "note": "Kairos owns worktrees (M9)."
+    },
+    "prerequisites": {
+      "value": [],
+      "state": "verified-local",
+      "source": "claude --help (KAI-105 2026-11-30)"
+    },
+    "cwd_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: the PTY spawn sets the working directory"
+    },
+    "config_flag": {
+      "value": "--settings",
+      "state": "verified-local",
+      "source": "claude --help: '--settings <file-or-json> Settings file or JSON string to load more settings from'; hooks in it fired in KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md",
+      "note": "Claude honors only the last --settings flag (Focus Queue AgentHookStatus.swift), so a user --settings turns Kairos hooks off for that launch."
+    },
+    "context_config_key": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not used: Claude takes the context file through context_file_flag"
+    },
+    "context_file_flag": {
+      "value": "--append-system-prompt-file",
+      "state": "verified-local",
+      "source": "claude --help (2.1.336): '--append-system-prompt[-file]'; claude -p --append-system-prompt-file <file> answered with a code word only that file held (KAI-124 2026-12-03)",
+      "note": "Kairos passes the runtime's kairos-context.md; the text never enters argv."
+    },
+    "sandbox_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not used: Kairos does not pass a Claude sandbox mode"
+    },
+    "sandbox_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not used"
+    },
+    "approval_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not used: the user's own --permission-mode passes through"
+    },
+    "approval_policy": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not used"
+    },
+    "no_alt_screen_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "M3 terminal conformance with Claude Code"
+    },
+    "home_env": {
+      "value": "CLAUDE_CONFIG_DIR",
+      "state": "verified-local",
+      "source": "Focus Queue AgentActivityObserver.swift:269 reads CLAUDE_CONFIG_DIR as the Claude root; strings ~/.local/share/claude/versions/2.1.332 (KAI-105 2026-11-30) contains CLAUDE_CONFIG_DIR"
+    },
+    "permission_modes": {
+      "value": {
+        "ask": [
+          "--permission-mode",
+          "manual"
+        ],
+        "auto": [
+          "--permission-mode",
+          "auto"
+        ],
+        "bypass": [
+          "--dangerously-skip-permissions"
+        ],
+        "acceptEdits": [
+          "--permission-mode",
+          "acceptEdits"
+        ],
+        "plan": [
+          "--permission-mode",
+          "plan"
+        ],
+        "dontAsk": [
+          "--permission-mode",
+          "dontAsk"
+        ]
+      },
+      "state": "verified-local",
+      "source": "claude 2.1.336 --help, 2026-12-03: '--permission-mode <mode>' (choices acceptEdits, auto, bypassPermissions, manual, dontAsk, plan) and '--dangerously-skip-permissions'; `claude -p --permission-mode manual|auto` each answered, and an invalid mode was refused; KAI-139 2026-12-04: claude 2.1.337 --help confirms all six choices; https://code.claude.com/docs/en/permission-modes; KAI-147 2026-12-04: installed 2.1.333, 2.1.334, 2.1.335, 2.1.336, and 2.1.337 --help each expose the same six mode choices",
+      "note": "bypass also sets skipDangerousModePermissionPrompt in Kairos's --settings value, so Claude's one-time warning cannot hold the launch (Focus Queue does the same). Version 2.1.332 is no longer installed and was not re-probed for the newly exposed choices; the earlier manifest range is retained."
+    }
+  },
+  "identity": {
+    "conversation_id_sources": {
+      "value": [
+        "kairos:--session-id",
+        "hook:SessionStart.session_id",
+        "transcript:sessionId"
+      ],
+      "state": "verified-local",
+      "source": "claude --help: '--session-id <uuid> Use a specific session ID for the conversation (must be a valid UUID)'; SessionStart hook input carries session_id and transcript_path; KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md"
+    },
+    "id_in_child_env": {
+      "value": null,
+      "state": "inferred",
+      "source": "no Claude identity variable is known to reach tool shells",
+      "settle_by": "check the Bash tool environment for a session id variable"
+    },
+    "transcript_path_pattern": {
+      "value": "<claude home>/projects/<cwd with every non-alphanumeric character as '-'>/<session_id>.jsonl",
+      "state": "verified-local",
+      "source": "binary 2.1.332 project slug: e.replace(/[^a-zA-Z0-9]/g,'-'), names over 200 characters get a hash suffix; SessionStart transcript_path in KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md"
+    },
+    "rollout_session_meta_is_thread_id": {
+      "value": false,
+      "state": "verified-local",
+      "source": "Codex-only field: Claude has no rollout session_meta"
+    }
+  },
+  "status_sources": [
+    {
+      "kind": "hook",
+      "rank": 4,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "--settings hooks with disableAllHooks:false fired SessionStart, UserPromptSubmit, Stop, SessionEnd under a user settings.json with disableAllHooks:true; without the override none fired (KAI-105 2026-11-30 hooktest); full sequence in KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md"
+      },
+      "maps_to_runtime_states": {
+        "value": {
+          "UserPromptSubmit": "running",
+          "PreToolUse": "running",
+          "PostToolUse": "running",
+          "PostToolUseFailure": "running",
+          "PermissionRequest": "waiting_approval",
+          "PermissionRequest[tool_name=AskUserQuestion]": "waiting_input",
+          "Notification[notification_type=elicitation_dialog]": "waiting_input",
+          "Notification[notification_type=idle_prompt]": "waiting_input",
+          "PreToolUse[tool_name=AskUserQuestion]": "waiting_input",
+          "PreToolUse[tool_name=ExitPlanMode]": "waiting_input",
+          "PostToolUseFailure[is_interrupt=true]": "waiting_input",
+          "Stop": "waiting_input",
+          "StopFailure": "blocked",
+          "SessionStart[source=resume]": "waiting_input",
+          "SessionStart[source=clear]": "waiting_input"
+        },
+        "state": "verified-local",
+        "source": "strings ~/.local/share/claude/versions/2.1.332 (KAI-105 2026-11-30): hook events SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure (is_interrupt), PermissionRequest, Notification (notification_type permission_prompt, idle_prompt, elicitation_dialog, auth_success), Stop, StopFailure (error), SessionEnd; no Interrupt event. Live sequence in KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md; KAI-105 decision D1 (2026-12-01, option A): installed 0.0.14 run evidence/kai105-installed-sanity-9939c17.json showed AskUserQuestion fire PreToolUse and PermissionRequest(tool_name=AskUserQuestion) in the same second, then Notification permission_prompt 6 s later",
+        "note": "Keys qualified by one payload field (hook-map.ts). SessionStart sets identity only; SessionEnd, SubagentStart, and SubagentStop set no state; exit comes from the process. A subagent's events never move the parent except PermissionRequest and Notification. PostToolUseFailure[is_interrupt=true] comes from the binary's hook schema only: in the live run Esc during a Bash tool on 2.1.333 fired no PostToolUseFailure, and the transcript's interrupt carried it. KAI-105 D1: PermissionRequest for AskUserQuestion is the question itself, so it proposes waiting_input (wait reason question). Notification permission_prompt proposes no state: it repeats the PermissionRequest hook, which reports every approval, and it carries no tool_name, so it would turn a question into an approval. KAI-159 (2026-12-07): SessionStart[source=resume] and SessionStart[source=clear] propose waiting_input. A Kairos resume sends no prompt and /clear leaves the TUI at its prompt; without this, a resumed idle agent stayed 'running' and kairos agent message refused it (live: agent 01a251ed-37b2, schedule 01a251f0-88b6 'not ready for input'). SessionStart[source=startup|compact] still sets no state: a launch prompt or the compacted turn follows."
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2 default",
+        "settle_by": "outline 1.6-style measurement of real Claude hook gaps"
+      },
+      "preconditions": {
+        "value": [
+          "disableAllHooks:false in the Kairos --settings value",
+          "no user --settings, --bare, or --safe-mode",
+          "the installed hook client passes M3 at launch",
+          "the worktree's own .claude settings declare no hooks"
+        ],
+        "state": "verified-local",
+        "source": "KAI-105 claude.ts claudeHookPlan; launch/claude.ts"
+      }
+    },
+    {
+      "kind": "transcript",
+      "rank": 3,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "~/.claude/projects/<slug>/<session_id>.jsonl read during KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md"
+      },
+      "maps_to_runtime_states": {
+        "value": {
+          "user:prompt": "running",
+          "user:tool_result": "running",
+          "assistant:in_turn": "running",
+          "assistant:ask_user": "waiting_input",
+          "user:interrupted": "waiting_input",
+          "system:turn_duration": "waiting_input",
+          "assistant:api_error": "blocked"
+        },
+        "state": "verified-local",
+        "source": "record types surveyed in 40 local transcripts on 2026-11-30 (types only): system/turn_duration at turn end, user '[Request interrupted by user]' with interruptedMessageId, assistant isApiErrorMessage; KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md",
+        "note": "Format is Claude's private file format and may change between versions."
+      },
+      "expiry_seconds": {
+        "value": 300,
+        "state": "inferred",
+        "source": "M8 section 8.2 default",
+        "settle_by": "measurement of real Claude transcript gaps"
+      },
+      "preconditions": {
+        "value": [
+          "the transcript is readable by the user",
+          "Claude is not run with --no-session-persistence"
+        ],
+        "state": "verified-local",
+        "source": "claude --help (KAI-105 2026-11-30)"
+      }
+    },
+    {
+      "kind": "process",
+      "rank": 2,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 kairos-pty host events, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 4"
+      },
+      "expiry_seconds": {
+        "value": 5,
+        "state": "inferred",
+        "source": "M8 section 8.2 (M1 reconnect window)",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    },
+    {
+      "kind": "heuristic",
+      "rank": 1,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 session.list head_seq, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 5"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    }
+  ],
+  "resume": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "M8 section 6.3; KAI-159 lane 1, 2026-12-07: tasks/KAI-159/evidence/lane1-resume-continuity.md"
+    },
+    "by": {
+      "value": "conversation_id",
+      "state": "verified-local",
+      "source": "claude 2.1.337 in a scratch folder (KAI-159 lane 1, 2026-12-07: tasks/KAI-159/evidence/lane1-resume-continuity.md): `claude --resume <id>` keeps the same session id (print mode reports it back) and appends to the same <id>.jsonl (244442 -> 245020 bytes interactively, no new file); /clear switches to a new id (ec01a6ba-...), whose transcript is written at once and which Claude's own exit line names for the next `claude --resume`.",
+      "note": "Kairos resumes the agent's latest conversation: the newest id its own Kairos hooks reported (SessionStart after /clear), else the bound provider_session_id."
+    },
+    "argv_template": {
+      "value": [
+        "<abs claude path>",
+        "--resume",
+        "<latest conversation id>",
+        "--settings",
+        "<kairos hooks>",
+        "--append-system-prompt-file",
+        "<kairos-context.md>",
+        "<permission flags>",
+        "<user argv minus conversation options and prompt words>"
+      ],
+      "state": "verified-local",
+      "source": "KAI-159 claude.ts resumeSpec; KAI-159 lane 1, 2026-12-07: tasks/KAI-159/evidence/lane1-resume-continuity.md"
+    }
+  },
+  "approvals": {
+    "waiting_observable_via": {
+      "value": [
+        "hook:PermissionRequest",
+        "hook:Notification[notification_type=permission_prompt]"
+      ],
+      "state": "verified-local",
+      "source": "KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md"
+    },
+    "answer_in_terminal": {
+      "value": true,
+      "state": "verified-local",
+      "source": "the PTY is the only channel; Kairos hooks are async and never decide (M12)"
+    }
+  },
+  "sandbox": {
+    "available": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "Claude's own sandbox setting is user configuration; not read by Kairos"
+    },
+    "modes": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not read"
+    },
+    "default_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not read"
+    }
+  },
+  "hooks": {
+    "kairos_policy": {
+      "value": "enabled",
+      "state": "verified-local",
+      "source": "KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md; the maintainer authorized the Claude adapter on 2026-11-30 (KAI-105)"
+    },
+    "config_override_shape": {
+      "value": "settings-json:disableAllHooks=false+hooks:async-exec",
+      "state": "verified-local",
+      "source": "binary 2.1.332 command hook schema: args (exec form, no shell), async ('runs in background without blocking'), timeout; KAI-105 tasks/KAI-105/evidence/claude-status-live-2026-11-30.md"
+    },
+    "sandbox_reaches_sink": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "Claude sandbox network reach to the KSP socket is not tested"
+    },
+    "reports_interrupt": {
+      "value": false,
+      "state": "verified-local",
+      "source": "strings of ~/.local/share/claude/versions/2.1.332: no Interrupt hook event; PermissionDenied fires only when auto mode denies. KAI-105 live runs 13 and 14 on 2.1.333 (evidence/claude-status-live-2026-11-30.md): Esc while streaming, Esc during a Bash tool, and Esc on a permission prompt fired no hook; the transcript recorded '[Request interrupted by user...]' each time.",
+      "note": "The Claude Esc rule (KAI-105 decision, 2026-11-30): a newer transcript turn end supersedes the hook's differing proposal (M8 section 8.2)."
+    }
+  },
+  "structured_stream": {
+    "tui_thread_subscription": {
+      "value": false,
+      "state": "verified-local",
+      "source": "Claude Code has no app-server stream for a TUI session"
+    }
+  },
+  "reviewed": {
+    "by_task": "KAI-105",
+    "at": "2026-11-30"
+  }
+}

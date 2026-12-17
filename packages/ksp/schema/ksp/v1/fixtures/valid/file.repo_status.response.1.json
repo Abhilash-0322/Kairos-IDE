@@ -1,0 +1,44 @@
+{
+  "type": "file.repo_status",
+  "direction": "response",
+  "body": {
+    "path": "/Users/me/repo",
+    "main_branch": "main",
+    "checked_out": "main",
+    "main_oid": "1111111111111111111111111111111111111111",
+    "head_oid": "1111111111111111111111111111111111111111",
+    "upstream": "origin/main",
+    "ahead": 0,
+    "behind": 1,
+    "fetched_at_ms": 1765900100000,
+    "fetch_error": null,
+    "incoming": [
+      {
+        "oid": "2222222222222222222222222222222222222222",
+        "subject": "feat: a change",
+        "author": "Dev",
+        "committed_at_ms": 1765900000000
+      }
+    ],
+    "outgoing": [],
+    "recent": [
+      {
+        "oid": "1111111111111111111111111111111111111111",
+        "subject": "feat: a change",
+        "author": "Dev",
+        "committed_at_ms": 1765900000000
+      }
+    ],
+    "files": [
+      {
+        "path": "README.md",
+        "old_path": null,
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "binary": false
+      }
+    ],
+    "files_truncated": false
+  }
+}

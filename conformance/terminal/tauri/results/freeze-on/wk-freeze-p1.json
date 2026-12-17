@@ -1,0 +1,164 @@
+{
+  "job": "parity",
+  "engine": "wkwebview",
+  "page": "index",
+  "renderer": "dom",
+  "freeze_prototype": true,
+  "fixtures": [
+    "alt-screen-variants.json",
+    "erase-and-edit.json",
+    "mouse-encodings.json"
+  ],
+  "window_focused": false,
+  "prefocus": false,
+  "background_throttling": "disabled",
+  "csp_config": "apps/desktop/src-tauri/tauri.conf.json",
+  "tauri": "2.12.7",
+  "wry": "0.57.3",
+  "xterm": "@xterm/xterm@6.0.0",
+  "webgl": "@xterm/addon-webgl@0.19.0",
+  "commit": "730f3d792356295a62c8bb12cf46f6a429cfba8c",
+  "exit": 0,
+  "started_at": "2026-11-24T23:25:55.261Z",
+  "generated_at": "2026-11-24T23:27:17.905Z",
+  "lines": [
+    {
+      "harness": "start",
+      "pid": 4247,
+      "page": "index.html"
+    },
+    {
+      "engine": {
+        "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+        "visibility": "hidden",
+        "has_focus": false,
+        "device_pixel_ratio": 1,
+        "page_csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "object_prototype_frozen": true,
+        "webgl2": true,
+        "renderer": "Apple GPU"
+      },
+      "params": {
+        "env": {
+          "KAI007_SERIALIZER": "extended"
+        },
+        "fixtures": [
+          "alt-screen-variants.json",
+          "erase-and-edit.json",
+          "mouse-encodings.json"
+        ],
+        "freeze_prototype": true,
+        "job": "parity",
+        "mode": "jobs",
+        "renderer": "dom"
+      }
+    },
+    {
+      "summary": "alt-screen-variants.json: 17 cuts (csi 3, esc 3, alt-edge 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 17 checked / 0 failed",
+      "result": {
+        "fixture": "alt-screen-variants.json",
+        "events": 88,
+        "cuts": 17,
+        "forced": {
+          "csi": 3,
+          "osc": 0,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 0,
+          "sync": 0,
+          "alt-edge": 3
+        },
+        "continuation": 10,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 17,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 60,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "alt-screen-variants.json: 17 cuts (csi 3, esc 3, alt-edge 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 17 c"
+      }
+    },
+    {
+      "summary": "erase-and-edit.json: 17 cuts (csi 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 17 checked / 0 failed",
+      "result": {
+        "fixture": "erase-and-edit.json",
+        "events": 122,
+        "cuts": 17,
+        "forced": {
+          "csi": 3,
+          "osc": 0,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 0,
+          "sync": 0,
+          "alt-edge": 0
+        },
+        "continuation": 10,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 17,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "summary": "mouse-encodings.json: 16 cuts (csi 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 16 checked / 0 failed",
+      "result": {
+        "fixture": "mouse-encodings.json",
+        "events": 33,
+        "cuts": 16,
+        "forced": {
+          "csi": 3,
+          "osc": 0,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 0,
+          "sync": 0,
+          "alt-edge": 0
+        },
+        "continuation": 10,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 16,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "summary": "parity TOTAL: 3 fixtures, 50 cuts in real xterm, 50 headless-vs-xterm parity checks, 0 failures (serializer extended)"
+    },
+    {
+      "renderer": "dom",
+      "webgl_stats": {
+        "opened": 0,
+        "loaded": 0,
+        "load_errors": 0,
+        "context_losses": 0
+      }
+    },
+    {
+      "final": true,
+      "ok": true,
+      "outcome": {
+        "parity": {
+          "ok": true,
+          "failures": 0,
+          "cuts": 50,
+          "parity": 50
+        }
+      }
+    }
+  ]
+}

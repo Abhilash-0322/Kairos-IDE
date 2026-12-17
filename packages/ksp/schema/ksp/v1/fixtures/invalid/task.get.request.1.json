@@ -1,0 +1,12 @@
+{
+  "type": "task.get",
+  "direction": "request",
+  "body": {
+    "task_id": "0193A6F0-7C1E-7D2A-9B3C-4D5E6F708193"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/task_id",
+    "keyword": "pattern"
+  }
+}

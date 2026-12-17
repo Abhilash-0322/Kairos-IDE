@@ -1,0 +1,12 @@
+{
+  "type": "approval.list",
+  "direction": "request",
+  "body": {
+    "agent_ids": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/agent_ids",
+    "keyword": "minItems"
+  }
+}

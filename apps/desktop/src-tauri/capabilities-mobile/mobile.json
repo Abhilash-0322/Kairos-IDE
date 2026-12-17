@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "The phone webview (src/mobile.rs, KAI-094 lane D): read the kairos://pair link that opened the app and listen for the next one. Nothing else: no app commands and no fs, shell, http, or dialog permission. build.rs compiles this folder instead of capabilities/ for iOS and Android only, so the desktop app, whose build has no deep-link plugin, never sees it.",
+  "local": true,
+  "webviews": ["mobile"],
+  "permissions": [
+    "deep-link:allow-get-current",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

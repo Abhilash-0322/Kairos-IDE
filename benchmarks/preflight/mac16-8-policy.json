@@ -1,0 +1,40 @@
+{
+  "$comment": "Quiet-state policy for the macOS reference machine (KAI-003 SC4). Every threshold is [Proposed]: change one only with a logged reason in the KAI-003 agent log.",
+  "policy_version": 1,
+  "hardware_model": "Mac16,8",
+  "energy": {
+    "powermode": 0,
+    "powermode_label": "Automatic",
+    "battery_min_percent": 80,
+    "display_sleep_min_minutes": 60,
+    "system_sleep_minutes": 0
+  },
+  "display": {
+    "count": 1,
+    "builtin": true,
+    "refresh_hz": 60,
+    "points": [1512, 982],
+    "auto_brightness": false
+  },
+  "foreground_bundle_allowlist": ["com.apple.finder", "com.apple.Terminal"],
+  "third_party_bundle_allowlist": [],
+  "agent_process_patterns": [
+    "(^|[/\\s])(claude|codex|kimi|kimi-code|gemini|aider|opencode|cursor-agent)(\\s|$)",
+    "/Claude\\.app/",
+    "(^|/)tmux(\\s|$)",
+    "(^|/)caffeinate(\\s|$)",
+    "codex-code-mode-host",
+    "chrome-devtools-mcp",
+    "focus-queue",
+    "ECCFocusQueue"
+  ],
+  "calm": {
+    "cpu_sample_seconds": 10,
+    "cpu_idle_min_percent": 95,
+    "load1_max": 2.0,
+    "spotlight_cpu_max_percent": 5,
+    "hot_process_max_percent": 15,
+    "memory_free_min_percent": 40,
+    "swap_used_max_mb": 512
+  }
+}

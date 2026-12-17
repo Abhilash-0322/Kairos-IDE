@@ -1,0 +1,27 @@
+{
+  "type": "sync.snapshot",
+  "direction": "response",
+  "body": {
+    "rows": [
+      {
+        "table": "tasks",
+        "row_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708120",
+        "origin_host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+        "created_hlc": "1765492000000-000003-01a26737-3563-70d6-a0c4-d8b3aed3621c",
+        "deleted_hlc": null,
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110",
+        "fields": {
+          "title": "Sync engine"
+        }
+      }
+    ],
+    "vector": {},
+    "next": null,
+    "missing_projects": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/rows/0/clocks",
+    "keyword": "required"
+  }
+}

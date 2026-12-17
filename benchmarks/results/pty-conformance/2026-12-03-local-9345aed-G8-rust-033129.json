@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "suite": "pty-conformance",
+  "commit": "9345aed5652707d0606211a16fad1b1da0cd8a1e",
+  "recordedAt": "2026-12-03T03:31:29.009Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 60
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "automatic"
+  },
+  "fixtureDigest": "sha256:db19329acfa60bf2960cc51e80aafdcfac888c3e9436d4c2f60b8e6d2b18976e",
+  "variance": {
+    "method": "stddev",
+    "sampleCount": 2,
+    "value": 0
+  },
+  "measurements": [
+    {
+      "name": "max-unapplied",
+      "unit": "bytes",
+      "samples": [
+        1573696,
+        1573696
+      ],
+      "labels": {
+        "order": "model-none,model-stalled"
+      }
+    },
+    {
+      "name": "delivered",
+      "unit": "bytes",
+      "samples": [
+        67108869,
+        67108869
+      ]
+    }
+  ],
+  "labels": {
+    "gate": "G8",
+    "cell": "rust/darwin",
+    "result": "pass",
+    "modelNone": "{\"ok\":true,\"maxUnapplied\":1573696,\"bytes\":67108869,\"notes\":{\"pausedAt\":1573696,\"reads_paused\":true,\"modelPaused\":false}}",
+    "modelStalled": "{\"ok\":true,\"maxUnapplied\":1573696,\"bytes\":67108869,\"notes\":{\"pausedAt\":1573696,\"reads_paused\":true,\"modelHeld\":true,\"modelPaused\":true}}",
+    "quietState": "busy",
+    "quietFailed": "display_count,display_mode,auto_brightness,foreground_apps,third_party_agents,agent_processes,swap_used,cpu_idle,load_average,hot_processes,post:display_count,post:display_mode,post:auto_brightness,post:foreground_apps,post:third_party_agents,post:agent_processes,post:swap_used",
+    "preflightSha256": "125283522050c34ce57a44d7be0403a2a6f9e17c75f943e64f4b00cc9ee4ccd8"
+  }
+}

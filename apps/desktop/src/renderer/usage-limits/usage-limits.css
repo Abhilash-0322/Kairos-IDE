@@ -1,0 +1,116 @@
+/* KAI-173: the status bar's usage-limit meters (UsageMeters.tsx). The middle of the 24 px bar takes
+   the room the coordinator line and the mode leave; data-mode says how much fits (measured from the
+   hidden copies in .usage-measure with a ResizeObserver). */
+.usage-meters {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: safe center;
+  overflow: hidden;
+}
+.usage-meters-inner {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Hidden copies of every mode, laid out at their natural width for the fit. */
+.usage-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.usage-measure > .usage-meters-inner { display: flex; width: max-content; }
+
+/* KAI-203: each provider is a button that opens its details. The reset keeps the shown row and its
+   measured copies the same width; the padding is taken back by the negative margin. */
+.usage-provider {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  font: inherit; color: inherit; background: none; border: 0; margin: 0 -4px; padding: 1px 4px;
+  border-radius: var(--fq-radius-sm, 4px);
+  /* Percent text in amber: the theme's warning color drawn 20 % toward the text color, so it stays
+     readable on the status bar in both schemes (plain light-scheme amber is about 3.8:1). */
+  --usage-warn-text: color-mix(in srgb, var(--fq-warning) 80%, var(--fq-text));
+}
+.usage-provider:hover, .usage-provider.open { background: color-mix(in srgb, var(--fq-text) 9%, transparent); }
+.usage-provider:focus-visible { outline: none; box-shadow: var(--fq-focus-ring); }
+.usage-provider-name { font-weight: 600; color: var(--fq-text); }
+/* Stale: never fade the text (review V2). The name turns muted and italic and the bars fade;
+   percents keep their full-strength amber/red. The opacity line undoes app.css's global .stale fade. */
+.usage-provider.stale { opacity: 1; }
+.usage-provider.stale .usage-provider-name { color: var(--fq-text-muted); font-style: italic; }
+.usage-provider.stale .usage-bar { opacity: 0.45; }
+.usage-window { display: inline-flex; align-items: center; gap: 4px; }
+.usage-window-label { color: var(--fq-text-muted); font-size: 10px; }
+.usage-bar {
+  display: inline-block;
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fq-text) 12%, transparent);
+}
+.usage-meters[data-mode="short"] > .usage-meters-inner .usage-bar,
+.usage-meters-inner[data-mode="short"] .usage-bar { width: 16px; }
+.usage-bar-fill { display: block; height: 100%; border-radius: 3px; background: var(--fq-accent); transition: width 0.3s ease; }
+.usage-bar-fill.tone-warn { background: var(--fq-warning); }
+.usage-bar-fill.tone-full { background: var(--fq-danger); }
+.usage-pct { min-width: 3ch; text-align: right; }
+.usage-pct.tone-warn, .usage-pct .tone-warn { color: var(--usage-warn-text); }
+.usage-pct.tone-full, .usage-pct .tone-full { color: var(--fq-danger); }
+.usage-pct.tone-unknown, .usage-pct .tone-unknown, .usage-empty { color: var(--fq-text-muted); }
+
+/* Name-and-percents forms: tighter, no fixed percent width. Shown row (via the container's
+   data-mode) and its hidden measured copy (its own data-mode) must match exactly. */
+.usage-meters[data-mode="compact"] > .usage-meters-inner,
+.usage-meters[data-mode="mini"] > .usage-meters-inner,
+.usage-meters-inner[data-mode="compact"],
+.usage-meters-inner[data-mode="mini"] { gap: 10px; }
+.usage-meters[data-mode="compact"] > .usage-meters-inner .usage-provider,
+.usage-meters[data-mode="mini"] > .usage-meters-inner .usage-provider,
+.usage-meters-inner[data-mode="compact"] .usage-provider,
+.usage-meters-inner[data-mode="mini"] .usage-provider { gap: 4px; }
+.usage-meters[data-mode="compact"] > .usage-meters-inner .usage-pct,
+.usage-meters[data-mode="mini"] > .usage-meters-inner .usage-pct,
+.usage-meters-inner[data-mode="compact"] .usage-pct,
+.usage-meters-inner[data-mode="mini"] .usage-pct { min-width: 0; }
+
+/* KAI-203: a provider's details card, fixed above the status bar and rising from it. */
+.usage-details {
+  position: fixed; z-index: 50;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px;
+  background: var(--fq-surface);
+  border: 1px solid var(--fq-border-strong);
+  border-radius: var(--fq-radius);
+  box-shadow: var(--fq-shadow);
+  color: var(--fq-text);
+  font: 12px/1.35 var(--fq-font);
+  font-variant-numeric: tabular-nums;
+  --usage-warn-text: color-mix(in srgb, var(--fq-warning) 80%, var(--fq-text));
+  transform-origin: bottom center;
+  animation: usage-details-rise 0.14s ease-out;
+}
+@keyframes usage-details-rise {
+  from { opacity: 0; transform: translateY(6px) scaleY(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .usage-details { animation: none; } }
+.usage-details-head { display: flex; align-items: baseline; gap: 8px; }
+.usage-details-name { font-weight: 650; flex: 1; }
+.usage-details-asof, .usage-details-scope, .usage-details-reset, .usage-details-empty { color: var(--fq-text-muted); font-size: 11px; }
+.usage-details-row {
+  display: grid; grid-template-columns: 52px 1fr auto; align-items: center; column-gap: 8px; row-gap: 2px;
+}
+.usage-details-row .usage-bar { width: auto; height: 6px; }
+.usage-details-row .usage-pct { min-width: 0; }
+.usage-details-reset { grid-column: 2 / -1; }
+.usage-details-note { color: var(--fq-text-muted); font-size: 11px; border-top: 1px solid var(--fq-border); padding-top: 6px; }

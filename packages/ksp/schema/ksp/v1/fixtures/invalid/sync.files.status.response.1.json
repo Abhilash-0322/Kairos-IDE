@@ -1,0 +1,14 @@
+{
+  "type": "sync.files.status",
+  "direction": "response",
+  "body": {
+    "enabled": true,
+    "keep_all_evidence": false,
+    "projects": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/eager_max_bytes",
+    "keyword": "required"
+  }
+}

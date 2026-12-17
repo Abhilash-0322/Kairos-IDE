@@ -1,0 +1,12 @@
+{
+  "type": "session.pause",
+  "direction": "response",
+  "body": {
+    "outcome": "suspended"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/runtime_epoch",
+    "keyword": "required"
+  }
+}

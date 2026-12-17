@@ -1,0 +1,35 @@
+{
+  "type": "agent.get",
+  "direction": "response",
+  "body": {
+    "agent": {
+      "agent_id": "0193a3c4-5d6e-7f80-9a1b-2c3d4e5f6a7b",
+      "task_id": "0193a6f0-7c1e-7201-9b3c-4d5e6f708101",
+      "provider": "codex",
+      "provider_session_id": null,
+      "runtime": null,
+      "status": {
+        "state": "waiting_input",
+        "activity": "known",
+        "source": "terminal",
+        "channel": "codex:hook:Stop",
+        "since": "2026-11-19T20:00:00.000Z",
+        "confirmed_at": "2026-11-19T20:00:00.000Z",
+        "stale": false,
+        "provider_state": null,
+        "corroboration": "unverified",
+        "ended": null,
+        "exit_code": null,
+        "completion": null,
+        "wait_reason": "turn_end"
+      },
+      "attention": [],
+      "latest_completion": null
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/agent/status/source",
+    "keyword": "enum"
+  }
+}

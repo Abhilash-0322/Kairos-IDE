@@ -1,0 +1,24 @@
+{
+  "type": "file.diff",
+  "direction": "response",
+  "body": {
+    "base_oid": "1111111111111111111111111111111111111111",
+    "head_oid": "2222222222222222222222222222222222222222",
+    "files": [
+      {
+        "path": "a",
+        "old_path": null,
+        "status": "copied",
+        "additions": 0,
+        "deletions": 0,
+        "binary": false
+      }
+    ],
+    "truncated": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/files/0/status",
+    "keyword": "enum"
+  }
+}

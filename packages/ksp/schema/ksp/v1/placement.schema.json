@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "placement.schema.json",
+  "$comment": "KAI-088 agent placement (M8 section 3.6; plan.md 'Focus Queue-style agent placement and Git lifecycle'). placement.resolve names the project from the working directory's repository and the task from a resumed provider session, an explicit task_id (UUID or key), or one ticket key in the prompt; otherwise, with create, it makes a <PREFIX>-NNN task. The answer is also written as a 0600 placement record. session.create may carry the same `PlacementInput` instead of task_id.",
+  "$defs": {
+    "PlacementInput": {
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "$comment": "KAI-099: the desktop's New task names the selected project in place of cwd; kairosd places from that project's one repository checkout."
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 65536
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider_session_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "match": {
+          "type": "boolean",
+          "$comment": "since 1.0: KAI-152. false skips task matching; true with create false asks for a match and creates nothing."
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "cwd"
+          ]
+        },
+        {
+          "required": [
+            "project_id"
+          ]
+        }
+      ]
+    },
+    "PlacementRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "placement_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "generated_at": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "placed",
+            "project-inbox",
+            "blocked-conflict"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "session-match",
+            "explicit-task",
+            "prompt-ticket",
+            "matched-task",
+            "created-task",
+            "no-repository",
+            "unregistered-repository",
+            "no-task",
+            "ambiguous",
+            "conflicting"
+          ],
+          "$comment": "since 1.0: matched-task (KAI-152), the task matching strategy chose an open task of the project."
+        },
+        "message": {
+          "type": "string"
+        },
+        "remediation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_prefix": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_inbox": {
+          "type": "boolean"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          }
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_created": {
+          "type": "boolean"
+        },
+        "agent_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider_session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository_remote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workspace_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workspace_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "user_data_path": {
+          "type": "string"
+        },
+        "project_data_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_data_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "record_path": {
+          "type": "string"
+        },
+        "prompt_hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "match": {
+          "$ref": "#/$defs/PlacementMatch"
+        }
+      },
+      "required": [
+        "agent_id",
+        "branch",
+        "candidates",
+        "cwd",
+        "generated_at",
+        "message",
+        "placement_id",
+        "project_data_path",
+        "project_id",
+        "project_inbox",
+        "project_name",
+        "prompt_hint",
+        "provider_session_id",
+        "reason",
+        "record_path",
+        "remediation",
+        "repository_id",
+        "repository_path",
+        "repository_remote",
+        "schema_version",
+        "status",
+        "task_created",
+        "task_data_path",
+        "task_id",
+        "task_key",
+        "task_prefix",
+        "task_title",
+        "user_data_path",
+        "workspace_id",
+        "workspace_path"
+      ]
+    },
+    "placement.resolve.request": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/PlacementInput"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command_id": {
+              "$ref": "common.schema.json#/$defs/CommandId"
+            },
+            "create": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "command_id"
+          ]
+        }
+      ]
+    },
+    "placement.resolve.response": {
+      "type": "object",
+      "properties": {
+        "placement": {
+          "$ref": "#/$defs/PlacementRecord"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "placement",
+        "receipt"
+      ]
+    },
+    "PlacementMatch": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "task_key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "join": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "task_id",
+        "task_key",
+        "title",
+        "confidence",
+        "join"
+      ],
+      "$comment": "since 1.0: KAI-152. The open task task matching named; join false means likely, so the client may ask the user."
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "name": "mouse-encodings",
+  "kind": "synthetic",
+  "purpose": "Mouse tracking with SGR encoding 1006 and pixel encoding 1016, toggled; the serializer omits both.",
+  "catches": [
+    "mode 1006 lost on restore (MP gate)",
+    "mouse protocol restored without encoding"
+  ],
+  "covers": [
+    "mouse"
+  ],
+  "program": {
+    "name": "synthetic",
+    "version": "generate-synthetic@1"
+  },
+  "platform": "any",
+  "recorded_at": "2026-11-10",
+  "term": "xterm-256color",
+  "cols": 80,
+  "rows": 24,
+  "events": [
+    {"t":0,"out":"G1s="},
+    {"t":1,"out":"PzEwMDA="},
+    {"t":3,"out":"aBtbPzEw"},
+    {"t":5,"out":"MDY="},
+    {"t":6,"out":"aGNsaWM="},
+    {"t":8,"out":"ayA="},
+    {"t":9,"out":"aGVyZQ0K"},
+    {"t":14,"out":"G1s="},
+    {"t":17,"out":"PzEwMA=="},
+    {"t":20,"out":"Mw=="},
+    {"t":23,"out":"aBtbPzEw"},
+    {"t":24,"out":"MTY="},
+    {"t":25,"out":"aGFueS0="},
+    {"t":27,"out":"ZXZlbnQg"},
+    {"t":30,"out":"cGk="},
+    {"t":31,"out":"eA=="},
+    {"t":32,"out":"ZWxzDQo="},
+    {"t":37,"out":"Gw=="},
+    {"t":39,"out":"Wz8xMDE="},
+    {"t":40,"out":"Nmw="},
+    {"t":41,"out":"G1s/MQ=="},
+    {"t":44,"out":"MDAyaBs="},
+    {"t":45,"out":"Ww=="},
+    {"t":47,"out":"PzEw"},
+    {"t":49,"out":"MDZoZHI="},
+    {"t":50,"out":"YWcgc2c="},
+    {"t":53,"out":"cg0K"}
+  ]
+}

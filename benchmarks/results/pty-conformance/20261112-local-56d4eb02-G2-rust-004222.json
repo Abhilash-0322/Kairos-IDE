@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "suite": "pty-conformance",
+  "commit": "56d4eb02e131766ead87915169359b3b0c02a614",
+  "recordedAt": "2026-11-12T00:42:22.650Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "high-power"
+  },
+  "fixtureDigest": "sha256:adfda92758e43001db82cb5a3a01305d129a9b22a3bc0043cd0bae7313f37b6f",
+  "variance": {
+    "method": "stddev",
+    "sampleCount": 7,
+    "value": 3.015989137279922
+  },
+  "measurements": [
+    {
+      "name": "suite-duration",
+      "unit": "s",
+      "samples": [
+        104.9,
+        106.8,
+        109.7,
+        108.7,
+        103.5,
+        102,
+        102.6
+      ]
+    },
+    {
+      "name": "failures",
+      "unit": "count",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "labels": {
+    "gate": "G2",
+    "cell": "rust/darwin",
+    "result": "fail",
+    "runs": "20",
+    "failed": "[{\"run\":7,\"status\":1,\"pass\":123,\"fail\":1,\"failed\":[\"EX-08 [M2 §7.6 step 4, M2-C22] output_complete is never true when bytes were los\"]}]"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "cleanup.execute",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708203",
+    "plan_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708201"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/plan_hash",
+    "keyword": "required"
+  }
+}

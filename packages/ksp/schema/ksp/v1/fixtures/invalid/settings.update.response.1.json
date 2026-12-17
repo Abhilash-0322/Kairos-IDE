@@ -1,0 +1,12 @@
+{
+  "type": "settings.update",
+  "direction": "response",
+  "body": {
+    "malformed": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/settings",
+    "keyword": "required"
+  }
+}

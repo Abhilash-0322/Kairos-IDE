@@ -1,0 +1,11 @@
+{
+  "type": "owner.agent_update",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708198",
+    "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708194",
+    "expected_revision": 2,
+    "title": "Review diff panel",
+    "description": "Builds the Review mode diff on @codemirror/merge."
+  }
+}

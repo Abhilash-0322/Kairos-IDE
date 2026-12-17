@@ -1,0 +1,10 @@
+{
+  "type": "session.terminate",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/state",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,581 @@
+/* Mobile shell styles (MobileShell and the screens in this folder). Imported by
+   main.tsx and mobile/entry.tsx only, so the CSP's style-src 'self' holds and
+   tests that load the compiled modules never import CSS. Touch targets are at
+   least 44 px; text inputs use 16 px so iOS does not zoom on focus. */
+.app.mobile { display: block; height: 100%; }
+.m-shell {
+  display: flex; flex-direction: column; height: 100%;
+  font-size: 15px;
+  padding-top: env(safe-area-inset-top);
+  -webkit-text-size-adjust: 100%;
+}
+.m-top {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 10px 16px 8px; border-bottom: 1px solid var(--border); background: var(--bg-alt);
+}
+.m-top-title { font-size: 20px; font-weight: 700; }
+.m-top-project { color: var(--fg-dim); flex: 1; }
+.m-demo { padding: 6px 16px; font-size: 12px; color: var(--warn); background: var(--bg-alt); border-bottom: 1px solid var(--border); }
+.m-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.m-screen { padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 100%; }
+.m-agent-screen .pane { flex: 1; min-height: 0; }
+.m-agent-screen .header .row { gap: 6px 10px; }
+.m-agent-screen .header button { min-height: 36px; }
+
+.m-tabs {
+  display: flex; border-top: 1px solid var(--border); background: var(--bg-alt);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.m-tabs button {
+  flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-height: 52px; padding: 6px 0 4px; border: 0; border-radius: 0; background: none; color: var(--fg-dim); font-size: 10.5px;
+}
+.m-tabs button.on { color: var(--accent); }
+.m-badge {
+  position: absolute; top: 3px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 9px; background: var(--fq-agent-tone, var(--warn)); color: #1e1f24; font-size: 11px; font-weight: 700; line-height: 17px;
+}
+
+.m-card { background: var(--bg-alt); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.m-card.closed { flex-direction: row; align-items: center; opacity: 0.7; }
+.m-card.unverified { border-color: var(--warn); }
+.m-card h3 { margin: 4px 0 0; font-size: 13px; color: var(--fg-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.m-card p { margin: 0; }
+.m-card-head { display: flex; align-items: center; gap: 8px; }
+.m-task-title { font-weight: 600; flex: 1; }
+
+.m-agent {
+  display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-align: left;
+  min-height: 52px; padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border);
+}
+.m-agent.selected { border-color: var(--accent); }
+.m-agent-top { display: flex; gap: 8px; align-items: baseline; }
+.m-agent-title { font-weight: 600; flex: 1; }
+.m-provider { color: var(--fg-dim); font-size: 12px; }
+/* KAI-127: status and attention take their status color (tokens.css, tone-*). */
+.m-status { color: var(--fq-agent-tone, var(--fg-dim)); font-size: 13px; }
+.m-attention { color: var(--fq-agent-tone, var(--warn)); font-size: 13px; }
+.m-completion { font-size: 12px; color: var(--fg-dim); }
+
+.m-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.m-chips button, .m-segmented button { min-height: 36px; border-radius: 18px; padding: 0 14px; white-space: nowrap; }
+.m-chips button.on { border-color: var(--accent); color: var(--accent); }
+.m-segmented { display: flex; gap: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.m-segmented button { flex: 1; border: 0; border-radius: 0; background: none; color: var(--fg-dim); }
+/* KAI-156 lane D: four segments (Plans gained Outputs) must fit a 375-point phone, so segments shrink. */
+.m-segmented button { flex: 1 1 0; min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }
+.m-segmented button.on { background: var(--bg-alt); color: var(--fg); font-weight: 600; }
+.m-group { align-self: flex-start; border: 0; background: none; color: var(--fg-dim); min-height: 44px; padding: 0 4px; }
+.m-back { align-self: flex-start; border: 0; background: none; color: var(--accent); min-height: 44px; padding: 0 12px; font-size: 15px; }
+.m-small { min-height: 32px; font-size: 12px; }
+.m-empty { color: var(--fg-dim); text-align: center; padding: 40px 16px; }
+.m-draft { font-size: 12px; color: var(--fg-dim); border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; }
+.m-pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; border: 1px solid currentColor; }
+.m-pill.warn { color: var(--warn); }
+.m-pill.bad { color: var(--bad); }
+.m-pill.ok { color: #5fb878; }
+.m-path { font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all; }
+.m-foot { text-align: center; font-size: 12px; }
+
+.m-crumbs { display: flex; flex-wrap: wrap; gap: 2px; }
+.m-crumbs button { border: 0; background: none; color: var(--accent); min-height: 36px; padding: 0 6px; }
+.m-crumbs button:disabled { color: var(--fg); opacity: 1; font-weight: 600; }
+.m-crumbs button + button::before { content: "/ "; color: var(--fg-dim); }
+.m-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--bg-alt); }
+.m-list li + li { border-top: 1px solid var(--border); }
+.m-list li.flagged { background: rgba(217, 99, 79, 0.08); }
+.m-list button, .m-list-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px;
+  border: 0; border-radius: 0; background: none; text-align: left;
+}
+.m-list-icon { width: 14px; color: var(--fg-dim); text-align: center; }
+/* List glyphs live here, not in TSX, so they never read as status text (M20-C14 scan). */
+.m-list-icon.dir::before { content: "\25B8"; }
+.m-list-icon.file::before { content: "\2022"; }
+.m-list-icon.data::before { content: "\2605"; }
+.m-list-icon.link::before { content: "\2197"; }
+.m-list-icon.doc::before { content: "\2261"; }
+.m-list-main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* KAI-122 lane G: evidence sections, as on the desktop Evidence tab. */
+.m-ev-section + .m-ev-section { margin-top: 14px; }
+.m-ev-heading { margin: 0 4px 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-dim); }
+/* KAI-156 lane D: the Plans screen's Outputs segment. */
+.m-out-meta { flex: none; font-size: 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.m-out-note { font-size: 12px; }
+.m-out-doc .spacer { flex: 1; }
+
+.m-file { padding: 0 0 16px; gap: 0; }
+.m-file-head { padding: 0 12px 10px; display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid var(--border); }
+.m-file-name { font-family: ui-monospace, Menlo, monospace; font-size: 13px; word-break: break-all; }
+.m-code {
+  margin: 0; padding: 8px 0; overflow-x: auto; font: 12px/1.5 ui-monospace, Menlo, monospace;
+  background: var(--bg); border-radius: 8px;
+}
+.m-code > div { padding: 0 12px; white-space: pre; }
+.m-code .ln { display: inline-block; width: 3ch; margin-right: 12px; color: var(--fg-dim); text-align: right; user-select: none; }
+.m-diff { border: 1px solid var(--border); }
+.m-add { color: #5fb878; }
+.m-del { color: var(--bad); }
+.m-checks { list-style: none; margin: 0; padding: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+
+/* Markdown renders through the desktop viewer (viewers/MarkdownView, app.css
+   .viewer-md-*); these only fit it to a phone card (KAI-111). */
+.m-md .viewer-md-body { padding: 0; max-width: none; font-size: 15px; }
+.m-md .viewer-md-body h1 { font-size: 1.45em; }
+.m-md .viewer-md-body h2 { font-size: 1.2em; }
+.m-md .viewer-md-body h3 { font-size: 1.05em; }
+.m-md .viewer-md-body li.viewer-md-task > input { margin-left: -1.1em; }
+.m-file-md { padding: 12px 14px 0; }
+.m-file-toggle { align-self: flex-start; }
+
+/* KAI-150: the prototype editor. PrototypeScreen sizes the frame to the stage
+   (frameBox); CSS only places the parts. Upright: head, rotate hint, stage,
+   tools. Sideways: the stage on the left and the head and tools in a side
+   panel. One DOM tree for both, so rotating never reloads the mockup. */
+.m-proto-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.m-proto-head .m-task-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-proto-pick { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.m-proto-pick .m-task-title { flex: 1; text-decoration: underline dotted var(--fg-dim); text-underline-offset: 3px; }
+.m-proto-pick select { position: absolute; inset: 0; opacity: 0; width: 100%; }
+.m-proto-chrome { display: none; min-height: 32px; border-radius: 16px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.m-proto-rotate { font-size: 12px; }
+.m-proto-stage { height: 56vh; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+.m-proto-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* The tool rows set overflow, so in a height-bound column they would shrink to nothing. */
+.m-proto-side > * { flex-shrink: 0; }
+.m-proto-side .m-edit-status { white-space: normal; }
+.m-frame { flex: none; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; box-sizing: content-box; }
+.m-frame iframe { border: 0; display: block; background: #fff; transform-origin: 0 0; }
+.m-proto-stage .m-frame { margin: 0 auto; }
+.m-preview-zoom { display: flex; gap: 8px; align-items: center; }
+.m-preview-zoom button { min-width: 44px; min-height: 44px; border-radius: 10px; }
+.m-preview-zoom output { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (orientation: landscape) and (min-width: 560px) {
+  .m-prototype.has-canvas {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 36%, 340px); grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "stage head" "stage side"; gap: 0; padding: 0; height: 100%; min-height: 0;
+  }
+  .m-prototype.has-canvas .m-proto-head {
+    grid-area: head; flex-wrap: wrap; row-gap: 6px; padding: 8px max(10px, env(safe-area-inset-right)) 8px 10px;
+    border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--bg-alt);
+  }
+  .m-prototype.has-canvas .m-proto-head > .m-task-title, .m-prototype.has-canvas .m-proto-pick { flex: 1 0 100%; }
+  .m-prototype.has-canvas .m-proto-head .badge { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-prototype.has-canvas .m-proto-chrome { display: inline-block; margin-left: auto; }
+  .m-prototype.has-canvas .m-proto-rotate { display: none; }
+  .m-prototype.has-canvas .m-proto-stage {
+    grid-area: stage; height: auto; min-height: 0; min-width: 0;
+    padding: 8px 8px max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .m-prototype.has-canvas .m-proto-side {
+    grid-area: side; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    padding: 8px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 10px; border-left: 1px solid var(--border);
+  }
+  .m-prototype.has-canvas .m-edit-bar { flex-wrap: wrap; }
+  .m-prototype.has-canvas .m-edit-bar button { min-height: 36px; padding: 0 8px; font-size: 13px; }
+  .m-prototype.has-canvas .m-actions { flex-wrap: wrap; }
+  .m-prototype.has-canvas .m-actions button { min-height: 40px; }
+  .m-prototype.has-canvas .cv-inspector-grid { grid-template-columns: minmax(0, 1fr); }
+  /* Sideways, the note and Apply / Save and Finish come before the long selection tools. */
+  .m-prototype.has-canvas .m-proto-side > .m-composer { order: 1; }
+  .m-prototype.has-canvas .m-proto-side > .m-canvas-edits, .m-prototype.has-canvas .m-proto-side > .m-canvas-chat { order: 2; }
+  .m-prototype.has-canvas .m-proto-side > .cv-inspector { order: 3; }
+}
+/* A phone held sideways: the editor takes the whole screen; Tabs brings the bars back. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 540px) {
+  .m-shell[data-tab="prototype"]:has(.m-proto-full) > .m-top,
+  .m-shell[data-tab="prototype"]:has(.m-proto-full) > .m-demo,
+  .m-shell[data-tab="prototype"]:has(.m-proto-full) > .m-tabs { display: none; }
+  .m-shell[data-tab="prototype"]:has(.m-proto-full) > .m-body { overflow: hidden; }
+}
+/* KAI-119: the phone's in-page edit bar and edit list. */
+.m-edit-bar { display: flex; gap: 6px; overflow-x: auto; }
+.m-edit-bar button { flex: 1 0 auto; min-height: 40px; border-radius: 10px; padding: 0 10px; }
+.m-edit-bar button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.m-edit-status { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-canvas-edits { font-size: 12px; color: var(--fg-dim); }
+.m-canvas-edits ul { margin: 4px 0 0; padding-left: 16px; max-height: 120px; overflow-y: auto; }
+.m-composer { display: flex; flex-direction: column; gap: 8px; }
+.m-composer textarea { width: 100%; font: 16px/1.4 -apple-system, sans-serif; background: var(--bg-alt); color: var(--fg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.m-actions { display: flex; gap: 8px; }
+.m-actions button { flex: 1; min-height: 44px; border-radius: 10px; }
+
+.app.mobile button { -webkit-tap-highlight-color: transparent; }
+.app.mobile input, .app.mobile select { font-size: 16px; }
+
+/* The native app's own screens (NativeRoot.tsx, KAI-094 lane D): pairing,
+   revoked, connecting, and the connection banner over the shell. */
+.m-native {
+  display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: 100%;
+  padding: calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);
+  font-size: 16px;
+}
+.m-native h1 { margin: 0; font-size: 26px; }
+.m-native-mac { margin: 0; font: 600 18px/1.3 Menlo, ui-monospace, monospace; color: var(--accent); word-break: break-all; }
+.m-native-dim { margin: 0; color: var(--fg-dim); }
+.m-native-note { margin: 0; color: var(--warn); font-size: 14px; }
+.m-native-fine { margin: 6px 0 0; color: var(--fg-dim); font-size: 13px; word-break: break-word; }
+.m-native-error { margin: 0; color: var(--bad); font-size: 15px; }
+.m-native form { display: flex; flex-direction: column; gap: 14px; margin: 12px 0 0; }
+.m-native label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--fg-dim); }
+.m-native input { font-size: 16px; min-height: 44px; padding: 0 12px; }
+.m-native button { min-height: 48px; font-size: 17px; }
+.m-pair-code { font: 600 24px/1 Menlo, ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; text-align: center; min-height: 56px; }
+.m-native-notice { padding: calc(env(safe-area-inset-top) + 6px) 16px 6px; font-size: 13px; color: var(--warn); background: var(--bg-alt); }
+.m-native-banner {
+  position: fixed; z-index: 50; left: 0; right: 0; top: 0;
+  display: flex; align-items: center; gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 6px) 16px 6px; font-size: 13px; background: var(--bg-alt); border-bottom: 1px solid var(--border);
+}
+.m-native-banner span { flex: 1; }
+.m-native-banner.warn { color: var(--warn); }
+.m-native-banner.bad { color: var(--bad); }
+.m-native-banner button { min-height: 32px; }
+
+/* Settings (KAI-111): the gear at the top right of every screen. */
+.m-top { align-items: center; }
+.m-top-gear {
+  border: 0; background: none; color: var(--fg-dim); padding: 0; margin: -6px -8px -6px 0;
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+}
+.m-top-gear.on { color: var(--accent); }
+.m-set { gap: 10px; }
+.m-set-title { margin: 0; font-size: 13px; color: var(--fg-dim); text-transform: uppercase; letter-spacing: 0.04em; flex: 1; }
+.m-set-rows { display: flex; flex-direction: column; }
+.m-set-row { display: flex; gap: 12px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--border); }
+.m-set-row:first-child { border-top: 0; }
+.m-set-label { color: var(--fg-dim); min-width: 84px; font-size: 14px; }
+.m-set-value { flex: 1; text-align: right; overflow-wrap: anywhere; }
+.m-set-note { margin: 0; color: var(--fg-dim); font-size: 14px; }
+.m-set-note.warn { color: var(--warn); }
+.m-set-note.bad { color: var(--bad); }
+.m-set-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--fg-dim); }
+.m-set-field input { font-size: 16px; min-height: 44px; padding: 0 12px; font-family: var(--fq-mono); }
+.m-set-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.m-set-actions button { min-height: 44px; padding: 0 16px; }
+.m-set-quiet { align-self: flex-start; border: 0; background: none; color: var(--bad); min-height: 44px; padding: 0; }
+.m-set-summary { margin: 0; font-weight: 600; }
+.m-set-summary.ok { color: var(--fq-success, #5fb878); }
+.m-set-summary.warn { color: var(--warn); }
+.m-set-summary.bad { color: var(--bad); }
+.m-check-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.m-check-step { display: flex; gap: 10px; align-items: flex-start; }
+.m-check-mark { width: 22px; height: 22px; flex: none; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; border: 1px solid var(--border); color: var(--fg-dim); }
+.m-check-step.ok .m-check-mark { border-color: var(--fq-success, #5fb878); color: var(--fq-success, #5fb878); }
+.m-check-step.fail .m-check-mark { border-color: var(--bad); color: var(--bad); }
+.m-check-step.running .m-check-mark { border-color: var(--accent); color: var(--accent); }
+.m-check-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.m-check-label { font-weight: 600; }
+/* Settings › Terminal (round 4). */
+.m-text-size { display: flex; align-items: center; gap: 8px; }
+.m-text-size .m-set-label { flex: 1; }
+.m-text-size button { min-width: 44px; min-height: 36px; }
+.m-text-size .m-set-value { min-width: 48px; text-align: center; }
+.m-text-sample { margin: 4px 0 8px; padding: 6px 8px; border-radius: 6px; background: var(--m-term-bg, #000); color: var(--m-term-fg, #fff); font-family: Menlo, monospace; line-height: 1.3; }
+.m-check-step.skipped .m-check-label { color: var(--fg-dim); font-weight: 400; }
+.m-check-detail { font-size: 13px; color: var(--fg-dim); overflow-wrap: anywhere; }
+.m-check-step.fail .m-check-detail { color: var(--bad); }
+.m-native .m-set { margin-top: 12px; text-align: left; }
+
+/* Agent screen (KAI-094 lane D round 2; KAI-122): status, attention, terminal, prompt line.
+   The screen fits the body exactly: the terminal takes the rest of the height and
+   scrolls itself, so the page never scrolls under it. Expanded hides the task info. */
+.m-agent-screen { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; padding: 8px 10px 10px; overflow: hidden; }
+.m-agent-screen > .m-back { align-self: flex-start; }
+.m-agent-head h2 { margin: 0; font-size: 18px; }
+.m-agent-head p { margin: 2px 0; }
+.m-agent-screen.expanded .m-agent-head, .m-agent-screen.expanded .m-att { display: none; }
+.m-agent-strip {
+  display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px; text-align: left;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--bg-alt); color: var(--fg);
+}
+.m-strip-title { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-latest { font-size: 14px; }
+.m-dim { color: var(--fg-dim); font-size: 13px; }
+.m-agent-strip .m-dim[class*="tone-"] { color: var(--fq-agent-tone, var(--fg-dim)); }
+.m-att { max-height: 30vh; overflow-y: auto; flex-shrink: 0; }
+.m-att h3 { margin: 4px 0; font-size: 14px; color: var(--fg-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.m-att ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.m-att-item { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--bg-alt); }
+.m-att-head { display: flex; justify-content: space-between; gap: 8px; }
+.m-att-kind { font-weight: 600; color: var(--fq-agent-tone, var(--warn)); }
+.m-att-summary { margin: 4px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.m-att-item button { min-height: 36px; }
+.m-agent-head { flex-shrink: 0; }
+/* KAI-157: the terminal runs edge to edge. It cancels the screen's side padding (and its bottom
+   padding when nothing follows it), drops its frame, and keeps text clear of a sideways notch. */
+/* KAI-176: AgentScreen sets --m-term-* from the terminal theme (terminal-theme.ts); these are fallbacks. */
+.m-terminal {
+  --m-term-bg: #000; --m-term-fg: #fff; --m-term-dim: #8b8d96;
+  flex: 1; min-height: 160px; margin: 0 -10px; border: 0; border-top: 1px solid var(--border); border-radius: 0;
+  overflow: hidden; background: var(--m-term-bg);
+}
+.m-terminal:last-child { margin-bottom: -10px; }
+.m-terminal .terminal-wrap { height: 100%; display: flex; flex-direction: column; }
+.m-terminal .terminal-scroll { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* Wrap for this phone (round 4, terminal-reflow.ts): the text layer covers the grid, which keeps
+   emulating at the Mac's columns underneath (laid out but invisible, so it can take over at once). */
+.m-terminal .terminal-follow { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.m-terminal .terminal-scroll.reflowed { visibility: hidden; }
+.terminal-reflow {
+  position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+  background: var(--m-term-bg, #000); color: var(--m-term-fg, #fff); font-family: Menlo, monospace; line-height: 1.3;
+  white-space: pre-wrap; overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  -webkit-user-select: text; user-select: text;
+}
+.terminal-reflow[hidden] { display: none; }
+.terminal-reflow .rl { min-height: 1.3em; }
+/* Box drawing and tables stay one line, as drawn at the Mac's width, and scroll sideways (KAI-157). */
+.terminal-reflow .rl.art { white-space: pre; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.terminal-reflow .rl.art::-webkit-scrollbar { display: none; }
+.terminal-grid-note { margin: 0; padding: 3px 8px; font-size: 12px; color: #8b8d96; background: #1e1f24; border-top: 1px solid #2a2c33; }
+.m-access-note { color: var(--fg-dim); font-size: 13px; margin: 0; }
+.m-operate { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+/* KAI-176: the prompt line is the terminal's last line, not a box under it: the terminal's
+   background, text color, monospace font, and padding, at the Settings › Terminal text size
+   (AgentScreen sets font-size on the form). The field keeps a 16 px font so iOS does not zoom,
+   scaled down to that size (promptInputScale). */
+.m-terminal { display: flex; flex-direction: column; }
+.m-terminal > .terminal-wrap { flex: 1; min-height: 0; height: auto; }
+/* KAI-176: TerminalView lays the prompt line over the agent's own input row (.rl-input, kept
+   at the prompt's height and hidden under it) and moves it as the text scrolls; with no input
+   row it sits at the bottom, and the text and grid end above it. */
+.m-terminal .terminal-follow { overflow: clip; } /* clip, not hidden: focusing the prompt must not scroll this box */
+.terminal-input-slot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; }
+.terminal-input-slot.anchored { bottom: auto; }
+.terminal-input-slot.anchored .m-send { padding-top: 0; padding-bottom: 0; }
+.terminal-reflow .rl.rl-input { visibility: hidden; }
+.m-send {
+  flex-shrink: 0; display: flex; gap: 0.6em; align-items: flex-start;
+  padding: 2px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+  background: var(--m-term-bg); color: var(--m-term-fg); font-family: Menlo, monospace; line-height: 1.3;
+}
+.m-prompt { color: var(--accent); line-height: 1.3; flex-shrink: 0; }
+.m-send-box { flex: 1; min-width: 0; display: block; overflow: visible; }
+.m-send textarea {
+  display: block; box-sizing: border-box; width: 100%; min-height: 1.3em; max-height: calc(1.3em * 6); padding: 0; margin: 0;
+  border: 0; border-radius: 0; outline: none; resize: none; transform-origin: 0 0;
+  background: transparent; color: var(--m-term-fg); caret-color: var(--accent); font-family: Menlo, monospace; line-height: 1.3;
+  field-sizing: content; -webkit-appearance: none; appearance: none;
+}
+.m-send textarea::placeholder { color: var(--m-term-dim); }
+.m-send textarea:disabled { opacity: 1; -webkit-text-fill-color: var(--m-term-dim); }
+/* ⏎ is drawn one line tall; its padding, taken back by negative margins, widens the tap area. */
+.m-enter {
+  flex-shrink: 0; min-width: 44px; min-height: 0; margin: -10px -8px -6px 0; padding: 10px 8px 6px; border: 0; border-radius: 0;
+  background: transparent; color: var(--m-term-fg); font: inherit; line-height: 1.3;
+  touch-action: manipulation;
+}
+.m-enter:disabled { color: var(--m-term-dim); opacity: 1; }
+.m-control-row { display: flex; align-items: center; gap: 8px; }
+.m-control-row span { flex: 1; }
+.m-control-row button { min-height: 40px; }
+
+/* New task (KAI-094 lane D round 2): the desktop's NewTaskSheet, filling the phone screen. */
+/* KAI-114: New task on the left, Sort on the right. */
+.m-tasks-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 0 4px; }
+.m-tasks-actions button { min-height: 40px; }
+/* Native pickers (project, sort): an invisible <select> covers the visible control, so a tap opens the phone's own menu. */
+.m-project-picker, .m-sort { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+.m-project-picker select, .m-sort select {
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; appearance: none; border: 0; cursor: pointer;
+}
+.m-top .m-project-picker { flex: 1; min-width: 0; color: var(--fg); font-weight: 600; margin: -10px 0; }
+.m-project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-project-caret { flex: none; color: var(--fg-dim); }
+.m-sort { margin-left: auto; padding: 0 4px; color: var(--accent); font-size: 13px; }
+/* New task and New agent on the phone (KAI-094 rounds 2-3): the desktop's sheets, full screen.
+   The sheet fits the visible area above the keyboard (viewport.ts sets the variables), and the
+   Cancel / Create row sticks to its bottom, so the keyboard never covers Create. */
+/* The sheet renders inside .m-body, and on the device the tab bar painted over its Cancel /
+   Create row (the maintainer, 2026-12-02). While a sheet is open the tab bar goes away and the sheet
+   sits above everything, so its bottom row is always tappable. */
+.m-shell:has(.fq-sheet-backdrop) .m-tabs { display: none; }
+.m-shell .fq-sheet-backdrop {
+  z-index: 1000;
+  inset: auto 0; top: var(--m-viewport-top, 0); height: var(--m-viewport-h, 100dvh);
+  padding: env(safe-area-inset-top) 0 0; align-items: stretch;
+}
+.m-shell .fq-sheet, .m-shell .fq-sheet.wide {
+  width: 100vw; max-width: 100vw; max-height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  padding: 14px 16px 0; border-radius: 0; border: 0; -webkit-overflow-scrolling: touch;
+}
+.m-shell .fq-sheet input, .m-shell .fq-sheet textarea, .m-shell .fq-sheet select { font-size: 16px; }
+.m-shell .fq-sheet select { width: 100%; min-height: 40px; }
+.m-shell .fq-sheet button { min-height: 40px; }
+.m-shell .fq-launch-row { flex-direction: column; }
+.m-shell .fq-segmented { flex-wrap: wrap; }
+.m-shell .fq-segmented button { flex: 1 0 30%; height: 36px; font-size: 14px; }
+.m-shell .fq-sheet .fq-row-end {
+  position: sticky; bottom: 0; margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--fq-surface); border-top: 1px solid var(--fq-border);
+}
+.m-new-agent { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.m-new-agent button { margin-left: auto; min-height: 36px; }
+
+/* KAI-110 lane 4: the Process screen (ProcessScreen.tsx). */
+.m-process { display: flex; flex-direction: column; gap: 10px; }
+.m-process p { margin: 0; }
+.m-mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+.m-primary { min-height: 44px; border-radius: 10px; font-weight: 600; }
+.m-process-track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.m-process-track span { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--fq-success) var(--fill, 0%), var(--border) var(--fill, 0%)); }
+.m-process-track span.current { outline: 2px solid var(--accent); outline-offset: 1px; }
+.m-process-next { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 10px; border: 1px solid var(--border); }
+.m-process-tabs { display: flex; gap: 4px; overflow-x: auto; }
+.m-process-tabs button { flex: none; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
+.m-process-tabs button.on { font-weight: 700; border-color: currentColor; }
+.m-process-tabs button.current::after { content: " ●"; font-size: 9px; vertical-align: 2px; }
+.m-step-status { margin-left: auto; font-size: 10.5px; letter-spacing: 0.05em; }
+.m-marker { flex: none; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid var(--border); background: none; }
+.m-marker.inProgress { border-color: var(--warn); background: linear-gradient(to right, var(--warn) 50%, transparent 50%); }
+.m-marker.done { border-color: var(--accent); background: var(--accent); }
+.m-marker.accepted { border-color: var(--fq-success); background: var(--fq-success); }
+.m-chip { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); }
+.m-chip.missing { border-style: dashed; color: var(--fg-dim); }
+.m-chip.checked { color: var(--fq-success); border-color: currentColor; }
+
+/* KAI-116 (M19): the live canvas screen's error line and recent conversation. */
+.m-error { color: var(--danger, #c0392b); font-size: 13px; }
+.m-canvas-chat { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.m-canvas-chat li.agent { color: var(--accent); }
+
+/* KAI-114: the phone renders the desktop rail's TaskCard inside .queue-rail.m-queue, so the rail's
+   stylesheet styles it. These rules only let the cards fill the screen width and scroll with the
+   page, and give the small controls (completion circle, ⋯, badges) thumb-sized targets. */
+.queue-rail.m-queue {
+  height: auto; min-height: 0; overflow: visible; padding: 0; gap: 10px;
+  background: transparent; --fq-font-size: 14px; font-size: var(--fq-font-size);
+}
+.m-queue .fq-list { display: flex; flex-direction: column; gap: 10px; }
+.m-queue .fq-card-head { padding: 12px 12px 6px 8px; }
+.m-queue .fq-check { width: 40px; height: 40px; }
+.m-queue .fq-collapse { width: 36px; height: 32px; }
+.queue-rail.m-queue .fq-more { width: 40px; height: 32px; }
+/* KAI-231: a touch screen has no hover to turn the provider glyph into Play, so a faint frame marks it as a button. */
+.queue-rail.m-queue .fq-agent-run { width: 32px; height: 32px; border: 1px solid var(--fq-border); }
+.queue-rail.m-queue .fq-agent .fq-agent-run-slot { margin: -4px 0 -4px -4px; }
+.queue-rail.m-queue .fq-badge { min-height: 32px; font-size: 12px; }
+.m-queue .fq-title { font-size: 16px; }
+.m-queue .fq-summary { font-size: 14px; }
+.m-queue .fq-card-actions button, .m-queue .fq-detail-agent button { height: 40px; font-size: 14px; }
+.m-queue .fq-agents-toggle, .m-queue .fq-details-toggle { min-height: 36px; font-size: 13px; }
+.queue-rail.m-queue .fq-agent { min-height: 52px; padding: 10px 12px; }
+.m-queue .fq-split-main { min-height: 40px; }
+.m-queue .fq-access-note { font-size: 12.5px; }
+.m-queue .m-group { color: var(--fq-text-muted); }
+
+/* KAI-128: Schedule (Focus Queue's timeline as a by-day list), from the Tasks tab's top-bar button. */
+.m-top-schedule { position: relative; margin-right: 0; }
+.m-top-count {
+  position: absolute; top: 4px; right: 2px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+  background: var(--fq-accent); color: var(--fq-on-accent); font-size: 10px; font-weight: 700; line-height: 15px; text-align: center;
+}
+.m-schedule-head { display: flex; align-items: center; gap: 8px; }
+.m-schedule-count { flex: 1; color: var(--fq-text-muted); font-size: 13px; }
+.m-schedule-reload { min-height: 36px; }
+.m-schedule-section { margin: 8px 0 0; font-size: 15px; font-weight: 700; }
+.m-schedule-day { display: flex; flex-direction: column; gap: 6px; }
+.m-schedule-day h3 { margin: 4px 0 0; font-size: 12px; color: var(--fq-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.m-schedule-row { background: var(--fq-surface); border: 1px solid var(--fq-border); border-radius: var(--fq-radius); overflow: hidden; }
+.m-schedule-row.open { border-color: var(--fq-border-strong); }
+.m-schedule-summary {
+  all: unset; box-sizing: border-box; width: 100%; min-height: 52px; padding: 8px 12px;
+  display: flex; align-items: flex-start; gap: 10px; cursor: pointer; color: var(--fq-text);
+}
+.m-schedule-summary:focus-visible { box-shadow: var(--fq-focus-ring); }
+.m-schedule-time { flex: none; width: 64px; padding-top: 1px; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.m-schedule-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.m-schedule-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.m-schedule-meta { font-size: 12px; color: var(--fq-text-muted); overflow-wrap: anywhere; }
+.m-schedule-kind { display: inline-block; padding: 0 6px; border-radius: var(--fq-radius-pill); color: #fff; font-size: 10.5px; font-weight: 700; vertical-align: 1px; }
+.m-schedule-row.past { opacity: 0.92; }
+.m-schedule-outcome { display: inline-block; padding: 0 6px; border: 1px solid; border-radius: var(--fq-radius-pill); font-size: 10.5px; font-weight: 700; vertical-align: 1px; }
+.m-schedule-details { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--fq-border); }
+.m-schedule-details dl { margin: 8px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 13px; }
+.m-schedule-details dt { color: var(--fq-text-muted); }
+.m-schedule-details dd { margin: 0; overflow-wrap: anywhere; }
+.m-schedule-prompt {
+  margin: 0; padding: 8px; border-radius: var(--fq-radius-sm); background: var(--fq-surface-sunken); font-size: 12.5px; white-space: pre-wrap;
+  display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; user-select: text;
+}
+.m-schedule-details button.danger { align-self: flex-start; min-height: 44px; color: var(--fq-danger); }
+/* KAI-159: a setting the phone shows but may not change (access level, or the Mac did not share it). */
+.m-set-readonly { opacity: 0.55; pointer-events: none; }
+
+/* KAI-186: Review (the Files tab's place): the selected task's changes, then the file browser. */
+.m-review-task { display: flex; align-items: center; gap: 8px; }
+.m-review-picker { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; flex: 1; min-width: 0; }
+.m-review-picker select { position: absolute; inset: 0; opacity: 0; font-size: 16px; width: 100%; }
+.m-review-task-title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-review-agents { display: flex; flex-direction: column; gap: 14px; }
+.m-review-agent { display: flex; flex-direction: column; gap: 6px; }
+.m-review-agent-head { display: flex; align-items: baseline; gap: 8px; padding: 0 4px; }
+.m-review-agent-title { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-review-sum, .m-review-counts { font: 12px ui-monospace, Menlo, monospace; white-space: nowrap; }
+.m-review-range { padding: 0 4px; margin: 0; font-size: 12px; }
+.m-review-agent p.m-dim { margin: 0; padding: 0 4px; }
+.m-list .m-review-file { align-items: center; }
+.m-review-letter { width: 1.6em; flex: none; text-align: center; font: 600 12px ui-monospace, Menlo, monospace; color: var(--fg-dim); }
+.m-review-letter.s-added { color: #5fb878; }
+.m-review-letter.s-deleted { color: var(--bad); }
+.m-review-letter.s-renamed { color: var(--accent); }
+.m-review-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-review-dir { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-review-files { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.m-review-files .m-ev-heading { margin-bottom: 0; }
+.m-review-diff { margin: 0 12px; }
+.m-review-diff > div { padding: 0 8px 0 0; }
+.m-review-diff .ln { width: 3.5ch; margin-right: 6px; }
+.m-review-diff .m-dl.add { background: rgba(95, 184, 120, 0.14); }
+.m-review-diff .m-dl.del { background: rgba(217, 99, 79, 0.14); }
+.m-review-diff .m-dl-sign { display: inline-block; width: 1.4ch; color: var(--fg-dim); }
+.m-review-diff .m-hunk { padding: 4px 8px; color: var(--fg-dim); background: var(--bg-alt); }
+
+/* KAI-186: the Agent tab's pinch-out session grid and the read-only Orchestrator. The screens keep
+   the browser from zooming the page so a two-finger pinch reaches the app (SessionGrid usePinch). */
+.m-agent-screen, .m-grid-screen, .m-orch { touch-action: pan-x pan-y; }
+.m-agent-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.m-grid-open { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-size: 15px; }
+.m-grid-bar { display: flex; align-items: center; gap: 8px; }
+.m-grid-task { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.m-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.m-grid-tile {
+  --m-tile-accent: var(--border);
+  display: flex; flex-direction: column; min-width: 0; height: 236px; overflow: hidden; cursor: pointer;
+  border: 1px solid var(--border); border-top: 3px solid var(--m-tile-accent); border-radius: 12px; background: var(--bg-alt);
+  -webkit-tap-highlight-color: transparent;
+}
+.m-grid-tile.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.m-grid-tile:active { transform: scale(0.98); }
+.m-grid-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; min-width: 0; }
+.m-grid-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fq-agent-tone, var(--m-tile-accent)); }
+.m-grid-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-grid-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.m-grid-meta { padding: 4px 8px 6px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-top: 1px solid var(--border); }
+.m-grid-chat {
+  margin: 0; padding: 4px 8px; font-size: 12px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden;
+}
+.m-grid-chat.working { color: var(--m-tile-accent); }
+/* A live terminal drawn at a phone's width, then shrunk into the tile (a miniature, not a reflow). */
+.m-terminal.m-grid-term { position: absolute; inset: 0; margin: 0; min-height: 0; border: 0; pointer-events: none; }
+.m-grid-scaled { position: absolute; top: 0; left: 0; width: 182%; height: 182%; transform: scale(0.55); transform-origin: 0 0; }
+.m-grid-scaled .terminal-wrap { height: 100%; }
+.m-grid-hint { text-align: center; margin: 0; font-size: 12px; }
+.m-orch { --m-tile-accent: #bf5af2; }
+.m-orch .m-agent-head h2 { color: var(--m-tile-accent); }
+.m-orch-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.m-orch-msg { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--bg-alt); }
+.m-orch-msg.agent, .m-orch-msg.live { border-left: 3px solid var(--m-tile-accent); }
+.m-orch-msg.user { background: none; }
+.m-orch-msg.failed { border-color: var(--bad); }
+.m-orch-who { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
+.m-orch-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.m-orch-live { margin: 2px 0 0; font: 12px ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* KAI-193 L5 (M21 section 8): another Mac's agent on the phone, "on MacBook" or "MacBook offline". */
+.m-host-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-size: 11px; white-space: nowrap; }
+.m-host-badge.offline { border-color: currentColor; color: inherit; opacity: 0.7; }
+.m-host-note { margin: 8px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid currentColor; opacity: 0.8; font-size: 13px; }

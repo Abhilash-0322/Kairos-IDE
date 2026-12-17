@@ -1,0 +1,148 @@
+{
+  "artifactNames": {
+    "technical-design.md": "technical-design-master-plan.md"
+  },
+  "contracts": {
+    "engineering": {
+      "sha256": "7c366d6c3e0b7e37ab38d1e251254f4383a28d04ff96557a9427b2f76932dfdc",
+      "signedAt": 815482800.0,
+      "signedBy": "human",
+      "text": "# Alpha engineering contract\n\n- **Done means verified.** Show the command and its output.\n- **Never game a check.**\n"
+    },
+    "orchestrator": {
+      "sha256": "bc091a33e5ea4d85bf28ba39d38df28cefe5dbc3b9c439e6099097e573cd3c5d",
+      "signedAt": 815482860.0,
+      "signedBy": "human",
+      "text": "# Alpha orchestrator contract\n\n- Merge only reviewed work.\n"
+    }
+  },
+  "currentPhase": "planning",
+  "dependencies": {
+    "ALP-003": [
+      "ALP-001",
+      "ALP-099"
+    ],
+    "ALP-005": [
+      "ALP-003"
+    ],
+    "ALP-007": [
+      "ALP-004"
+    ]
+  },
+  "enabled": true,
+  "futureField": {
+    "note": "a field this Kairos build does not know"
+  },
+  "links": {
+    "ALP-001": {
+      "phase": "planning",
+      "source": "human",
+      "step": "concept",
+      "updatedAt": 815302800.0
+    },
+    "ALP-002": {
+      "phase": "planning",
+      "source": "steward",
+      "step": "research",
+      "updatedAt": 815558400.0
+    },
+    "ALP-003": {
+      "moduleID": "m1",
+      "phase": "implementation",
+      "source": "steward",
+      "step": "build",
+      "updatedAt": 815644800.0
+    },
+    "ALP-004": {
+      "phase": "planning",
+      "source": "steward",
+      "step": "prd",
+      "updatedAt": 815394600.0
+    },
+    "ALP-005": {
+      "phase": "planning",
+      "source": "steward",
+      "step": null,
+      "updatedAt": 815731200.0
+    },
+    "ALP-006": {
+      "phase": "phase0",
+      "source": "human",
+      "step": "nosuchstep",
+      "updatedAt": 815731200.0
+    },
+    "ALP-099": {
+      "phase": "planning",
+      "source": "steward",
+      "step": "research",
+      "updatedAt": 815731200.0
+    }
+  },
+  "moduleReviewOrder": "sequential",
+  "modules": [
+    {
+      "criteriaAccepted": true,
+      "file": "modules/m1-core.md",
+      "id": "m1",
+      "implemented": false,
+      "name": "Core engine",
+      "qaAccepted": false
+    },
+    {
+      "criteriaAccepted": false,
+      "id": "m2",
+      "implemented": false,
+      "name": "Shell",
+      "qaAccepted": false,
+      "selectedStatus": "inProgress"
+    }
+  ],
+  "planningGuidelines": true,
+  "schemaVersion": 1,
+  "steps": {
+    "bogus": {
+      "checkedArtifacts": [],
+      "status": "done",
+      "updatedAt": 815558400.0
+    },
+    "concept": {
+      "checkedArtifacts": [],
+      "source": "human",
+      "status": "done",
+      "updatedAt": 815302800.0
+    },
+    "contract": {
+      "checkedArtifacts": [
+        "agent-contract.md",
+        "orchestration.md"
+      ],
+      "note": "All documents reviewed.",
+      "source": "human",
+      "status": "done",
+      "updatedAt": 815482800.0
+    },
+    "prd": {
+      "checkedArtifacts": [
+        "prd.md"
+      ],
+      "note": "prd.md finalized.",
+      "source": "steward",
+      "status": "done",
+      "updatedAt": 815394600.5
+    },
+    "research": {
+      "checkedArtifacts": [],
+      "note": "Linked tasks open: ALP-002.",
+      "source": "tasks",
+      "status": "inProgress",
+      "updatedAt": 815558400.0
+    }
+  },
+  "steward": {
+    "model": "claude/haiku",
+    "ranAt": 817801200.125,
+    "signature": "abc123",
+    "summary": "1 outside the process."
+  },
+  "updatedAt": 817732800.25
+}

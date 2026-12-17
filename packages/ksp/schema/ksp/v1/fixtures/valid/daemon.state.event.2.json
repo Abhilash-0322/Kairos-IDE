@@ -1,0 +1,8 @@
+{
+  "type": "daemon.state",
+  "direction": "event",
+  "body": {
+    "state": "recovering",
+    "daemon_epoch": 0
+  }
+}

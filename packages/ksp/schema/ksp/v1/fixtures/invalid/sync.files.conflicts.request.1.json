@@ -1,0 +1,12 @@
+{
+  "type": "sync.files.conflicts",
+  "direction": "request",
+  "body": {
+    "limit": 0
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/limit",
+    "keyword": "minimum"
+  }
+}

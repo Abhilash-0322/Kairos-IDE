@@ -1,0 +1,288 @@
+/* KAI-091 lane 9: Review mode's Changes and Diff panels. Colors come from the --fq-* tokens in
+   theme/tokens.css; the --review-syn-* values mirror Lane 5's editor syntax colors so a diff
+   reads like the editor (dark default, light under prefers-color-scheme or data-theme). */
+.review-changes,
+.review-diff {
+  --files-syn-keyword: #ff7ab2;
+  --files-syn-atom: #d9c97c;
+  --files-syn-number: #d9c97c;
+  --files-syn-string: #ff8170;
+  --files-syn-regexp: #ffa14f;
+  --files-syn-definition: #6bdfff;
+  --files-syn-local: #acf2e4;
+  --files-syn-type: #5dd8ff;
+  --files-syn-class: #9ef1dd;
+  --files-syn-property: #67b7a4;
+  --files-syn-variable: #4eb0cc;
+  --files-syn-comment: #7f8c98;
+  --files-syn-meta: #fd8f3f;
+  --review-insert-line: color-mix(in srgb, var(--fq-success) 14%, transparent);
+  --review-insert-text: color-mix(in srgb, var(--fq-success) 32%, transparent);
+  --review-delete-line: color-mix(in srgb, var(--fq-danger) 14%, transparent);
+  --review-delete-text: color-mix(in srgb, var(--fq-danger) 32%, transparent);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--fq-bg);
+  color: var(--fq-text);
+  font: var(--fq-font-size)/1.45 var(--fq-font);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .review-changes,
+  :root:not([data-theme="dark"]) .review-diff {
+    --files-syn-keyword: #9b2393;
+    --files-syn-atom: #1c00cf;
+    --files-syn-number: #1c00cf;
+    --files-syn-string: #c41a16;
+    --files-syn-regexp: #b34700;
+    --files-syn-definition: #0f68a0;
+    --files-syn-local: #326d74;
+    --files-syn-type: #0b4f79;
+    --files-syn-class: #3900a0;
+    --files-syn-property: #326d74;
+    --files-syn-variable: #0f68a0;
+    --files-syn-comment: #5d6c79;
+    --files-syn-meta: #643820;
+  }
+}
+:root[data-theme="light"] .review-changes,
+:root[data-theme="light"] .review-diff {
+  --files-syn-keyword: #9b2393;
+  --files-syn-atom: #1c00cf;
+  --files-syn-number: #1c00cf;
+  --files-syn-string: #c41a16;
+  --files-syn-regexp: #b34700;
+  --files-syn-definition: #0f68a0;
+  --files-syn-local: #326d74;
+  --files-syn-type: #0b4f79;
+  --files-syn-class: #3900a0;
+  --files-syn-property: #326d74;
+  --files-syn-variable: #0f68a0;
+  --files-syn-comment: #5d6c79;
+  --files-syn-meta: #643820;
+}
+
+.review-changes .mono,
+.review-diff .mono { font-family: var(--fq-mono); }
+
+/* Toolbar ------------------------------------------------------------------ */
+.review-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 6px 12px;
+  border-bottom: 1px solid var(--fq-border);
+  min-height: 34px;
+}
+.review-heading { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1; }
+.review-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.review-diff .review-title { font-weight: 500; font-size: 12.5px; }
+.review-range { color: var(--fq-text-muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.review-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.review-icon-button,
+.review-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: var(--fq-radius-sm);
+  background: transparent;
+  color: var(--fq-text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.review-icon-button { width: 26px; padding: 0; }
+.review-button { padding: 0 8px; border-color: var(--fq-border); background: var(--fq-surface); color: var(--fq-text); }
+.review-icon-button:hover:not(:disabled),
+.review-button:hover:not(:disabled) { background: var(--fq-surface-hover); color: var(--fq-text); }
+.review-icon-button.on { background: var(--fq-accent-soft); color: var(--fq-accent-text); }
+.review-button:disabled,
+.review-icon-button:disabled { opacity: 0.5; cursor: default; }
+.review-icon-button:focus-visible,
+.review-button:focus-visible,
+.review-row:focus-visible { outline: none; box-shadow: var(--fq-focus-ring); }
+
+/* Summary and notices -------------------------------------------------------- */
+.review-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  color: var(--fq-text-muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--fq-border);
+}
+.review-empty { padding: 18px 12px; color: var(--fq-text-muted); font-size: 12.5px; }
+.review-notice {
+  margin: 8px 10px 0;
+  padding: 7px 10px;
+  border-radius: var(--fq-radius-sm);
+  font-size: 12px;
+  background: var(--fq-surface);
+  border: 1px solid var(--fq-border);
+}
+.review-notice-warning { background: var(--fq-warning-soft); color: var(--fq-warning); border-color: transparent; }
+.review-notice-danger { background: var(--fq-danger-soft); color: var(--fq-danger); border-color: transparent; }
+
+/* Changes list --------------------------------------------------------------- */
+.review-groups { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 12px; }
+.review-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 12px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fq-text-faint);
+}
+.review-group-count {
+  padding: 0 6px;
+  border-radius: var(--fq-radius-pill);
+  background: var(--fq-surface-2);
+  color: var(--fq-text-muted);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.review-list { list-style: none; margin: 0; padding: 0 6px; }
+.review-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--fq-radius-sm);
+  background: transparent;
+  color: var(--fq-text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.review-row:hover { background: var(--fq-surface-hover); }
+.review-row.selected { background: var(--fq-accent-soft); }
+.review-letter {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  font: 600 10px/16px var(--fq-mono);
+  text-align: center;
+  color: var(--fq-on-accent);
+}
+.review-letter.status-modified { background: var(--fq-warning); }
+.review-letter.status-added { background: var(--fq-success); }
+.review-letter.status-renamed { background: var(--fq-accent); }
+.review-letter.status-deleted { background: var(--fq-danger); }
+.review-path { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; }
+.review-name { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.review-row.status-deleted .review-name { text-decoration: line-through; color: var(--fq-text-muted); }
+.review-dir,
+.review-from { color: var(--fq-text-faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.review-counts { flex: none; display: inline-flex; gap: 6px; font: 11.5px var(--fq-mono); }
+.review-add { color: var(--fq-success); }
+.review-del { color: var(--fq-danger); }
+.review-tag {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--fq-surface-2);
+  color: var(--fq-text-muted);
+  font-size: 10.5px;
+}
+
+/* Diff ------------------------------------------------------------------------ */
+.review-kind {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--fq-radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+  background: var(--fq-surface-2);
+  color: var(--fq-text-muted);
+}
+.review-kind.kind-added { background: color-mix(in srgb, var(--fq-success) 18%, transparent); color: var(--fq-success); }
+.review-kind.kind-deleted { background: var(--fq-danger-soft); color: var(--fq-danger); }
+.review-kind.kind-modified { background: var(--fq-warning-soft); color: var(--fq-warning); }
+.review-kind.kind-renamed { background: var(--fq-accent-soft); color: var(--fq-accent-text); }
+.review-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--fq-text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--fq-border);
+}
+.review-merge { flex: 1; min-height: 0; overflow: auto; }
+.review-merge .cm-mergeView { height: 100%; }
+.review-merge .cm-mergeViewEditors { min-height: 100%; }
+.review-merge .cm-editor { background: var(--fq-bg); color: var(--fq-text); }
+.review-merge-unified .cm-editor { height: 100%; }
+.review-merge .cm-editor.cm-focused { outline: none; }
+.review-merge .cm-scroller { font-family: var(--fq-mono); font-size: 12.5px; line-height: 1.55; }
+.review-merge .cm-gutters { background: var(--fq-bg); color: var(--fq-text-faint); border-right: 1px solid var(--fq-border); }
+.review-merge .cm-merge-a { border-right: 1px solid var(--fq-border); }
+.review-merge .cm-merge-a .cm-changedLine,
+.review-merge .cm-deletedChunk { background: var(--review-delete-line); }
+.review-merge .cm-merge-b .cm-changedLine,
+.review-merge-unified .cm-changedLine,
+.review-merge-unified .cm-insertedLine { background: var(--review-insert-line); }
+.review-merge .cm-merge-a .cm-changedText,
+.review-merge .cm-deletedChunk .cm-deletedText,
+.review-merge .cm-deletedChunk del { background: var(--review-delete-text); text-decoration: none; }
+.review-merge .cm-merge-b .cm-changedText,
+.review-merge-unified .cm-insertedLine .cm-changedText,
+.review-merge-unified ins { background: var(--review-insert-text); text-decoration: none; }
+.review-merge .cm-merge-a .cm-changeGutter { background: var(--fq-danger); }
+.review-merge .cm-merge-b .cm-changeGutter,
+.review-merge-unified .cm-changeGutter { background: var(--fq-success); }
+.review-merge .cm-collapsedLines {
+  padding: 3px 12px;
+  background: var(--fq-surface);
+  color: var(--fq-text-muted);
+  font: 11.5px var(--fq-font);
+  border-top: 1px solid var(--fq-border);
+  border-bottom: 1px solid var(--fq-border);
+  cursor: pointer;
+}
+.review-merge .cm-collapsedLines:hover { background: var(--fq-surface-hover); color: var(--fq-text); }
+/* KAI-122 lane A: an additions-only file, the worktree alone. Only the added lines carry a mark. */
+.review-added-note {
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--fq-text-faint);
+  border-bottom: 1px solid var(--fq-border);
+}
+.review-merge-added .cm-editor { height: 100%; }
+.review-merge-added .review-added-line { background: var(--review-insert-line); }
+.review-merge-added .review-added-gutter .cm-gutterElement { width: 3px; padding-left: 1px; }
+.review-merge-added .review-added-gutter .review-added-mark { background: var(--fq-success); }
+.review-merge-added .cm-collapsedLines::before { content: "⦚"; margin-inline-end: 7px; }
+.review-merge-added .cm-collapsedLines::after { content: "⦚"; margin-inline-start: 7px; }
+
+/* KAI-221: the Changes header's "Edit files" toggle. */
+.review-button.review-edit-files { flex: none; font-weight: 600; }
+.review-button.review-edit-files.on { background: var(--fq-accent-soft); border-color: var(--fq-accent); color: var(--fq-accent-text); }
+.review-changes .review-heading { align-items: center; }
+
+/* Main branch (KAI-241) -------------------------------------------------------- */
+.review-branch-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 10px 12px; border-bottom: 1px solid var(--fq-border); }
+.review-branch-state { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.review-branch-state.tone-success { color: var(--fq-success); }
+.review-branch-state.tone-warning { color: var(--fq-warning); }
+.review-branch-state.tone-muted { color: var(--fq-text-muted); }
+.review-branch-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.review-branch-checked { color: var(--fq-text-muted); font-size: 11.5px; }
+.review-commit { padding: 4px 6px; }
+.review-commit-subject { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.review-commit-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fq-text-muted); font-size: 11.5px; }
+.review-more { padding: 2px 12px; color: var(--fq-text-muted); font-size: 11.5px; }
+.review-branch .review-row:disabled { cursor: default; }

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "suite": "sample",
+  "commit": "19e98ca70cbc690c7982cd68af2826759455d90c",
+  "recordedAt": "2026-11-06T12:00:00.000Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": { "node": "24.22.2", "electron": null }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 60
+  },
+  "powerMode": { "source": "ac", "profile": "normal" },
+  "fixtureDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "variance": { "method": "stddev", "sampleCount": 3, "value": 0.4 },
+  "measurements": [
+    { "name": "startup", "unit": "ms", "samples": [10.5, 11, 10.2], "labels": { "workload": "1-session" } }
+  ],
+  "labels": { "corpusDigest": "sha256:abc", "modelId": "sample-model" }
+}

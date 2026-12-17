@@ -1,0 +1,12 @@
+{
+  "type": "project.choose_path",
+  "direction": "request",
+  "body": {
+    "kind": "folder"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/prompt",
+    "keyword": "required"
+  }
+}

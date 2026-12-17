@@ -1,0 +1,126 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import", "react", "node"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["scripts/test/boundary-fixtures/**"],
+  "rules": {
+    "typescript/no-require-imports": "error",
+    "no-restricted-imports": ["error", {
+      "paths": [
+        { "name": "dockview-react", "message": "Only WorkbenchHost may import dockview-react (M14)." },
+        { "name": "@xterm/headless", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+        { "name": "@xterm/addon-serialize", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+        { "name": "better-sqlite3", "message": "Only packages/storage opens SQLite: one logical writer (M5-C9)." }
+      ],
+      "patterns": [
+        { "group": ["better-sqlite3/**"], "message": "Only packages/storage opens SQLite: one logical writer (M5-C9)." }
+      ]
+    }]
+  },
+  "overrides": [
+    {
+      "files": ["packages/domain/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "paths": [
+            { "name": "dockview-react", "message": "Only WorkbenchHost may import dockview-react (M14)." },
+            { "name": "@xterm/headless", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+            { "name": "@xterm/addon-serialize", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+            { "name": "better-sqlite3", "message": "Domain types never import SQLite." },
+            { "name": "sqlite3", "message": "Domain types never import SQLite." },
+            { "name": "node:sqlite", "message": "Domain types never import SQLite." },
+            { "name": "simple-git", "message": "Domain types never import Git." },
+            { "name": "isomorphic-git", "message": "Domain types never import Git." },
+            { "name": "nodegit", "message": "Domain types never import Git." },
+            { "name": "@kairos/git", "message": "Domain types never import Git." },
+            { "name": "@kairos/storage", "message": "Domain types never import SQLite." },
+            { "name": "@kairos/providers", "message": "Domain types never import provider SDKs." },
+            { "name": "openai", "message": "Domain types never import provider SDKs." },
+            { "name": "node:module", "importNames": ["createRequire"], "message": "createRequire would bypass the domain import rules." }
+          ],
+          "patterns": [
+            { "group": ["better-sqlite3/*"], "message": "Domain types never import SQLite." },
+            { "group": ["@tauri-apps/*", "@tauri-apps/**"], "message": "Domain types never import the desktop shell (Tauri)." },
+            { "group": ["@anthropic-ai/*", "@openai/*", "openai/*", "@google/*", "@mistralai/*"], "message": "Domain types never import provider SDKs." },
+            { "group": ["**/packages/git/**", "**/packages/storage/**", "**/packages/providers/**", "../git/**", "../storage/**", "../providers/**", "../../git/**", "../../storage/**", "../../providers/**"], "message": "Domain types never import Git, SQLite, or provider code by path." }
+          ]
+        }]
+      }
+    },
+    {
+      "files": ["packages/terminal-state/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "paths": [
+            { "name": "dockview-react", "message": "Only WorkbenchHost may import dockview-react (M14)." },
+            { "name": "better-sqlite3", "message": "Only packages/storage opens SQLite: one logical writer (M5-C9)." }
+          ]
+        }]
+      }
+    },
+    {
+      "files": ["apps/desktop/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "paths": [
+            { "name": "dockview-react", "message": "Only WorkbenchHost may import dockview-react (M14)." },
+            { "name": "@xterm/headless", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+            { "name": "@xterm/addon-serialize", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+            { "name": "better-sqlite3", "message": "Only packages/storage opens SQLite: one logical writer (M5-C9)." }
+          ],
+          "patterns": [
+            { "group": ["@kairos/*", "!@kairos/ksp", "!@kairos/domain", "!@kairos/terminal-state"], "message": "The UI imports API clients and view models, not service implementations." },
+            { "group": ["**/services/**", "**/packages/**"], "message": "The UI imports API clients and view models, not service implementations." },
+            { "group": ["@tauri-apps/api", "@tauri-apps/api/**"], "message": "Only apps/desktop/src/renderer/bridge/** may import @tauri-apps/api (M13 section 9.3)." }
+          ]
+        }]
+      }
+    },
+    {
+      "files": ["apps/desktop/src/renderer/bridge/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "paths": [
+            { "name": "dockview-react", "message": "Only WorkbenchHost may import dockview-react (M14)." },
+            { "name": "@xterm/headless", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+            { "name": "@xterm/addon-serialize", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+            { "name": "better-sqlite3", "message": "Only packages/storage opens SQLite: one logical writer (M5-C9)." }
+          ],
+          "patterns": [
+            { "group": ["@kairos/*", "!@kairos/ksp", "!@kairos/domain", "!@kairos/terminal-state"], "message": "The UI imports API clients and view models, not service implementations." },
+            { "group": ["**/services/**", "**/packages/**"], "message": "The UI imports API clients and view models, not service implementations." }
+          ]
+        }]
+      }
+    },
+    {
+      "files": ["apps/desktop/src/renderer/workbench-host/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "paths": [
+            { "name": "@xterm/headless", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+            { "name": "@xterm/addon-serialize", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+            { "name": "better-sqlite3", "message": "Only packages/storage opens SQLite: one logical writer (M5-C9)." }
+          ],
+          "patterns": [
+            { "group": ["@kairos/*", "!@kairos/ksp", "!@kairos/domain"], "message": "The UI imports API clients and view models, not service implementations." },
+            { "group": ["**/services/**", "**/packages/**"], "message": "The UI imports API clients and view models, not service implementations." },
+            { "group": ["@tauri-apps/api", "@tauri-apps/api/**"], "message": "Only apps/desktop/src/renderer/bridge/** may import @tauri-apps/api (M13 section 9.3)." }
+          ]
+        }]
+      }
+    },
+    {
+      "files": ["packages/storage/**", "services/kairosd/src/lock.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "paths": [
+            { "name": "dockview-react", "message": "Only WorkbenchHost may import dockview-react (M14)." },
+            { "name": "@xterm/headless", "message": "Headless xterm belongs to packages/terminal-state (M3)." },
+            { "name": "@xterm/addon-serialize", "message": "Headless xterm belongs to packages/terminal-state (M3)." }
+          ]
+        }]
+      }
+    }
+  ]
+}

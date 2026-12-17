@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events.schema.json",
+  "$comment": "M4 section 6.5 events kairosd sends to clients.",
+  "$defs": {
+    "connection.error.event": {
+      "$ref": "common.schema.json#/$defs/Err"
+    },
+    "daemon.state.event": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "common.schema.json#/$defs/DaemonState"
+        },
+        "daemon_epoch": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "state",
+        "daemon_epoch"
+      ]
+    },
+    "session.state.event": {
+      "$ref": "common.schema.json#/$defs/SessionView"
+    },
+    "terminal.input_ack.event": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "through_input_seq": {
+              "$ref": "common.schema.json#/$defs/Seq"
+            },
+            "error": {
+              "type": "string",
+              "pattern": "^E_[A-Z_]+$"
+            }
+          },
+          "required": [
+            "through_input_seq"
+          ]
+        }
+      ]
+    },
+    "terminal.resized.event": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "seq": {
+              "$ref": "common.schema.json#/$defs/Seq"
+            }
+          },
+          "required": [
+            "seq"
+          ]
+        }
+      ]
+    },
+    "terminal.exit.event": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "seq": {
+              "$ref": "common.schema.json#/$defs/Seq"
+            },
+            "exit": {
+              "$ref": "common.schema.json#/$defs/Exit"
+            }
+          },
+          "required": [
+            "seq",
+            "exit"
+          ]
+        }
+      ]
+    },
+    "terminal.resync.event": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lost_from_seq": {
+              "$ref": "common.schema.json#/$defs/Seq"
+            },
+            "lost_through_seq": {
+              "$ref": "common.schema.json#/$defs/Seq"
+            },
+            "head_seq": {
+              "anyOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/Seq"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "lost_from_seq",
+            "lost_through_seq",
+            "head_seq"
+          ]
+        }
+      ]
+    },
+    "EventCursor": {
+      "$comment": "Opaque to clients (M4 section 7.5): resume after the last one processed.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "event.subscribe.request": {
+      "type": "object",
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EventCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "types": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "minItems": 1,
+              "maxItems": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "after",
+        "types"
+      ]
+    },
+    "event.subscribe.response": {
+      "type": "object",
+      "properties": {
+        "subscription_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "cursor": {
+          "$ref": "#/$defs/EventCursor"
+        }
+      },
+      "required": [
+        "subscription_id",
+        "cursor"
+      ]
+    },
+    "event.event": {
+      "type": "object",
+      "properties": {
+        "subscription_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "cursor": {
+          "$ref": "#/$defs/EventCursor"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "aggregate_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "aggregate_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "occurred_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "schema_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "payload": {
+          "$comment": "The event type's owning module defines it (M4 section 7.5).",
+          "type": "object"
+        }
+      },
+      "required": [
+        "subscription_id",
+        "cursor",
+        "type",
+        "aggregate_type",
+        "aggregate_id",
+        "occurred_at",
+        "schema_version",
+        "payload"
+      ]
+    },
+    "event.overrun.event": {
+      "type": "object",
+      "properties": {
+        "subscription_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "resume_after": {
+          "$ref": "#/$defs/EventCursor"
+        }
+      },
+      "required": [
+        "subscription_id",
+        "resume_after"
+      ]
+    }
+  }
+}

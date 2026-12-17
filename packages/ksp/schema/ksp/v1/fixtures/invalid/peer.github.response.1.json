@@ -1,0 +1,17 @@
+{
+  "type": "peer.github",
+  "direction": "response",
+  "body": {
+    "github": {
+      "state": "logged_in",
+      "login": "fixture",
+      "user_id": 42,
+      "guidance": null
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/github/state",
+    "keyword": "enum"
+  }
+}

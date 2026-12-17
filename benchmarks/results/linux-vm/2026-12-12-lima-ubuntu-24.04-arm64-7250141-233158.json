@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "suite": "linux-vm",
+  "commit": "7250141e8807ba323201e0c1bc4d91eb1c75a210",
+  "recordedAt": "2026-12-13T04:47:48.851Z",
+  "platform": {
+    "os": "linux",
+    "osVersion": "#155-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 12:46:24 UTC 2026 (6.8.0-155-generic)",
+    "arch": "arm64",
+    "lane": "lima-ubuntu-24.04-arm64",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Apple Virtualization Generic Platform",
+    "cpu": "unknown",
+    "logicalCores": 6,
+    "memoryBytes": 8306589696,
+    "gpu": null,
+    "displayRefreshHz": null
+  },
+  "powerMode": {
+    "source": "unknown",
+    "profile": null
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "total",
+      "unit": "s",
+      "samples": [
+        937.056
+      ]
+    },
+    {
+      "name": "provision",
+      "unit": "s",
+      "samples": [
+        1.192
+      ]
+    },
+    {
+      "name": "sync",
+      "unit": "s",
+      "samples": [
+        2.602
+      ]
+    },
+    {
+      "name": "toolchain",
+      "unit": "s",
+      "samples": [
+        6.885
+      ]
+    },
+    {
+      "name": "build",
+      "unit": "s",
+      "samples": [
+        6.571
+      ]
+    },
+    {
+      "name": "install",
+      "unit": "s",
+      "samples": [
+        0.688
+      ]
+    },
+    {
+      "name": "units",
+      "unit": "s",
+      "samples": [
+        24.6
+      ]
+    },
+    {
+      "name": "test-unit",
+      "unit": "s",
+      "samples": [
+        733.254
+      ]
+    },
+    {
+      "name": "test-rust",
+      "unit": "s",
+      "samples": [
+        2.618
+      ]
+    },
+    {
+      "name": "test-conformance",
+      "unit": "s",
+      "samples": [
+        114.661
+      ]
+    },
+    {
+      "name": "smoke-cli",
+      "unit": "s",
+      "samples": [
+        36.566
+      ]
+    },
+    {
+      "name": "app-xvfb",
+      "unit": "s",
+      "samples": [
+        7.419
+      ]
+    }
+  ],
+  "labels": {
+    "result": "fail",
+    "runId": "2026-12-12-7250141-233158",
+    "vm": "kairos-linux (Lima 2.3.0, vz)",
+    "image": "ubuntu-24.04-minimal-cloudimg-arm64 release-20261105",
+    "x64": "untested (arm64 host; emulation not used)",
+    "hostFreeGiBStart": "60.8",
+    "hostFreeGiBEnd": "60.7",
+    "step.provision": "pass",
+    "step.sync": "pass",
+    "step.toolchain": "pass",
+    "step.build": "pass",
+    "step.install": "fail",
+    "step.units": "pass",
+    "step.test-unit": "fail",
+    "step.test-rust": "pass",
+    "step.test-conformance": "fail",
+    "step.smoke-cli": "pass",
+    "step.app-xvfb": "fail"
+  }
+}

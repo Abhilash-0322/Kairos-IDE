@@ -1,0 +1,8 @@
+body { margin: 0; font-family: monospace; background: #fff; }
+.host { position: absolute; left: 0; top: 0; }
+.grid { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: repeat(6, 290px); gap: 4px; }
+.grid .pane { position: relative; width: 290px; height: 160px; overflow: hidden; }
+.grid .pane.hidden-pane { display: none; }
+#drill { position: absolute; left: 16px; top: 16px; }
+#drill-editor { position: absolute; left: 16px; top: 500px; width: 900px; height: 60px; border: 1px solid #888; }
+#drill-help { position: absolute; left: 16px; top: 580px; font: 14px -apple-system, sans-serif; max-width: 900px; }

@@ -1,0 +1,15 @@
+/* KAI-122 lane I: the LaTeX kind's PDF and Log views (latex-kind.tsx). They fill the panel and
+   scroll inside, like lane H's PDF view; Source scrolls the panel as other text views do. */
+.viewer-doc-panel[data-kind="latex"][data-view="pdf"] .viewer-doc-scroll,
+.viewer-doc-panel[data-kind="latex"][data-view="log"] .viewer-doc-scroll { overflow: hidden; }
+.viewer-latex-bar button:disabled { opacity: .6; cursor: default; }
+.viewer-latex-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.viewer-latex-status.bad { color: var(--fq-danger); }
+.viewer-latex-log-scroll, .viewer-latex-failure { flex: 1; min-height: 0; overflow: auto; }
+.viewer-latex-errors { list-style: none; margin: 0; padding: 8px 12px; display: grid; gap: 4px; font-size: 12px; border-bottom: 1px solid var(--fq-border); }
+.viewer-latex-errors li { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.viewer-latex-where { flex: none; font-family: var(--fq-mono); color: var(--fq-danger); }
+button.viewer-latex-where { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.viewer-latex-message { min-width: 0; overflow-wrap: anywhere; }
+.viewer-latex-failure button.link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.viewer-latex-log { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

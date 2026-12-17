@@ -1,0 +1,762 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workspaces.schema.json",
+  "$comment": "Workspaces group rows registered by approved amendment AM4-02 (M4 section 6.1). M8 and M9 write the bodies at outlines 1.3 and 1.7.",
+  "$defs": {
+    "project.add_repository.request": {
+      "$comment": "Concrete setup body extension; direct command_id property and requirement preserved for existing Mutation parity controls.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        }
+      },
+      "required": [
+        "command_id"
+      ],
+      "allOf": [
+        {
+          "$ref": "setup.schema.json#/$defs/project.add_repository.setup.request"
+        }
+      ]
+    },
+    "project.add_repository.response": {
+      "$comment": "Concrete authenticated setup body; existing public schema slot and registry reference preserved.",
+      "$ref": "setup.schema.json#/$defs/project.add_repository.setup.response"
+    },
+    "WorkspaceView": {
+      "$comment": "M9 section 7.2.",
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "repository_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agent_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "enum": [
+            "primary",
+            "linked"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trash_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "base_oid": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head_oid": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "provisioning",
+            "ready",
+            "missing",
+            "trashed",
+            "purged",
+            "failed"
+          ]
+        },
+        "ownership": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                }
+              },
+              "required": [
+                "ok"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "failed": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "O1",
+                      "O2",
+                      "O3",
+                      "O4",
+                      "O5",
+                      "O6"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "ok",
+                "failed"
+              ]
+            }
+          ]
+        },
+        "dirty": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "staged": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unstaged": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "untracked": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "conflicted": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "staged",
+                "unstaged",
+                "untracked",
+                "conflicted"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ahead": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "behind": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "merged": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "open_operation": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "common.schema.json#/$defs/Uuid"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "phase": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "phase"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checked_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "repository_id",
+        "task_id",
+        "agent_id",
+        "kind",
+        "path",
+        "trash_path",
+        "branch",
+        "base_oid",
+        "head_oid",
+        "state",
+        "ownership",
+        "dirty",
+        "ahead",
+        "behind",
+        "merged",
+        "open_operation",
+        "checked_at"
+      ]
+    },
+    "workspace.inspect.request": {
+      "$comment": "M9 section 7.2 by workspace_id, or by agent_id (the agent's one workspace, section 3.3; KAI-088 lane C for kairos workspace inspect --agent).",
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "workspace_id"
+          ]
+        },
+        {
+          "required": [
+            "agent_id"
+          ]
+        }
+      ]
+    },
+    "workspace.inspect.response": {
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "$ref": "workspaces.schema.json#/$defs/WorkspaceView"
+        }
+      },
+      "required": [
+        "workspace"
+      ]
+    },
+    "RemoteName": {
+      "$comment": "M9 section 7.6: a plain Git remote name; never an option or a URL.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "PullRequestView": {
+      "$comment": "M9 section 7.6: gh's pull request for an agent branch, from --json only.",
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "OPEN",
+            "CLOSED",
+            "MERGED"
+          ]
+        },
+        "merged": {
+          "type": "boolean"
+        },
+        "draft": {
+          "type": "boolean"
+        },
+        "head": {
+          "type": "string"
+        },
+        "base": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "url",
+        "state",
+        "merged"
+      ]
+    },
+    "workspace.fetch.request": {
+      "$comment": "M9 section 7.6: fetch --quiet --prune --no-tags in the agent's repository. remote defaults to origin.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "remote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required": [
+        "command_id",
+        "agent_id"
+      ]
+    },
+    "workspace.fetch.response": {
+      "type": "object",
+      "properties": {
+        "repository_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "remote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "created": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "updated": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pruned": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "created",
+            "updated",
+            "pruned"
+          ]
+        },
+        "created": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "oid": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              }
+            },
+            "required": [
+              "ref",
+              "oid"
+            ]
+          }
+        },
+        "updated": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              }
+            },
+            "required": [
+              "ref",
+              "from",
+              "to"
+            ]
+          }
+        },
+        "pruned": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "oid": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              }
+            },
+            "required": [
+              "ref",
+              "oid"
+            ]
+          }
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "repository_id",
+        "remote",
+        "counts",
+        "created",
+        "updated",
+        "pruned",
+        "receipt"
+      ]
+    },
+    "workspace.push.request": {
+      "$comment": "M9 section 7.6: push the agent's own kairos/... branch with upstream; never forced, never an integration or protected branch.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "remote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required": [
+        "command_id",
+        "agent_id"
+      ]
+    },
+    "workspace.push.response": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "remote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "oid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "status": {
+          "enum": [
+            "new",
+            "fast-forward",
+            "up-to-date"
+          ]
+        },
+        "upstream": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "remote",
+        "branch",
+        "oid",
+        "status",
+        "upstream",
+        "receipt"
+      ]
+    },
+    "workspace.pr_create.request": {
+      "$comment": "M9 section 7.6: gh pr create, base = the integration branch, head = the agent branch. Title and body default from the task.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "remote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        }
+      },
+      "required": [
+        "command_id",
+        "agent_id"
+      ]
+    },
+    "workspace.pr_create.response": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "pr": {
+          "$ref": "workspaces.schema.json#/$defs/PullRequestView"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "branch",
+        "created",
+        "pr",
+        "receipt"
+      ]
+    },
+    "workspace.pr_view.request": {
+      "$comment": "M9 section 7.6: a Query; reads gh pr list --json for the agent branch.",
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "remote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required": [
+        "agent_id"
+      ]
+    },
+    "workspace.pr_view.response": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pr": {
+          "anyOf": [
+            {
+              "$ref": "workspaces.schema.json#/$defs/PullRequestView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "workspace_id",
+        "branch",
+        "pr"
+      ]
+    },
+    "workspace.remote_delete.request": {
+      "$comment": "M9 section 7.6 and HR1: C. Deletes an integrated agent branch on the remote with --force-with-lease, only when the repository opted in.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "remote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required": [
+        "command_id",
+        "agent_id"
+      ]
+    },
+    "workspace.remote_delete.response": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "remote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "expected_oid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "remote",
+        "branch",
+        "deleted",
+        "expected_oid",
+        "receipt"
+      ]
+    },
+    "repository.configure.request": {
+      "$comment": "M9 section 7.6: the per-repository remote branch deletion opt-in (HR1: C), off by default.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "repository_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "remote_branch_delete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command_id",
+        "repository_id",
+        "remote_branch_delete"
+      ]
+    },
+    "repository.configure.response": {
+      "type": "object",
+      "properties": {
+        "repository_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "remote_branch_delete": {
+          "type": "boolean"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "repository_id",
+        "remote_branch_delete",
+        "receipt"
+      ]
+    }
+  }
+}

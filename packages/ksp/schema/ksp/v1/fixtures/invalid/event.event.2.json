@@ -1,0 +1,19 @@
+{
+  "type": "event",
+  "direction": "event",
+  "body": {
+    "subscription_id": "0193a0c0-0000-7000-8000-0000000000e1",
+    "cursor": "ZTE6NDM",
+    "type": "task.created",
+    "aggregate_type": "task",
+    "aggregate_id": "0193a0c0-0000-7000-8000-0000000000e2",
+    "occurred_at": "2026-11-18T20:30:00.000Z",
+    "schema_version": 0,
+    "payload": {}
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/schema_version",
+    "keyword": "minimum"
+  }
+}

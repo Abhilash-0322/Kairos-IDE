@@ -1,0 +1,26 @@
+{
+  "type": "agent.report",
+  "direction": "request",
+  "body": {
+    "kind": "completion",
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708210",
+    "session_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e650",
+    "runtime_epoch": 1,
+    "claimed_outcome": "Context endpoints served; daemon tests pass.",
+    "validation_artifacts": [
+      {
+        "path": "evidence/ci-quick.txt"
+      },
+      {
+        "command": "pnpm run ci:quick",
+        "output_path": "evidence/ci-quick.txt"
+      }
+    ],
+    "remaining_risks": "none"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/remaining_risks",
+    "keyword": "type"
+  }
+}

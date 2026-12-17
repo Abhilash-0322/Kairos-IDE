@@ -1,0 +1,12 @@
+{
+  "type": "canvas.read",
+  "direction": "response",
+  "body": {
+    "data_base64": "PGgxPkhpPC9oMT4=",
+    "offset": 0,
+    "length": 11,
+    "size": 11,
+    "sha256": "abababababababababababababababababababababababababababababababab",
+    "mtime_ms": 1796246250000
+  }
+}

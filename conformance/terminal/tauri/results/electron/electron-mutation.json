@@ -1,0 +1,67 @@
+{
+  "job": "mutation",
+  "electron": "45.2.3",
+  "xterm": "@xterm/xterm@6.0.0",
+  "exit": 0,
+  "lines": [
+    {
+      "summary": "mutation baseline (real xterm): 0 mismatches"
+    },
+    {
+      "summary": "pass mutation one cell -> normal.line[1].cell[2].chars"
+    },
+    {
+      "summary": "pass mutation one attribute -> normal.line[1].cell[2].bold"
+    },
+    {
+      "summary": "pass mutation one colour -> normal.line[0].cell[0].fg"
+    },
+    {
+      "summary": "pass mutation one underline style -> normal.line[0].cell[16].underlineStyle"
+    },
+    {
+      "summary": "pass mutation one mode -> modes.bracketedPasteMode"
+    },
+    {
+      "summary": "pass mutation one cursor field -> cursor.x"
+    },
+    {
+      "summary": "pass mutation mouse encoding -> tracked.mouseEncoding"
+    },
+    {
+      "summary": "pass mutation scroll region -> tracked.normal.scrollBottom"
+    },
+    {
+      "summary": "pass mutation cursor visibility -> tracked.cursorHidden"
+    },
+    {
+      "summary": "pass mutation cursor style -> tracked.cursorStyle, tracked.cursorStyleBlink"
+    },
+    {
+      "summary": "pass mutation tab stop -> tracked.normal.tabs"
+    },
+    {
+      "summary": "pass mutation saved cursor -> tracked.normal.savedRow, tracked.normal.savedX"
+    },
+    {
+      "summary": "pass mutation charset -> tracked.charsets"
+    },
+    {
+      "summary": "pass mutation synchronized output -> modes.synchronizedOutputMode, tracked.synchronizedOutput"
+    },
+    {
+      "summary": "pass mutation pen -> tracked.penBg"
+    },
+    {
+      "final": true,
+      "ok": true,
+      "outcome": {
+        "mutation": {
+          "ok": true,
+          "failed": 0
+        }
+      }
+    }
+  ],
+  "generated_at": "2026-11-24T22:02:42.791Z"
+}

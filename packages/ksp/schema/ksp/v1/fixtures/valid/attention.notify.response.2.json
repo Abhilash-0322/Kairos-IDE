@@ -1,0 +1,23 @@
+{
+  "type": "attention.notify",
+  "direction": "response",
+  "body": {
+    "attention_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708194",
+    "scope": "agent",
+    "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708190",
+    "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+    "summary": "Done",
+    "notice": {
+      "title": "Done",
+      "body": "",
+      "file": null
+    },
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708198",
+      "type": "attention.notify",
+      "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "committed_at": "2026-12-07T07:30:00.000Z",
+      "replayed": false
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "subtasks": [
+    {
+      "id": "S1",
+      "initialPrompt": "Brainstorm:\r\n  keep ````fences```` and `ticks`\n\tcaf\u00e9 \ud83d\udc08\n",
+      "lastPromptAt": 815313600.0,
+      "launchConfiguration": {
+        "launchID": "launch-a1"
+      },
+      "title": "Concept"
+    },
+    {
+      "id": "S2",
+      "initialPrompt": "Second concept prompt, also recorded (concept-linked task).",
+      "lastHeartbeatAt": 815306400.0,
+      "lastPromptAt": 815304600.0,
+      "title": "Follow-up"
+    },
+    {
+      "id": "S3",
+      "title": "No prompt"
+    }
+  ],
+  "ticketID": "ALP-001",
+  "updatedAt": 815302800.0
+}

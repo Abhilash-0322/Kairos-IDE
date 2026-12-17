@@ -1,0 +1,5 @@
+{
+  "type": "device.list",
+  "direction": "request",
+  "body": {}
+}

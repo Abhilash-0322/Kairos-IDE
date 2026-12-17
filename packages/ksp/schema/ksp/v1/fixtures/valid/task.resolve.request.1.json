@@ -1,0 +1,7 @@
+{
+  "type": "task.resolve",
+  "direction": "request",
+  "body": {
+    "key": "ECC-005"
+  }
+}

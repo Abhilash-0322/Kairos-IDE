@@ -1,0 +1,5 @@
+{
+  "type": "peer.list",
+  "direction": "request",
+  "body": {}
+}

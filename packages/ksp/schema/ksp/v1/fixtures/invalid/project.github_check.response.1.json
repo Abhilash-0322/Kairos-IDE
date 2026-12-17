@@ -1,0 +1,15 @@
+{
+  "type": "project.github_check",
+  "direction": "response",
+  "body": {
+    "error": {
+      "code": "signed_out",
+      "message": "GitHub sign-in required. Run gh auth login --hostname github.com, then check again."
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/error/code",
+    "keyword": "enum"
+  }
+}

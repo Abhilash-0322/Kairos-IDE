@@ -1,0 +1,10 @@
+{
+  "type": "cleanup.preview",
+  "direction": "request",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/scope",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "install.drain",
+  "direction": "response",
+  "body": {
+    "started": "yes",
+    "reason": null,
+    "message": "x",
+    "log": null
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/started",
+    "keyword": "type"
+  }
+}

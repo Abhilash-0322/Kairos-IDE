@@ -1,0 +1,9 @@
+{
+  "type": "file.outputs.list",
+  "direction": "response",
+  "body": {
+    "exists": false,
+    "entries": [],
+    "truncated": false
+  }
+}

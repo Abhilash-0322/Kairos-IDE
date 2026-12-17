@@ -1,0 +1,19 @@
+{
+  "name": "@kairos/kairos-pty",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "kairos-pty": "./dist/main.js"
+  },
+  "dependencies": {
+    "@kairos/ksp": "workspace:*",
+    "node-pty": "1.2.0-beta.18"
+  }
+}

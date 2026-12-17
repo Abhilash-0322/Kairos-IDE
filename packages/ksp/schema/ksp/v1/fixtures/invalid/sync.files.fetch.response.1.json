@@ -1,0 +1,14 @@
+{
+  "type": "sync.files.fetch",
+  "direction": "response",
+  "body": {
+    "file_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "state": "fetched",
+    "detail": null
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/receipt",
+    "keyword": "required"
+  }
+}

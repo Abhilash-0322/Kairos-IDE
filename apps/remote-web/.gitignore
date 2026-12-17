@@ -1,0 +1,2 @@
+# tsc output for node --test; Vite writes the shipped PWA to dist/.
+dist-node/

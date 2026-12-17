@@ -1,0 +1,71 @@
+{
+  "type": "canvas.feedback",
+  "direction": "response",
+  "body": {
+    "session": {
+      "key": "0123456789ab",
+      "file": "/tmp/mock/login.html",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+      "task_key": "KAI-116",
+      "title": "Login",
+      "viewport": "mobile",
+      "status": "open",
+      "ended_by": null,
+      "created_at": "2026-12-02T21:30:00.000Z",
+      "updated_at": "2026-12-02T21:30:00.000Z",
+      "revision": 3,
+      "chat": [
+        {
+          "role": "user",
+          "kind": "chat",
+          "text": "Make it blue",
+          "at": "2026-12-02T21:30:00.000Z"
+        }
+      ],
+      "pending": [],
+      "feedback_counter": 1,
+      "delivered_through": 1,
+      "agent_name": "Claude Code",
+      "activity": null,
+      "library": null,
+      "presence": "listening"
+    },
+    "items": [
+      {
+        "id": "fb-2",
+        "kind": "finish",
+        "text": "",
+        "at": "2026-12-02T21:30:00.000Z",
+        "editCount": 1,
+        "edits": [
+          {
+            "kind": "text",
+            "selector": "h1",
+            "before": "Hi",
+            "after": "Hello"
+          }
+        ],
+        "viewport": {
+          "preset": "mobile",
+          "width": 393,
+          "height": 852
+        },
+        "exportPath": "/tmp/mock/login.edited.html",
+        "editsPath": "/tmp/mock/login.edits.json",
+        "library": {
+          "status": "pending",
+          "artifact_id": null,
+          "reason": "library.commit is not registered (M7, KAI-115)",
+          "at": "2026-12-02T21:30:00.000Z"
+        }
+      }
+    ],
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a0",
+      "type": "canvas.feedback",
+      "input_hash": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "committed_at": "2026-12-02T21:30:00.000Z",
+      "replayed": false
+    }
+  }
+}

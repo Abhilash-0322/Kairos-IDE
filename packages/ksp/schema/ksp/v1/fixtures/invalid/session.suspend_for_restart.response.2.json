@@ -1,0 +1,14 @@
+{
+  "type": "session.suspend_for_restart",
+  "direction": "response",
+  "body": {
+    "suspended": -1,
+    "forced": 0,
+    "already_ended": 0
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/suspended",
+    "keyword": "minimum"
+  }
+}

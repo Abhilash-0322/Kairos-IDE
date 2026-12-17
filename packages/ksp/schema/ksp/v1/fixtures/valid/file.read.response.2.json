@@ -1,0 +1,18 @@
+{
+  "type": "file.read",
+  "direction": "response",
+  "body": {
+    "path": "logo.png",
+    "tier": "binary",
+    "encoding": "other",
+    "eol": "none",
+    "text": null,
+    "bytes": 4096,
+    "disk_revision": "sha256:abababababababababababababababababababababababababababababababab",
+    "truncated": false,
+    "long_lines": false,
+    "offset": 0,
+    "length": 0,
+    "mtime_ms": 1764185400000
+  }
+}

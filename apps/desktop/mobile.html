@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The phone prototype build (vite.mobile.config.ts). Same renderer as the
+         desktop app, forced to the mobile layout over the demo bridge. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#26272e" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Kairos" />
+    <!-- No CSP meta here: a page's meta policy is enforced on top of the
+         native app's (Tauri appends its own, tauri.ios.conf.json, and keeps
+         this one), so a connect-src 'self' here blocked every call to the
+         Mac's https://*.ts.net gateway (KAI-111). The prototype server sends
+         its policy as a header instead (scripts/serve-mobile.mjs). -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <title>Kairos</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/renderer/mobile/entry.tsx"></script>
+  </body>
+</html>

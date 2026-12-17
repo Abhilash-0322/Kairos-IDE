@@ -1,0 +1,24 @@
+{
+  "type": "file.stat",
+  "direction": "response",
+  "body": {
+    "entries": [
+      {
+        "path": "src/main.ts",
+        "exists": true,
+        "kind": "file",
+        "disk_revision": "sha256:abababababababababababababababababababababababababababababababab",
+        "size": 10,
+        "mtime_ms": 1764185400000
+      },
+      {
+        "path": "gone.md",
+        "exists": false,
+        "kind": null,
+        "disk_revision": null,
+        "size": null,
+        "mtime_ms": null
+      }
+    ]
+  }
+}

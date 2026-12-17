@@ -1,0 +1,379 @@
+{
+  "format": 1,
+  "fixtures": [
+    {
+      "file": "alt-screen-variants.json",
+      "sha256": "2b4f86cf1ed282828f36e18721174491c284faaa7b0ed0e7f38f664f92738474",
+      "stream_sha256": "b59d6513dbe973448727d7aff83b5451b58b4583ed05591e5189f089aac35d25",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "alt-screen"
+      ],
+      "catches": [
+        "normal saved cursor wrong after ?1049l",
+        "alternate screen background fill differs",
+        "cut at alt-screen entry or exit"
+      ],
+      "events": 82,
+      "resizes": 0,
+      "bytes": 221
+    },
+    {
+      "file": "claude-code-session.json",
+      "sha256": "af3546b8d5adeb304f3e0fbb0bcd9a58619cce62e481fc472695a4f845553679",
+      "stream_sha256": "e285b9936d89b4671f8f4fca4eb96bfd5080abbde192cd120e7faf917d1f3b8a",
+      "kind": "recorded",
+      "program": {
+        "name": "claude-code",
+        "version": "2.1.322 (Claude Code)"
+      },
+      "platform": "darwin-arm64",
+      "covers": [
+        "claude-code"
+      ],
+      "catches": [
+        "torn frame at a cut inside synchronized output",
+        "spinner redraw leaves stray glyphs",
+        "agent TUI modes lost"
+      ],
+      "events": 39,
+      "resizes": 0,
+      "bytes": 10054
+    },
+    {
+      "file": "codex-session.json",
+      "sha256": "a6f5c1f1c3761f2e428f070f6011eb6f9a884bb437602ba1e931728945063418",
+      "stream_sha256": "40a998f2e6b7c51ed43dbf43f9e78148eaa4f649e1b82b0de1f0105fd5ce89a9",
+      "kind": "recorded",
+      "program": {
+        "name": "codex",
+        "version": "codex-cli 0.165.0"
+      },
+      "platform": "darwin-arm64",
+      "covers": [
+        "codex"
+      ],
+      "catches": [
+        "agent TUI redraw restores wrong",
+        "OSC colour query answered by the client",
+        "bracketed paste or focus modes lost"
+      ],
+      "events": 199,
+      "resizes": 0,
+      "bytes": 26205
+    },
+    {
+      "file": "device-queries.json",
+      "sha256": "391d997cf9f701c242c295144978028a72bf18254d71c1fae4cf836085dc4a55",
+      "stream_sha256": "c35e8ecd4db611526fd4cd6ec670e6d14bf61cd770f11bfed540e410f49ab07f",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "queries"
+      ],
+      "catches": [
+        "client answers a query",
+        "replay produces replies",
+        "model answers twice"
+      ],
+      "events": 70,
+      "resizes": 0,
+      "bytes": 161
+    },
+    {
+      "file": "erase-and-edit.json",
+      "sha256": "7f942dc158089892d2059de13b8200249dd9a823eb114789bbd1e42d31b5506e",
+      "stream_sha256": "02f876e6ba1207e35eb74d841961049c2f8d51dd06ac120089a3ee7a06f73782",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "bce",
+        "edit"
+      ],
+      "catches": [
+        "BCE background lost on blank cells",
+        "edit operations misplace cells after restore"
+      ],
+      "events": 117,
+      "resizes": 0,
+      "bytes": 410
+    },
+    {
+      "file": "fragmented-sequences.json",
+      "sha256": "650aedb1a5a7f6b3e35fd15d0320ba9a2d8ac93e0caf152aacac747a06318aa4",
+      "stream_sha256": "e4ef5a2a3246ee10cd7db8a0a50010044332c0f1d431f7c3e0da2d61d0a99093",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "fragmented-csi",
+        "fragmented-osc",
+        "fragmented-dcs"
+      ],
+      "catches": [
+        "stray glyphs from a mid-sequence cut",
+        "carry replays an executed C0 control",
+        "lost OSC/DCS terminator state"
+      ],
+      "events": 247,
+      "resizes": 0,
+      "bytes": 763
+    },
+    {
+      "file": "htop-monitor.json",
+      "sha256": "25c6ca8a583f320751bfb0b6c5e3fecc426870035e0b1ad364ca1d3821318fcc",
+      "stream_sha256": "b114318533c7935bb643cbb682b3548e92c33d023c60a1ed08d2b000cc2e9b5b",
+      "kind": "recorded",
+      "program": {
+        "name": "htop",
+        "version": "htop 3.5.3-3.5.3"
+      },
+      "platform": "darwin-arm64",
+      "covers": [
+        "htop"
+      ],
+      "catches": [
+        "dense colour redraws restore wrong",
+        "partial redraw at a cut leaves stray glyphs"
+      ],
+      "events": 32,
+      "resizes": 1,
+      "bytes": 7778
+    },
+    {
+      "file": "less-pager.json",
+      "sha256": "5c4aa9802793888c3bc100d5ab2685faed9e1cd84396f3623251dced9f4328ee",
+      "stream_sha256": "2f8e1f7cee8f930c59455e57c5dccccab65f6118d7a7295b46d172c66e002f4c",
+      "kind": "recorded",
+      "program": {
+        "name": "less",
+        "version": "less 668 (POSIX regular expressions)"
+      },
+      "platform": "darwin-arm64",
+      "covers": [
+        "less"
+      ],
+      "catches": [
+        "reverse index at the top margin restores wrong",
+        "search highlight attributes lost",
+        "cut at alt-screen exit"
+      ],
+      "events": 46,
+      "resizes": 1,
+      "bytes": 19883
+    },
+    {
+      "file": "mouse-encodings.json",
+      "sha256": "2e876e2290dcbf01e1de43d5f20ae48c971694e9c610d6fb517bce4b952b1d44",
+      "stream_sha256": "477c1214c0a2a0af860b144ed40b3079a5d0ea55e9f5083f2756a127ea97d695",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "mouse"
+      ],
+      "catches": [
+        "mode 1006 lost on restore (MP gate)",
+        "mouse protocol restored without encoding"
+      ],
+      "events": 27,
+      "resizes": 0,
+      "bytes": 96
+    },
+    {
+      "file": "resize-reflow.json",
+      "sha256": "12d7f762ee85f3497c6a950dcd7048712beb9a21bd9cb5199faf70de0603505f",
+      "stream_sha256": "87a04b57f9905c34e86d4150bbbf670118b2914552f85703b3db9f869ef03987",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "resize-reflow"
+      ],
+      "catches": [
+        "reflow differs between model and restored client",
+        "resize resets margins",
+        "snapshot dimensions disagree with stream position"
+      ],
+      "events": 92,
+      "resizes": 5,
+      "bytes": 1071
+    },
+    {
+      "file": "scroll-regions.json",
+      "sha256": "e9b7e2bdf909bda54ec78b423967fe5f33d0fce31e6aeb8a65018fd3e620c2d2",
+      "stream_sha256": "d4abf83a2c22cb361beb7003778db0dfb5cdad1d62bd954caf1b28be97707b69",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "scroll-region"
+      ],
+      "catches": [
+        "scroll region lost on restore",
+        "DECSTBM homes the cursor after the final CUP",
+        "origin-relative cursor wrong"
+      ],
+      "events": 98,
+      "resizes": 0,
+      "bytes": 493
+    },
+    {
+      "file": "sgr-extended.json",
+      "sha256": "2eefee25e638f4488486f3e143a3e0be5c5eae37d9c668f4bb7b89bdce6f3673",
+      "stream_sha256": "9fba834f8b3912f0eaa4babe00d94868232b6cfd019aeb22382a33703aeb8886",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "sgr"
+      ],
+      "catches": [
+        "underline style or colour lost (finding F1)",
+        "flag combinations mis-diffed",
+        "default underline colour emitted as SGR 59, restoring as white (finding F6)"
+      ],
+      "events": 134,
+      "resizes": 0,
+      "bytes": 592
+    },
+    {
+      "file": "synchronized-output.json",
+      "sha256": "349e02bb46ba158a435f8ee0742d280b8c7d417d25f8e57530dff74cc05d16d1",
+      "stream_sha256": "26e09d553621b0c2b65481d20a7c3705292480ee49271ef2e175927f66bd660e",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "sync-output"
+      ],
+      "catches": [
+        "torn frame presented as final",
+        "mode 2026 lost on restore (serializer skips it)"
+      ],
+      "events": 39,
+      "resizes": 0,
+      "bytes": 168
+    },
+    {
+      "file": "tracked-state.json",
+      "sha256": "f396f7b14f2eb7fc9b892cac4b1a95b0757e3bfc1966933315be176479dcd141",
+      "stream_sha256": "b84c4445943f920d454d89ab5a226e998bc8e7770f1e06921380fc2ad5730a08",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "tracked-state"
+      ],
+      "catches": [
+        "saved cursor lost",
+        "charset state lost",
+        "cursor style lost",
+        "tab stops reset",
+        "soft reset not reflected"
+      ],
+      "events": 81,
+      "resizes": 0,
+      "bytes": 265
+    },
+    {
+      "file": "truecolor-grid-200x2000.json",
+      "sha256": "14dea8a9a105e772e349c16fac867d060814cedf0dc3bed27f043b76e4dc635e",
+      "stream_sha256": "95a08830adef26ec9a885851659ea835bb93fc21cea8d764f35ceffa78e11d61",
+      "kind": "generated",
+      "program": {
+        "name": "synthetic",
+        "version": "generators.mjs truecolor-grid@1"
+      },
+      "platform": "any",
+      "covers": [
+        "size-cap"
+      ],
+      "catches": [
+        "snapshot exceeds snapshot_max_bytes",
+        "scrollback halving drops the viewport"
+      ],
+      "events": 196,
+      "resizes": 0,
+      "bytes": 12813252
+    },
+    {
+      "file": "utf8-wide-combining.json",
+      "sha256": "28e56fbb2656b4917eb60c80881309b836f7b76539b040a4c8629332c5ac9e95",
+      "stream_sha256": "28220bd3a39ead972851ff9f30fd1f471aef42a9c17f7979ea58d93ce3e4ed85",
+      "kind": "synthetic",
+      "program": {
+        "name": "synthetic",
+        "version": "generate-synthetic@1"
+      },
+      "platform": "any",
+      "covers": [
+        "wide-chars"
+      ],
+      "catches": [
+        "split UTF-8 decoded as replacement glyphs",
+        "wide-char wrap misplaced after restore",
+        "combining mark lost"
+      ],
+      "events": 93,
+      "resizes": 0,
+      "bytes": 171
+    },
+    {
+      "file": "vim-edit-session.json",
+      "sha256": "e81a2726262033109445aeb54732bf70a2f20d91c99f239980f3e89aec280afa",
+      "stream_sha256": "d97d046dd6810a442ec5a2f96e3dbdd7f46c8d093d8d8e0794b4041f4e980680",
+      "kind": "recorded",
+      "program": {
+        "name": "vim",
+        "version": "VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jul 31 2026 22:26:31)"
+      },
+      "platform": "darwin-arm64",
+      "covers": [
+        "vim"
+      ],
+      "catches": [
+        "mode 1006 lost on restore",
+        "scroll region lost while a split scrolls",
+        "alt-screen exit restores the wrong saved cursor"
+      ],
+      "events": 46,
+      "resizes": 1,
+      "bytes": 21482
+    }
+  ]
+}

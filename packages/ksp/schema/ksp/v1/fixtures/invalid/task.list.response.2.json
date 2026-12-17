@@ -1,0 +1,13 @@
+{
+  "type": "task.list",
+  "direction": "response",
+  "body": {
+    "tasks": {},
+    "next_cursor": null
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/tasks",
+    "keyword": "type"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "usage.sessions",
+  "direction": "response",
+  "body": {
+    "sessions": [],
+    "files_read": 0,
+    "files_skipped": 0,
+    "bytes_read": 0,
+    "data_quality": []
+  }
+}

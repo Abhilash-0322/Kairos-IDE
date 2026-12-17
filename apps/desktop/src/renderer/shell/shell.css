@@ -1,0 +1,292 @@
+/* KAI-087 shell, restyled for KAI-091 (lane 3) to the --fq-* tokens in
+   theme/tokens.css, so the chrome follows dark and light with the rest of the
+   app. Regions mirror the Focus Queue layout: queue rail left, content
+   center, inspector right, toolbar on top, status bar at the bottom.
+
+   The rail column has no backdrop-filter: a filter makes the column the
+   containing block for position: fixed descendants, which would clip the
+   rail's menus and sheets to the column. */
+.shell {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: var(--fq-bg);
+  color: var(--fq-text);
+  font: var(--fq-font-size)/1.45 var(--fq-font);
+}
+
+/* The queue rail column: Focus Queue's queue window is about 340pt wide. */
+.shell-sidebar {
+  width: 340px;
+  min-width: 280px;
+  max-width: 420px;
+  background: var(--fq-sidebar-bg);
+  border-right: 1px solid var(--fq-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.shell-sidebar .queue-rail,
+.shell-sidebar .sidebar {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  border-right: none;
+}
+
+.shell-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shell-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 10px;
+  background: var(--fq-chrome);
+  border-bottom: 1px solid var(--fq-border);
+}
+.shell-toolbar .title {
+  font-weight: 650;
+  font-size: 13px;
+}
+/* KAI-122 lane D: the task under review (TaskBadge.tsx), right of the queue toggle. Larger and
+   bolder than everything else in the bar; the title gives way first (ellipsis), the key never. */
+.shell-toolbar .task-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 620px;
+  height: 30px;
+  padding: 0 12px 0 4px;
+  font: 650 16px/1 var(--fq-font);
+  color: var(--fq-text);
+  background: var(--fq-surface);
+  border: 1px solid var(--fq-border-strong);
+  border-radius: var(--fq-radius-sm);
+  cursor: pointer;
+}
+.shell-toolbar .task-badge:hover {
+  background: var(--fq-surface-hover);
+  border-color: var(--fq-accent);
+}
+.shell-toolbar .task-badge:focus-visible {
+  outline: none;
+  box-shadow: var(--fq-focus-ring);
+}
+.shell-toolbar .task-badge-key {
+  flex: none;
+  padding: 4px 8px;
+  font: 750 16px/1 var(--fq-mono);
+  color: var(--fq-accent-text);
+  background: var(--fq-accent-soft);
+  border-radius: var(--fq-radius-sm);
+  white-space: nowrap;
+}
+.shell-toolbar .task-badge-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-toolbar .task-badge.empty {
+  padding: 0 12px;
+  color: var(--fq-text-muted);
+  border-style: dashed;
+}
+/* KAI-241: the badge's search (ScopePicker.tsx): the project on top, then tasks. */
+.shell-toolbar .scope-picker { display: inline-flex; flex: 0 1 auto; min-width: 0; }
+.scope-popover {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, calc(100vw - 24px));
+  max-height: min(440px, calc(100vh - 80px));
+  padding: 6px;
+  background: var(--fq-surface);
+  color: var(--fq-text);
+  border: 1px solid var(--fq-border-strong);
+  border-radius: var(--fq-radius);
+  box-shadow: var(--fq-shadow);
+  font: 400 13px/1.35 var(--fq-font);
+}
+.scope-search {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  color: var(--fq-text);
+  background: var(--fq-bg);
+  border: 1px solid var(--fq-border);
+  border-radius: var(--fq-radius-sm);
+  font: inherit;
+}
+.scope-search:focus { outline: none; box-shadow: var(--fq-focus-ring); }
+.scope-list { flex: 1; min-height: 0; overflow: auto; margin-top: 6px; }
+.scope-option { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 8px; border-radius: var(--fq-radius-sm); cursor: pointer; }
+.scope-option.active { background: var(--fq-surface-hover); }
+.scope-option.scope-project { font-weight: 600; }
+.scope-key { flex: none; padding: 2px 6px; font: 600 11.5px/1.3 var(--fq-mono); color: var(--fq-accent-text); background: var(--fq-accent-soft); border-radius: var(--fq-radius-sm); }
+.scope-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scope-hint { flex: none; color: var(--fq-text-muted); font-size: 11.5px; font-weight: 400; }
+.scope-empty { padding: 10px 8px; color: var(--fq-text-muted); }
+.shell-toolbar .scope-queue { flex: none; margin-top: 6px; padding: 6px 8px; text-align: left; color: var(--fq-text-muted); background: transparent; border: 0; border-top: 1px solid var(--fq-border); font: inherit; cursor: pointer; }
+.shell-toolbar .scope-queue:hover { color: var(--fq-text); }
+/* With a badge, everything else in the bar keeps its size; the badge title is what shrinks. */
+.shell-toolbar:has(.task-badge) > :not(.scope-picker):not(.spacer) {
+  flex-shrink: 0;
+}
+.shell-toolbar .spacer,
+.shell-statusbar .spacer {
+  flex: 1;
+}
+.shell-toolbar button.chrome {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--fq-radius-sm);
+  color: var(--fq-text-muted);
+  padding: 2px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.shell-toolbar button.chrome:hover {
+  background: var(--fq-surface-hover);
+  color: var(--fq-text);
+}
+.shell-toolbar button.chrome[aria-pressed="true"] {
+  color: var(--fq-accent-text);
+}
+.shell-toolbar button.chrome.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+}
+.shell-toolbar .search {
+  width: 160px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--fq-text);
+  background: var(--fq-surface);
+  border: 1px solid var(--fq-border);
+  border-radius: var(--fq-radius-pill);
+  padding: 2px 10px;
+}
+.shell-toolbar .search:disabled {
+  opacity: 0.5;
+}
+
+.shell-content {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  background: var(--fq-bg);
+}
+
+.shell-inspector {
+  width: 260px;
+  min-width: 200px;
+  background: var(--fq-sidebar-bg);
+  border-left: 1px solid var(--fq-border);
+  padding: 12px;
+  overflow-y: auto;
+}
+.shell-inspector h3 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fq-text-muted);
+}
+.shell-inspector .muted {
+  color: var(--fq-text-muted);
+}
+
+/* KAI-231: where a dragged QChat can land: the rail's or the side panel's column. It ignores the
+   pointer, which the dragged header holds. */
+.qchat-dock-zone {
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  bottom: 0;
+  width: 340px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none;
+  border: 2px dashed var(--fq-accent);
+  background: color-mix(in srgb, var(--fq-accent) 10%, transparent);
+}
+.qchat-dock-zone.left { left: 0; }
+.qchat-dock-zone.right { right: 0; }
+.qchat-dock-zone.over { border-style: solid; background: color-mix(in srgb, var(--fq-accent) 24%, transparent); }
+.qchat-dock-zone span {
+  padding: 6px 12px;
+  border-radius: var(--fq-radius-pill);
+  background: var(--fq-accent);
+  color: var(--fq-on-accent);
+  font-weight: 600;
+  text-align: center;
+}
+
+.shell-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 24px;
+  padding: 0 10px;
+  font-size: 11px;
+  color: var(--fq-text-muted);
+  background: var(--fq-chrome);
+  border-top: 1px solid var(--fq-border);
+}
+/* KAI-173: the ends keep their text; the usage meters in the middle take what is left. */
+.shell-statusbar .status-left,
+.shell-statusbar .status-right {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-statusbar .status-right { flex-shrink: 0; }
+
+/* Inspector: the selected task's details (shell/Inspector.tsx). */
+.inspector-task { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.inspector-title { font-size: 15px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.inspector-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inspector-badge { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--fq-tone, var(--fq-text-muted)); }
+.inspector-badge.status-backlog { --fq-tone: var(--fq-status-backlog); }
+.inspector-badge.status-in-progress { --fq-tone: var(--fq-status-in-progress); }
+.inspector-badge.status-qa { --fq-tone: var(--fq-status-qa); }
+.inspector-badge.status-resolved { --fq-tone: var(--fq-status-resolved); }
+.inspector-badge.status-cancelled { --fq-tone: var(--fq-status-cancelled); }
+.inspector-summary { margin: 0; color: var(--fq-text-muted); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.inspector-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.inspector-actions button, .inspector-agent {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 8px; font: inherit; color: var(--fq-text); cursor: pointer;
+  background: var(--fq-surface-2); border: 1px solid transparent; border-radius: var(--fq-radius-sm);
+}
+.inspector-actions button { justify-content: center; white-space: nowrap; }
+.inspector-actions button:hover, .inspector-agent:hover { background: var(--fq-surface-hover); }
+.inspector-task h4 { margin: 6px 0 0; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--fq-text-muted); }
+.inspector-agents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.inspector-agent { width: 100%; flex-direction: column; align-items: flex-start; text-align: left; }
+.inspector-agent-title { font-weight: 600; }
+.inspector-task dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 10px; margin: 0; }
+.inspector-task dt { color: var(--fq-text-muted); }
+.inspector-task dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.inspector-task .mono { font-family: var(--fq-mono); font-size: 11px; }
+.inspector-task .fq-key { font: 700 12px/1.2 var(--fq-mono); color: var(--fq-tone, var(--fq-text-muted)); }

@@ -1,0 +1,11 @@
+.DS_Store
+.focus-queue/
+.worktrees/
+node_modules/
+dist/
+dist-renderer/
+target/
+.native/
+*.tsbuildinfo
+.ci-local/
+__pycache__/

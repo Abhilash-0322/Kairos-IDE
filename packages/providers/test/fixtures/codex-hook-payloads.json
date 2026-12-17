@@ -1,0 +1,173 @@
+{
+  "_note": "Synthetic Codex 0.165.0 hook payloads, shaped from KAI-026 codex-hooks-trust-review.md sections 2.3 and 2.4 (codex-rs/hooks/src/schema.rs field names). Not recorded from a live session: live Codex runs are daytime-only (KAI-036 launch brief). Replace with recorded payloads after KAI-026 live tests E1-E4.",
+  "thread_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+  "events": [
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "SessionStart",
+      "source": "startup",
+      "permission_mode": "default"
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "UserPromptSubmit",
+      "turn_id": "t1",
+      "permission_mode": "default",
+      "prompt": "SECRET PROMPT TEXT must be dropped"
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "PreModelRequest",
+      "turn_id": "t1"
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "PreToolUse",
+      "turn_id": "t1",
+      "permission_mode": "default",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "ls"
+      },
+      "tool_use_id": "u1"
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "PermissionRequest",
+      "turn_id": "t1",
+      "permission_mode": "default",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "rm -rf build"
+      }
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "PostToolUse",
+      "turn_id": "t1",
+      "permission_mode": "default",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "ls"
+      },
+      "tool_use_id": "u1",
+      "tool_response": {
+        "stdout": "TOOL OUTPUT must be dropped"
+      }
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "PostModelRequest",
+      "turn_id": "t1",
+      "status": "completed",
+      "token_usage": {
+        "input": 10,
+        "cached_input": 0,
+        "output": 5,
+        "reasoning_output": 0,
+        "total": 15
+      }
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "PreCompact",
+      "turn_id": "t1",
+      "trigger": "auto"
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "PostCompact",
+      "turn_id": "t1",
+      "trigger": "auto"
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "SubagentStart",
+      "turn_id": "t1",
+      "agent_id": "sub-1",
+      "agent_type": "explorer",
+      "permission_mode": "default"
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "SubagentStop",
+      "turn_id": "t1",
+      "agent_id": "sub-1",
+      "agent_type": "explorer",
+      "stop_hook_active": false,
+      "last_assistant_message": "sub done",
+      "agent_transcript_path": null
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "Stop",
+      "turn_id": "t1",
+      "permission_mode": "default",
+      "stop_hook_active": false,
+      "last_assistant_message": "Task complete. FINAL MESSAGE must be dropped"
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "UserPromptSubmit",
+      "turn_id": "t2",
+      "permission_mode": "default",
+      "prompt": "next"
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "Interrupt",
+      "turn_id": "t2",
+      "permission_mode": "default"
+    },
+    {
+      "session_id": "0193a0c1-1111-7aaa-8bbb-0123456789ab",
+      "cwd": "/tmp/kairos-worktree",
+      "model": "gpt-5-codex",
+      "transcript_path": null,
+      "hook_event_name": "SessionEnd",
+      "reason": "other"
+    }
+  ]
+}

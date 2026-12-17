@@ -1,0 +1,12 @@
+{
+  "type": "peer.join_deny",
+  "direction": "request",
+  "body": {
+    "join_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f70d004"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/command_id",
+    "keyword": "required"
+  }
+}

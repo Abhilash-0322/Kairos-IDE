@@ -1,0 +1,761 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "identity.schema.json",
+  "$comment": "M4 sections 5.1 and 6.2, plus the approved P-1 rows of section 6.1 (bodies provisional until M8 writes them at outline 1.3).",
+  "$defs": {
+    "hello.request": {
+      "$comment": "Version-neutral (M4 section 5.1): any major and minor 0 to 65,535, any role string of 1 to 32 characters, any capability strings. Part of the compatibility core.",
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "$ref": "common.schema.json#/$defs/Protocol"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1024
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Capability"
+          },
+          "maxItems": 64
+        },
+        "client": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "name",
+            "version"
+          ]
+        }
+      },
+      "required": [
+        "protocol",
+        "token",
+        "role",
+        "capabilities",
+        "client"
+      ]
+    },
+    "hello.response": {
+      "$comment": "Part of the compatibility core.",
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "$ref": "common.schema.json#/$defs/Protocol"
+        },
+        "daemon_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "daemon_state": {
+          "$ref": "common.schema.json#/$defs/DaemonState"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Capability"
+          }
+        },
+        "limits": {
+          "$ref": "common.schema.json#/$defs/KspLimits"
+        },
+        "host_link": {
+          "$ref": "common.schema.json#/$defs/HostLink"
+        }
+      },
+      "required": [
+        "protocol",
+        "daemon_epoch",
+        "daemon_state",
+        "capabilities",
+        "limits",
+        "host_link"
+      ]
+    },
+    "ProjectView": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "task_prefix": {
+          "$comment": "KAI-110 lane 3 (migration 0013): the project's task key prefix, 2 to 5 uppercase letters; null for a project made before the wizard. Optional for older daemons.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Z]{2,5}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "name"
+      ]
+    },
+    "TaskView": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "order_key": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentView"
+          }
+        },
+        "attention": {
+          "type": "array",
+          "items": {
+            "$ref": "state.schema.json#/$defs/AttentionRecord"
+          }
+        },
+        "key": {
+          "$ref": "setup.schema.json#/$defs/SetupTaskKey",
+          "$comment": "M8 section 4; always present from kairosd, optional so the compatibility core is unchanged."
+        },
+        "summary": {
+          "$ref": "setup.schema.json#/$defs/SetupTaskSummary"
+        },
+        "priority": {
+          "$ref": "setup.schema.json#/$defs/SetupTaskPriority"
+        },
+        "pinned": {
+          "type": "boolean",
+          "$comment": "KAI-091 additive field, pending the maintainer's confirmation (pre-freeze minor 0)."
+        },
+        "archived": {
+          "type": "boolean",
+          "$comment": "KAI-119 additive field (M16 queue operations, outline 3.4): hidden from the queue rail's lists; status unchanged. Pre-freeze minor 0."
+        },
+        "created_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp",
+          "$comment": "KAI-091 additive field, pending the maintainer's confirmation (pre-freeze minor 0)."
+        },
+        "updated_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp",
+          "$comment": "KAI-091 additive field, pending the maintainer's confirmation (pre-freeze minor 0)."
+        }
+      },
+      "required": [
+        "task_id",
+        "project_id",
+        "title",
+        "status",
+        "order_key",
+        "revision"
+      ]
+    },
+    "AgentView": {
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "provider_session_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runtime": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Key"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StatusView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attention": {
+          "type": "array",
+          "items": {
+            "$ref": "state.schema.json#/$defs/AttentionRecord"
+          }
+        },
+        "latest_completion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompletionView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status_runtime": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/Key"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "runtime_id": {
+                      "$ref": "common.schema.json#/$defs/Uuid"
+                    }
+                  },
+                  "required": [
+                    "runtime_id"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/AgentTitle"
+        },
+        "description": {
+          "$ref": "#/$defs/AgentDescription"
+        },
+        "revision": {
+          "$comment": "KAI-091 lane 10: the agent row's revision, the expected_revision agent.update takes.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "cli": {
+          "$comment": "KAI-104 (migration 0011): the CLI the agent's launch runs (claude, codex, kimi, shell, or the command's basename); null when unknown.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "model": {
+          "$comment": "KAI-104 (migration 0011): the model the launch named (codex/kimi -m, claude --model); null means the CLI's own default.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "effort": {
+          "$comment": "KAI-104 (migration 0011): the reasoning effort the launch named; null means the CLI's own default.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "activity": {
+          "$ref": "#/$defs/AgentActivity"
+        },
+        "activity_at": {
+          "$comment": "KAI-104: when the activity line was last written; null when it is unset.",
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolution": {
+          "$ref": "#/$defs/AgentResolution"
+        },
+        "resolved_at": {
+          "$comment": "KAI-125 (migration 0019): when the current resolution was set; null while the agent is open.",
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "role": {
+          "$comment": "KAI-236 (migration 0030): orchestrator runs the task's other agents; engineering does its part. null before the agent's first recorded launch. Absent from older daemons.",
+          "type": ["string", "null"],
+          "enum": ["engineering", "orchestrator", null]
+        },
+        "role_source": {
+          "$comment": "KAI-236: appointed is the user's choice (agent.update role) and outranks every launch; the rest are agent.get launch_role's sources.",
+          "type": ["string", "null"],
+          "enum": ["appointed", "explicit", "placement", "prompt", "default", null]
+        },
+        "role_notice": {
+          "$comment": "KAI-236: what the agent has not been told yet: appointed (it is the orchestrator now), stepped_down (it no longer is), follow (the task's orchestrator changed). null once told. kairosd types it when the agent next waits for input. Absent for another Mac's agent.",
+          "type": ["string", "null"],
+          "enum": ["appointed", "stepped_down", "follow", null]
+        },
+        "end_cause": {
+          "$ref": "common.schema.json#/$defs/SessionEndCause",
+          "$comment": "KAI-220: why kairosd ended the generation status_runtime names (a pause, an idle exit), as SessionView.end_cause. Present only once that generation has ended and while it is the agent's current one."
+        },
+        "host": {
+          "$ref": "owner.schema.json#/$defs/HostTag",
+          "$comment": "M21 section 8 (KAI-193 L5): present only on another Mac's mirrored row."
+        }
+      },
+      "required": [
+        "agent_id",
+        "task_id",
+        "provider",
+        "provider_session_id",
+        "runtime"
+      ]
+    },
+    "AgentTitle": {
+      "$comment": "KAI-091 lane 10: an agent's human label (M8 section 3). Null means unnamed; surfaces fall back to the short agent ID. Nonblank, at most 80 code points.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "\\S"
+    },
+    "AgentDescription": {
+      "$comment": "KAI-091 lane 10: one line about what the agent does. Nonblank, at most 200 code points, or null.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "AgentActivity": {
+      "$comment": "KAI-104: the agent's live one-phrase status, such as \"creating pipeline filter…\". agent.activity stores it trimmed, one line, 1 to 60 code points; null when unset.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "AgentResolution": {
+      "$comment": "KAI-125: how the user finished the agent from Supervise's resolve button. completed = done; closed = session ended without completing; archived = session ended and the pane hidden. null = open. A relaunch or resume that starts a new session generation clears it.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "completed",
+        "closed",
+        "archived",
+        null
+      ]
+    },
+    "project.list.request": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "common.schema.json#/$defs/Cursor"
+        },
+        "limit": {
+          "$ref": "common.schema.json#/$defs/ListLimit"
+        }
+      },
+      "required": [
+        "cursor",
+        "limit"
+      ]
+    },
+    "project.list.response": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProjectView"
+          },
+          "maxItems": 500
+        },
+        "next_cursor": {
+          "$ref": "common.schema.json#/$defs/Cursor"
+        }
+      },
+      "required": [
+        "projects",
+        "next_cursor"
+      ]
+    },
+    "task.get.request": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "task_id"
+      ]
+    },
+    "task.get.response": {
+      "type": "object",
+      "properties": {
+        "task": {
+          "$ref": "#/$defs/TaskView"
+        }
+      },
+      "required": [
+        "task"
+      ]
+    },
+    "agent.get.request": {
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "agent_id"
+      ]
+    },
+    "agent.get.response": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentView"
+        },
+        "launch_role": {
+          "$comment": "KAI-156: the contract role the agent's current runtime launched with, by the launch's own rule: appointed (the user, KAI-236), else explicit (provider_options.role), else placement (the task placement model's answer), else prompt (the first prompt asks for other agents), else default (engineering). Optional: older daemons omit it.",
+          "type": "object",
+          "properties": {
+            "role": {
+              "enum": ["engineering", "orchestrator"]
+            },
+            "source": {
+              "enum": ["appointed", "explicit", "placement", "prompt", "default"]
+            }
+          },
+          "required": ["role", "source"]
+        }
+      },
+      "required": [
+        "agent"
+      ]
+    },
+    "project.create.request": {
+      "$comment": "Concrete setup body extension; direct command_id property and requirement preserved for existing Mutation parity controls.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        }
+      },
+      "required": [
+        "command_id"
+      ],
+      "allOf": [
+        {
+          "$ref": "setup.schema.json#/$defs/project.create.setup.request"
+        }
+      ]
+    },
+    "project.create.response": {
+      "$comment": "Concrete authenticated setup body; existing public schema slot and registry reference preserved.",
+      "$ref": "setup.schema.json#/$defs/project.create.setup.response"
+    },
+    "task.create.request": {
+      "$comment": "Concrete setup body extension; direct command_id property and requirement preserved for existing Mutation parity controls.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        }
+      },
+      "required": [
+        "command_id"
+      ],
+      "allOf": [
+        {
+          "$ref": "setup.schema.json#/$defs/task.create.setup.request"
+        }
+      ]
+    },
+    "task.create.response": {
+      "$comment": "Concrete authenticated setup body; existing public schema slot and registry reference preserved.",
+      "$ref": "setup.schema.json#/$defs/task.create.setup.response"
+    },
+    "task.list.request": {
+      "$comment": "Concrete authenticated setup body; existing public schema slot and registry reference preserved.",
+      "$ref": "setup.schema.json#/$defs/task.list.setup.request"
+    },
+    "task.list.response": {
+      "$comment": "Concrete authenticated setup body; existing public schema slot and registry reference preserved.",
+      "$ref": "setup.schema.json#/$defs/task.list.setup.response"
+    },
+    "StatusView": {
+      "$comment": "M8 section 8.5, resolved by packages/domain status engine. Optional on compatibility-core identity views.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "created",
+            "starting",
+            "running",
+            "waiting_input",
+            "waiting_approval",
+            "blocked",
+            "completed",
+            "failed",
+            "sleeping",
+            "cancelled"
+          ]
+        },
+        "activity": {
+          "enum": [
+            "known",
+            "unknown",
+            "output_recent",
+            "quiet"
+          ]
+        },
+        "source": {
+          "enum": [
+            "hook",
+            "transcript",
+            "process",
+            "heuristic"
+          ]
+        },
+        "channel": {
+          "type": "string"
+        },
+        "since": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"
+        },
+        "confirmed_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "provider_state": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "corroboration": {
+          "enum": [
+            "not_required",
+            "pending",
+            "corroborated",
+            "unverified"
+          ]
+        },
+        "ended": {
+          "enum": [
+            null,
+            "exited",
+            "killed",
+            "terminated",
+            "host_drain",
+            "runtime_lost",
+            "epoch_mismatch",
+            "workspace_trashed"
+          ]
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "completion": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "completion_id": {
+                  "$ref": "common.schema.json#/$defs/Uuid"
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "completion_id",
+                "verified"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wait_reason": {
+          "$comment": "KAI-105, M8 section 8.5: why a waiting_input agent waits (turn_end renders Idle, question renders Question); null in every other state.",
+          "enum": [
+            "turn_end",
+            "question",
+            null
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "activity",
+        "source",
+        "channel",
+        "since",
+        "confirmed_at",
+        "stale",
+        "provider_state",
+        "corroboration",
+        "ended",
+        "exit_code",
+        "completion",
+        "wait_reason"
+      ]
+    },
+    "CompletionView": {
+      "type": "object",
+      "properties": {
+        "completion_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "claimed_outcome": {
+          "type": "string"
+        },
+        "validation_artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "ok": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "failing_rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "completion_id",
+        "claimed_outcome",
+        "validation_artifacts",
+        "verified",
+        "failing_rules"
+      ]
+    },
+    "task.resolve.request": {
+      "$comment": "KAI-156 lane F: a task by key, current or former (a key kept as an alias after project.update rekeyed the task). Case-insensitive. Unknown: E_NOT_FOUND.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "key"
+      ]
+    },
+    "task.resolve.response": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "key": {
+          "$comment": "The task's current key.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "matched_alias": {
+          "$comment": "True when the key asked for is a former key.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "task_id",
+        "project_id",
+        "key",
+        "matched_alias"
+      ]
+    }
+  }
+}

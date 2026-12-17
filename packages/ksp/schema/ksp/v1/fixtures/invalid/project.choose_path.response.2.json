@@ -1,0 +1,14 @@
+{
+  "type": "project.choose_path",
+  "direction": "response",
+  "body": {
+    "paths": [
+      "docs/PRD.md"
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/paths/0",
+    "keyword": "pattern"
+  }
+}

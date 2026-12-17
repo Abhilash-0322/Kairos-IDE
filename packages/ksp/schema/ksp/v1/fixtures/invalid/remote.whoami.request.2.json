@@ -1,0 +1,10 @@
+{
+  "type": "remote.whoami",
+  "direction": "request",
+  "body": "me",
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "",
+    "keyword": "type"
+  }
+}

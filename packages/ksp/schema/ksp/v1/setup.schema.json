@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "setup.schema.json",
+  "$comment": "Authenticated first-project/repository/task setup using already-approved Mutation and Query rows. Existing common command-ID/receipt rules, roles, ready/readonly guards, and bounds are reused. No new class, offline database path or compound initialization transaction. Known wire fields are projected by setup.ts before existing storage hashing/execution; unknown fields are ignored and invalid known values are retained.",
+  "$defs": {
+    "SetupReceipt": {
+      "type": "object",
+      "properties": {
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "receipt"
+      ]
+    },
+    "SetupText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S",
+      "$comment": "Existing domain name/title/settings-scope bound; nonblank values remain untrimmed. The domain handler retains semantic validation."
+    },
+    "SetupTaskKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "$comment": "Existing domain TASK_KEY_PATTERN; omitted key is minted by the existing domain handler."
+    },
+    "SetupTaskStatus": {
+      "enum": [
+        "backlog",
+        "in-progress",
+        "qa",
+        "resolved",
+        "cancelled"
+      ]
+    },
+    "SetupTaskSummary": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 2000
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "$comment": "Task card What/Why/How text: null when unset, at most 2,000 characters (code points). KAI-091 additive field, pending the maintainer's confirmation (pre-freeze minor 0)."
+    },
+    "SetupTaskPriority": {
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low"
+      ],
+      "$comment": "Task card priority; kairosd defaults it to medium. KAI-091 additive field, pending the maintainer's confirmation (pre-freeze minor 0)."
+    },
+    "SetupTaskView": {
+      "allOf": [
+        {
+          "$ref": "identity.schema.json#/$defs/TaskView"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/SetupTaskKey"
+            },
+            "status": {
+              "$ref": "#/$defs/SetupTaskStatus"
+            }
+          },
+          "required": [
+            "key"
+          ]
+        }
+      ]
+    },
+    "project.create.setup.request": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/SetupText"
+        },
+        "settings_scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupText"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "$comment": "Body extension of the existing public request slot; that slot retains its direct common CommandId property and required command_id. Unknown fields remain ignored."
+    },
+    "project.create.setup.response": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/SetupReceipt"
+        },
+        {
+          "$ref": "identity.schema.json#/$defs/ProjectView"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "revision"
+          ]
+        }
+      ]
+    },
+    "project.add_repository.setup.request": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^/",
+          "$comment": "Absolute macOS path from the caller. Daemon Git validation derives real toplevel/common directory and daemon install identity; no client-supplied repository row is trusted."
+        },
+        "integration_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "\\S",
+          "$comment": "Omitted means existing refs/heads/main default. Daemon resolves explicit refs with existing Git validation."
+        }
+      },
+      "required": [
+        "project_id",
+        "path"
+      ],
+      "$comment": "Body extension of the existing public request slot; that slot retains its direct common CommandId property and required command_id. Unknown fields remain ignored."
+    },
+    "project.add_repository.setup.response": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/SetupReceipt"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "project_id": {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            "repository_id": {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            "created_repository": {
+              "type": "boolean"
+            },
+            "added": {
+              "type": "boolean"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "project_id",
+            "repository_id",
+            "created_repository",
+            "added",
+            "revision"
+          ]
+        }
+      ]
+    },
+    "task.create.setup.request": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "title": {
+          "$ref": "#/$defs/SetupText"
+        },
+        "key": {
+          "$ref": "#/$defs/SetupTaskKey"
+        },
+        "summary": {
+          "$ref": "#/$defs/SetupTaskSummary"
+        },
+        "priority": {
+          "$ref": "#/$defs/SetupTaskPriority"
+        }
+      },
+      "required": [
+        "project_id",
+        "title"
+      ],
+      "$comment": "Body extension of the existing public request slot; that slot retains its direct common CommandId property and required command_id. Unknown fields remain ignored."
+    },
+    "task.create.setup.response": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/SetupReceipt"
+        },
+        {
+          "$ref": "#/$defs/SetupTaskView"
+        }
+      ]
+    },
+    "task.list.setup.request": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SetupTaskStatus"
+          }
+        },
+        "cursor": {
+          "$ref": "common.schema.json#/$defs/Cursor"
+        },
+        "limit": {
+          "$ref": "common.schema.json#/$defs/ListLimit"
+        }
+      },
+      "required": [],
+      "$comment": "Existing task.list Query and public schema slot retained. Omitted limit defaults to100; common ListLimit maximum500 and opaque cursor semantics unchanged."
+    },
+    "task.list.setup.response": {
+      "type": "object",
+      "properties": {
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SetupTaskView"
+          },
+          "maxItems": 500
+        },
+        "next_cursor": {
+          "$ref": "common.schema.json#/$defs/Cursor"
+        }
+      },
+      "required": [
+        "tasks",
+        "next_cursor"
+      ]
+    }
+  }
+}

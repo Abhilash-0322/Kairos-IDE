@@ -1,0 +1,9 @@
+{
+  "type": "session.suspend_for_restart",
+  "direction": "response",
+  "body": {
+    "suspended": 12,
+    "forced": 1,
+    "already_ended": 3
+  }
+}

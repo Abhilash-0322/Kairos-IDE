@@ -1,0 +1,13 @@
+{
+  "type": "development.guideline",
+  "direction": "response",
+  "body": {
+    "name": "prd-guideline.md",
+    "path": "/x"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/text",
+    "keyword": "required"
+  }
+}

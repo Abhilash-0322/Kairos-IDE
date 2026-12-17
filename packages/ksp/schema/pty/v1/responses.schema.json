@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "responses.schema.json",
+  "$comment": "Successful response bodies, keyed by the response type.",
+  "$defs": {
+    "host.welcome": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "$ref": "common.schema.json#/$defs/Protocol"
+        },
+        "host_instance_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "host": {
+          "type": "object",
+          "properties": {
+            "impl": {
+              "enum": [
+                "node-pty",
+                "portable-pty"
+              ]
+            },
+            "version": {
+              "type": "string"
+            },
+            "pid": {
+              "type": "integer"
+            },
+            "started_at": {
+              "type": "string"
+            },
+            "build": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "impl",
+            "version",
+            "pid",
+            "started_at",
+            "build"
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limits": {
+          "$ref": "common.schema.json#/$defs/Limits"
+        },
+        "highest_controller_epoch": {
+          "type": "integer"
+        },
+        "model_state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "host_instance_id",
+        "host",
+        "capabilities",
+        "limits",
+        "highest_controller_epoch",
+        "model_state"
+      ]
+    },
+    "host.ping": {
+      "type": "object",
+      "properties": {
+        "host_instance_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "uptime_ms": {
+          "type": "number"
+        },
+        "mono_ms": {
+          "type": "number"
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "model_state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "host_instance_id",
+        "uptime_ms",
+        "mono_ms",
+        "sessions",
+        "model_state"
+      ]
+    },
+    "host.drain": {
+      "type": "object",
+      "properties": {
+        "sessions": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sessions"
+      ]
+    },
+    "session.list": {
+      "type": "object",
+      "properties": {
+        "host_instance_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "sessions": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/SessionSummary"
+          }
+        }
+      },
+      "required": [
+        "host_instance_id",
+        "sessions"
+      ]
+    },
+    "session.release": {
+      "type": "object"
+    },
+    "pty.spawn": {
+      "type": "object",
+      "properties": {
+        "created": {
+          "type": "boolean"
+        },
+        "state": {
+          "type": "string"
+        },
+        "pid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "started_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created",
+        "state",
+        "pid",
+        "started_at"
+      ]
+    },
+    "pty.resize": {
+      "type": "object",
+      "properties": {
+        "seq": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seq"
+      ]
+    },
+    "pty.terminate": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "const": "terminating"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    "lease.set": {
+      "type": "object",
+      "properties": {
+        "lease_gen": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "lease_gen"
+      ]
+    },
+    "stream.subscribe": {
+      "type": "object",
+      "properties": {
+        "first_seq": {
+          "type": "integer"
+        },
+        "head_seq": {
+          "type": "integer"
+        },
+        "oldest_seq": {
+          "type": "integer"
+        },
+        "dims": {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "first_seq",
+        "head_seq",
+        "oldest_seq",
+        "dims",
+        "state"
+      ]
+    },
+    "stream.unsubscribe": {
+      "type": "object"
+    },
+    "stream.snapshot": {
+      "type": "object",
+      "properties": {
+        "snapshot": {
+          "$ref": "common.schema.json#/$defs/SnapshotMeta"
+        }
+      },
+      "required": [
+        "snapshot"
+      ]
+    }
+  }
+}

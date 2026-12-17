@@ -1,0 +1,13 @@
+{
+  "type": "context.read",
+  "direction": "request",
+  "body": {
+    "scope": "user",
+    "kind": "facts"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/target_id",
+    "keyword": "required"
+  }
+}

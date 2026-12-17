@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ksp-send"
+description = "Enables the ksp_send command without any pre-configured scope."
+commands.allow = ["ksp_send"]
+
+[[permission]]
+identifier = "deny-ksp-send"
+description = "Denies the ksp_send command without any pre-configured scope."
+commands.deny = ["ksp_send"]

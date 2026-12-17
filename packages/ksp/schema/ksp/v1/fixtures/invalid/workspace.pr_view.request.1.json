@@ -1,0 +1,10 @@
+{
+  "type": "workspace.pr_view",
+  "direction": "request",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/agent_id",
+    "keyword": "required"
+  }
+}

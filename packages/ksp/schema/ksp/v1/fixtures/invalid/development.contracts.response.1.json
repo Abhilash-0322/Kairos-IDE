@@ -1,0 +1,12 @@
+{
+  "type": "development.contracts",
+  "direction": "response",
+  "body": {
+    "review_file": "/x"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/contracts",
+    "keyword": "required"
+  }
+}

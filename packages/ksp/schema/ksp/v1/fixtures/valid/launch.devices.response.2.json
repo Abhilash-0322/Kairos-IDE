@@ -1,0 +1,11 @@
+{
+  "type": "launch.devices",
+  "direction": "response",
+  "body": {
+    "tailscale": { "state": "not_installed", "note": "Tailscale is not installed; only this Mac is listed" },
+    "devices": [
+      { "device_id": "local", "name": "mac", "dns_name": null, "os": "macOS", "online": true, "self": true, "last_seen": null, "launchable": true, "reason": null }
+    ],
+    "observed_at": "2026-12-11T21:30:00.000Z"
+  }
+}

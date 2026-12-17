@@ -1,0 +1,55 @@
+{
+  "Node": {
+    "ID": 1000000000000002,
+    "StableID": "nExample3CNTRL",
+    "Name": "phone.example-tailnet.ts.net.",
+    "User": 1000000000000001,
+    "Key": "nodekey:0000000000000000000000000000000000000000000000000000000000000003",
+    "DiscoKey": "discokey:0000000000000000000000000000000000000000000000000000000000000004",
+    "Addresses": [
+      "100.64.0.3/32",
+      "fd7a:115c:a1e0::3/128"
+    ],
+    "AllowedIPs": [
+      "100.64.0.3/32",
+      "fd7a:115c:a1e0::3/128"
+    ],
+    "Endpoints": [
+      "192.0.2.10:41642",
+      "192.0.2.11:41641",
+      "192.0.2.13:41641",
+      "192.0.2.14:41641",
+      "192.0.2.15:41641",
+      "[2001:db8::a]:41641",
+      "[2001:db8::b]:41641",
+      "[2001:db8::c]:41641"
+    ],
+    "HomeDERP": 1,
+    "Hostinfo": {
+      "OS": "iOS",
+      "Hostname": "localhost",
+      "Services": [
+        {
+          "Proto": "peerapi4",
+          "Port": 64686
+        },
+        {
+          "Proto": "peerapi6",
+          "Port": 46990
+        }
+      ]
+    },
+    "Created": "2026-05-01T20:08:38.992297146Z",
+    "Cap": 148,
+    "Online": true,
+    "ComputedName": "phone",
+    "ComputedNameWithHost": "phone (localhost)"
+  },
+  "UserProfile": {
+    "ID": 1000000000000001,
+    "LoginName": "owner@example.com",
+    "DisplayName": "Owner",
+    "ProfilePicURL": ""
+  },
+  "CapMap": null
+}

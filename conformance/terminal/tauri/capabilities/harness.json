@@ -1,0 +1,7 @@
+{
+  "identifier": "harness",
+  "description": "The KAI-082 harness webview: its two reporting commands only, no core or plugin permission.",
+  "local": true,
+  "webviews": ["harness"],
+  "permissions": ["allow-harness-line", "allow-harness-done"]
+}

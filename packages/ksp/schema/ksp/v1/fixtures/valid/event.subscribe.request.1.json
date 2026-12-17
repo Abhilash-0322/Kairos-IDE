@@ -1,0 +1,8 @@
+{
+  "type": "event.subscribe",
+  "direction": "request",
+  "body": {
+    "after": null,
+    "types": null
+  }
+}

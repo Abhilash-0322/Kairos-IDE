@@ -1,0 +1,12 @@
+{
+  "type": "canvas.typing",
+  "direction": "request",
+  "body": {
+    "key": "0123456789ab"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/state",
+    "keyword": "required"
+  }
+}

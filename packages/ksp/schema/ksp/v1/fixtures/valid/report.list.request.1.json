@@ -1,0 +1,9 @@
+{
+  "type": "report.list",
+  "direction": "request",
+  "body": {
+    "kind": "latency",
+    "unread_only": true,
+    "limit": 20
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist-node",
+    "jsx": "react-jsx",
+    "lib": ["es2024", "dom", "dom.iterable"]
+  },
+  "include": ["src"],
+  "exclude": ["src/desktop-fit.ts"],
+  "references": [{ "path": "../../packages/domain" }, { "path": "../../packages/ksp" }, { "path": "../../packages/terminal-state" }]
+}

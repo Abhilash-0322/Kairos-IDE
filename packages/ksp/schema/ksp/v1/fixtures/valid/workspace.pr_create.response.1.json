@@ -1,0 +1,26 @@
+{
+  "type": "workspace.pr_create",
+  "direction": "response",
+  "body": {
+    "workspace_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708192",
+    "branch": "kairos/kai-1-0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+    "created": true,
+    "pr": {
+      "number": 7,
+      "url": "https://github.com/acme/widgets/pull/7",
+      "state": "OPEN",
+      "merged": false,
+      "draft": false,
+      "head": "kairos/kai-1-0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+      "base": "main",
+      "title": "KAI-1: widgets"
+    },
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+      "type": "workspace.pr_create",
+      "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "committed_at": "2026-11-26T05:00:00.000Z",
+      "replayed": false
+    }
+  }
+}

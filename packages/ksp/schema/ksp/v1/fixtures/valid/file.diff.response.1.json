@@ -1,0 +1,35 @@
+{
+  "type": "file.diff",
+  "direction": "response",
+  "body": {
+    "base_oid": "1111111111111111111111111111111111111111",
+    "head_oid": "2222222222222222222222222222222222222222",
+    "files": [
+      {
+        "path": "README.md",
+        "old_path": null,
+        "status": "modified",
+        "additions": 3,
+        "deletions": 1,
+        "binary": false
+      },
+      {
+        "path": "logo.png",
+        "old_path": null,
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "binary": true
+      },
+      {
+        "path": "src/new.ts",
+        "old_path": "src/old.ts",
+        "status": "renamed",
+        "additions": 2,
+        "deletions": 2,
+        "binary": false
+      }
+    ],
+    "truncated": false
+  }
+}

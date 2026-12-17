@@ -1,0 +1,13 @@
+{
+  "type": "approval.list",
+  "direction": "response",
+  "body": {
+    "prompts": [],
+    "scanned": 0
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/unreadable",
+    "keyword": "required"
+  }
+}

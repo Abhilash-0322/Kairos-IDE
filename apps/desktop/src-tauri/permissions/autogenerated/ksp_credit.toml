@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ksp-credit"
+description = "Enables the ksp_credit command without any pre-configured scope."
+commands.allow = ["ksp_credit"]
+
+[[permission]]
+identifier = "deny-ksp-credit"
+description = "Denies the ksp_credit command without any pre-configured scope."
+commands.deny = ["ksp_credit"]

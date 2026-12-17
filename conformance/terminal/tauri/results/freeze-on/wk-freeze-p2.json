@@ -1,0 +1,379 @@
+{
+  "job": "parity",
+  "engine": "wkwebview",
+  "page": "index",
+  "renderer": "dom",
+  "freeze_prototype": true,
+  "fixtures": [
+    "device-queries.json",
+    "fragmented-sequences.json",
+    "resize-reflow.json",
+    "scroll-regions.json",
+    "sgr-extended.json",
+    "synchronized-output.json",
+    "tracked-state.json",
+    "utf8-wide-combining.json"
+  ],
+  "window_focused": false,
+  "prefocus": false,
+  "background_throttling": "disabled",
+  "csp_config": "apps/desktop/src-tauri/tauri.conf.json",
+  "tauri": "2.12.7",
+  "wry": "0.57.3",
+  "xterm": "@xterm/xterm@6.0.0",
+  "webgl": "@xterm/addon-webgl@0.19.0",
+  "commit": "778b620445dc612dc79c4457844d8b9f5b50533c",
+  "exit": 0,
+  "started_at": "2026-11-24T23:44:17.291Z",
+  "generated_at": "2026-11-24T23:55:30.202Z",
+  "lines": [
+    {
+      "harness": "start",
+      "pid": 39786,
+      "page": "index.html"
+    },
+    {
+      "engine": {
+        "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+        "visibility": "hidden",
+        "has_focus": false,
+        "device_pixel_ratio": 1,
+        "page_csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "object_prototype_frozen": true,
+        "webgl2": true,
+        "renderer": "Apple GPU"
+      },
+      "params": {
+        "env": {
+          "KAI007_SERIALIZER": "extended"
+        },
+        "fixtures": [
+          "device-queries.json",
+          "fragmented-sequences.json",
+          "resize-reflow.json",
+          "scroll-regions.json",
+          "sgr-extended.json",
+          "synchronized-output.json",
+          "tracked-state.json",
+          "utf8-wide-combining.json"
+        ],
+        "freeze_prototype": true,
+        "job": "parity",
+        "mode": "jobs",
+        "renderer": "dom"
+      }
+    },
+    {
+      "summary": "device-queries.json: 21 cuts (csi 3, osc 3, dcs 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 21 checked / 0 failed",
+      "result": {
+        "fixture": "device-queries.json",
+        "events": 80,
+        "cuts": 21,
+        "forced": {
+          "csi": 3,
+          "osc": 3,
+          "dcs": 3,
+          "string": 0,
+          "esc": 3,
+          "utf8": 0,
+          "sync": 0,
+          "alt-edge": 0
+        },
+        "continuation": 10,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 21,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 60,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "device-queries.json: 21 cuts (csi 3, osc 3, dcs 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 21 chec"
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 120,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "device-queries.json: 21 cuts (csi 3, osc 3, dcs 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 21 chec"
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 180,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "device-queries.json: 21 cuts (csi 3, osc 3, dcs 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 21 chec"
+      }
+    },
+    {
+      "summary": "fragmented-sequences.json: 23 cuts (csi 3, osc 3, dcs 3, string 3, esc 3, utf8 3), 13 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 23 checked / 0 failed",
+      "result": {
+        "fixture": "fragmented-sequences.json",
+        "events": 260,
+        "cuts": 23,
+        "forced": {
+          "csi": 3,
+          "osc": 3,
+          "dcs": 3,
+          "string": 3,
+          "esc": 3,
+          "utf8": 3,
+          "sync": 0,
+          "alt-edge": 0
+        },
+        "continuation": 13,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 23,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 240,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "fragmented-sequences.json: 23 cuts (csi 3, osc 3, dcs 3, string 3, esc 3, utf8 3), 13 continuations; static failures 0, continuation failures 0, unfaithful 0, t"
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 300,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "fragmented-sequences.json: 23 cuts (csi 3, osc 3, dcs 3, string 3, esc 3, utf8 3), 13 continuations; static failures 0, continuation failures 0, unfaithful 0, t"
+      }
+    },
+    {
+      "summary": "resize-reflow.json: 17 cuts (csi 3, esc 3, alt-edge 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 17 checked / 0 failed",
+      "result": {
+        "fixture": "resize-reflow.json",
+        "events": 97,
+        "cuts": 17,
+        "forced": {
+          "csi": 3,
+          "osc": 0,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 0,
+          "sync": 0,
+          "alt-edge": 3
+        },
+        "continuation": 10,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 17,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 360,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "resize-reflow.json: 17 cuts (csi 3, esc 3, alt-edge 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 17 checked"
+      }
+    },
+    {
+      "summary": "scroll-regions.json: 17 cuts (csi 3, esc 3, alt-edge 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 17 checked / 0 failed",
+      "result": {
+        "fixture": "scroll-regions.json",
+        "events": 104,
+        "cuts": 17,
+        "forced": {
+          "csi": 3,
+          "osc": 0,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 0,
+          "sync": 0,
+          "alt-edge": 3
+        },
+        "continuation": 10,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 17,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 420,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "scroll-regions.json: 17 cuts (csi 3, esc 3, alt-edge 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 17 checke"
+      }
+    },
+    {
+      "summary": "sgr-extended.json: 18 cuts (csi 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 18 checked / 0 failed",
+      "result": {
+        "fixture": "sgr-extended.json",
+        "events": 140,
+        "cuts": 18,
+        "forced": {
+          "csi": 3,
+          "osc": 0,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 0,
+          "sync": 0,
+          "alt-edge": 0
+        },
+        "continuation": 10,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 18,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "summary": "synchronized-output.json: 17 cuts (csi 3, esc 3, sync 3, alt-edge 2), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 17 checked / 0 failed",
+      "result": {
+        "fixture": "synchronized-output.json",
+        "events": 47,
+        "cuts": 17,
+        "forced": {
+          "csi": 3,
+          "osc": 0,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 0,
+          "sync": 3,
+          "alt-edge": 2
+        },
+        "continuation": 10,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 17,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 481,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "synchronized-output.json: 17 cuts (csi 3, esc 3, sync 3, alt-edge 2), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, par"
+      }
+    },
+    {
+      "summary": "tracked-state.json: 15 cuts (csi 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 15 checked / 0 failed",
+      "result": {
+        "fixture": "tracked-state.json",
+        "events": 84,
+        "cuts": 15,
+        "forced": {
+          "csi": 3,
+          "osc": 0,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 0,
+          "sync": 0,
+          "alt-edge": 0
+        },
+        "continuation": 10,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 15,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 542,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "tracked-state.json: 15 cuts (csi 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 15 checked / 0 failed"
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 603,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "tracked-state.json: 15 cuts (csi 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 15 checked / 0 failed"
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 664,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "tracked-state.json: 15 cuts (csi 3, esc 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 15 checked / 0 failed"
+      }
+    },
+    {
+      "summary": "utf8-wide-combining.json: 15 cuts (csi 3, esc 1, utf8 3), 10 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 15 checked / 0 failed",
+      "result": {
+        "fixture": "utf8-wide-combining.json",
+        "events": 98,
+        "cuts": 15,
+        "forced": {
+          "csi": 3,
+          "osc": 0,
+          "dcs": 0,
+          "string": 0,
+          "esc": 1,
+          "utf8": 3,
+          "sync": 0,
+          "alt-edge": 0
+        },
+        "continuation": 10,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 15,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "summary": "parity TOTAL: 8 fixtures, 143 cuts in real xterm, 143 headless-vs-xterm parity checks, 0 failures (serializer extended)"
+    },
+    {
+      "renderer": "dom",
+      "webgl_stats": {
+        "opened": 0,
+        "loaded": 0,
+        "load_errors": 0,
+        "context_losses": 0
+      }
+    },
+    {
+      "final": true,
+      "ok": true,
+      "outcome": {
+        "parity": {
+          "ok": true,
+          "failures": 0,
+          "cuts": 143,
+          "parity": 143
+        }
+      }
+    }
+  ]
+}

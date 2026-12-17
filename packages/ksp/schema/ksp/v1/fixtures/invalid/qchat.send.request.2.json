@@ -1,0 +1,13 @@
+{
+  "type": "qchat.send",
+  "direction": "request",
+  "body": {
+    "conversation": "tab:main",
+    "text": "hi"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/command_id",
+    "keyword": "required"
+  }
+}

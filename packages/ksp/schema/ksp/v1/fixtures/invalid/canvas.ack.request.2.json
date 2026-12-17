@@ -1,0 +1,14 @@
+{
+  "type": "canvas.ack",
+  "direction": "request",
+  "body": {
+    "task": "KAI-116",
+    "key": "0123456789ab",
+    "through": 2
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/command_id",
+    "keyword": "required"
+  }
+}

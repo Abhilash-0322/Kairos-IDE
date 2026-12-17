@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "suite": "ci-local",
+  "commit": "822d33a63bdef6e2be6429606056c17a20cc57f6",
+  "recordedAt": "2026-11-11T22:09:48.799Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "high-power"
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "total",
+      "unit": "s",
+      "samples": [
+        405.144
+      ]
+    },
+    {
+      "name": "clone",
+      "unit": "s",
+      "samples": [
+        0.201
+      ]
+    },
+    {
+      "name": "checkout",
+      "unit": "s",
+      "samples": [
+        0.515
+      ]
+    },
+    {
+      "name": "verify",
+      "unit": "s",
+      "samples": [
+        404.427
+      ]
+    }
+  ],
+  "labels": {
+    "result": "pass",
+    "failedStep": "none",
+    "log": "2026-11-11-local-822d33a-213229.log",
+    "load1mStart": "20.7",
+    "load1mEnd": "41.1",
+    "maxLoad": "24",
+    "lockWaitSeconds": "1773",
+    "loadWaitSeconds": "60",
+    "priority": "taskpolicy -b"
+  }
+}

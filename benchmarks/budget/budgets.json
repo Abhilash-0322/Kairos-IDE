@@ -1,0 +1,480 @@
+{
+  "$comment": "Verbatim copy of master plan §5.2 [MP] plus a machine form of each budget. A gate changes only with the master plan, in the same change (master plan §5.2: no threshold changes after results appear without a logged reason). benchmarks/test/budget/budgets.test.mjs fails if workload, gate, or method text drifts from the master plan. Fields other than workload, gate, and method are [Proposed] (docs/modules/m11-reports.md section 7.2).",
+  "source": "docs/technical-design-master-plan.md",
+  "heading": "### 5.2 Performance budgets (provisional targets, never caps; re-baselined after Phase 0 on named hardware)",
+  "referenceHardware": "Mac16,8",
+  "bandFactor": 2,
+  "bandNote": "the maintainer 2026-11-18: perf figures are targets, not gates; a miss within 2x is the lenient pass band, beyond 2x a tuning item. Neither fails the suite.",
+  "regression": {
+    "minRelative": 0.1,
+    "cvMultiplier": 2,
+    "unstableCv": 0.1,
+    "note": "m11-reports section 7.4 [Proposed]: worse than the previous comparable result by more than max(10%, 2 x larger CV x previous value); a result with CV over 0.10 (KAI-011 SC4) can neither regress nor clear a row."
+  },
+  "rows": [
+    {
+      "id": "idle-cpu",
+      "workload": "1/10/30 idle shells, one window, four visible panes",
+      "gate": "Kairos CPU < 3% of one logical core over 5 min",
+      "method": "Whole-process-tree CPU ÷ wall time; provider processes excluded and reported separately",
+      "checks": [
+        {
+          "id": "idle-cpu-1",
+          "kind": "budget",
+          "metric": "Kairos CPU, % of one logical core, mean of 60 s intervals over 5-min windows, 1 idle shell",
+          "gateText": "< 3%",
+          "comparator": "<",
+          "value": 3,
+          "unit": "percent",
+          "statistic": "mean",
+          "source": {
+            "suite": "budget-idle-cpu",
+            "measurement": "cpu-percent-one-core",
+            "labels": {
+              "component": "kairos",
+              "sessions": "1"
+            }
+          }
+        },
+        {
+          "id": "idle-cpu-10",
+          "kind": "budget",
+          "metric": "Kairos CPU, % of one logical core, mean of 60 s intervals over 5-min windows, 10 idle shells",
+          "gateText": "< 3%",
+          "comparator": "<",
+          "value": 3,
+          "unit": "percent",
+          "statistic": "mean",
+          "source": {
+            "suite": "budget-idle-cpu",
+            "measurement": "cpu-percent-one-core",
+            "labels": {
+              "component": "kairos",
+              "sessions": "10"
+            }
+          }
+        },
+        {
+          "id": "idle-cpu-30",
+          "kind": "budget",
+          "metric": "Kairos CPU, % of one logical core, mean of 60 s intervals over 5-min windows, 30 idle shells",
+          "gateText": "< 3%",
+          "comparator": "<",
+          "value": 3,
+          "unit": "percent",
+          "statistic": "mean",
+          "source": {
+            "suite": "budget-idle-cpu",
+            "measurement": "cpu-percent-one-core",
+            "labels": {
+              "component": "kairos",
+              "sessions": "30"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "focused-input",
+      "workload": "Focused input during output load",
+      "gate": "p95 input-to-visible-echo < 50 ms",
+      "method": "Timestamped echo workload + renderer tracing on a 60 Hz display",
+      "checks": [
+        {
+          "id": "focused-input-1",
+          "kind": "budget",
+          "metric": "p95 input-to-echo on the focused session while the others produce output",
+          "gateText": "< 50 ms",
+          "comparator": "<",
+          "value": 50,
+          "unit": "ms",
+          "statistic": "p95",
+          "source": {
+            "suite": "latency",
+            "measurement": "input_to_echo",
+            "labels": {
+              "sessions": "1"
+            }
+          }
+        },
+        {
+          "id": "focused-input-10",
+          "kind": "budget",
+          "metric": "p95 input-to-echo on the focused session while the others produce output",
+          "gateText": "< 50 ms",
+          "comparator": "<",
+          "value": 50,
+          "unit": "ms",
+          "statistic": "p95",
+          "source": {
+            "suite": "latency",
+            "measurement": "input_to_echo",
+            "labels": {
+              "sessions": "10"
+            }
+          }
+        },
+        {
+          "id": "focused-input-30",
+          "kind": "budget",
+          "metric": "p95 input-to-echo on the focused session while the others produce output",
+          "gateText": "< 50 ms",
+          "comparator": "<",
+          "value": 50,
+          "unit": "ms",
+          "statistic": "p95",
+          "source": {
+            "suite": "latency",
+            "measurement": "input_to_echo",
+            "labels": {
+              "sessions": "30"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "attention-status",
+      "workload": "Attention/status",
+      "gate": "p95 committed-event-to-client-display < 300 ms",
+      "method": "Shared correlation IDs, monotonic interval timing",
+      "checks": [
+        {
+          "id": "attention-status-1",
+          "kind": "budget",
+          "metric": "p95 committed-event (receipt) to the matching event frame on a second client",
+          "gateText": "< 300 ms",
+          "comparator": "<",
+          "value": 300,
+          "unit": "ms",
+          "statistic": "p95",
+          "source": {
+            "suite": "latency",
+            "measurement": "event_to_display",
+            "labels": {
+              "sessions": "1"
+            }
+          }
+        },
+        {
+          "id": "attention-status-10",
+          "kind": "budget",
+          "metric": "p95 committed-event (receipt) to the matching event frame on a second client",
+          "gateText": "< 300 ms",
+          "comparator": "<",
+          "value": 300,
+          "unit": "ms",
+          "statistic": "p95",
+          "source": {
+            "suite": "latency",
+            "measurement": "event_to_display",
+            "labels": {
+              "sessions": "10"
+            }
+          }
+        },
+        {
+          "id": "attention-status-30",
+          "kind": "budget",
+          "metric": "p95 committed-event (receipt) to the matching event frame on a second client",
+          "gateText": "< 300 ms",
+          "comparator": "<",
+          "value": 300,
+          "unit": "ms",
+          "statistic": "p95",
+          "source": {
+            "suite": "latency",
+            "measurement": "event_to_display",
+            "labels": {
+              "sessions": "30"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "memory-30",
+      "workload": "30 sessions, four visible",
+      "gate": "Kairos footprint < 1 GiB",
+      "method": "Platform process memory + separate GPU reporting; 200 columns, 2,000 retained lines. Hidden-pane cost reported separately: 26 hidden sessions hold a model and no renderer or GPU resources",
+      "checks": [
+        {
+          "id": "memory-30",
+          "kind": "budget",
+          "metric": "Peak footprint RSS of the PTY host + session keepers, 30 flooding sessions (G4), MiB",
+          "gateText": "< 1 GiB",
+          "comparator": "<",
+          "value": 1024,
+          "unit": "MiB",
+          "statistic": "max",
+          "proxy": "proxy-lower-bound",
+          "proxyNote": "G4 measures the Rust PTY host and its session keepers only: no kairosd, model process, webview, renderer, or GPU. The full product can only cost more. Hidden-pane cost and GPU are not reported yet.",
+          "source": {
+            "suite": "pty-conformance",
+            "fileLabels": {
+              "gate": "G4",
+              "cell": "rust/darwin"
+            },
+            "measurement": "host-footprint-rss",
+            "group": "commit"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reconnect",
+      "workload": "Reconnect after UI kill",
+      "gate": "Focused pane usable < 1 s; remaining views progressive",
+      "method": "Verifies state fidelity, not just latency",
+      "checks": [
+        {
+          "id": "reconnect-1",
+          "kind": "budget",
+          "metric": "p95 client kill to the focused session's first snapshot on a new connection",
+          "gateText": "< 1 s",
+          "comparator": "<",
+          "value": 1000,
+          "unit": "ms",
+          "statistic": "p95",
+          "statisticNote": "The gate names no percentile; p95 is [Proposed] to match the other latency rows. State fidelity is not part of this number.",
+          "source": {
+            "suite": "latency",
+            "measurement": "reconnect_to_usable",
+            "labels": {
+              "sessions": "1"
+            }
+          }
+        },
+        {
+          "id": "reconnect-10",
+          "kind": "budget",
+          "metric": "p95 client kill to the focused session's first snapshot on a new connection",
+          "gateText": "< 1 s",
+          "comparator": "<",
+          "value": 1000,
+          "unit": "ms",
+          "statistic": "p95",
+          "statisticNote": "The gate names no percentile; p95 is [Proposed] to match the other latency rows. State fidelity is not part of this number.",
+          "source": {
+            "suite": "latency",
+            "measurement": "reconnect_to_usable",
+            "labels": {
+              "sessions": "10"
+            }
+          }
+        },
+        {
+          "id": "reconnect-30",
+          "kind": "budget",
+          "metric": "p95 client kill to the focused session's first snapshot on a new connection",
+          "gateText": "< 1 s",
+          "comparator": "<",
+          "value": 1000,
+          "unit": "ms",
+          "statistic": "p95",
+          "statisticNote": "The gate names no percentile; p95 is [Proposed] to match the other latency rows. State fidelity is not part of this number.",
+          "source": {
+            "suite": "latency",
+            "measurement": "reconnect_to_usable",
+            "labels": {
+              "sessions": "30"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "output-flood",
+      "workload": "Output flood",
+      "gate": "Hard bounds hold; cancellation responsive",
+      "method": "Per-pane floods, slow/disconnected readers, zero silent parser data loss",
+      "checks": [
+        {
+          "id": "output-flood-g4",
+          "kind": "correctness",
+          "metric": "Hard bound: host footprint under a 30-session flood (GATES.md G4)",
+          "source": {
+            "suite": "pty-conformance",
+            "fileLabels": {
+              "gate": "G4",
+              "cell": "rust/darwin"
+            },
+            "group": "commit"
+          }
+        },
+        {
+          "id": "output-flood-g6",
+          "kind": "correctness",
+          "metric": "Cancellation responsive: terminate-to-tree-gone p99 under flood, zero orphans (GATES.md G6)",
+          "source": {
+            "suite": "pty-conformance",
+            "fileLabels": {
+              "gate": "G6",
+              "cell": "rust/darwin"
+            },
+            "group": "commit"
+          }
+        },
+        {
+          "id": "output-flood-g8",
+          "kind": "correctness",
+          "metric": "Backpressure loses no bytes with a stalled lossless reader (GATES.md G8)",
+          "source": {
+            "suite": "pty-conformance",
+            "fileLabels": {
+              "gate": "G8",
+              "cell": "rust/darwin"
+            },
+            "group": "commit"
+          }
+        },
+        {
+          "id": "output-flood-g11",
+          "kind": "correctness",
+          "metric": "Slow viewer never stalls the agent; every loss is an explicit overrun (GATES.md G11)",
+          "source": {
+            "suite": "pty-conformance",
+            "fileLabels": {
+              "gate": "G11",
+              "cell": "rust/darwin"
+            },
+            "group": "commit"
+          }
+        },
+        {
+          "id": "output-flood-g13",
+          "kind": "correctness",
+          "metric": "Hard bound: input to a child that reads nothing (GATES.md G13)",
+          "source": {
+            "suite": "pty-conformance",
+            "fileLabels": {
+              "gate": "G13",
+              "cell": "rust/darwin"
+            },
+            "group": "commit"
+          }
+        }
+      ]
+    },
+    {
+      "id": "persistence",
+      "workload": "Persistence",
+      "gate": "No acknowledged state loss; no broken foreign keys",
+      "method": "Fault injection between mutation, event, receipt, and external-operation phases",
+      "checks": [
+        {
+          "id": "persistence-commit",
+          "kind": "tracked",
+          "metric": "P3 commit latency, WAL + synchronous=FULL + fullfsync (the M5 macOS setting), median ms",
+          "better": "lower",
+          "unit": "ms",
+          "statistic": "median",
+          "proxy": "proxy",
+          "proxyNote": "Commit cost only; it does not test the no-acknowledged-loss gate (fault injection, outlines 1.2 and 2.5). Tracked for regression.",
+          "source": {
+            "suite": "budget-wal-commit",
+            "measurement": "commit-latency",
+            "labels": {
+              "cell": "full-fullfsync"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "packaging",
+      "workload": "Packaging",
+      "gate": "Installer < 300 MiB; cold start < 3 s",
+      "method": "Named reference hardware (macOS: Mac16,8 M4 Pro 24 GB; Windows and Linux measured in Phase P)",
+      "checks": [
+        {
+          "id": "packaging-installer",
+          "kind": "budget",
+          "metric": "DMG size, MiB",
+          "gateText": "< 300 MiB",
+          "comparator": "<",
+          "value": 300,
+          "unit": "MiB",
+          "statistic": "max",
+          "source": {
+            "suite": "budget-packaging",
+            "measurement": "installer-size",
+            "labels": {
+              "artifact": "dmg"
+            }
+          }
+        },
+        {
+          "id": "packaging-cold-start",
+          "kind": "budget",
+          "metric": "Process launch to first painted window (window_ready), first launch after reboot and 10 later launches, worst run, ms",
+          "gateText": "< 3 s",
+          "comparator": "<",
+          "value": 3000,
+          "unit": "ms",
+          "statistic": "max",
+          "source": {
+            "suite": "budget-packaging",
+            "measurement": "cold-start"
+          }
+        }
+      ]
+    },
+    {
+      "id": "scoped-data",
+      "workload": "Scoped data (B1)",
+      "gate": "< X tokens avg injected per launch (provisional 800); ≥ 97% placement accuracy",
+      "method": "M10 continuous measurement; labeled placement corpus",
+      "checks": [
+        {
+          "id": "scoped-data-tokens",
+          "kind": "budget",
+          "metric": "Mean estimated tokens (chars/4) injected per launch, empty + typical + saturated scenarios pooled, placement-v1",
+          "gateText": "< X tokens avg injected per launch (provisional 800)",
+          "comparator": "<",
+          "value": 800,
+          "unit": "tokens-estimate",
+          "statistic": "mean",
+          "source": {
+            "suite": "scoped-data",
+            "fileLabels": {
+              "placerId": "placement-v1"
+            },
+            "measurement": "launch.tokens",
+            "comparableOn": [
+              "corpusDigest",
+              "xTokens"
+            ]
+          }
+        },
+        {
+          "id": "scoped-data-accuracy",
+          "kind": "budget",
+          "metric": "Placement accuracy (should-place and dedup items), test split, placement-v1, %",
+          "gateText": "≥ 97%",
+          "comparator": ">=",
+          "value": 97,
+          "unit": "percent",
+          "statistic": "percentTrue",
+          "regressionStatistic": "percentTrue",
+          "bandBasis": "complement-100",
+          "source": {
+            "suite": "scoped-data",
+            "fileLabels": {
+              "placerId": "placement-v1",
+              "split": "test"
+            },
+            "measurement": "placement.correct",
+            "labelsAbsent": [
+              "scope",
+              "class"
+            ],
+            "comparableOn": [
+              "corpusDigest"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

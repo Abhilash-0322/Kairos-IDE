@@ -1,0 +1,14 @@
+{
+  "type": "lease.acquire",
+  "direction": "request",
+  "body": {
+    "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195",
+    "runtime_epoch": 1,
+    "view_id": "view-a"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/takeover",
+    "keyword": "required"
+  }
+}

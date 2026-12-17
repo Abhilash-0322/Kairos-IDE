@@ -1,0 +1,619 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reports.schema.json",
+  "$comment": "Reports group (M11, KAI-117, docs/modules/m11-reports.md section 8). Runs of the four report kinds (R1 token_usage, R2 performance, R3 user, R4 latency) with the running/completed/failed/interrupted lifecycle, unread tracking, provenance, and local-time schedules. Every phase change and mark_read appends report.updated on the report aggregate with {report_id, kind, phase, unread}; schedule writes append report.schedule_updated.",
+  "$defs": {
+    "ReportKind": {
+      "enum": [
+        "token_usage",
+        "performance",
+        "user",
+        "latency"
+      ],
+      "$comment": "M11 section 3: token_usage is R1, performance R2, user R3, latency R4."
+    },
+    "ReportPhase": {
+      "enum": [
+        "running",
+        "completed",
+        "failed",
+        "interrupted"
+      ]
+    },
+    "ScopeType": {
+      "enum": [
+        "all",
+        "project",
+        "task"
+      ]
+    },
+    "ReportScope": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "reports.schema.json#/$defs/ScopeType"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "$comment": "id is absent or null for all, and a project or task id otherwise."
+    },
+    "ReportPeriodInput": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          ],
+          "$comment": "ISO 8601 time or Unix milliseconds; kairosd parses it with Date.parse."
+        },
+        "to": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          ],
+          "$comment": "ISO 8601 time or Unix milliseconds; kairosd parses it with Date.parse."
+        }
+      },
+      "required": [
+        "from"
+      ],
+      "$comment": "[from, to); to defaults to now. At most 366 days."
+    },
+    "ReportParams": {
+      "type": "object",
+      "$comment": "At most 16 flat snake_case keys whose values are strings (up to 1024 characters), numbers, or booleans; kairosd validates them (E_INVALID_ARGUMENT). Known keys: x_tokens (R1 target, default 800)."
+    },
+    "ReportArtifact": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "data_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes",
+        "data_sha256"
+      ],
+      "$comment": "The Markdown artifact; the JSON artifact sits beside it with the .json extension."
+    },
+    "ReportRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "kind": {
+          "$ref": "reports.schema.json#/$defs/ReportKind"
+        },
+        "scope": {
+          "$ref": "reports.schema.json#/$defs/ReportScope"
+        },
+        "period": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "$ref": "common.schema.json#/$defs/Timestamp"
+                },
+                "to": {
+                  "$ref": "common.schema.json#/$defs/Timestamp"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "params": {
+          "type": "object"
+        },
+        "trigger": {
+          "enum": [
+            "on_demand",
+            "scheduled"
+          ]
+        },
+        "schedule_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phase": {
+          "$ref": "reports.schema.json#/$defs/ReportPhase"
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "started_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "updated_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "artifact": {
+          "anyOf": [
+            {
+              "$ref": "reports.schema.json#/$defs/ReportArtifact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$comment": "kairos.report.provenance.v1 object, or null until the run completes."
+        },
+        "unread": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "scope",
+        "period",
+        "params",
+        "trigger",
+        "schedule_id",
+        "phase",
+        "message",
+        "error",
+        "started_at",
+        "updated_at",
+        "finished_at",
+        "artifact",
+        "unread"
+      ]
+    },
+    "ReportScheduleInput": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "kind": {
+          "$ref": "reports.schema.json#/$defs/ReportKind"
+        },
+        "scope": {
+          "$ref": "reports.schema.json#/$defs/ReportScope"
+        },
+        "params": {
+          "$ref": "reports.schema.json#/$defs/ReportParams"
+        },
+        "cadence": {
+          "enum": [
+            "daily",
+            "weekly"
+          ]
+        },
+        "at_minute": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1439
+        },
+        "weekday": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "cadence",
+        "at_minute"
+      ],
+      "$comment": "Local time. weekday (0 = Sunday) is required for weekly and absent for daily. An id replaces that schedule; no id creates one."
+    },
+    "ReportSchedule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "kind": {
+          "$ref": "reports.schema.json#/$defs/ReportKind"
+        },
+        "scope": {
+          "$ref": "reports.schema.json#/$defs/ReportScope"
+        },
+        "params": {
+          "type": "object"
+        },
+        "cadence": {
+          "enum": [
+            "daily",
+            "weekly"
+          ]
+        },
+        "at_minute": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1439
+        },
+        "weekday": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "last_run_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "next_run_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "scope",
+        "params",
+        "cadence",
+        "at_minute",
+        "weekday",
+        "enabled",
+        "last_run_at",
+        "next_run_at"
+      ]
+    },
+    "report.generate.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "kind": {
+          "$ref": "reports.schema.json#/$defs/ReportKind"
+        },
+        "scope": {
+          "$ref": "reports.schema.json#/$defs/ReportScope"
+        },
+        "period": {
+          "$ref": "reports.schema.json#/$defs/ReportPeriodInput"
+        },
+        "params": {
+          "$ref": "reports.schema.json#/$defs/ReportParams"
+        }
+      },
+      "required": [
+        "command_id",
+        "kind"
+      ],
+      "$comment": "Answers at once with the running row; generation continues in the background at P3 priority. A running run of the same kind and scope is answered instead (existing true)."
+    },
+    "report.generate.response": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "$ref": "reports.schema.json#/$defs/ReportRun"
+        },
+        "existing": {
+          "type": "boolean"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "report",
+        "existing",
+        "receipt"
+      ]
+    },
+    "report.cancel.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "report_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "report_id"
+      ]
+    },
+    "report.cancel.response": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "$ref": "reports.schema.json#/$defs/ReportRun"
+        },
+        "cancelled": {
+          "type": "boolean",
+          "$comment": "false when the run had already finished; it is answered unchanged."
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "report",
+        "cancelled",
+        "receipt"
+      ]
+    },
+    "report.mark_read.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "report_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "report_id"
+      ]
+    },
+    "report.mark_read.response": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "$ref": "reports.schema.json#/$defs/ReportRun"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "report",
+        "receipt"
+      ]
+    },
+    "report.list.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "reports.schema.json#/$defs/ReportKind"
+        },
+        "unread_only": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      }
+    },
+    "report.list.response": {
+      "type": "object",
+      "properties": {
+        "reports": {
+          "type": "array",
+          "items": {
+            "$ref": "reports.schema.json#/$defs/ReportRun"
+          }
+        },
+        "unread": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "reports",
+        "unread"
+      ]
+    },
+    "report.get.request": {
+      "type": "object",
+      "properties": {
+        "report_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "content": {
+          "type": "boolean",
+          "$comment": "true adds markdown and data (the JSON artifact) when the run completed."
+        }
+      },
+      "required": [
+        "report_id"
+      ]
+    },
+    "report.get.response": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "$ref": "reports.schema.json#/$defs/ReportRun"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "report"
+      ]
+    },
+    "report.schedule_set.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "schedule": {
+          "$ref": "reports.schema.json#/$defs/ReportScheduleInput"
+        }
+      },
+      "required": [
+        "command_id",
+        "schedule"
+      ]
+    },
+    "report.schedule_set.response": {
+      "type": "object",
+      "properties": {
+        "schedule": {
+          "$ref": "reports.schema.json#/$defs/ReportSchedule"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "schedule",
+        "receipt"
+      ]
+    },
+    "report.schedule_delete.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "schedule_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "schedule_id"
+      ]
+    },
+    "report.schedule_delete.response": {
+      "type": "object",
+      "properties": {
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "receipt"
+      ]
+    },
+    "report.schedules.request": {
+      "type": "object"
+    },
+    "report.schedules.response": {
+      "type": "object",
+      "properties": {
+        "schedules": {
+          "type": "array",
+          "items": {
+            "$ref": "reports.schema.json#/$defs/ReportSchedule"
+          }
+        }
+      },
+      "required": [
+        "schedules"
+      ]
+    }
+  }
+}

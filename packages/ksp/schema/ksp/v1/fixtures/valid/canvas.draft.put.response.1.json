@@ -1,0 +1,30 @@
+{
+  "type": "canvas.draft.put",
+  "direction": "response",
+  "body": {
+    "draft": {
+      "edits": [
+        {
+          "kind": "text",
+          "selector": "h1",
+          "before": "Hi",
+          "after": "Hello",
+          "id": "e1"
+        }
+      ],
+      "viewport": "mobile",
+      "note": "Bigger title",
+      "artifact_sha256": "abababababababababababababababababababababababababababababababab",
+      "revision": 1796246250000,
+      "updated_at": "2026-12-03T21:30:00.000Z",
+      "surface": "browser"
+    },
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a0",
+      "type": "canvas.end",
+      "input_hash": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "committed_at": "2026-12-02T21:30:00.000Z",
+      "replayed": false
+    }
+  }
+}

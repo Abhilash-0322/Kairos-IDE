@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "model.schema.json",
+  "$comment": "Model channel (M2 section 9): host and kairos-term over stdin and stdout with section 4 frames. Keys: <type> for request bodies, <type>.response for response bodies, and event types.",
+  "$defs": {
+    "model.hello": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "$ref": "common.schema.json#/$defs/Protocol"
+        },
+        "host_instance_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "workers": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "protocol",
+        "host_instance_id",
+        "workers"
+      ]
+    },
+    "model.hello.response": {
+      "type": "object",
+      "properties": {
+        "pid": {
+          "type": "integer"
+        },
+        "engine": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "version"
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "pid",
+        "engine",
+        "capabilities"
+      ]
+    },
+    "model.open": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "first_seq": {
+              "type": "integer"
+            },
+            "fidelity": {
+              "enum": [
+                "declared",
+                "gap"
+              ]
+            },
+            "scrollback_lines": {
+              "type": "integer"
+            },
+            "palette": {
+              "$ref": "common.schema.json#/$defs/Palette"
+            }
+          },
+          "required": [
+            "first_seq",
+            "fidelity",
+            "scrollback_lines",
+            "palette"
+          ]
+        }
+      ]
+    },
+    "model.open.response": {
+      "type": "object"
+    },
+    "model.resize": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "seq": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "seq"
+          ]
+        }
+      ]
+    },
+    "model.close": {
+      "$ref": "common.schema.json#/$defs/Key"
+    },
+    "model.close.response": {
+      "type": "object"
+    },
+    "model.snapshot": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "max_bytes": {
+              "type": "integer"
+            },
+            "wait_ms": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "max_bytes",
+            "wait_ms"
+          ]
+        }
+      ]
+    },
+    "model.snapshot.response": {
+      "type": "object",
+      "properties": {
+        "snapshot": {
+          "$ref": "common.schema.json#/$defs/SnapshotMeta"
+        }
+      },
+      "required": [
+        "snapshot"
+      ]
+    },
+    "model.ping": {
+      "type": "object"
+    },
+    "model.ping.response": {
+      "type": "object"
+    },
+    "model.applied": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "through_seq": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "through_seq"
+          ]
+        }
+      ]
+    },
+    "model.status": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "fidelity": {
+              "enum": [
+                "declared",
+                "gap"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "fidelity",
+            "reason"
+          ]
+        }
+      ]
+    }
+  }
+}

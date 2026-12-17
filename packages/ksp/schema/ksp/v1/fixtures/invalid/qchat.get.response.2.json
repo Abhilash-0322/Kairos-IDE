@@ -1,0 +1,34 @@
+{
+  "type": "qchat.get",
+  "direction": "response",
+  "body": {
+    "revision": 1764970000000,
+    "provider": "claude",
+    "model": "claude-sonnet-5",
+    "effort": "low",
+    "auto_clear_minutes": null,
+    "tabs": [],
+    "active_tab_id": "main",
+    "conversation": {
+      "conversation": "tab:main",
+      "responding": true,
+      "turn_provider": "claude",
+      "turn_started_at": "2026-12-05T10:00:00.000Z",
+      "total": 1,
+      "first_index": 0,
+      "messages": [
+        {
+          "message_id": "m-0193a6f0",
+          "role": "user",
+          "text": "What is next in the queue?",
+          "at": "2026-12-05T10:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/tabs",
+    "keyword": "minItems"
+  }
+}

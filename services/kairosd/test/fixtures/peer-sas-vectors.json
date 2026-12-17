@@ -1,0 +1,62 @@
+{
+  "$comment": "KAI-193 M21 section 6: six-digit join codes (short authentication strings), shared with L4 (Devices and sync screen). code = String(uint32_be(sha256(\"kairos-peer-sas-v1\\n\" + joiner_thumbprint + \"\\n\" + member_thumbprint + \"\\n\" + joiner_nonce + \"\\n\" + member_nonce)[0..4]) % 1000000).padStart(6, \"0\"). Thumbprints are RFC 7638 (sha256 of the canonical JWK, base64url). Order is by role, never sorted: swapping joiner and member gives another code. Source: services/kairosd/src/remote/peer/crypto.ts shortAuthString.",
+  "vectors": [
+    {
+      "joiner_key": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "jxK6aDOIAkR_PyDBuWZB480YH5U2uC_Lw0XLlHoLpI8",
+        "y": "4a7FVHdeqcszUkfOIzmIBUicPz5oY09p_23DQuZwSd4"
+      },
+      "member_key": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "Ysf0ZP4tTgSmSBbaUzdaX16icZril6zvtXq0e0P_gWA",
+        "y": "1g4-BI81vsMXN3CgOjoNxdUg_79P4xwXuspKrJkiNqA"
+      },
+      "joiner_nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+      "member_nonce": "_____________________w",
+      "joiner_thumbprint": "_XuP2XdkQWz9LHEQn5X4h0Yeloa-lkD1yCnrkjqznKI",
+      "member_thumbprint": "CcaGt2zAeHtxKNzE0fvLsdgbg5bmsD4eNOZfOgbum14",
+      "code": "344165"
+    },
+    {
+      "joiner_key": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "m7O_SJgMqJikWapwNU3q-zKRh76XRJzBUZFtE9UGtjg",
+        "y": "qEUohuubpSAClorT4qGfcuDEcv21AAdvym9K02x-9-U"
+      },
+      "member_key": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "GhOTRcpRevZt62ojGXLLPSSohc9xrlE-vmS525C3SU4",
+        "y": "1X-RBLmUCmuIArWNwbdAebWYSd3S7_eWp0ObtBB5Zm8"
+      },
+      "joiner_nonce": "q2Fp0Yb4oXg5Tq9rW1c7Zg",
+      "member_nonce": "Zm9vYmFyYmF6cXV4MTIzNA",
+      "joiner_thumbprint": "91cB-n79OdDNPbqdi0f6ulXGZabCeZiG2z6spUwsh6c",
+      "member_thumbprint": "2rOLK3muTjPp8_NP5ElVrcxSBWlntRt1FX4PGYLk7FU",
+      "code": "240751"
+    },
+    {
+      "joiner_key": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "PL8Bplng8aXUS5EjK6rFLmy-gvZUl-FVma7cX11aI5o",
+        "y": "d-asHAuZxvpMB9WDY4Pa2MhZkwIc2eNGS1GNN9g3x30"
+      },
+      "member_key": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "4L0mDj-IsIYeDmuuEsj9Dm8Y3If5Cu9EHOB7y3Jw_a0",
+        "y": "fYuVHp6Iy-c0T2B4bu8Nrwk6_O1sJAfexMdDJ61CGxQ"
+      },
+      "joiner_nonce": "n0nce-joiner_00000000A",
+      "member_nonce": "n0nce-member_00000000B",
+      "joiner_thumbprint": "PhnVLaB5sjsv6mPkGQQcvGMFtGhj9QZLZLNEqmjlbrY",
+      "member_thumbprint": "1el4NejjV9Q2hVt4BgTklwAaRhIH_rPA1nTLw6jfl0U",
+      "code": "800291"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "job": "sync",
+  "electron": "45.2.3",
+  "xterm": "@xterm/xterm@6.0.0",
+  "exit": 0,
+  "lines": [
+    {
+      "summary": "pass sync: 52 cuts inside 2026 blocks checked (on and off), 0 failed"
+    },
+    {
+      "final": true,
+      "ok": true,
+      "outcome": {
+        "sync": {
+          "ok": true,
+          "failed": 0,
+          "checked": 52
+        }
+      }
+    }
+  ],
+  "generated_at": "2026-11-24T22:28:35.984Z"
+}

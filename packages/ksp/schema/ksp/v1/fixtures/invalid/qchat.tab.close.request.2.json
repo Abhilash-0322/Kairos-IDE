@@ -1,0 +1,13 @@
+{
+  "type": "qchat.tab.close",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a0",
+    "tab_id": "../main"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/tab_id",
+    "keyword": "pattern"
+  }
+}

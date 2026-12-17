@@ -1,0 +1,16 @@
+{
+  "type": "library.link",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+    "target_kind": "url",
+    "target": "https://x",
+    "label": "x",
+    "link_type": "Pull-Request"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/link_type",
+    "keyword": "pattern"
+  }
+}

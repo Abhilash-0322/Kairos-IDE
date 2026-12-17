@@ -1,0 +1,12 @@
+{
+  "type": "usage.query",
+  "direction": "request",
+  "body": {
+    "group_by": [
+      "provider"
+    ],
+    "from": 0,
+    "to": 0,
+    "filter": {}
+  }
+}

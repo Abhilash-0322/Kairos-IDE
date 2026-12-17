@@ -1,0 +1,12 @@
+{
+  "type": "library.list",
+  "direction": "request",
+  "body": {
+    "task_id": "KAI-115"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/task_id",
+    "keyword": "pattern"
+  }
+}

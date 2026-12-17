@@ -1,0 +1,48 @@
+⏺ The phone has the new build. It is connected and subscribed (connection 7), and it shows New
+  agent on each task because the device is at Operate. Reporting to the lead and asking the dev
+  to retest.
+
+⏺ Bash(MSG="Lane D round 3 done. Commits: 92bcb96 (feature), merged to main as 6d560d6; ci:fast
+      PASS 25.7s (92bcb96) and 27.4s (6d560d6). Installed desktop 0.0.21 from…)
+  ⎿  reported
+     asked
+
+⏺ Round 3 is merged to main (as 6d560d6), and both the Mac and the iPhone are running it. ci:fast
+  passed on the feature commit and on the merge. You haven't retested on the phone yet.
+
+  1. Access changes now reach a connected phone. When you change a phone's access or project
+  scope on the Mac, kairosd closes that phone's connections with a new close code, 4409 "grant
+  changed". Renaming the device closes nothing. The phone reconnects straight away, reads its new
+  access, and reloads its lists. As a fallback, the phone also picks up a changed access when it
+  comes back to the foreground or after Settings › Check connection.
+
+  Tests:
+  - kairosd: the phone's sockets close within 1 s, another device stays connected, a rename
+    closes nothing, and a scope change closes the sockets.
+  - Phone connection code: reconnects with no delay, then reloads.
+
+  The existing kairosd test "M12 access changes apply to a live connection at once" now expects
+  the connection to close. It then checks the new access level on the reconnected socket, so its
+  original check still runs.
+
+  2. The three short Operate connections were not dropped connections. They match Settings ›
+  Check connection exactly: its own socket, three access queries, then close, with no
+  subscription. The phone's real connection (connection 3) stayed open the whole time. The check
+  now identifies itself as kairos-ios-check, so kairosd's log tells it apart, and it updates the
+  phone's access when it finishes. A test reproduces this on the mock gateway.
+
+
+  I reported to the lead and posted these retest steps for you in Focus Queue:
+  1. With the phone open on Tasks, switch it between Operate and Respond on the Mac. Within about
+     a second, New agent and Launch an agent now should disappear or come back.
+  2. Create a New task with Launch an agent now on, choosing a provider, model and effort. Check
+     that Create stays visible with the keyboard up.
+
+  ⎿  # KAI-094 lane D, round 4: the phone terminal re-wraps text for the phone, at a fixed r
+     eadable size
+     … +66 lines (ctrl+o to expand)
+
+  ⎿  a7282ab3 fix(mobile): phone agent chat sends Enter as its own write, follows new output
+     , expands on scroll, terminal-style prompt line (KAI-122)
+     commit a7282ab3d751e6469a7d8d0ea689a5b82df15f36
+     … +50 lines (ctrl+o to expand)

@@ -1,0 +1,13 @@
+{
+  "type": "canvas.frame",
+  "direction": "response",
+  "body": {
+    "path": "/preview/x",
+    "expires_at": "2026-12-04T09:30:00.000Z"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/path",
+    "keyword": "pattern"
+  }
+}

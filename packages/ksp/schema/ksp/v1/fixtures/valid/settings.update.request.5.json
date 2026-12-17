@@ -1,0 +1,15 @@
+{
+  "type": "settings.update",
+  "direction": "request",
+  "body": {
+    "command_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e643",
+    "changes": {
+      "placement.match_confidence": 0.6,
+      "models.provider_order": [
+        "claude",
+        "codex",
+        "copilot"
+      ]
+    }
+  }
+}

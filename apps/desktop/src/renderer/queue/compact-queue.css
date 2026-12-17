@@ -1,0 +1,23 @@
+/* KAI-119, outline 3.4: the compact queue window (queue/CompactQueue.tsx). */
+.compact-queue { display: flex; flex-direction: column; height: 100vh; background: var(--fq-sidebar-bg); color: var(--fq-text); font: var(--fq-font-size) var(--fq-font); }
+.compact-queue-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--fq-border); background: var(--fq-chrome); }
+.compact-queue-head select, .compact-queue-project { min-width: 0; max-width: 60%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compact-queue-counts { color: var(--fq-text-muted); font-size: 12px; white-space: nowrap; }
+.compact-queue-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.compact-queue-row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 6px 8px; border-radius: var(--fq-radius-sm); border: 1px solid transparent; background: var(--fq-surface); cursor: pointer; }
+.compact-queue-row:hover { background: var(--fq-surface-hover); }
+.compact-queue-row:focus-visible { outline: 2px solid var(--fq-focus-ring); }
+.compact-queue-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compact-queue-handle { color: var(--fq-text-muted); font-family: var(--fq-mono); font-size: 11px; }
+.compact-queue-pin { color: var(--fq-accent); margin-right: 4px; }
+.compact-queue-meta { display: flex; align-items: center; gap: 6px; }
+.compact-queue-agents { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.compact-queue .fq-badge { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--fq-tone, var(--fq-text-muted)); }
+/* The rail's agent pill (queue.css, scoped to .queue-rail there), without the pointer: a click opens the workbench. */
+.compact-queue .fq-status-pill { display: inline-block; padding: 3px 9px; border-radius: 10px; font-size: 11px; line-height: 1.1; background: var(--fq-surface-sunken); border: 1px solid var(--fq-border); color: var(--fq-text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* KAI-127: the agent's status color (tokens.css, tone-*). */
+.compact-queue .fq-status-pill[class*="tone-"] { color: var(--fq-agent-tone, var(--fq-text-muted)); }
+.compact-queue .fq-status-pill.tone-stale, .compact-queue .fq-status-pill.tone-unknown { font-style: italic; }
+.compact-queue-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.compact-queue-stale, .compact-queue-error { padding: 6px 10px; font-size: 12px; color: var(--fq-text-muted); border-top: 1px solid var(--fq-border); }
+.compact-queue-error { color: var(--fq-danger); }

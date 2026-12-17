@@ -1,0 +1,26 @@
+{
+  "type": "canvas.draft.put",
+  "direction": "request",
+  "body": {
+    "task": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+    "key": "0123456789ab",
+    "edits": [
+      {
+        "kind": "text",
+        "selector": "h1",
+        "before": "Hi",
+        "after": "Hello",
+        "id": "e1"
+      }
+    ],
+    "viewport": "390x844",
+    "note": "Bigger title",
+    "artifact_sha256": null,
+    "surface": "desktop"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/command_id",
+    "keyword": "required"
+  }
+}

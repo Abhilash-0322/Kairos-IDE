@@ -1,0 +1,9 @@
+{
+  "type": "qchat.get",
+  "direction": "request",
+  "body": {
+    "conversation": "task:KAI-130",
+    "revision": 1764970000000,
+    "wait_ms": 8000
+  }
+}

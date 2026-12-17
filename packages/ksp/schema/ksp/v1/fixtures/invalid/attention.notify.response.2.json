@@ -1,0 +1,26 @@
+{
+  "type": "attention.notify",
+  "direction": "response",
+  "body": {
+    "attention_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708194",
+    "scope": "task",
+    "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708190",
+    "agent_id": null,
+    "notice": {
+      "title": "ECC PR bot 2026-12-07",
+      "body": "3 merged, 1 held.",
+      "file": {
+        "name": "REPORT.md",
+        "path": "notices/0193a6f0-7c1e-7d2a-9b3c-4d5e6f708198/REPORT.md",
+        "bytes": 42,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "source_path": "/Users/me/Library/Application Support/Kairos/tasks/ECC-123/outputs/REPORT.md"
+      }
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/receipt",
+    "keyword": "required"
+  }
+}

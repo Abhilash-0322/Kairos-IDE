@@ -1,0 +1,917 @@
+// Mobile counterpart: mobile/AgentScreen.tsx reuses this view (mobile/parity.ts).
+/// <reference types="vite/client" />
+// M15 section 5: the terminal view. xterm.js renders; createClientBinding
+// (M3 section 9) drives it. Terminal bytes stay on the MessagePort as
+// transferred ArrayBuffers and never enter React state (M15-C2). Acks follow
+// the write callback (binding.onParsed), never a frame's arrival. Input and
+// resize go only while the view holds the writer lease; keystrokes without it
+// are dropped locally with a notice, never queued (M15 section 5.3). Closing
+// the React view closes the port, which closes the terminal connection and
+// ends the lease (M4 section 6.4).
+//
+// Renderer (M15 section 5.2, outline 3.2): the pinned and patched WebGL addon
+// attaches while the view is on screen and is released when it is hidden;
+// context loss, a failed activation, and the force-DOM setting keep xterm's
+// DOM renderer (terminal-renderer.ts).
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import * as xtermNS from "@xterm/xterm";
+import { createClientBinding } from "@kairos/terminal-state/client-binding";
+import type { ClientBinding, ClientTerminal } from "@kairos/terminal-state/types";
+import type { KairosBridge, TerminalKey, TerminalPort } from "./bridge.js";
+import { AttachRetries, BACKOFF_MAX_MS, BACKOFF_MIN_MS, SNAPSHOT_TRIES, type AttachDecision } from "./attach-policy.js";
+import { TerminalStream, SNAPSHOT_MAX_BYTES } from "./terminal-stream.js";
+import { TerminalRenderer, onForceDomChange, readForceDom, type RendererState, type WebglAddonLike } from "./terminal-renderer.js";
+import { ReflowLayer, followLayout, reflowPalette, type ReflowHost, type TerminalLike } from "./terminal-reflow.js";
+import { FIRST_PROMPT_ENTER_GAP_MS, checkFirstPrompt, hasFirstPrompt } from "./first-prompt.js";
+import { DEFAULT_APPEARANCE, followTheme, onAppearanceChange, readAppTokens, readAppearance, terminalOptions, watchAppTheme, type TerminalAppearance } from "./terminal-appearance.js";
+import { cellAt, clickCursorKeys } from "./terminal-click-cursor.js";
+import { useFileDropZone } from "./file-drop/useFileDrop.js"; // KAI-174
+import { terminalDropText } from "./file-drop/text.js";
+
+/** M15 section 8: resize debounce and reconnect backoff. */
+const RESIZE_DEBOUNCE_MS = 100;
+/**
+ * KAI-122: gap between queued sendText writes. Claude Code and other TUIs read
+ * a burst that ends in "\r" as a paste and keep the Enter as a newline, so a
+ * message and its Enter go as two writes this far apart.
+ */
+export const TEXT_GAP_MS = 120;
+/** KAI-122: the phone's follow mode keeps the font between these sizes when it fits the Mac's columns. */
+const FOLLOW_FONT_MIN = 7;
+const FOLLOW_FONT_MAX = 13;
+
+export type TerminalNotice =
+  | { kind: "gap"; reason: string }
+  | { kind: "lease"; state: "held" | "taken" }
+  | { kind: "input-dropped" }
+  | { kind: "ended"; message: string }
+  | { kind: "error"; message: string };
+
+export type TerminalViewHandle = {
+  focus: () => void;
+  dimensions: () => { cols: number; rows: number };
+  /** Asks for the writer lease (takeover: true only after a person chose to take it). */
+  takeControl: (takeover?: boolean) => void;
+  /** Stops sending input; the lease itself ends when the view closes (M4 section 6.4). */
+  release: () => void;
+  /** Types `text` into the terminal, asking for the lease first if the view lacks it. */
+  sendText: (text: string) => void;
+};
+
+// @xterm/xterm ships ESM for the browser bundle and CJS for node (tests):
+// resolve the constructor across both shapes.
+const xtermModule = xtermNS as Record<string, unknown>;
+const TerminalCtor = (xtermModule["Terminal"] ?? (xtermModule["default"] as Record<string, unknown>)["Terminal"]) as typeof import("@xterm/xterm").Terminal;
+
+type PortMsg = Record<string, unknown> & { kind: string };
+
+/** Loads the WebGL addon on first use, so a view that never shows never fetches it. */
+async function createWebglAddon(): Promise<WebglAddonLike> {
+  const mod = await import("@xterm/addon-webgl") as Record<string, unknown>;
+  const Ctor = (mod["WebglAddon"] ?? (mod["default"] as Record<string, unknown> | undefined)?.["WebglAddon"]) as new () => WebglAddonLike;
+  return new Ctor();
+}
+
+function measureCell(container: HTMLElement, fontFamily: string, fontSize: number, lineHeight = 1): { width: number; height: number } {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (ctx !== null) ctx.font = `${fontSize}px ${fontFamily}`;
+  const width = Math.max(1, (ctx?.measureText("MMMMMMMMMM").width ?? fontSize * 10 * 0.6) / 10);
+  const probe = document.createElement("span");
+  probe.textContent = "M";
+  probe.style.font = `${fontSize}px ${fontFamily}`;
+  probe.style.position = "absolute";
+  probe.style.visibility = "hidden";
+  container.appendChild(probe);
+  const charHeight = Math.max(1, probe.getBoundingClientRect().height || fontSize * 1.2);
+  probe.remove();
+  if (lineHeight === 1) return { width, height: charHeight };
+  // KAI-128: xterm's row height with a line height: whole device pixels, floored (its char-size service).
+  const dpr = globalThis.devicePixelRatio || 1;
+  return { width, height: Math.max(1, Math.floor(Math.ceil(charHeight * dpr) * lineHeight) / dpr) };
+}
+
+/**
+ * KAI-091 (authorized edit to frozen 1.9a code): a view Dockview has taken out
+ * of the DOM (an inactive tab) or collapsed to zero size has no real grid, so
+ * it must not resize the PTY; terminalDimensions would report 2x1.
+ */
+export function measurable(container: { isConnected: boolean; clientWidth: number; clientHeight: number }): boolean {
+  return container.isConnected && container.clientWidth > 0 && container.clientHeight > 0;
+}
+
+/** The grid that fits `container` in the given appearance's font (KAI-128: the Settings › Terminal font by default). */
+export function terminalDimensions(container: HTMLElement, appearance: Pick<TerminalAppearance, "fontFamily" | "fontSize" | "lineHeight"> = readAppearance()): { cols: number; rows: number } {
+  const cell = measureCell(container, appearance.fontFamily, appearance.fontSize, appearance.lineHeight);
+  return { cols: Math.max(2, Math.floor(container.clientWidth / cell.width)), rows: Math.max(1, Math.floor(container.clientHeight / cell.height)) };
+}
+
+export function TerminalView(props: {
+  bridge: KairosBridge;
+  viewKey: TerminalKey;
+  onExit?: (exit: unknown) => void;
+  handleRef?: (handle: TerminalViewHandle | null) => void;
+  onNotice?: (notice: TerminalNotice | null) => void;
+  /**
+   * False: open read-only and ask for the writer lease only through the
+   * handle (the phone, KAI-094 lane D round 2; strategy 4.3 item 3). Default
+   * true: the desktop asks with takeover: false at every open (M15 section 5.3).
+   */
+  leaseOnOpen?: boolean;
+  /** Keystrokes in the terminal itself are ignored (a phone without Operate access, or before Take control). */
+  readOnly?: boolean;
+  /** Whether this view holds the writer lease now. */
+  onLeaseChange?: (held: boolean) => void;
+  /**
+   * False while the host knows the view is off screen (a hidden tab). The view
+   * also watches its own box, so hosts that pass nothing still release WebGL
+   * when Dockview takes the panel out of the DOM.
+   */
+  visible?: boolean;
+  /** The renderer now drawing this view (M15 section 5.2). */
+  onRenderer?: (state: RendererState) => void;
+  /**
+   * KAI-122, the phone: the view scrolls in its own box, scales the font so the
+   * Mac's columns fit while it lacks the lease, and stays on the newest line
+   * unless the person scrolled up.
+   */
+  follow?: boolean;
+  /** KAI-122: the person scrolled the terminal (touch or wheel); the phone expands the view. */
+  onUserScroll?: () => void;
+  /**
+   * KAI-094 lane D round 4, follow mode only: "Wrap for this phone" at this
+   * font size (terminal-reflow.ts); null or absent is "Match the Mac". The
+   * view switches live and never resizes the PTY while it is set.
+   */
+  reflow?: { fontSize: number } | null;
+  /**
+   * KAI-176, follow mode only: an input (the phone's prompt line) laid over the agent's
+   * own input row in the wrap layer, so it scrolls with the terminal. Where the layer finds
+   * no input row (the grid, or a screen without a prompt), it sits at the bottom instead,
+   * below the text.
+   */
+  inputSlot?: ReactNode;
+  /** KAI-176: the agent's input row holds this text typed on the Mac; null when empty or not found. */
+  onInputDraft?: (draft: string | null) => void;
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const followRef = useRef<HTMLDivElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const reflowRef = useRef<HTMLDivElement>(null);
+  const reflowControl = useRef<((reflow: { fontSize: number } | null) => void) | null>(null);
+  const [gridNote, setGridNote] = useState<string | null>(null);
+  const [notice, setNotice] = useState<TerminalNotice | null>(null);
+  const [takeoverOffered, setTakeoverOffered] = useState(false);
+  const [retryOffered, setRetryOffered] = useState(false);
+  const retryRef = useRef<(() => void) | null>(null);
+  const portRef = useRef<TerminalPort | null>(null);
+  const termRef = useRef<{ options: { disableStdin?: boolean } } | null>(null);
+  const noticeRef = useRef<TerminalNotice | null>(null);
+  const rendererRef = useRef<{ renderer: TerminalRenderer; hostVisible: (visible: boolean) => void } | null>(null);
+  const callbacks = useRef(props);
+  callbacks.current = props;
+  // KAI-174: a file dropped on the terminal is pasted as its shell-escaped path (set by the effect).
+  const dropPaste = useRef<{ open: () => boolean; paste: (text: string) => void } | null>(null);
+  useFileDropZone(wrapRef, {
+    label: "Paste path into the terminal",
+    accepts: () => dropPaste.current?.open() === true && props.readOnly !== true,
+    onDrop: (files) => dropPaste.current?.paste(terminalDropText(files)),
+  });
+  const raiseNotice = (n: TerminalNotice | null) => {
+    noticeRef.current = n;
+    setNotice(n);
+    callbacks.current.onNotice?.(n);
+  };
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (container === null) return;
+    let disposed = false;
+    let port: TerminalPort | null = null;
+    let backoff = BACKOFF_MIN_MS;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    let leaseGen: number | null = null;
+    // Whether this view wants the lease: from the start on the desktop, after Take control or Send on the phone.
+    let wantLease = props.leaseOnOpen !== false;
+    // Text from sendText (and a queued launch prompt) waiting for the lease or for the gap after the last write.
+    let pendingText: { text: string; gap: number }[] = [];
+    let pacing: ReturnType<typeof setTimeout> | null = null;
+    // A send on the phone is a person's explicit act: one refused lease request is retried as a takeover.
+    let sendTakeoverTried = false;
+    // Follow mode's layout (terminal-reflow.ts followLayout); set once the terminal exists.
+    let relayout = () => {};
+    // Take control on the phone: raw keys type at xterm's cursor, so wrap mode shows the grid meanwhile.
+    let keyboard = false;
+    const setLease = (gen: number | null) => {
+      const changed = (gen === null) !== (leaseGen === null);
+      leaseGen = gen;
+      if (gen === null) keyboard = false;
+      if (changed) {
+        callbacks.current.onLeaseChange?.(gen !== null);
+        relayout();
+      }
+    };
+    let snapshotTries = 0;
+    const attachRetries = new AttachRetries();
+    let modelRetry: ReturnType<typeof setTimeout> | null = null;
+    let ended = false;
+    raiseNotice(null);
+    setTakeoverOffered(false);
+    setRetryOffered(false);
+    setGridNote(null);
+
+    const follow = props.follow === true;
+    // KAI-128: Settings › Terminal (terminal-appearance.ts). The phone's follow
+    // mode keeps its own look and sizes the font itself, so it keeps the defaults,
+    // except its colors follow the app's light or dark mode (KAI-176, followTheme).
+    let appearance: TerminalAppearance = follow ? DEFAULT_APPEARANCE : readAppearance();
+    const fontFamily = follow ? DEFAULT_APPEARANCE.fontFamily : appearance.fontFamily;
+    const fontSize = follow ? FOLLOW_FONT_MAX : appearance.fontSize;
+    let phoneTheme = follow ? followTheme() : null;
+    const term = new TerminalCtor({
+      ...(phoneTheme !== null ? { theme: phoneTheme } : terminalOptions(appearance, readAppTokens())),
+      fontFamily, fontSize, allowProposedApi: true, disableStdin: props.readOnly === true,
+    });
+    termRef.current = term;
+    const binding: ClientBinding = createClientBinding(term as unknown as ClientTerminal);
+    term.open(container);
+
+    // WebGL only while on screen: the host's flag and the view's own box (an
+    // IntersectionObserver reports a panel Dockview detached as not intersecting).
+    const renderer = new TerminalRenderer({
+      terminal: term as unknown as { loadAddon(addon: WebglAddonLike): void },
+      createAddon: createWebglAddon,
+      forceDom: readForceDom(),
+      onChange: (state) => callbacks.current.onRenderer?.(state),
+      onError: (error) => console.warn("kairos: WebGL renderer unavailable; using the DOM renderer", error),
+    });
+    let hostVisible = props.visible !== false;
+    // A zero-area box still "intersects" when it touches the viewport, so the
+    // observer may not fire again when it regrows: the box size is re-read on
+    // every resize as well.
+    let intersecting = true;
+    const syncRenderer = () => renderer.setVisible(!disposed && hostVisible && intersecting && measurable(container));
+    rendererRef.current = { renderer, hostVisible: (visible) => { hostVisible = visible; syncRenderer(); } };
+    const forceDomWatch = onForceDomChange((forceDom) => renderer.setForceDom(forceDom));
+    const intersection = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (entry === undefined) return;
+      intersecting = entry.isIntersecting;
+      syncRenderer();
+    });
+    intersection?.observe(container);
+    syncRenderer();
+
+    const box = follow && scrollRef.current !== null ? scrollRef.current : container;
+    const fit = () => terminalDimensions(box, appearance);
+
+    const send = (msg: PortMsg, transfer?: ArrayBuffer[]) => {
+      // DOM ports transfer ArrayBuffers (M13 section 9.3: transferred, not copied).
+      if (transfer !== undefined) port?.postTransfer(msg, transfer);
+      else port?.post(msg);
+    };
+
+    const requestLease = (takeover: boolean) => send({ kind: "lease", takeover });
+    const sendBytes = (text: string) => {
+      const bytes = new TextEncoder().encode(text);
+      send({ kind: "input", bytes: bytes.buffer as ArrayBuffer }, [bytes.buffer as ArrayBuffer]);
+    };
+    // Writes queued text one item at a time, each followed by its gap, while the lease is held.
+    const pump = () => {
+      if (pacing !== null || leaseGen === null || disposed) return;
+      const next = pendingText.shift();
+      if (next === undefined) return;
+      sendBytes(next.text);
+      pacing = setTimeout(() => { pacing = null; pump(); }, next.gap);
+    };
+    /** Queues text to type, asking for the lease first if the view lacks it. */
+    const queueText = (items: { text: string; gap: number }[]) => {
+      if (disposed || ended || items.length === 0) return;
+      const waiting = pendingText.length > 0;
+      pendingText.push(...items);
+      if (leaseGen !== null) { pump(); return; }
+      if (wantLease && waiting) return; // A lease request is already out.
+      wantLease = true;
+      sendTakeoverTried = false;
+      requestLease(false);
+    };
+
+    // Wrap for this phone (round 4): the setting, and the layout it implies now.
+    let reflow = follow ? props.reflow ?? null : null;
+    const layout = () => followLayout({ wrap: reflow !== null, leaseHeld: leaseGen !== null, keyboard });
+    const reflowHost = follow ? reflowRef.current : null;
+    const layer = reflowHost === null ? null : new ReflowLayer({
+      host: reflowHost as unknown as ReflowHost,
+      terminal: term as unknown as TerminalLike,
+      fontSize: reflow?.fontSize ?? FOLLOW_FONT_MAX,
+      ...(phoneTheme !== null ? { palette: reflowPalette(phoneTheme) } : {}),
+      onUserScroll: () => callbacks.current.onUserScroll?.(),
+      findInput: slotRef.current !== null,
+      onLayout: () => placeSlot(),
+    });
+
+    // KAI-176: the input slot over the agent's input row, or at the bottom below the text.
+    let slotDraft: string | null = null;
+    function placeSlot() {
+      const slot = slotRef.current, followBox = followRef.current, host = reflowRef.current;
+      if (disposed || slot === null || followBox === null || host === null) return;
+      const input = layer?.input() ?? null;
+      slot.classList.toggle("anchored", input !== null);
+      const height = slot.offsetHeight;
+      if (input !== null) {
+        layer?.setInputHeight(height);
+        slot.style.top = `${input.el.getBoundingClientRect().top - followBox.getBoundingClientRect().top}px`;
+        followBox.style.paddingBottom = "";
+        host.style.bottom = "";
+      } else {
+        slot.style.top = "";
+        followBox.style.paddingBottom = `${height}px`;
+        host.style.bottom = `${height}px`;
+      }
+      const draft = input === null || input.draft === "" ? null : input.draft;
+      if (draft !== slotDraft) { slotDraft = draft; callbacks.current.onInputDraft?.(draft); }
+    }
+    const slotObserver = slotRef.current === null || typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => placeSlot());
+    if (slotRef.current !== null) slotObserver?.observe(slotRef.current);
+
+    // Follow mode (KAI-122): fit the Mac's columns to the phone's width while
+    // read-only, and keep the box on the newest line unless the person scrolled up.
+    let pinned = true;
+    let cell13: { width: number; height: number } | null = null;
+    const fitFont = () => {
+      if (!follow || disposed || !measurable(box)) return;
+      let size = FOLLOW_FONT_MAX;
+      if (layout().fitMac) {
+        cell13 ??= measureCell(box, fontFamily, FOLLOW_FONT_MAX);
+        const fitted = (FOLLOW_FONT_MAX * (box.clientWidth - 2)) / (term.cols * cell13.width);
+        size = Math.max(FOLLOW_FONT_MIN, Math.min(FOLLOW_FONT_MAX, Math.floor(fitted * 2) / 2));
+      }
+      if (term.options.fontSize !== size) term.options.fontSize = size;
+    };
+    const stickToBottom = () => {
+      if (follow && pinned) box.scrollTop = box.scrollHeight;
+    };
+    const onBoxScroll = () => {
+      pinned = box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+    };
+    const onUserGesture = () => callbacks.current.onUserScroll?.();
+    if (follow) {
+      box.addEventListener("scroll", onBoxScroll, { passive: true });
+      box.addEventListener("touchmove", onUserGesture, { passive: true });
+      box.addEventListener("wheel", onUserGesture, { passive: true });
+    }
+    const onRender = follow ? term.onRender(stickToBottom) : null;
+    const onTermResize = follow ? term.onResize(() => { fitFont(); stickToBottom(); layer?.schedule(); }) : null;
+    const onParsed = layer === null ? null : term.onWriteParsed(() => layer.schedule());
+    // KAI-157: Codex and Kimi switch to the alternate screen, which the wrap layer reflows too.
+    const onBuffer = follow ? term.buffer.onBufferChange(() => { layer?.bufferChanged(); relayout(); }) : null;
+    // Shown synchronously, so Take control can focus the grid in the same tap.
+    let note: string | null = null;
+    relayout = () => {
+      if (!follow || disposed) return;
+      const now = layout();
+      box.classList.toggle("reflowed", now.view === "wrap");
+      layer?.setActive(now.view === "wrap");
+      placeSlot();
+      if (now.note !== note) { note = now.note; setGridNote(now.note); }
+      if (!now.resizePty && resizeTimer !== null) { clearTimeout(resizeTimer); resizeTimer = null; }
+      fitFont();
+      stickToBottom();
+    };
+    relayout();
+
+    const requestSnapshot = () => {
+      if (snapshotTries >= SNAPSHOT_TRIES) {
+        raiseNotice({ kind: "gap", reason: "Terminal history incomplete (snapshot failed verification)" });
+        return;
+      }
+      snapshotTries += 1;
+      send({ kind: "snapshot", max_bytes: SNAPSHOT_MAX_BYTES });
+    };
+
+    const stream = new TerminalStream({
+      key: props.viewKey,
+      terminal: term as unknown as ClientTerminal,
+      binding,
+      acknowledge: (seq) => send({ kind: "ack", through_seq: seq }),
+      snapshot: requestSnapshot,
+      reattach: () => send({ kind: "attach", after_seq: null }),
+      gap: (reason) => raiseNotice({ kind: "gap", reason }),
+      ready: (faithful) => {
+        snapshotTries = 0;
+        if (faithful && noticeRef.current?.kind === "gap") raiseNotice(null);
+        fitFont();
+        fitWithLease();
+        stickToBottom();
+        layer?.schedule();
+      },
+    });
+
+    const fitWithLease = () => {
+      if (disposed || leaseGen === null || !stream.ready || !measurable(box)) return;
+      // Wrap for this phone never resizes the PTY: the Mac's columns stay authoritative (round 4).
+      if (follow && !layout().resizePty) return;
+      const dims = fit();
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
+      resizeTimer = null;
+      if (dims.cols === term.cols && dims.rows === term.rows) return;
+      resizeTimer = setTimeout(() => {
+        if (disposed || leaseGen === null || !stream.ready || (follow && !layout().resizePty)) return;
+        send({ kind: "resize", cols: dims.cols, rows: dims.rows });
+      }, RESIZE_DEBOUNCE_MS);
+    };
+
+    const onMessage = (msg: PortMsg) => {
+      if (disposed) return;
+      switch (msg["kind"]) {
+        case "attached":
+          attachRetries.attached();
+          stream.attached(msg["mode"], msg["snapshot"], msg["first_seq"], msg["dims"]);
+          break;
+        case "snapshot_meta":
+          stream.snapshotMeta(msg["meta"]);
+          break;
+        case "snapshot_chunk":
+          stream.chunk(msg["index"] as number, new Uint8Array(msg["bytes"] as ArrayBuffer));
+          break;
+        case "output":
+          stream.event({ kind: "output", seq: msg["seq"] as number, bytes: new Uint8Array(msg["bytes"] as ArrayBuffer), replay: false });
+          break;
+        case "resized":
+          stream.event({ kind: "resize", seq: msg["seq"] as number, cols: msg["cols"] as number, rows: msg["rows"] as number });
+          break;
+        case "resync":
+          stream.resync();
+          break;
+        case "exit":
+          ended = true;
+          stream.end(msg["seq"] as number, () => {
+            if (disposed) return;
+            raiseNotice({ kind: "ended", message: "Session ended; the last screen is frozen." });
+            callbacks.current.onExit?.(msg["exit"]);
+          });
+          break;
+        case "lease": {
+          setLease(msg["lease_gen"] as number);
+          setTakeoverOffered(false);
+          if (noticeRef.current?.kind === "lease") raiseNotice(null);
+          sendTakeoverTried = false;
+          pump();
+          fitFont();
+          fitWithLease();
+          break;
+        }
+        case "lease_error":
+          setLease(null);
+          if (msg["code"] === "E_ACCESS_LEVEL") {
+            // kairosd refused this device input at all; offering a takeover would only fail again.
+            wantLease = false; pendingText = [];
+            raiseNotice({ kind: "error", message: "This device cannot type into terminals: it needs Operate access." });
+            break;
+          }
+          // Another live client holds it (M15 section 5.3). Only a person's act
+          // takes over: a click, or a message they sent from the phone (KAI-122).
+          if (pendingText.length > 0 && !sendTakeoverTried) {
+            sendTakeoverTried = true;
+            requestLease(true);
+            break;
+          }
+          setTakeoverOffered(true);
+          raiseNotice({ kind: "lease", state: "held" });
+          break;
+        case "input_ack": {
+          const error = msg["error"] as string | undefined;
+          if (error === "E_LEASE_FENCED") {
+            setLease(null);
+            setTakeoverOffered(true);
+            raiseNotice({ kind: "lease", state: "taken" });
+          }
+          break;
+        }
+        case "error": {
+          const code = msg["code"] as string;
+          let decision: AttachDecision;
+          if (code === "E_LEASE_FENCED") {
+            setLease(null);
+            setTakeoverOffered(true);
+            raiseNotice({ kind: "lease", state: "taken" });
+          } else if (code === "E_SNAPSHOT_UNFAITHFUL" && msg["request"] !== "session.attach") {
+            // A terminal.snapshot on an attached connection failed verification:
+            // M3 section 9 stage 2, a new snapshot (requestSnapshot bounds the tries).
+            stream.begin();
+            requestSnapshot();
+          } else if (code === "E_MODEL_UNAVAILABLE" && msg["request"] === "terminal.snapshot") {
+            // A live session whose model cannot snapshot: the gap banner, not
+            // the ended row (M15 section 5.5's row covers ended runtimes).
+            raiseNotice({ kind: "gap", reason: "Terminal history unavailable for this session in Phase 1" });
+            stream.withoutHistory();
+          } else if (msg["request"] === "session.attach" && (decision = attachRetries.refused(code, msg["details"] as Record<string, unknown> | undefined, msg["retryable"] as boolean | undefined)).action !== "other") {
+            // M15 sections 5.5 and 9: the retried request is the one that failed,
+            // so a refused attach is retried as session.attach on the reconnect
+            // backoff (section 8), bounded; then the ended state or, for
+            // E_SNAPSHOT_UNFAITHFUL, the banner with its reason and a blank terminal.
+            if (decision.action === "retry") {
+              modelRetry = setTimeout(() => {
+                modelRetry = null;
+                if (disposed || ended || port === null) return;
+                stream.begin();
+                send({ kind: "attach", after_seq: null });
+              }, decision.delayMs);
+            } else if (decision.action === "banner") {
+              stream.begin();
+              raiseNotice({ kind: "gap", reason: `Terminal snapshot unfaithful (${decision.reason}); terminal left blank` });
+            } else {
+              ended = true;
+              raiseNotice({ kind: "ended", message: "Terminal ended; output not retained in Phase 1" });
+            }
+          } else if (code === "E_SESSION_UNKNOWN" || code === "E_STALE_EPOCH" || code === "E_MODEL_UNAVAILABLE") {
+            ended = true;
+            raiseNotice({ kind: "ended", message: "Terminal ended; output not retained in Phase 1" });
+          } else {
+            raiseNotice({ kind: "error", message: `${code} on ${String(msg["request"] ?? "?")}` });
+          }
+          break;
+        }
+        case "closed": {
+          if (disposed) return;
+          stream.begin();
+          const previous = port;
+          port = null;
+          portRef.current = null;
+          previous?.close();
+          setLease(null);
+          if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+          if (msg["input_dropped"] === true) {
+            raiseNotice({ kind: "error", message: "Some input may not have reached the agent" });
+          }
+          if (msg["reason"] === "limit") {
+            setRetryOffered(true);
+            raiseNotice({ kind: "error", message: "kairosd is at its connection limit; close another client and retry." });
+            return;
+          }
+          // daemon_lost / daemon_epoch: main opens a fresh connection next;
+          // reattach from appliedSeq when a snapshot is installed (M15 section 5.4).
+          const retry = () => {
+            if (disposed || ended) return;
+            void connect(stream.resumeSeq).catch((error: unknown) => {
+              if ((error as Error).message.includes("E_LIMIT_CONNECTIONS")) {
+                setRetryOffered(true);
+                raiseNotice({ kind: "error", message: (error as Error).message });
+                return;
+              }
+              backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
+              reconnectTimer = setTimeout(retry, backoff);
+            });
+          };
+          reconnectTimer = setTimeout(retry, backoff);
+          break;
+        }
+      }
+    };
+
+    const connect = async (afterSeq: number | null) => {
+      setLease(null);
+      snapshotTries = 0;
+      stream.begin();
+      const p = await props.bridge.ksp.openTerminal(props.viewKey);
+      if (disposed) {
+        p.close();
+        return;
+      }
+      port = p;
+      portRef.current = p;
+      setRetryOffered(false);
+      p.onMessage((msg) => { if (port === p) onMessage(msg as PortMsg); });
+      p.onClose(() => { if (port === p) onMessage({ kind: "closed", reason: "daemon_lost" }); });
+      p.post({ kind: "attach", after_seq: afterSeq });
+      backoff = BACKOFF_MIN_MS;
+      // The view asks for the lease with takeover: false when it opens (M15
+      // section 5.3), and after every reattach that replaced its connection
+      // (section 5.4): the old lease ended with the old connection. A phone
+      // view asks only once a person took control or sent a message.
+      if (wantLease) requestLease(false);
+    };
+
+    const onData = term.onData((data) => {
+      if (disposed || ended) return;
+      if (leaseGen === null) {
+        // Dropped locally with a visible notice, never queued (M15 section 5.3).
+        raiseNotice({ kind: "input-dropped" });
+        return;
+      }
+      sendBytes(data);
+    });
+
+    const resizeObserver = new ResizeObserver(() => {
+      syncRenderer();
+      fitFont();
+      fitWithLease();
+      stickToBottom();
+      layer?.schedule();
+    });
+    resizeObserver.observe(container);
+    if (box !== container) resizeObserver.observe(box);
+
+    // KAI-128: Settings › Terminal restyles this view at once, and the "Match
+    // Kairos" theme follows the app between light and dark. A new font or line
+    // height changes the grid that fits, so the PTY is resized to match.
+    const wrap = wrapRef.current;
+    const paintWrap = () => {
+      if (follow || wrap === null) return;
+      wrap.style.background = (term.options.theme?.background as string | undefined) ?? "";
+    };
+    let themeKey = JSON.stringify(term.options.theme);
+    const applyAppearance = () => {
+      if (disposed || follow) return;
+      const options = terminalOptions(appearance, readAppTokens()) as Record<string, unknown>;
+      const live = term.options as unknown as Record<string, unknown>;
+      for (const [name, value] of Object.entries(options)) {
+        // A theme that did not change is left alone: setting one redraws every glyph (KAI-223).
+        if (name === "theme") {
+          const key = JSON.stringify(value);
+          if (key !== themeKey) { themeKey = key; live[name] = value; }
+        } else if (live[name] !== value) live[name] = value;
+      }
+      paintWrap();
+      fitWithLease();
+    };
+    paintWrap();
+    let glassAlpha = follow ? undefined : readAppTokens().glass;
+    const appearanceWatch = follow ? null : onAppearanceChange((next) => { appearance = next; applyAppearance(); });
+    const themeWatch = follow
+      // KAI-176: the phone's grid and text layer switch colors with Settings › Appearance (or iOS).
+      ? watchAppTheme(() => {
+        const next = followTheme();
+        if (disposed || next === phoneTheme) return;
+        phoneTheme = next;
+        term.options.theme = next;
+        layer?.setPalette(reflowPalette(next));
+      })
+      // KAI-223: Liquid Glass's opacity applies to every terminal theme, so a change to it restyles them all.
+      : watchAppTheme(() => {
+        const glass = readAppTokens().glass;
+        if (appearance.theme === "kairos" || glass !== glassAlpha) { glassAlpha = glass; applyAppearance(); }
+      });
+
+    // KAI-128: a plain click on the cursor's line moves the cursor there with
+    // arrow keys (terminal-click-cursor.ts). Not while the app reads the mouse
+    // itself, not after a drag (that is a selection), and not without the lease.
+    let pressed: { x: number; y: number } | null = null;
+    const onMouseDown = (event: MouseEvent) => {
+      const plain = event.button === 0 && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey;
+      pressed = plain ? { x: event.clientX, y: event.clientY } : null;
+    };
+    const onMouseUp = (event: MouseEvent) => {
+      const start = pressed;
+      pressed = null;
+      if (start === null || event.button !== 0 || event.detail > 1) return;
+      if (Math.abs(event.clientX - start.x) > 3 || Math.abs(event.clientY - start.y) > 3) return;
+      if (disposed || ended || follow || !appearance.clickMovesCursor || callbacks.current.readOnly === true || leaseGen === null) return;
+      if (term.modes.mouseTrackingMode !== "none" || term.hasSelection()) return;
+      const screen = term.element?.querySelector(".xterm-screen")?.getBoundingClientRect();
+      if (screen === undefined) return;
+      const cell = cellAt({ x: event.clientX, y: event.clientY }, screen, term.cols, term.rows);
+      if (cell === null) return;
+      const buffer = term.buffer.active;
+      const keys = clickCursorKeys({ buffer, cols: term.cols, col: cell.col, row: buffer.viewportY + cell.row, applicationCursor: term.modes.applicationCursorKeysMode });
+      if (keys !== null) sendBytes(keys);
+    };
+    container.addEventListener("mousedown", onMouseDown, true);
+    container.addEventListener("mouseup", onMouseUp, true);
+
+    // KAI-128: Cmd+C copies the selection and Cmd+A selects the whole buffer,
+    // as in Terminal.app; without a selection Cmd+C falls through to the app.
+    term.attachCustomKeyEventHandler((event) => {
+      if (event.type !== "keydown" || !event.metaKey || event.ctrlKey || event.altKey) return true;
+      const key = event.key.toLowerCase();
+      if (key === "c" && !event.shiftKey && term.hasSelection()) {
+        const text = term.getSelection();
+        void globalThis.navigator?.clipboard?.writeText(text).catch(() => undefined);
+        return false;
+      }
+      if (key === "a" && !event.shiftKey) {
+        event.preventDefault();
+        term.selectAll();
+        return false;
+      }
+      return true;
+    });
+
+    // Live-run probe (test/live/vite.probe.config.mjs builds only): drivers read
+    // the xterm buffer and type fixture keystrokes through it. It is compiled
+    // out of every other build, so no URL or runtime flag can expose it.
+    let probeCleanup: (() => void) | null = null;
+    if (import.meta.env.VITE_KAIROS_PROBE === "1") {
+      // KAI-107: the Supervise multiplexer mounts up to six views at once, so each
+      // also registers under its session; drivers pick one by session ID.
+      const probeRoot = globalThis as typeof globalThis & { __kairosTerminalProbe?: unknown; __kairosTerminalProbes?: Map<string, unknown> };
+      const probe = {
+        /** The live xterm Terminal, for probe-grid.ts captures (M15-C1). */
+        terminal: term,
+        read: () => ({ key: props.viewKey, ready: stream.ready, faithful: stream.faithful, appliedSeq: stream.appliedSeq,
+          leaseHeld: leaseGen !== null, cols: term.cols, rows: term.rows, renderer: renderer.state,
+          /** The grid this view's box fits now: equal to cols/rows unless the view lacks the lease or is hidden. */
+          fits: measurable(container) ? fit() : null,
+          focused: term.element?.contains(document.activeElement) ?? false,
+          grid: Array.from({ length: term.rows }, (_, row) => term.buffer.active.getLine(term.buffer.active.viewportY + row)?.translateToString(true) ?? ""),
+        }),
+        input: (text: string) => term.input(text, true),
+        focus: () => term.focus(),
+        /** This view's own input element, for keyboard-path typing into one of several views. */
+        textarea: () => term.textarea ?? null,
+        denied: async () => {
+          try { await props.bridge.ksp.call("agent.report", {}); return null; }
+          catch (error) { const failure = error as { code?: string; retryable?: boolean }; return { code: failure.code, retryable: failure.retryable }; }
+        },
+      };
+      probeRoot.__kairosTerminalProbe = probe;
+      const bySession = probeRoot.__kairosTerminalProbes ??= new Map<string, unknown>();
+      const session = props.viewKey.session_id;
+      bySession.set(session, probe);
+      probeCleanup = () => {
+        if (probeRoot.__kairosTerminalProbe === probe) delete probeRoot.__kairosTerminalProbe;
+        if (bySession.get(session) === probe) bySession.delete(session);
+      };
+    }
+
+    // KAI-174: a dropped file's path goes in as a paste, like Cmd+V: xterm brackets it when the
+    // program asked for bracketed paste (Claude Code then reads a dropped image as an image).
+    // Without the lease the view asks for it and types the same bytes once it is held.
+    // An ended or read-only terminal is no drop zone, so a drop over it falls through to the zone around it.
+    const dropOpen = () => !disposed && !ended && callbacks.current.readOnly !== true;
+    dropPaste.current = {
+      open: dropOpen,
+      paste: (text) => {
+        if (!dropOpen() || text === "") return;
+        term.focus();
+        if (leaseGen !== null) { term.paste(text); return; }
+        queueText([{ text: term.modes.bracketedPasteMode ? `\u001b[200~${text}\u001b[201~` : text, gap: TEXT_GAP_MS }]);
+      },
+    };
+
+    callbacks.current.handleRef?.({
+      focus: () => term.focus(),
+      dimensions: fit,
+      takeControl: (takeover = false) => {
+        if (disposed || ended) return;
+        wantLease = true;
+        keyboard = true;
+        relayout();
+        if (takeover) setTakeoverOffered(false);
+        requestLease(takeover);
+      },
+      release: () => {
+        wantLease = false; pendingText = [];
+        if (leaseGen !== null) send({ kind: "release" });
+        keyboard = false;
+        setLease(null);
+        relayout();
+      },
+      sendText: (text) => {
+        if (text === "") return;
+        queueText([{ text, gap: TEXT_GAP_MS }]);
+      },
+    });
+
+    // A launch prompt Kimi cannot take in argv (first-prompt.ts): while one waits for this exact
+    // runtime, every parsed write checks the screen for the input box, then types the prompt as a
+    // bracketed paste and Enter as its own write. A timer reports it unsent at the deadline.
+    const firstKey = { session_id: props.viewKey.session_id, runtime_epoch: props.viewKey.runtime_epoch };
+    let firstWatch: { dispose(): void } | null = null;
+    let firstTimer: ReturnType<typeof setTimeout> | null = null;
+    const stopFirstPrompt = () => {
+      firstWatch?.dispose(); firstWatch = null;
+      if (firstTimer !== null) { clearTimeout(firstTimer); firstTimer = null; }
+    };
+    const checkFirst = () => {
+      if (disposed) return;
+      const buffer = term.buffer.active;
+      const lines = Array.from({ length: term.rows }, (_, row) => buffer.getLine(buffer.baseY + row)?.translateToString(true) ?? "");
+      const check = checkFirstPrompt(firstKey, lines);
+      if (check.kind === "waiting") {
+        if (firstTimer === null) firstTimer = setTimeout(() => { firstTimer = null; checkFirst(); }, Math.max(0, check.deadline - Date.now()) + 50);
+        return;
+      }
+      stopFirstPrompt();
+      if (check.kind === "send") {
+        queueText([{ text: check.paste, gap: FIRST_PROMPT_ENTER_GAP_MS }, { text: "\r", gap: TEXT_GAP_MS }]);
+      } else if (check.kind === "expired") {
+        raiseNotice({ kind: "error", message: "The agent's input box did not appear in time, so the launch prompt was not sent. Paste it into the agent yourself." });
+      }
+    };
+    if (hasFirstPrompt(firstKey)) {
+      firstWatch = term.onWriteParsed(checkFirst);
+      checkFirst();
+    }
+    const openingFailed = (error: unknown) => {
+      if (disposed) return;
+      setRetryOffered(true);
+      raiseNotice({ kind: "error", message: (error as Error).message });
+    };
+    retryRef.current = () => {
+      if (disposed) return;
+      setRetryOffered(false); raiseNotice(null);
+      void connect(stream.resumeSeq).catch(openingFailed);
+    };
+    void connect(null).catch(openingFailed);
+    reflowControl.current = (next) => {
+      reflow = follow ? next : null;
+      if (next !== null) layer?.setFontSize(next.fontSize);
+      relayout();
+    };
+
+    return () => {
+      reflowControl.current = null;
+      dropPaste.current = null;
+      stopFirstPrompt();
+      layer?.dispose();
+      slotObserver?.disconnect();
+      onParsed?.dispose();
+      onBuffer?.dispose();
+      disposed = true;
+      if (modelRetry !== null) clearTimeout(modelRetry);
+      retryRef.current = null;
+      probeCleanup?.();
+      callbacks.current.handleRef?.(null);
+      resizeObserver.disconnect();
+      intersection?.disconnect();
+      appearanceWatch?.dispose();
+      themeWatch?.dispose();
+      container.removeEventListener("mousedown", onMouseDown, true);
+      container.removeEventListener("mouseup", onMouseUp, true);
+      forceDomWatch.dispose();
+      rendererRef.current = null;
+      renderer.dispose();
+      if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
+      if (pacing !== null) clearTimeout(pacing);
+      onRender?.dispose();
+      onTermResize?.dispose();
+      if (follow) {
+        box.removeEventListener("scroll", onBoxScroll);
+        box.removeEventListener("touchmove", onUserGesture);
+        box.removeEventListener("wheel", onUserGesture);
+      }
+      onData.dispose();
+      // Closing the port ends the view: main closes the terminal connection,
+      // which releases the lease (M4 section 6.4; M15-C6).
+      port?.close();
+      portRef.current = null;
+      termRef.current = null;
+      void stream.dispose().finally(() => term.dispose());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.bridge, props.viewKey.session_id, props.viewKey.runtime_epoch]);
+
+  useEffect(() => {
+    if (termRef.current !== null) termRef.current.options.disableStdin = props.readOnly === true;
+  }, [props.readOnly]);
+
+  useEffect(() => {
+    rendererRef.current?.hostVisible(props.visible !== false);
+  }, [props.visible]);
+
+  const reflowSize = props.reflow?.fontSize ?? null;
+  useEffect(() => {
+    reflowControl.current?.(reflowSize === null ? null : { fontSize: reflowSize });
+  }, [reflowSize]);
+
+  return (
+    <div ref={wrapRef} className="terminal-wrap" data-themed={props.follow === true ? undefined : ""}>
+      {notice !== null ? (
+        <div className={`notice${notice.kind === "error" || notice.kind === "ended" ? " bad" : ""}`}>
+          {notice.kind === "gap" ? notice.reason : null}
+          {notice.kind === "lease" ? (notice.state === "held" ? "Input held by another client" : "Input taken by another client") : null}
+          {notice.kind === "input-dropped" ? "Keystrokes dropped: this view does not hold input." : null}
+          {notice.kind === "ended" ? notice.message : null}
+          {notice.kind === "error" ? notice.message : null}
+          {retryOffered ? <button onClick={() => retryRef.current?.()}>Retry</button> : null}
+          {takeoverOffered ? (
+            <button
+              onClick={() => {
+                setTakeoverOffered(false);
+                portRef.current?.post({ kind: "lease", takeover: true });
+              }}
+            >
+              Take over
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {props.follow === true ? (
+        <div ref={followRef} className="terminal-follow">
+          <div ref={scrollRef} className="terminal-scroll">
+            <div ref={containerRef} className="terminal-container" />
+          </div>
+          {/* ReflowLayer owns this element's children; React never renders into it. */}
+          <div ref={reflowRef} className="terminal-reflow" role="log" aria-label="Terminal text" />
+          {props.inputSlot !== undefined ? <div ref={slotRef} className="terminal-input-slot">{props.inputSlot}</div> : null}
+        </div>
+      ) : <div ref={containerRef} className="terminal-container" style={{ height: "100%" }} />}
+      {gridNote !== null ? <p className="terminal-grid-note">{gridNote}</p> : null}
+    </div>
+  );
+}

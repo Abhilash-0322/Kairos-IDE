@@ -1,0 +1,12 @@
+{
+  "type": "library.document",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+    "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081d1",
+    "module_id": null,
+    "relative_path": "docs/architecture.md",
+    "path": "/Users/me/app/docs/architecture.md",
+    "doc_role": "architecture"
+  }
+}

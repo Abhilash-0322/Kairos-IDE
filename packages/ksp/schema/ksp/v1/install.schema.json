@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "install.schema.json",
+  "$comment": "Install group (KAI-195; the maintainer, 2026-12-11 and 2026-12-14): what this Mac owes a drain, and the Focus list's Drain now button. A drain replaces the PTY host every agent terminal lives in, so it pauses every agent (KAI-220), stops kairosd and kairos-pty, and installs the canonical checkout's origin/main with install-cli; kairosd's next start resumes the agents. kairosd answers install.status from the repository's scripts/install-tier.mjs (the one classifier: migrations, kairos-pty, Cargo and the Rust toolchain need a drain), measured from the newest installed install-cli receipt. install.drain starts scripts/drain-launch.mjs, a one-shot launchd job; the button press is the maintainer's approval of that drain (master plan section 5.1). Neither is reachable remotely.",
+  "$defs": {
+    "CommitSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "DrainCommit": {
+      "type": "object",
+      "$comment": "One commit since the last drain whose changes need a drain: its subject, the task keys in it, and the paths (or the Install-Tier: drain trailer) that make it one.",
+      "properties": {
+        "sha": { "$ref": "#/$defs/CommitSha" },
+        "subject": { "type": "string", "maxLength": 1000 },
+        "tasks": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 32 } },
+        "reasons": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 1000 } }
+      },
+      "required": ["sha", "subject", "tasks", "reasons"]
+    },
+    "DrainJob": {
+      "type": "object",
+      "$comment": "The drain job (launchd label local.kairos.drain). running is true from the button press until the job ends: while it waits for the heavy queue, during the drain (kairosd is stopped then, so no one asks), and while it resumes agents and reports. log is the newest job's log file.",
+      "properties": {
+        "running": { "type": "boolean" },
+        "log": { "anyOf": [{ "type": "string", "maxLength": 4096 }, { "type": "null" }] }
+      },
+      "required": ["running", "log"]
+    },
+    "install.status.request": {
+      "type": "object",
+      "$comment": "max_age_ms: an answer computed at most this long ago may be reused (default 60,000; 0 recomputes).",
+      "properties": {
+        "max_age_ms": { "type": "integer", "minimum": 0, "maximum": 600000 }
+      }
+    },
+    "install.status.response": {
+      "type": "object",
+      "$comment": "available is false (with a note) when kairosd cannot find the canonical checkout from the newest install-cli receipt, or that checkout has no install-tier script. repository is the canonical checkout; target its refs/remotes/origin/main (every worktree's push and fetch updates it). drain_owed is true when a commit between last_drain.commit and target needs a drain; commits lists those commits, oldest first (at most 200).",
+      "properties": {
+        "available": { "type": "boolean" },
+        "note": { "anyOf": [{ "type": "string", "maxLength": 2000 }, { "type": "null" }] },
+        "repository": { "anyOf": [{ "type": "string", "maxLength": 4096 }, { "type": "null" }] },
+        "target": { "anyOf": [{ "$ref": "#/$defs/CommitSha" }, { "type": "null" }] },
+        "last_drain": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "commit": { "$ref": "#/$defs/CommitSha" },
+                "finished": { "anyOf": [{ "type": "string", "maxLength": 64 }, { "type": "null" }] }
+              },
+              "required": ["commit", "finished"]
+            },
+            { "type": "null" }
+          ]
+        },
+        "drain_owed": { "type": "boolean" },
+        "commits": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/DrainCommit" } },
+        "job": { "$ref": "#/$defs/DrainJob" },
+        "checked_at": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      },
+      "required": ["available", "note", "repository", "target", "last_drain", "drain_owed", "commits", "job", "checked_at"]
+    },
+    "install.drain.request": {
+      "type": "object",
+      "$comment": "Starts a drain now (the maintainer's approval of it). expected is the target install.status showed; the drain installs origin/main as it stands once every agent is paused, and its report lists commits merged after expected.",
+      "properties": {
+        "command_id": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "expected": { "$ref": "#/$defs/CommitSha" }
+      },
+      "required": ["command_id", "expected"]
+    },
+    "install.drain.response": {
+      "type": "object",
+      "$comment": "started is false with reason running (a drain job already runs), not_owed (nothing since the last drain needs one), or unavailable (no canonical checkout or drain scripts; message says which). log is the job's log file. A repeated command_id answers the first response.",
+      "properties": {
+        "started": { "type": "boolean" },
+        "reason": { "anyOf": [{ "enum": ["running", "not_owed", "unavailable"] }, { "type": "null" }] },
+        "message": { "type": "string", "maxLength": 2000 },
+        "log": { "anyOf": [{ "type": "string", "maxLength": 4096 }, { "type": "null" }] }
+      },
+      "required": ["started", "reason", "message", "log"]
+    }
+  }
+}

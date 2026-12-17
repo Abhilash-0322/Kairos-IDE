@@ -1,0 +1,19 @@
+{
+  "type": "data.ensure",
+  "direction": "response",
+  "body": {
+    "created": [
+      "projects/0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191/data.md"
+    ],
+    "existing": [
+      "user/data.md"
+    ],
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708201",
+      "type": "data.ensure",
+      "input_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "committed_at": "2026-11-24T21:00:00.000Z",
+      "replayed": false
+    }
+  }
+}

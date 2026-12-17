@@ -1,0 +1,46 @@
+{
+  "type": "canvas.await",
+  "direction": "response",
+  "body": {
+    "status": "done",
+    "items": [
+      {
+        "id": "fb-2",
+        "kind": "finish",
+        "text": "",
+        "at": "2026-12-02T21:30:00.000Z",
+        "editCount": 1,
+        "edits": [
+          {
+            "kind": "text",
+            "selector": "h1",
+            "before": "Hi",
+            "after": "Hello"
+          }
+        ],
+        "viewport": {
+          "preset": "mobile",
+          "width": 393,
+          "height": 852
+        },
+        "exportPath": "/tmp/mock/login.edited.html",
+        "editsPath": "/tmp/mock/login.edits.json",
+        "library": {
+          "status": "pending",
+          "artifact_id": null,
+          "reason": "library.commit is not registered (M7, KAI-115)",
+          "at": "2026-12-02T21:30:00.000Z"
+        }
+      }
+    ],
+    "through": 2,
+    "session_ended": true,
+    "ended_by": "user",
+    "file": "/tmp/mock/login.html"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/status",
+    "keyword": "enum"
+  }
+}

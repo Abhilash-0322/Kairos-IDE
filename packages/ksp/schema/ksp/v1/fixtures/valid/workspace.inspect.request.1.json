@@ -1,0 +1,7 @@
+{
+  "type": "workspace.inspect",
+  "direction": "request",
+  "body": {
+    "workspace_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e643"
+  }
+}

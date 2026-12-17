@@ -1,0 +1,405 @@
+/* App chrome (KAI-091 Lane 4 owns this file). All styling lives in CSS
+   files so the CSP's style-src 'self' holds (M13 section 9.1); React style
+   props set through CSSOM stay allowed. The 1.9a variables now read the
+   Focus Queue tokens (theme/tokens.css), so the agent header, rail, and
+   workbench share one palette. */
+:root {
+  --bg: var(--fq-bg);
+  --bg-alt: var(--fq-surface);
+  --border: var(--fq-border);
+  --fg: var(--fq-text);
+  --fg-dim: var(--fq-text-muted);
+  --accent: var(--fq-accent);
+  --warn: var(--fq-warning);
+  --bad: var(--fq-danger);
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.45 var(--fq-font);
+}
+.app { display: flex; height: 100%; }
+.app > .shell { flex: 1; min-width: 0; }
+.sidebar {
+  width: 320px;
+  min-width: 320px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--bg-alt);
+  padding: 8px;
+}
+.pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.pane-empty { display: flex; align-items: center; justify-content: center; color: var(--fg-dim); height: 100%; }
+
+.banner { padding: 6px 8px; margin: 4px 0; border: 1px solid var(--warn); border-radius: 4px; color: var(--warn); }
+.banner.bad { border-color: var(--bad); color: var(--bad); }
+.stale { opacity: 0.6; }
+
+.project-name { font-weight: 600; margin: 8px 4px 4px; }
+.task { border: 1px solid transparent; border-radius: 4px; margin: 2px 0; padding: 4px 6px; }
+.task.selected { border-color: var(--accent); }
+.task-title { font-weight: 600; }
+.badge { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: 10px; color: var(--fg-dim); font-size: 11px; line-height: 1.1; margin-left: 6px; }
+.agent-row { display: flex; align-items: baseline; gap: 6px; padding: 3px 6px 3px 16px; border-radius: 4px; cursor: default; }
+.agent-row:hover { background: var(--bg); }
+.agent-row.selected { background: var(--bg); outline: 1px solid var(--accent); }
+.agent-row .status { color: var(--fg-dim); font-size: 12px; }
+.agent-row .attention { color: var(--fq-agent-tone, var(--fq-agent-needs-you)); font-size: 12px; }
+.muted { color: var(--fg-dim); }
+
+.group-header { margin: 8px 4px 4px; color: var(--fg-dim); cursor: pointer; }
+
+button {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { border-color: var(--accent); }
+button.danger { border-color: var(--bad); }
+
+.header { border-bottom: 1px solid var(--border); padding: 6px 10px; background: var(--bg-alt); }
+.header h2 { margin: 0; font-size: 14px; }
+.header .row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+/* KAI-127: the status line and each attention item take their status color (tokens.css, tone-*). */
+.header .status-line { cursor: pointer; text-decoration: underline dotted; color: var(--fq-agent-tone, var(--fg)); }
+.header .mark-error { color: var(--bad); }
+.attention-item { display: flex; gap: 8px; align-items: baseline; color: var(--fq-agent-tone, var(--warn)); }
+.attention-item .attention-word { font-weight: 600; }
+
+.terminal-wrap { flex: 1; min-height: 0; position: relative; }
+.terminal-wrap .xterm { height: 100%; }
+/* KAI-128: xterm.css paints the viewport black and, where scrollbars take space, leaves a native one
+   under xterm's own; a themed (desktop) view shows its theme color there and only xterm's scrollbar. */
+.terminal-wrap[data-themed] .xterm .xterm-viewport { background-color: transparent; scrollbar-width: none; }
+.notice { padding: 3px 8px; font-size: 12px; color: var(--warn); }
+
+.popover {
+  position: absolute;
+  z-index: 10;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  min-width: 240px;
+}
+.popover ul { list-style: none; margin: 0 0 6px; padding: 0; }
+.popover li { padding: 2px 6px; border-radius: 3px; cursor: pointer; }
+.popover li[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.popover li:hover { background: var(--bg); }
+.popover li.shown { text-decoration: line-through; color: var(--fg-dim); }
+.popover textarea { width: 100%; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; font: inherit; }
+.context-menu { position: fixed; z-index: 20; }
+.launch-field { width: 18ch; margin-left: 4px; font: inherit; font-size: 12px; background: var(--bg); color: inherit; border: 1px solid var(--border); border-radius: 3px; padding: 1px 4px; }
+
+/* M14 workbench ------------------------------------------------------------ */
+.shell-content > .wb { flex: 1; }
+.wb { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
+.wb-banner { margin: 6px 8px 0; display: flex; align-items: center; gap: 10px; }
+.wb-banner > span { flex: 1; }
+.wb-host { flex: 1; min-height: 0; position: relative; }
+.wb-host > .wb-dockview { position: absolute; inset: 0; }
+/* KAI-123: Supervise is the multiplexer alone, so Dockview's tab strip is hidden;
+   the multiplexer's page tabs take its row, and the toolbar carries its counts. */
+.wb.mode-supervise .dv-tabs-and-actions-container { display: none; }
+.wb-fill { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; }
+.wb-fill > .pane { flex: 1; min-height: 0; }
+
+.wb-welcome { max-width: 520px; margin: 48px auto; padding: 0 24px; color: var(--fq-text); }
+.wb-welcome h2 { font-size: 20px; margin: 0 0 8px; }
+.wb-welcome ul { padding-left: 18px; }
+.wb-welcome li { margin: 4px 0; }
+
+.wb-placeholder {
+  margin: 24px; padding: 20px; border: 1px dashed var(--fq-border); border-radius: var(--fq-radius);
+  color: var(--fq-text-muted); background: var(--fq-surface);
+}
+.wb-placeholder h3 { margin: 6px 0; color: var(--fq-text); font-size: 15px; }
+.wb-placeholder-tag {
+  display: inline-block; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 1px 6px; border-radius: 999px; border: 1px solid var(--fq-border); color: var(--fq-text-muted);
+}
+
+/* Toolbar mode switcher: a wb-segmented control after the shell toolbar items. */
+.wb-mode-switcher { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; }
+.wb-segmented {
+  display: inline-flex; border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm);
+  background: var(--fq-surface-2); padding: 1px;
+}
+.wb-segmented button {
+  border: none; background: transparent; color: var(--fq-text-muted); border-radius: calc(var(--fq-radius-sm) - 1px);
+  padding: 1px 10px; font-size: 12px;
+}
+.wb-segmented button:hover { color: var(--fq-text); }
+.wb-segmented button[aria-pressed="true"], .wb-segmented button[aria-checked="true"] {
+  background: var(--fq-surface-hover); color: var(--fq-text); box-shadow: 0 0 0 1px var(--fq-border);
+}
+
+/* M18 document and evidence panels ----------------------------------------- */
+.viewer-doc-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--fq-bg); }
+.viewer-doc-toolbar {
+  display: flex; align-items: center; gap: 8px; padding: 5px 10px; min-height: 32px;
+  border-bottom: 1px solid var(--fq-border); background: var(--fq-surface);
+}
+.viewer-doc-toolbar .spacer { flex: 1; }
+.viewer-doc-path { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.viewer-doc-scroll { flex: 1; min-height: 0; overflow: auto; }
+.viewer-doc-notice { margin: 8px 16px; padding: 6px 10px; border-radius: var(--fq-radius-sm); border: 1px solid var(--fq-warning); color: var(--fq-warning); font-size: 12px; }
+.viewer-doc-notice.bad { border-color: var(--fq-danger); color: var(--fq-danger); }
+.viewer-doc-source { margin: 0; padding: 14px 18px; font: 12px/1.5 var(--fq-mono); white-space: pre-wrap; word-break: break-word; color: var(--fq-text); }
+/* KAI-122 lane H: binary and rich views (images, PDF, sandboxed HTML, Info). */
+.viewer-media { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.viewer-media-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--fq-border); font-size: 12px; flex: none; }
+.viewer-image-stage { flex: 1; min-height: 0; overflow: auto; display: flex; padding: 12px; background-color: var(--fq-surface);
+  background-image: linear-gradient(45deg, rgba(127,127,127,.12) 25%, transparent 25%, transparent 75%, rgba(127,127,127,.12) 75%), linear-gradient(45deg, rgba(127,127,127,.12) 25%, transparent 25%, transparent 75%, rgba(127,127,127,.12) 75%);
+  background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.viewer-image-stage img { display: block; margin: auto; image-rendering: auto; }
+.viewer-image-stage.fit img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer-image-stage.actual img { max-width: none; max-height: none; flex: none; }
+.viewer-pdf-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 12px 16px; background: var(--fq-surface); }
+.viewer-pdf-page { flex: none; position: relative; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.viewer-pdf-page canvas { display: block; }
+.viewer-html-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
+.viewer-info { margin: 0; padding: 14px 18px; display: grid; gap: 6px; font-size: 12px; }
+.viewer-info > div { display: grid; grid-template-columns: 96px 1fr; gap: 10px; }
+.viewer-info dt { color: var(--fq-text-muted); }
+.viewer-info dd { margin: 0; font-family: var(--fq-mono); word-break: break-all; }
+.viewer-service-note p { margin: 4px 0; }
+.viewer-ev-thumb-slot { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 14px; }
+.viewer-ev-thumb-slot.loaded { width: 40px; height: 28px; }
+.viewer-ev-thumb { max-width: 40px; max-height: 28px; border-radius: 3px; border: 1px solid var(--fq-border); object-fit: cover; background: var(--fq-surface); }
+.viewer-doc-panel[data-kind="image"] .viewer-doc-scroll, .viewer-doc-panel[data-kind="pdf"] .viewer-doc-scroll, .viewer-doc-panel[data-kind="html"][data-view="rendered"] .viewer-doc-scroll { overflow: hidden; }
+
+.viewer-md-body { padding: 14px 22px 40px; max-width: 860px; color: var(--fq-text); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.viewer-md-body h1, .viewer-md-body h2, .viewer-md-body h3, .viewer-md-body h4, .viewer-md-body h5, .viewer-md-body h6 { line-height: 1.25; margin: 1.3em 0 0.5em; }
+.viewer-md-body h1 { font-size: 1.7em; border-bottom: 1px solid var(--fq-border); padding-bottom: 0.25em; }
+.viewer-md-body h2 { font-size: 1.35em; border-bottom: 1px solid var(--fq-border); padding-bottom: 0.2em; }
+.viewer-md-body h3 { font-size: 1.15em; }
+.viewer-md-body h4, .viewer-md-body h5, .viewer-md-body h6 { font-size: 1em; }
+.viewer-md-body > :first-child { margin-top: 0; }
+.viewer-md-body p { margin: 0.6em 0; }
+.viewer-md-body ul, .viewer-md-body ol { padding-left: 1.6em; margin: 0.5em 0; }
+.viewer-md-body li { margin: 0.15em 0; }
+.viewer-md-body li.viewer-md-task { list-style: none; }
+.viewer-md-body li.viewer-md-task > input { margin: 0 0.45em 0 -1.3em; vertical-align: middle; }
+.viewer-md-body blockquote { margin: 0.7em 0; padding: 0 1em; border-left: 3px solid var(--fq-border); color: var(--fq-text-muted); }
+.viewer-md-body hr { border: none; border-top: 1px solid var(--fq-border); margin: 1.2em 0; }
+.viewer-md-body .viewer-md-code { font: 0.88em var(--fq-mono); padding: 0.1em 0.35em; border-radius: 4px; background: var(--fq-surface-2); }
+.viewer-md-body .viewer-md-pre { font: 12.5px/1.5 var(--fq-mono); background: var(--fq-surface); border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm); padding: 10px 12px; overflow: auto; }
+.viewer-md-body .viewer-md-pre code { font: inherit; }
+.viewer-md-table-wrap { overflow-x: auto; margin: 0.7em 0; }
+.viewer-md-table { border-collapse: collapse; font-size: 13px; }
+.viewer-md-table th, .viewer-md-table td { border: 1px solid var(--fq-border); padding: 4px 9px; vertical-align: top; }
+.viewer-md-table th { background: var(--fq-surface); font-weight: 600; }
+.viewer-md-align-left { text-align: left; }
+.viewer-md-align-center { text-align: center; }
+.viewer-md-align-right { text-align: right; }
+.viewer-md-link {
+  border: none; background: none; padding: 0; font: inherit; color: var(--fq-accent-text);
+  cursor: pointer; text-decoration: underline; text-underline-offset: 2px; border-radius: 0;
+}
+.viewer-md-link:hover { text-decoration-thickness: 2px; }
+.viewer-md-inert { color: var(--fq-text); }
+.viewer-md-url { color: var(--fq-text-muted); font-size: 0.9em; word-break: break-all; }
+.viewer-md-image { font-style: italic; }
+
+.viewer-ev-list { list-style: none; margin: 0; padding: 6px 8px 24px; }
+/* KAI-122 lane G: sections (Task documents, Links, Test results, Reports, media, Scripts, Other). */
+.viewer-ev-section + .viewer-ev-section { border-top: 1px solid var(--fq-border); margin-top: 8px; }
+.viewer-ev-rows { list-style: none; margin: 0; padding: 0; }
+.viewer-ev-heading { display: flex; align-items: baseline; gap: 6px; margin: 12px 6px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fq-text-muted); }
+.viewer-ev-count { font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; opacity: 0.8; }
+.viewer-ev-folder { margin: 6px 8px 2px; font-size: 11px; font-family: var(--fq-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-ev-row {
+  display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; border: none;
+  background: transparent; border-radius: var(--fq-radius-sm); padding: 5px 8px; color: var(--fq-text);
+}
+.viewer-ev-row:hover { background: var(--fq-surface-hover); }
+.viewer-ev-icon { flex: none; color: var(--fq-text-muted); }
+.viewer-ev-link .viewer-ev-icon { color: var(--fq-accent-text); }
+.viewer-ev-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-ev-meta { flex: none; font-size: 11px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Link rows: the label (up to two lines, as Focus Queue's lineLimit(2)) over its type and source. */
+.viewer-ev-link { align-items: flex-start; }
+.viewer-ev-link .viewer-ev-icon { margin-top: 2px; }
+.viewer-ev-link-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.viewer-ev-link .viewer-ev-name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.viewer-ev-link .viewer-ev-meta { max-width: none; }
+.viewer-ev-more { margin: 2px 8px 4px; border: none; background: none; padding: 3px 0; color: var(--fq-accent-text); font-size: 12px; cursor: pointer; }
+.viewer-ev-more:hover { text-decoration: underline; }
+.viewer-ev-notice { word-break: break-all; }
+/* KAI-156 lane D: the task's outputs/ folder, leading the Evidence tab. */
+.viewer-out { margin: 6px 8px 0; padding-bottom: 8px; border-bottom: 1px solid var(--fq-border); }
+.viewer-out-heading { margin-top: 10px; }
+.viewer-out-heading .spacer { flex: 1; }
+.viewer-out-dir { font-family: var(--fq-mono); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.viewer-out-folder { font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; padding: 1px 8px; }
+.viewer-out-empty { margin: 4px 8px 6px; font-size: 12px; line-height: 1.45; }
+.viewer-out-item { display: flex; align-items: center; gap: 2px; }
+.viewer-out-row { flex: 1; min-width: 0; }
+.viewer-out-sub { font-family: var(--fq-mono); font-size: 11px; }
+.viewer-out-size { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+.viewer-out-time { width: 104px; text-align: right; font-variant-numeric: tabular-nums; }
+.viewer-out-reveal { flex: none; display: inline-flex; align-items: center; border: none; background: transparent; padding: 5px; border-radius: var(--fq-radius-sm); color: var(--fq-text-muted); opacity: 0; }
+.viewer-out-item:hover .viewer-out-reveal, .viewer-out-reveal:focus-visible { opacity: 1; }
+.viewer-out-reveal:hover { background: var(--fq-surface-hover); color: var(--fq-text); }
+
+/* KAI-094 Remote access panel, pill, and pair modal (strategy section 4).
+   Matches the canvas mockup in the KAI-094 task evidence. */
+/* The queue rail scrolls as a whole (queue.css), so the footer sticks to its bottom edge (16px padding). */
+.rail-footer { margin-top: auto; position: sticky; bottom: -16px; padding: 6px 0 8px; background: var(--fq-sidebar-bg); border-top: 1px solid var(--border); }
+.remote-pill { border: 1px solid var(--border); background: transparent; border-radius: 10px; font-size: 12px; padding: 1px 10px; }
+.remote-pill.on { border-color: var(--fq-success); color: var(--fq-success); }
+.remote-pill.attention { border-color: var(--warn); color: var(--warn); }
+/* The panel is a sheet over the workbench, so Dockview and its terminals stay mounted. */
+.shell-content { position: relative; }
+.remote-sheet { position: absolute; inset: 0; z-index: 20; display: flex; background: var(--fq-bg); }
+.remote-header { display: flex; justify-content: space-between; align-items: baseline; }
+.remote-panel { flex: 1; min-height: 0; padding: 12px 16px; overflow-y: auto; max-width: 720px; }
+.remote-section { margin: 0 0 18px; }
+.remote-section h3 { margin: 0 0 6px; font-size: 12px; color: var(--fg-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.remote-switch-row { display: flex; gap: 10px; align-items: center; }
+.remote-switch { position: relative; width: 34px; height: 20px; border-radius: 10px; padding: 0; }
+.remote-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--fg-dim); transition: left 0.12s; }
+.remote-switch[aria-checked="true"] { border-color: var(--accent); background: var(--fq-accent-soft); }
+.remote-switch[aria-checked="true"]::after { left: 16px; background: var(--accent); }
+.remote-live { margin: 4px 0 0 44px; color: var(--fg-dim); }
+.remote-live.on { color: var(--fq-success); }
+.remote-live.degraded { color: var(--warn); }
+.remote-live a { color: inherit; }
+.remote-checklist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 6px; }
+.remote-check { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; padding: 5px 10px; border-top: 1px solid var(--border); min-height: 32px; }
+.remote-check:first-child { border-top: none; }
+.remote-check .icon { text-align: center; font-weight: 700; }
+.remote-check.ok .icon { color: var(--fq-success); }
+.remote-check.fail .icon { color: var(--bad); }
+.remote-check.pending .icon { color: var(--accent); }
+.remote-check.skipped { color: var(--fg-dim); }
+.remote-check .fix code { font-size: 11px; background: var(--bg-alt); padding: 1px 4px; border-radius: 3px; margin-right: 6px; }
+.remote-checked { margin-top: 4px; }
+.remote-notice { border: 1px solid var(--warn); border-radius: 6px; padding: 8px 10px; background: var(--fq-warning-soft); }
+.remote-notice p { margin: 0 0 6px; }
+.remote-notice button { margin-right: 6px; }
+.remote-devices { border: 1px solid var(--border); border-radius: 6px; }
+.remote-device { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--border); }
+.remote-device:first-child { border-top: none; }
+.remote-device .label { font-weight: 600; }
+.remote-device .meta { color: var(--fg-dim); font-size: 12px; }
+.remote-device .connected { color: var(--fq-success); font-size: 11px; margin-left: 6px; }
+.remote-device-actions, .remote-device-footer { display: flex; gap: 8px; align-items: center; }
+.remote-device-footer { margin-top: 8px; }
+.remote-device select { font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 3px; }
+.remote-empty { padding: 10px; color: var(--fg-dim); }
+.remote-advanced summary { cursor: pointer; color: var(--fg-dim); }
+.remote-adv-row { display: flex; gap: 8px; align-items: center; margin: 6px 0 0 14px; }
+.remote-adv-row input[type="number"] { width: 8ch; font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 3px; padding: 1px 4px; }
+.remote-adv-warn { margin-left: 36px; color: var(--warn); font-size: 12px; }
+.remote-modal-backdrop { position: absolute; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; }
+.remote-modal { width: 440px; max-width: calc(100% - 32px); background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); padding: 14px 16px; }
+.remote-modal h2 { margin: 0 0 10px; font-size: 15px; }
+.remote-choice-group { border: none; margin: 0 0 8px; padding: 0; }
+.remote-choice-group legend { font-weight: 600; padding: 0; }
+.remote-choice { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
+.remote-choice small { color: var(--fg-dim); display: block; }
+.remote-project-list { margin-left: 22px; display: flex; flex-direction: column; }
+.remote-qr-wrap { display: flex; gap: 14px; align-items: center; margin: 10px 0; }
+.remote-qr { width: 180px; height: 180px; border-radius: 4px; flex: none; }
+.remote-code { font: 600 26px/1.1 ui-monospace, Menlo, monospace; letter-spacing: 0.08em; }
+.remote-countdown { font: 13px ui-monospace, Menlo, monospace; color: var(--fg-dim); margin-top: 4px; }
+.remote-waiting { margin-top: 8px; }
+.remote-safari { margin-top: 10px; font-size: 12px; font-weight: 600; }
+.remote-url-row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.remote-url-row code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; background: var(--bg); padding: 2px 6px; border-radius: 3px; border: 1px solid var(--border); }
+.remote-modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.remote-result { text-align: center; padding: 18px 0 6px; }
+.remote-result .big { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.remote-result.ok .big { color: var(--fq-success); }
+.remote-result.expired .big { color: var(--warn); }
+.offscreen { position: fixed; left: -9999px; top: 0; }
+
+/* KAI-116 (M19): the canvas panel. The stage is where the core places the
+   preview child webview; the side column holds the conversation and actions. */
+.cv-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--fq-text); }
+.cv-toolbar, .cv-edit-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--fq-border); flex-wrap: wrap; }
+.cv-edit-bar { background: var(--fq-surface); }
+.cv-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-viewport { display: inline-flex; align-items: center; gap: 4px; }
+.cv-viewport button[aria-pressed="true"], .cv-edit-bar button[aria-pressed="true"] { border-color: var(--fq-accent); color: var(--fq-accent); }
+.cv-viewport input { width: 56px; }
+.cv-presence { margin-left: auto; font-size: 12px; color: var(--fq-text-muted); }
+.cv-presence.listening, .cv-presence.typing, .cv-presence.thinking { color: var(--fq-success); }
+.cv-presence.queued { color: var(--fq-warning); }
+/* KAI-119: Open in browser and its address row. */
+.cv-browser-url { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--fq-border); background: var(--fq-accent-soft); font-size: 12px; flex-wrap: wrap; }
+.cv-browser-url input { flex: 1; min-width: 160px; font-family: var(--fq-mono); font-size: 12px; }
+.cv-status { font-size: 12px; color: var(--fq-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.cv-body { flex: 1; min-height: 0; display: flex; }
+.cv-stage { flex: 1; min-width: 0; position: relative; background: var(--fq-surface-sunken); overflow: auto; display: flex; justify-content: center; align-items: flex-start; }
+.cv-stage iframe { border: 0; background: #fff; max-width: 100%; }
+.cv-edits { font-size: 12px; color: var(--fq-text-muted); }
+.cv-edits ul { margin: 4px 0 0; padding-left: 16px; max-height: 120px; overflow-y: auto; }
+.cv-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-error { color: var(--fq-danger); font-size: 12px; }
+.cv-empty { margin: 24px; padding: 20px; border: 1px dashed var(--fq-border); border-radius: var(--fq-radius); color: var(--fq-text-muted); background: var(--fq-surface); }
+.cv-empty h3 { margin: 0 0 6px; color: var(--fq-text); font-size: 15px; }
+
+/* The work-mode tab's notification count (Prototype's canvases waiting on the user). */
+.wb-mode-badge {
+  display: inline-block; min-width: 16px; margin-left: 6px; padding: 0 4px;
+  border-radius: 8px; background: var(--fq-danger, #d33); color: #fff;
+  font-size: 11px; line-height: 16px; text-align: center;
+}
+
+/* Marks an experimental toolbar entry (the Process button). */
+.wb-experimental { margin-left: 5px; padding: 1px 5px; border-radius: var(--fq-radius-pill); font-size: 9px; font-weight: 600; color: var(--fq-text-muted); background: var(--fq-surface-2); }
+
+/* The canvas panel's prototype queue: one named, clickable row per canvas file. */
+.cv-queue { width: 210px; flex: none; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--fq-border); }
+.cv-queue-head { display: flex; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--fq-border); font-weight: 600; font-size: 12px; }
+.cv-count { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--fq-danger, #d33); color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
+.cv-queue-list { flex: 1; min-height: 0; overflow-y: auto; }
+.cv-queue-row { display: grid; grid-template-columns: 8px 1fr; grid-template-areas: "dot name" "dot file"; align-items: center; column-gap: 6px; width: 100%; padding: 6px 8px; border: 0; border-bottom: 1px solid var(--fq-border); background: transparent; text-align: left; font-size: 12px; color: var(--fq-text); }
+.cv-queue-row.on { background: var(--fq-accent-soft); }
+.cv-dot { grid-area: dot; width: 8px; height: 8px; border-radius: 50%; background: var(--fq-text-muted); }
+.cv-dot.listening, .cv-dot.typing, .cv-dot.thinking { background: var(--fq-success); }
+.cv-dot.queued { background: var(--fq-warning); }
+.cv-dot.ended { background: var(--fq-border); }
+.cv-queue-name { grid-area: name; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-queue-file { grid-area: file; color: var(--fq-text-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-ended-stage { display: flex; align-items: center; justify-content: center; height: 100%; padding: 24px; color: var(--fq-text-muted); text-align: center; }
+
+/* The stage and its action row keep the center; the terminal holds the right. */
+.cv-center { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.cv-foot { border-top: 1px solid var(--fq-border); padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; }
+.cv-foot input { width: 100%; box-sizing: border-box; }
+.cv-side { width: 320px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--fq-border); }
+.cv-agent { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cv-agent-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--fq-border); font-size: 12px; }
+.cv-agent-label { color: var(--fq-text-muted); }
+.cv-agent-name { font-weight: 600; }
+.cv-agent-note { padding: 6px 8px; font-size: 12px; border-bottom: 1px solid var(--fq-border); }
+.cv-agent-note .fq-new-agent { margin-top: 6px; }
+.cv-agent-term { flex: 1; min-height: 0; display: flex; }
+.cv-agent-term .pane { flex: 1; min-height: 0; }
+.cv-agent-empty { padding: 12px; font-size: 13px; }
+
+/* Prototype selection tools sit above the agent without hiding its terminal. */
+.cv-inspector { flex: none; max-height: 48%; overflow: auto; padding: 10px; border-bottom: 1px solid var(--fq-border); font-size: 12px; }
+.cv-inspector-title { font-weight: 600; margin-bottom: 8px; overflow-wrap: anywhere; }
+.cv-inspector p { line-height: 1.5; margin: 0 0 8px; }
+.cv-inspector fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.cv-inspector-actions, .cv-breadcrumb { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.cv-inspector-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.cv-inspector-grid label { display: flex; flex-direction: column; gap: 3px; }
+.cv-inspector input, .cv-inspector select { min-width: 0; width: 100%; box-sizing: border-box; }
+.cv-inspector input[type="color"] { height: 28px; padding: 2px; }
+.cv-style-row { display: flex; align-items: center; gap: 4px; margin-top: 5px; }
+.cv-style-row span { min-width: 90px; }
+.m-prototype .cv-inspector { max-height: none; border: 1px solid var(--fq-border); border-radius: 8px; }

@@ -1,0 +1,84 @@
+/* KAI-127 lane 5: Settings › General › Reports (ReportsSettings.tsx). Colors and radii are --fq-*
+   tokens only, so light and dark follow theme/tokens.css. settings.css styles every page button at
+   specificity (0,4,3); the row and link buttons below use (0,5,1) selectors to win over it. */
+
+.reports-kind {
+  display: flex; flex-direction: column; gap: 6px;
+  padding-top: 10px; border-top: 1px solid var(--fq-border);
+}
+.reports-kind:first-of-type { padding-top: 0; border-top: none; }
+.reports-kind-head { display: flex; flex-direction: column; gap: 2px; }
+.reports-kind-head strong { font-size: 13px; font-weight: 600; }
+.reports-kind-controls, .reports-run-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.reports-kind-controls .settings-segmented, .reports-run-controls .settings-segmented { flex: none; max-width: none; }
+.reports-kind-controls .settings-segmented button, .reports-run-controls .settings-segmented button { white-space: nowrap; padding-inline: 12px; }
+.reports-field { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fq-text-muted); }
+.reports-field select, .reports-field input { color: var(--fq-text); }
+.reports-field input:disabled, .reports-field select:disabled { opacity: 0.5; }
+.reports-number { width: 84px; }
+.reports-other-schedules { display: flex; flex-direction: column; gap: 2px; }
+.reports-other-schedule { display: flex; align-items: center; gap: 8px; }
+
+.settings-page .settings-card .settings-card-body button.reports-link.reports-link {
+  padding: 0; background: transparent; border: none;
+  font-size: 11.5px; color: var(--fq-accent-text); text-align: left;
+}
+.settings-page .settings-card .settings-card-body button.reports-link.reports-link:hover:not(:disabled) { text-decoration: underline; }
+/* Focus Queue's .borderedProminent. settings.css's button.primary (0,2,1) loses to its own (0,4,3) rule. */
+.settings-page .settings-card .settings-card-body button.reports-run.reports-run {
+  font-weight: 600; background: var(--fq-accent); color: var(--fq-on-accent); border-color: transparent;
+}
+
+.reports-progress { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fq-text-muted); }
+.reports-progress-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reports-spinner {
+  flex: none; width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--fq-border-strong); border-top-color: var(--fq-accent);
+  animation: reports-spin 0.8s linear infinite;
+}
+@keyframes reports-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .reports-spinner { animation: none; } }
+
+.reports-history > summary, .reports-runs > summary { cursor: pointer; font-size: 13px; color: var(--fq-text); user-select: none; }
+.reports-runs > summary { font-size: 12px; }
+.reports-history-body { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+.reports-list, .reports-run-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.reports-list > li { border-bottom: 1px solid var(--fq-border); }
+
+.settings-page .settings-card .settings-card-body button.reports-row.reports-row {
+  width: 100%; display: flex; align-items: flex-start; gap: 8px;
+  padding: 7px 4px; background: transparent; border: none; border-radius: var(--fq-radius-sm);
+  text-align: left; color: var(--fq-text);
+}
+.settings-page .settings-card .settings-card-body button.reports-row.reports-row:hover { background: var(--fq-surface-hover); }
+.reports-dot {
+  flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%;
+  border: 1.5px solid var(--fq-text-faint);
+}
+.reports-dot.unread { background: var(--fq-accent); border-color: var(--fq-accent); }
+.reports-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.reports-row-title { font-size: 13px; font-weight: 500; }
+.reports-row-detail { font-size: 11.5px; color: var(--fq-text-muted); }
+.reports-chevron { flex: none; color: var(--fq-text-muted); }
+
+.reports-opened {
+  display: flex; flex-direction: column; gap: 6px;
+  margin: 0 0 10px 16px; padding: 10px 12px;
+  background: var(--fq-surface-sunken); border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm);
+}
+.reports-opened-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.reports-path {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 11px/1.4 var(--fq-mono); color: var(--fq-text-muted); user-select: text;
+}
+.reports-markdown { max-height: 420px; overflow: auto; }
+.reports-markdown .viewer-md-body { padding: 4px 2px 8px; max-width: none; font-size: 13px; }
+
+.reports-run-list { gap: 10px; padding-top: 8px; }
+.reports-run-item { display: flex; flex-direction: column; gap: 2px; }
+.reports-run-title { font-size: 12px; font-weight: 600; }
+.reports-run-title.warning { color: var(--fq-warning); }
+.reports-run-message {
+  margin: 2px 0 0; max-height: 120px; overflow: auto; white-space: pre-wrap;
+  font: 11px/1.4 var(--fq-mono); color: var(--fq-text-muted); user-select: text;
+}

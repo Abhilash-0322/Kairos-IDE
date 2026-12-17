@@ -1,0 +1,12 @@
+{
+  "type": "schedule.list",
+  "direction": "request",
+  "body": {
+    "task_id": "KAI-128"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/task_id",
+    "keyword": "pattern"
+  }
+}

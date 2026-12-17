@@ -1,0 +1,12 @@
+{
+  "type": "development.guideline",
+  "direction": "request",
+  "body": {
+    "name": ""
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/name",
+    "keyword": "minLength"
+  }
+}

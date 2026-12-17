@@ -1,0 +1,359 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sync-files.schema.json",
+  "$comment": "M21 section 7 file sync (KAI-193 lane L3). The manifest of project, task and user files every Mac in a peer set shares; content travels as sha256-addressed blobs. sync.files.status, sync.files.conflicts and sync.files.fetch serve the Devices and sync screen; sync.blob.get serves peers.",
+  "$defs": {
+    "SyncFilesSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "SyncFileId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "$comment": "sha256 of \"<scope>\\0<owner_id or ''>\\0<path>\", first 32 hex characters: the same on every host."
+    },
+    "SyncFileScope": {
+      "enum": [
+        "project",
+        "task",
+        "user"
+      ],
+      "$comment": "project: projects/<id>/. task: tasks/<KEY>/ (owner_id is the task ID, so a key rename changes no row). user: user/ (belongs to the All project)."
+    },
+    "SyncFilesHlc": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "$comment": "<wall ms, 13 digits>-<counter, 6 digits>-<origin host_id>; sortable as text."
+    },
+    "SyncFilesByteCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "SyncFilesProject": {
+      "type": "object",
+      "$comment": "One project's file sync state on this host. eager: content up to 1 MB (or any size with keep_all_evidence) still to arrive. lazy: larger files fetched when opened. conflicts: conflict copies nobody has deleted yet.",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "eager_files": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesByteCount"
+        },
+        "eager_bytes": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesByteCount"
+        },
+        "lazy_files": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesByteCount"
+        },
+        "lazy_bytes": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesByteCount"
+        },
+        "conflicts": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesByteCount"
+        }
+      },
+      "required": [
+        "project_id",
+        "eager_files",
+        "eager_bytes",
+        "lazy_files",
+        "lazy_bytes",
+        "conflicts"
+      ]
+    },
+    "SyncFileConflict": {
+      "type": "object",
+      "$comment": "One conflict copy (M21 section 7 merge rule 2). The later HLC kept path; the other version was saved as copy_path beside it. Deleting the copy resolves it.",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "file_id": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFileId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "scope": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFileScope"
+        },
+        "owner_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_key": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "copy_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "kept_hlc": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesHlc"
+        },
+        "kept_origin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "copy_hlc": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesHlc"
+        },
+        "copy_origin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "created_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "created_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "resolved_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "file_id",
+        "project_id",
+        "scope",
+        "owner_id",
+        "task_key",
+        "path",
+        "copy_path",
+        "kept_hlc",
+        "kept_origin",
+        "copy_hlc",
+        "copy_origin",
+        "created_at",
+        "created_by",
+        "resolved_at"
+      ]
+    },
+    "SyncFileFetchState": {
+      "enum": [
+        "in_step",
+        "fetched",
+        "failed",
+        "unknown"
+      ],
+      "$comment": "in_step: this Mac already had that version. fetched: written just now. failed: no connected Mac had it (detail says why). unknown: no synced file with that id."
+    },
+    "sync.files.status.request": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "sync.files.status.response": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "keep_all_evidence": {
+          "type": "boolean"
+        },
+        "eager_max_bytes": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesByteCount"
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "sync-files.schema.json#/$defs/SyncFilesProject"
+          },
+          "maxItems": 10000
+        }
+      },
+      "required": [
+        "enabled",
+        "keep_all_evidence",
+        "eager_max_bytes",
+        "projects"
+      ],
+      "$comment": "Projects with nothing pending and no open conflict are left out: they are up to date for files."
+    },
+    "sync.files.conflicts.request": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "include_resolved": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      }
+    },
+    "sync.files.conflicts.response": {
+      "type": "object",
+      "properties": {
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "sync-files.schema.json#/$defs/SyncFileConflict"
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "conflicts"
+      ]
+    },
+    "sync.files.fetch.request": {
+      "type": "object",
+      "$comment": "Fetch now: brings this file's manifest version to this Mac at once, whatever its size (a lazy file someone opened, or a fetch that failed).",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "file_id": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFileId"
+        }
+      },
+      "required": [
+        "command_id",
+        "file_id"
+      ]
+    },
+    "sync.files.fetch.response": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFileId"
+        },
+        "state": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFileFetchState"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "file_id",
+        "state",
+        "detail",
+        "receipt"
+      ]
+    },
+    "sync.blob.get.request": {
+      "type": "object",
+      "$comment": "One window of content-addressed bytes this host holds (M21 section 7). Peers fetch a blob chunk by chunk and check its sha256 before storing it.",
+      "properties": {
+        "sha256": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesSha256"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 147456
+        }
+      },
+      "required": [
+        "sha256"
+      ]
+    },
+    "sync.blob.get.response": {
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesSha256"
+        },
+        "size": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesByteCount"
+        },
+        "offset": {
+          "$ref": "sync-files.schema.json#/$defs/SyncFilesByteCount"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 147456
+        },
+        "data_base64": {
+          "type": "string",
+          "maxLength": 196608
+        },
+        "eof": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sha256",
+        "size",
+        "offset",
+        "length",
+        "data_base64",
+        "eof"
+      ]
+    }
+  }
+}

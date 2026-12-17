@@ -1,0 +1,71 @@
+# PARKED: GitHub does not run this path. docs/developer-guide.md has restore steps.
+name: ci
+
+# Pushes run only on main and this task's branch, because hosted macOS minutes
+# are metered on a private repository. Widen this list deliberately.
+on:
+  push:
+    branches:
+      - main
+      - focus-queue/kai-004-*
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lane:
+    name: ${{ matrix.lane }}
+    runs-on: ${{ matrix.lane }}
+    timeout-minutes: 20
+    strategy:
+      # One red lane must not cancel the others: every lane reports.
+      fail-fast: false
+      matrix:
+        # windows-2025 is a Windows Server proxy, never a Windows 11 result.
+        lane:
+          - macos-15
+          - windows-2025
+          - ubuntu-24.04
+          - ubuntu-26.04
+    env:
+      KAIROS_LANE: ${{ matrix.lane }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      # Holds downloads only. Compiled addons and Cargo build output are never
+      # cached: the pnpm side-effects cache is off, so each lane builds its own
+      # binaries.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.local/share/pnpm/store
+            ~/Library/pnpm/store
+            ~/AppData/Local/pnpm/store
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: deps-${{ matrix.lane }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json', 'Cargo.lock', 'apps/desktop/src-tauri/Cargo.lock') }}
+
+      - name: Verify
+        run: pnpm run verify
+
+      - name: Record system info
+        run: node benchmarks/result-schema/system-info.mjs --validate > system-info.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: system-info-${{ matrix.lane }}
+          path: system-info.json
+          retention-days: 90
+          if-no-files-found: error

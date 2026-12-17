@@ -1,0 +1,51 @@
+{
+  "$comment": "KAI-094 strategy section 6.4: ECDSA P-256 SHA-256 over the UTF-8 bytes of \"kairos-remote-v1\\n\" + origin + \"\\n\" + device_id + \"\\n\" + challenge, IEEE P1363 (r||s, 64 bytes) base64url, as WebCrypto signs. A throwaway test key; the private half was discarded. services/kairosd/test/remote-signature-vectors.test.mjs checks every vector against the gateway verifier; lane C checks its WebCrypto signer builds the same message bytes and that crypto.subtle.verify agrees.",
+  "public_key_jwk": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "NmodoInbNucqGehFHAiZ7Fe5W6oTaQgt__yBuIx8y9I",
+    "y": "u5-4nXRKIbML_G5HxkRHWvIY2xK3jxrUJHvjTQv92G4"
+  },
+  "vectors": [
+    {
+      "name": "valid a1",
+      "origin": "https://mac.example-tailnet.ts.net:8443",
+      "device_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a1",
+      "challenge": "q8Hn3V0xZk2m9aWbT1cYp4uRj6sL0eD7fG5hK3nM2oQ",
+      "message": "kairos-remote-v1\nhttps://mac.example-tailnet.ts.net:8443\n0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a1\nq8Hn3V0xZk2m9aWbT1cYp4uRj6sL0eD7fG5hK3nM2oQ",
+      "message_base64url": "a2Fpcm9zLXJlbW90ZS12MQpodHRwczovL21hYy5leGFtcGxlLXRhaWxuZXQudHMubmV0Ojg0NDMKMDE5M2E2ZjAtN2MxZS03ZDJhLTliM2MtNGQ1ZTZmNzA4MWExCnE4SG4zVjB4WmsybTlhV2JUMWNZcDR1Umo2c0wwZUQ3Zkc1aEszbk0yb1E",
+      "signature": "Q33kQUF14LLSmWe85P6vg6HqQO2205WBBoRxO9mrbpb28SejsIYFIzP3ZlQOZLuGvUpiIlL8gXy3-Aw2ObWdHw",
+      "valid": true
+    },
+    {
+      "name": "valid a2",
+      "origin": "https://mac.example-tailnet.ts.net:8443",
+      "device_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a2",
+      "challenge": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "message": "kairos-remote-v1\nhttps://mac.example-tailnet.ts.net:8443\n0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a2\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "message_base64url": "a2Fpcm9zLXJlbW90ZS12MQpodHRwczovL21hYy5leGFtcGxlLXRhaWxuZXQudHMubmV0Ojg0NDMKMDE5M2E2ZjAtN2MxZS03ZDJhLTliM2MtNGQ1ZTZmNzA4MWEyCkFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE",
+      "signature": "apKRS-JLmSHYjDL5gMJHWP7lJFwNrmBIr5sdJ9Iu51YW_GujuHA4rvkvC73sJL_8hfjd_JlW3k6NEytzG0toTg",
+      "valid": true
+    },
+    {
+      "name": "wrong origin",
+      "origin": "https://other.example:8443",
+      "device_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a1",
+      "challenge": "q8Hn3V0xZk2m9aWbT1cYp4uRj6sL0eD7fG5hK3nM2oQ",
+      "message": "kairos-remote-v1\nhttps://other.example:8443\n0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a1\nq8Hn3V0xZk2m9aWbT1cYp4uRj6sL0eD7fG5hK3nM2oQ",
+      "message_base64url": "a2Fpcm9zLXJlbW90ZS12MQpodHRwczovL290aGVyLmV4YW1wbGU6ODQ0MwowMTkzYTZmMC03YzFlLTdkMmEtOWIzYy00ZDVlNmY3MDgxYTEKcThIbjNWMHhaazJtOWFXYlQxY1lwNHVSajZzTDBlRDdmRzVoSzNuTTJvUQ",
+      "signature": "Q33kQUF14LLSmWe85P6vg6HqQO2205WBBoRxO9mrbpb28SejsIYFIzP3ZlQOZLuGvUpiIlL8gXy3-Aw2ObWdHw",
+      "valid": false
+    },
+    {
+      "name": "DER signature, not P1363",
+      "origin": "https://mac.example-tailnet.ts.net:8443",
+      "device_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a1",
+      "challenge": "q8Hn3V0xZk2m9aWbT1cYp4uRj6sL0eD7fG5hK3nM2oQ",
+      "message": "kairos-remote-v1\nhttps://mac.example-tailnet.ts.net:8443\n0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a1\nq8Hn3V0xZk2m9aWbT1cYp4uRj6sL0eD7fG5hK3nM2oQ",
+      "message_base64url": "a2Fpcm9zLXJlbW90ZS12MQpodHRwczovL21hYy5leGFtcGxlLXRhaWxuZXQudHMubmV0Ojg0NDMKMDE5M2E2ZjAtN2MxZS03ZDJhLTliM2MtNGQ1ZTZmNzA4MWExCnE4SG4zVjB4WmsybTlhV2JUMWNZcDR1Umo2c0wwZUQ3Zkc1aEszbk0yb1E",
+      "signature": "MEYCIQD7yp1pL_A2VOUTWJ4hIwXquZoqhps8WFmOypf7ALZ5rgIhAPttXwCOdHdzWEU74twt26368H6I_r07NJXF-PgLju0u",
+      "valid": false
+    }
+  ]
+}

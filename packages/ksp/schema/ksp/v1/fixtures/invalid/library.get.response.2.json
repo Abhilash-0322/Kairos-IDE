@@ -1,0 +1,12 @@
+{
+  "type": "library.get",
+  "direction": "response",
+  "body": {
+    "verification": "ok"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/artifact",
+    "keyword": "required"
+  }
+}

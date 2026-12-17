@@ -1,0 +1,20 @@
+{
+  "Foreground": {
+    "a2f757368f46c413": {
+      "TCP": {
+        "8443": {
+          "HTTPS": true
+        }
+      },
+      "Web": {
+        "mac.example-tailnet.ts.net:8443": {
+          "Handlers": {
+            "/": {
+              "Proxy": "http://127.0.0.1:57840"
+            }
+          }
+        }
+      }
+    }
+  }
+}

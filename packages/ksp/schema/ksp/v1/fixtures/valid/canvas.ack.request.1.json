@@ -1,0 +1,10 @@
+{
+  "type": "canvas.ack",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a0",
+    "task": "KAI-116",
+    "key": "0123456789ab",
+    "through": 2
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "project.validate",
+  "direction": "response",
+  "body": {
+    "ok": true
+  }
+}

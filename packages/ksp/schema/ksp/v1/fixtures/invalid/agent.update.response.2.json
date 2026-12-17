@@ -1,0 +1,24 @@
+{
+  "type": "agent.update",
+  "direction": "response",
+  "body": {
+    "agent": {
+      "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708194",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+      "provider": "codex",
+      "provider_session_id": "thread-1",
+      "runtime": {
+        "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195",
+        "runtime_epoch": 1
+      },
+      "title": "Review diff panel",
+      "description": "Builds the Review mode diff on @codemirror/merge.",
+      "revision": 3
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/receipt",
+    "keyword": "required"
+  }
+}

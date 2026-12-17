@@ -1,0 +1,13 @@
+{
+  "type": "agent.report",
+  "direction": "response",
+  "body": {
+    "kind": "observation",
+    "effect": "refresh"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/observation_id",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ksp-open"
+description = "Enables the ksp_open command without any pre-configured scope."
+commands.allow = ["ksp_open"]
+
+[[permission]]
+identifier = "deny-ksp-open"
+description = "Denies the ksp_open command without any pre-configured scope."
+commands.deny = ["ksp_open"]

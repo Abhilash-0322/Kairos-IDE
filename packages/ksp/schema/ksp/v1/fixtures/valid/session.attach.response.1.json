@@ -1,0 +1,15 @@
+{
+  "type": "session.attach",
+  "direction": "response",
+  "body": {
+    "mode": "tail",
+    "snapshot": null,
+    "first_seq": 1,
+    "dims": {
+      "cols": 80,
+      "rows": 24
+    },
+    "lease_gen": 1,
+    "state": "running"
+  }
+}

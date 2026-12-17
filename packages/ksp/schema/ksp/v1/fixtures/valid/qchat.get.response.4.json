@@ -1,0 +1,103 @@
+{
+  "type": "qchat.get",
+  "direction": "response",
+  "body": {
+    "revision": 1764970000000,
+    "provider": "claude",
+    "model": "claude-sonnet-5",
+    "effort": "low",
+    "auto_clear_minutes": null,
+    "tabs": [
+      {
+        "tab_id": "orchestrator",
+        "title": "Orchestrator",
+        "title_is_automatic": false,
+        "mode": "orchestrator",
+        "responding": false,
+        "has_user_message": true,
+        "last_activity_at": "2026-12-15T10:01:00.000Z"
+      },
+      {
+        "tab_id": "main",
+        "title": "Chat 1",
+        "title_is_automatic": true,
+        "mode": "assistant",
+        "responding": false,
+        "has_user_message": false,
+        "last_activity_at": null
+      }
+    ],
+    "active_tab_id": "orchestrator",
+    "conversation": {
+      "conversation": "project:01a2388d-95a7-773e-b8b4-18ca1e29aa47",
+      "mode": "orchestrator",
+      "responding": false,
+      "turn_provider": null,
+      "turn_started_at": null,
+      "turn_kind": null,
+      "analyzing": [],
+      "live": null,
+      "total": 2,
+      "first_index": 0,
+      "messages": [
+        {
+          "message_id": "m1",
+          "role": "user",
+          "text": "Report your open work.",
+          "at": "2026-12-15T10:00:00.000Z",
+          "from": {
+            "project_id": null,
+            "name": "All"
+          }
+        },
+        {
+          "message_id": "m2",
+          "role": "agent",
+          "text": "KAI-130 waits for a decision.",
+          "at": "2026-12-15T10:01:00.000Z",
+          "needs_you": [
+            {
+              "task_key": "KAI-130",
+              "agent_id": null,
+              "reason": "decision",
+              "text": "Pick the storage engine."
+            }
+          ]
+        }
+      ]
+    },
+    "mode": "orchestrator",
+    "orchestrator": {
+      "watch": true,
+      "quiet": true,
+      "color": "#bf5af2",
+      "escalations": [
+        {
+          "escalation_id": "esc-1",
+          "task_key": "KAI-130",
+          "agent_id": null,
+          "reason": "decision",
+          "text": "Pick the storage engine.",
+          "at": "2026-12-15T10:01:00.000Z",
+          "attention_id": null,
+          "source": "orchestrator",
+          "project_id": "01a2388d-95a7-773e-b8b4-18ca1e29aa47"
+        }
+      ],
+      "escalation_count": 1,
+      "watching": 2,
+      "pending": 0,
+      "paused": null,
+      "last_watch_at": null,
+      "projects": [
+        {
+          "project_id": "01a2388d-95a7-773e-b8b4-18ca1e29aa47",
+          "responding": false,
+          "escalation_count": 1,
+          "last_activity_at": "2026-12-15T10:01:00.000Z"
+        }
+      ],
+      "looking": null
+    }
+  }
+}

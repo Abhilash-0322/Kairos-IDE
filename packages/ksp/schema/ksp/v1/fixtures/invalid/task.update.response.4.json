@@ -1,0 +1,30 @@
+{
+  "type": "task.update",
+  "direction": "response",
+  "body": {
+    "task": {
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708201",
+      "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708202",
+      "key": "KAI-1",
+      "title": "Fixture",
+      "status": "resolved",
+      "order_key": "a0",
+      "revision": 2
+    },
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708209",
+      "type": "task.update",
+      "input_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "committed_at": "2026-11-26T21:00:00.000Z",
+      "replayed": false
+    },
+    "cleanup": {
+      "items": []
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/cleanup/plan_id",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "sync.snapshot",
+  "direction": "response",
+  "body": {
+    "rows": [],
+    "vector": {},
+    "next": null
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/missing_projects",
+    "keyword": "required"
+  }
+}

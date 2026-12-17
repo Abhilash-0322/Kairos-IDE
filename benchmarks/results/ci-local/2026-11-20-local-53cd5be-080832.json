@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "suite": "ci-local",
+  "commit": "53cd5bed3b4564447f33054a398330316292abc3",
+  "recordedAt": "2026-11-20T08:21:49.826Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "automatic"
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "total",
+      "unit": "s",
+      "samples": [
+        794.175
+      ]
+    },
+    {
+      "name": "clone",
+      "unit": "s",
+      "samples": [
+        0.173
+      ]
+    },
+    {
+      "name": "checkout",
+      "unit": "s",
+      "samples": [
+        1.304
+      ]
+    },
+    {
+      "name": "rust-host",
+      "unit": "s",
+      "samples": [
+        40.006
+      ]
+    },
+    {
+      "name": "verify",
+      "unit": "s",
+      "samples": [
+        752.547
+      ]
+    }
+  ],
+  "labels": {
+    "result": "fail",
+    "failedStep": "verify",
+    "log": "2026-11-20-local-53cd5be-080832.log",
+    "load1mStart": "3.5",
+    "load1mEnd": "6.4",
+    "maxLoad": "12",
+    "lockWaitSeconds": "0",
+    "loadWaitSeconds": "0",
+    "priority": "taskpolicy -b",
+    "skips": "[\"services/kairos-pty: Linux uses a node-pty binary compiled from source — true (~/Library/Caches/kairos/integration-ci/KAI-021-53cd5be/tmp/kairos-ci-qUtJGp/services/kairos-pty/test/node-pty.smoke.test.mjs)\"]",
+    "ptyHostBin": "~/Library/Caches/kairos/integration-ci/KAI-021-53cd5be/kairos-pty-release/530e4457ea687cda881b89e758d183e83afb6d78/kairos-pty",
+    "historyRecorded": "true"
+  }
+}

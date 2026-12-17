@@ -1,0 +1,6 @@
+[workspace]
+members = ["services/kairos-pty/rust"]
+# The Tauri desktop crate is its own workspace with its own Cargo.lock
+# (KAI-073 inventory section 1.2), so root cargo commands never build it.
+exclude = ["apps/desktop/src-tauri"]
+resolver = "3"

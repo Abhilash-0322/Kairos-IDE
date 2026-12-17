@@ -1,0 +1,12 @@
+{
+  "type": "file.repo_status",
+  "direction": "request",
+  "body": {
+    "fetch": true
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/project_id",
+    "keyword": "required"
+  }
+}

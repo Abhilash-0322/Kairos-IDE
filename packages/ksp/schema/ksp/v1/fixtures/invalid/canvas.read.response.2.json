@@ -1,0 +1,17 @@
+{
+  "type": "canvas.read",
+  "direction": "response",
+  "body": {
+    "data_base64": "PGgxPkhpPC9oMT4=",
+    "offset": 0,
+    "length": 11,
+    "size": 11,
+    "sha256": "nothex",
+    "mtime_ms": 1796246250000
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/sha256",
+    "keyword": "pattern"
+  }
+}

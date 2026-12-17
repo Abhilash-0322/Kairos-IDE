@@ -1,0 +1,13 @@
+{
+  "type": "canvas.list",
+  "direction": "request",
+  "body": {
+    "task": "KAI-116",
+    "pending_only": "yes"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/pending_only",
+    "keyword": "type"
+  }
+}

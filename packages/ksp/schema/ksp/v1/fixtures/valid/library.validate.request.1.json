@@ -1,0 +1,7 @@
+{
+  "type": "library.validate",
+  "direction": "request",
+  "body": {
+    "path": "/Users/me/Exports/KAI-115-library-20261202T100000Z"
+  }
+}

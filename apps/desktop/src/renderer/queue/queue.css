@@ -1,0 +1,679 @@
+/* KAI-091 lane 3: the Focus Queue-style queue rail. Colors come only from
+   --fq-* tokens (theme/tokens.css), so dark and light follow one switch.
+   Loaded through tokens.css's @import (CSP style-src 'self'). */
+
+.queue-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 10px 16px;
+  background: var(--fq-sidebar-bg);
+  color: var(--fq-text);
+  font: var(--fq-font-size)/1.4 var(--fq-font);
+}
+.queue-rail.stale .fq-list { opacity: 0.7; }
+.queue-rail button { font: inherit; color: inherit; cursor: pointer; }
+.queue-rail button:disabled { opacity: 0.5; cursor: default; }
+.queue-rail button:focus-visible,
+.queue-rail input:focus-visible,
+.queue-rail textarea:focus-visible,
+.fq-menu button:focus-visible { outline: none; box-shadow: var(--fq-focus-ring); }
+.queue-rail .spacer { flex: 1; }
+.queue-rail .muted, .fq-sheet .muted { color: var(--fq-text-muted); }
+.queue-rail .mono, .fq-sheet .mono { font-family: var(--fq-mono); font-size: 11.5px; }
+.fq-icon { flex: none; display: block; }
+/* KAI-091 lane 10, KAI-104: an agent row's one-line scope (its description, or a lone agent's task summary). */
+.fq-agent-desc { font-size: 11.5px; color: var(--fq-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fq-agent-scope-tag { font-weight: 600; color: var(--fq-text-faint); }
+
+/* Collapsed rail: a narrow strip with the open count. */
+.queue-rail.collapsed { align-items: center; padding: 10px 4px; gap: 8px; overflow: hidden; }
+.fq-collapsed-count { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fq-text-muted); }
+
+/* Generic controls inside the rail. */
+.queue-rail button.primary, .fq-sheet button.primary {
+  background: var(--fq-accent);
+  border: 1px solid transparent;
+  color: var(--fq-on-accent);
+}
+.queue-rail button.danger, .fq-sheet button.danger { background: var(--fq-danger-soft); border-color: transparent; color: var(--fq-danger); }
+.fq-icon-button {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 24px; padding: 0;
+  background: transparent; border: none; border-radius: var(--fq-radius-sm);
+  color: var(--fq-text-muted);
+}
+.fq-icon-button:hover:not(:disabled) { background: var(--fq-surface-hover); color: var(--fq-text); }
+.fq-link { background: none; border: none; padding: 0; color: var(--fq-accent-text); font-size: 12px; }
+.fq-link:hover { text-decoration: underline; }
+.fq-row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.queue-rail .fq-row-end button, .fq-sheet .fq-row-end button, .fq-confirm button {
+  border: 1px solid var(--fq-border); background: var(--fq-surface-2); border-radius: var(--fq-radius-sm); padding: 4px 12px;
+}
+.queue-rail .fq-row-end button.primary, .fq-sheet .fq-row-end button.primary { background: var(--fq-accent); border-color: transparent; color: var(--fq-on-accent); font-weight: 600; }
+.fq-confirm button.danger { background: var(--fq-danger); border-color: transparent; color: var(--fq-on-accent); }
+
+/* Banners (failed, stale, host attention). */
+.fq-banner { margin: 0; padding: 8px 10px; border-radius: var(--fq-radius); border: 1px solid transparent; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+.fq-banner.warn { background: var(--fq-warning-soft); color: var(--fq-warning); }
+.fq-banner.bad { background: var(--fq-danger-soft); color: var(--fq-danger); }
+.fq-banner button { margin-left: 8px; border: 1px solid currentColor; background: transparent; border-radius: var(--fq-radius-sm); padding: 1px 8px; font-size: 12px; }
+.fq-banner .mark-error { margin-left: 6px; }
+
+/* Project header card. */
+.fq-project-header {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 12px;
+  background: var(--fq-surface);
+  border: 1px solid var(--fq-border);
+  border-radius: var(--fq-radius-card);
+}
+.fq-project-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.queue-rail .fq-project-name {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0;
+  background: none; border: none; padding: 0; margin: 0;
+  color: var(--fq-accent-text);
+  font-size: 19px; font-weight: 700; letter-spacing: -0.01em;
+}
+.fq-project-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fq-active-count { color: var(--fq-text-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.fq-connection { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--fq-text-muted); white-space: nowrap; }
+.fq-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fq-text-faint); }
+.fq-connection.tone-live .fq-dot { background: var(--fq-sync-live); }
+.fq-connection.tone-degraded .fq-dot, .fq-connection.tone-connecting .fq-dot { background: var(--fq-sync-degraded); }
+.fq-connection.tone-down { color: var(--fq-sync-down); }
+.fq-connection.tone-down .fq-dot { background: var(--fq-sync-down); }
+/* KAI-166: "Agents N/64", the terminal host's session slots. */
+.fq-slots { margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--fq-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fq-slots.tone-warn { color: var(--fq-warning); }
+.fq-slots.tone-full { color: var(--fq-danger); }
+
+/* Tabs: + | Focus N | Completed N | QChat. */
+.fq-tabs { display: flex; align-items: center; gap: 8px; }
+.fq-tab-add {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 28px; width: 44px; padding: 0;
+  background: var(--fq-surface); border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm);
+}
+.fq-tab-add:hover:not(:disabled) { background: var(--fq-surface-hover); }
+.fq-tab-group {
+  flex: 1; display: flex; padding: 2px; gap: 2px;
+  background: var(--fq-surface); border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm);
+}
+.fq-tab-group button {
+  flex: 1; height: 24px; padding: 0 8px; white-space: nowrap;
+  background: transparent; border: none; border-radius: 5px;
+  color: var(--fq-text-muted); font-weight: 500;
+}
+.fq-tab-group button.on { background: var(--fq-surface-hover); color: var(--fq-text); font-weight: 600; }
+
+/* KAI-165: Queue chat's top bar, in place of the project header and the tabs: Back | grip | Queue chat · project. */
+.fq-qchat-top { gap: 6px; }
+.fq-back {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 28px; padding: 0 10px 0 8px; white-space: nowrap;
+  background: var(--fq-surface); border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm);
+  color: var(--fq-text); font-weight: 600; font-size: 12px;
+}
+.fq-back:hover { background: var(--fq-surface-hover); }
+.fq-qchat-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.fq-qchat-project { color: var(--fq-text-muted); font-weight: 500; }
+
+/* Search and sort. */
+.fq-search-row { display: flex; align-items: center; gap: 6px; }
+.fq-search {
+  flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0;
+  height: 30px; padding: 0 12px;
+  background: var(--fq-surface); border: 1px solid var(--fq-border); border-radius: var(--fq-radius-pill);
+  color: var(--fq-text-muted);
+}
+.fq-search:focus-within { box-shadow: var(--fq-focus-ring); }
+.fq-search input {
+  flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+  color: var(--fq-text); font: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+}
+.fq-search input::placeholder { color: var(--fq-text-muted); text-transform: uppercase; }
+.queue-rail .fq-sort { display: inline-flex; align-items: center; height: 30px; padding: 0 6px; background: none; border: none; color: var(--fq-accent-text); border-radius: var(--fq-radius-sm); }
+.fq-sort:hover { background: var(--fq-surface-hover); }
+.fq-caption { font-size: 11px; color: var(--fq-text-muted); margin: -4px 4px 0; }
+
+/* The list. */
+.fq-list { display: flex; flex-direction: column; gap: 10px; }
+.fq-empty-state { padding: 24px 12px; text-align: center; color: var(--fq-text-muted); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.fq-empty-state p { margin: 0; }
+.fq-empty-state button { border-radius: var(--fq-radius-sm); padding: 4px 14px; }
+.fq-loading { padding: 8px 12px; }
+
+/* Task card (FQ TicketCard). */
+.fq-card {
+  position: relative;
+  display: flex; flex-direction: column;
+  background: var(--fq-surface);
+  border: 1px solid var(--fq-border);
+  border-radius: var(--fq-radius-card);
+  padding-bottom: 2px;
+}
+.fq-card.closed { background: var(--fq-surface-sunken); }
+.fq-card.busy { opacity: 0.85; }
+.fq-card[draggable="true"] { cursor: grab; }
+.fq-card.drop-before::before, .fq-card.drop-after::after {
+  content: ""; position: absolute; left: 10px; right: 10px; height: 3px; border-radius: 2px; background: var(--fq-accent);
+}
+.fq-card.drop-before::before { top: -7px; }
+.fq-card.drop-after::after { bottom: -7px; }
+.fq-card-head { display: flex; gap: 10px; padding: 11px 12px 6px 10px; }
+.fq-card-gutter { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fq-check, .fq-collapse { display: inline-flex; align-items: center; justify-content: center; background: none; border: none; padding: 2px; border-radius: 50%; color: var(--fq-text-muted); }
+.fq-check { width: 30px; height: 30px; }
+.fq-check:hover:not(:disabled) { color: var(--fq-progress-done); }
+.fq-check.checked { color: var(--fq-progress-done); }
+.fq-check.cancelled { color: var(--fq-status-cancelled); }
+.fq-collapse { width: 24px; height: 22px; }
+.fq-collapse:hover { color: var(--fq-text); }
+.fq-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.fq-card-titlerow { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.fq-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; cursor: default; padding-top: 3px; }
+.fq-card.closed .fq-title { color: var(--fq-text-muted); }
+.fq-title-input, .fq-summary-edit textarea, .fq-sheet input, .fq-sheet textarea, .fq-launch-panel input {
+  font: inherit; color: var(--fq-text);
+  background: var(--fq-surface-sunken); border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm);
+  padding: 4px 8px;
+}
+.fq-title-input { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+.fq-pinned { color: var(--fq-accent-text); padding-top: 5px; }
+.fq-card-corner { display: flex; flex-direction: column; align-items: flex-end; gap: 0; margin-left: auto; }
+.queue-rail .fq-more { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 20px; padding: 0; background: none; border: none; border-radius: var(--fq-radius-sm); color: var(--fq-accent-text); }
+.fq-more:hover { background: var(--fq-surface-hover); }
+.fq-key { font: 700 12px/1.2 var(--fq-mono); white-space: nowrap; }
+.priority-critical { --fq-tone: var(--fq-priority-critical); }
+.priority-high { --fq-tone: var(--fq-priority-high); }
+.priority-medium { --fq-tone: var(--fq-priority-medium); }
+.priority-low { --fq-tone: var(--fq-priority-low); }
+.fq-key { color: var(--fq-tone, var(--fq-text-muted)); }
+.fq-badges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.queue-rail .fq-badge {
+  display: inline-flex; align-items: center;
+  padding: 0; background: none; border: none;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--fq-tone, var(--fq-text-muted));
+}
+button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.fq-badge.status-backlog { --fq-tone: var(--fq-status-backlog); }
+.fq-badge.status-in-progress { --fq-tone: var(--fq-status-in-progress); }
+.fq-badge.status-qa { --fq-tone: var(--fq-status-qa); }
+.fq-badge.status-resolved { --fq-tone: var(--fq-status-resolved); }
+.fq-badge.status-cancelled { --fq-tone: var(--fq-status-cancelled); }
+/* KAI-187: in All, the task's project, as a quiet pill ahead of priority and status. */
+.fq-badge.project {
+  padding: 3px 8px; border-radius: 10px; background: var(--fq-surface-2); line-height: 1.1;
+  font-size: 10px; letter-spacing: 0.02em; text-transform: none; font-weight: 600; max-width: 160px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block;
+}
+/* KAI-150: pills and badges keep room inside the border and set their lines close together, so a
+   label that wraps reads as one block rather than lines floating in a tight outline. */
+.fq-badge.stage, .fq-badge.completion {
+  padding: 4px 9px; border-radius: 10px; background: var(--fq-surface-2); line-height: 1.1;
+  font-size: 10px; letter-spacing: 0.02em; text-transform: none; font-weight: 600;
+}
+/* KAI-127: a verified completion is green until viewed, then gray (tone-review, tone-idle); an
+   unverified claim keeps no color (M20 section 7 rule 4). */
+.fq-badge.completion.attention-styled { --fq-tone: var(--fq-agent-tone, var(--fq-agent-review)); }
+.fq-busy { font-size: 11px; color: var(--fq-text-muted); }
+.fq-summary-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.fq-summary { margin: 0; color: var(--fq-text-muted); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.fq-summary.clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fq-summary-edit { display: flex; flex-direction: column; }
+.fq-summary-edit textarea { width: 100%; resize: vertical; min-height: 72px; box-sizing: border-box; }
+.fq-confirm, .fq-card-message {
+  margin: 4px 12px; padding: 6px 10px; border-radius: var(--fq-radius-sm); font-size: 12px;
+}
+.fq-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--fq-danger-soft); color: var(--fq-text); }
+.fq-confirm span { flex: 1; min-width: 140px; }
+.fq-card-message { background: var(--fq-warning-soft); color: var(--fq-warning); }
+.queue-rail > .fq-card-message { margin: 0; }
+
+/* KAI-156: notices from kairos notify (title, body, sender, attached file, Dismiss). */
+.fq-notices { list-style: none; margin: 4px 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fq-notice {
+  padding: 6px 10px; border-radius: var(--fq-radius-sm); font-size: 12px;
+  background: var(--fq-accent-soft); border-left: 3px solid var(--fq-agent-review, var(--fq-accent));
+}
+.fq-notice-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.fq-notice-title { font-weight: 600; color: var(--fq-text); overflow-wrap: anywhere; }
+.fq-notice-meta { color: var(--fq-text-muted); font-size: 11px; }
+.fq-notice-body { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.fq-notice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
+/* KAI-231: the attached file is a colored pill, so it stands out from the plain Dismiss link. */
+.fq-notice-file-pill {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 10px; border-radius: 999px;
+  background: var(--fq-accent-soft); border: 1px solid color-mix(in srgb, var(--fq-accent) 45%, transparent);
+  color: var(--fq-accent-text); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.fq-notice-file-pill:hover { background: color-mix(in srgb, var(--fq-accent) 28%, transparent); border-color: var(--fq-accent); }
+.fq-notice-file-pill:focus-visible { outline: none; box-shadow: var(--fq-focus-ring); }
+.fq-notice-file-pill .fq-icon { flex: none; }
+.fq-notice-file-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fq-notice-file { margin-top: 6px; padding: 6px 8px; max-height: 60vh; overflow: auto; background: var(--fq-surface); border-radius: var(--fq-radius-sm); }
+
+/* View Context (the plan is the first row of the context tree, KAI-112). */
+.fq-card-actions { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 4px 12px 8px; }
+.fq-card-actions button, .fq-detail-agent button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 28px; padding: 0 8px; white-space: nowrap; overflow: hidden;
+  background: var(--fq-surface-2); border: 1px solid transparent; border-radius: var(--fq-radius-sm);
+  font-size: 13px; font-weight: 500;
+}
+.fq-card-actions button:hover, .fq-detail-agent button:hover { background: var(--fq-surface-hover); }
+
+/* Agents. */
+.fq-agents { display: flex; flex-direction: column; gap: 6px; padding: 2px 12px 8px; }
+.fq-agents-toggle { display: flex; align-items: center; gap: 6px; background: none; border: none; padding: 2px 0; font-size: 12px; font-weight: 650; text-align: left; }
+.fq-done-count { font-size: 11px; font-weight: 500; color: var(--fq-text-muted); }
+/* KAI-172: archived agents fold away behind a count; shown, they sit dimmed below the active ones. */
+.fq-archived-count { font-size: 11px; font-weight: 500; color: var(--fq-text-muted); }
+.fq-agents-archived { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; border-top: 1px dashed var(--fq-border); }
+.fq-show-archived { align-self: flex-start; }
+.fq-agents-archived-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--fq-text-muted); }
+.fq-agents-archived .fq-agent { opacity: 0.7; }
+.fq-agents-archived .fq-agent:hover, .fq-agents-archived .fq-agent.selected { opacity: 1; }
+.fq-empty { font-size: 11.5px; color: var(--fq-text-muted); }
+.queue-rail .fq-agent {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 8px 10px;
+  background: var(--fq-surface-2); border: 1px solid var(--fq-border); border-radius: var(--fq-radius);
+  cursor: pointer;
+}
+.queue-rail .fq-agent:hover { background: var(--fq-surface-hover); }
+.queue-rail .fq-agent.selected { background: var(--fq-accent-soft); border-color: var(--fq-accent); border-width: 0.5px; margin: 0.5px; outline: none; }
+.queue-rail .fq-agent-glyph { color: var(--fq-text-muted); padding-top: 2px; }
+.queue-rail .fq-agent-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.queue-rail .fq-agent-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.queue-rail .fq-agent .agent-title { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* KAI-104 label line: CLI · model · effort on the left, the status pill right-aligned (it wraps under when narrow). */
+.queue-rail .fq-agent-meta { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: 11.5px; min-width: 0; }
+.queue-rail .fq-agent-label { flex: 0 1 auto; min-width: 0; color: var(--fq-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.queue-rail .fq-agent-cli { color: var(--fq-text); font-weight: 600; }
+.queue-rail .fq-agent-meta .fq-status-pill { margin-left: auto; }
+/* The title wins the title line: it keeps at least 60% of it, and the stage badge or the compact
+   status pill (state word only while the agent actively works) shrinks with an ellipsis first. */
+.queue-rail .fq-agent-line .agent-title { flex: 1 1 auto; min-width: 60%; }
+.queue-rail .fq-agent-line .fq-status-pill, .queue-rail .fq-agent-line .fq-badge.stage { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.queue-rail .fq-agent-line .fq-badge.stage { display: inline-block; }
+.queue-rail .fq-agent-line .fq-status-pill.compact { padding: 2px 8px; }
+/* KAI-220, KAI-231: the provider glyph is the Pause or Play button. The glyph and the action share one
+   grid cell and swap by opacity, and the slot's negative margins leave the button the plain glyph's
+   14px box, so neither the swap nor the larger target moves the title. Only a real pointer hovers:
+   a tap on a touch screen would leave the action showing. While a command runs the status pill names it. */
+.queue-rail .fq-agent-run-slot { flex: none; display: inline-flex; margin: -1px -4px; }
+.queue-rail .fq-agent-run {
+  display: inline-grid; place-items: center; width: 22px; height: 20px; padding: 0;
+  background: none; border: none; border-radius: var(--fq-radius-sm); color: var(--fq-text-muted); cursor: pointer;
+}
+.queue-rail .fq-run-glyph, .queue-rail .fq-run-action { grid-area: 1 / 1; display: inline-flex; }
+.queue-rail .fq-run-action { opacity: 0; }
+.queue-rail .fq-agent-run:focus-visible .fq-run-glyph, .queue-rail .fq-agent-run.busy .fq-run-glyph { opacity: 0; }
+.queue-rail .fq-agent-run:focus-visible .fq-run-action, .queue-rail .fq-agent-run.busy .fq-run-action { opacity: 1; }
+@media (hover: hover) {
+  .queue-rail .fq-agent-run:hover .fq-run-glyph { opacity: 0; }
+  .queue-rail .fq-agent-run:hover .fq-run-action { opacity: 1; }
+  .queue-rail .fq-agent-run:hover:not(:disabled) { background: var(--fq-accent-soft); color: var(--fq-text); }
+}
+/* Disabled, the glyph still names the provider at full strength; only the action dims. */
+.queue-rail .fq-agent-run:disabled { opacity: 1; cursor: default; }
+.queue-rail .fq-agent-run:disabled .fq-run-action .fq-icon { opacity: 0.55; }
+.queue-rail .fq-agent.compact .fq-run-glyph .fq-icon { width: 12px; height: 12px; }
+.queue-rail .fq-agent.compact .fq-agent-run-slot { margin: -1px -5px; }
+.queue-rail .fq-agent-run-error { font-size: 11.5px; color: var(--fq-danger); overflow-wrap: anywhere; }
+/* KAI-104 activity: the one-phrase live status, emphasized while the agent runs, muted otherwise. */
+.queue-rail .fq-agent-activity { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; }
+.queue-rail .fq-activity-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.queue-rail .fq-activity-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--fq-text-faint); }
+.queue-rail .fq-agent-activity.live .fq-activity-text { color: var(--fq-text); font-weight: 550; }
+.queue-rail .fq-agent-activity.live .fq-activity-dot { background: var(--fq-accent); box-shadow: 0 0 0 3px var(--fq-accent-soft); animation: fq-activity-pulse 1.6s ease-in-out infinite; }
+.queue-rail .fq-agent-activity.idle .fq-activity-text { color: var(--fq-text-muted); font-style: italic; }
+@keyframes fq-activity-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .queue-rail .fq-agent-activity.live .fq-activity-dot { animation: none; } }
+.queue-rail .fq-status-pill {
+  display: inline-block; padding: 4px 10px; border-radius: 11px; font-size: 11px; line-height: 1.1;
+  background: var(--fq-surface); border: 1px solid var(--fq-border); color: var(--fq-text-muted);
+  cursor: pointer; max-width: 100%; overflow-wrap: anywhere;
+}
+/* KAI-127: the pill and the attention badge take their status color (tokens.css, tone-*). */
+.queue-rail .fq-status-pill[class*="tone-"] { color: var(--fq-agent-tone, var(--fq-text-muted)); }
+.queue-rail .fq-status-pill.tone-stale, .queue-rail .fq-status-pill.tone-unknown { font-style: italic; }
+.fq-attention { color: var(--fq-agent-tone, var(--fq-agent-needs-you)); font-weight: 600; }
+.queue-rail .fq-agent .mark-error { color: var(--fq-danger); }
+
+/* New Agent split button. */
+.fq-new-agent { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+.fq-split { display: flex; align-items: center; gap: 3px; }
+.fq-split-main, .fq-split-menu { display: inline-flex; align-items: center; gap: 6px; height: 26px; border-radius: var(--fq-radius-sm); font-size: 12px; font-weight: 600; }
+.fq-split-main { padding: 0 10px; }
+.fq-split-menu { padding: 0 7px; }
+.fq-new-agent-provider { font-size: 11px; color: var(--fq-text-muted); margin-left: 4px; }
+.fq-launch-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--fq-surface-sunken); border: 1px solid var(--fq-border); border-radius: var(--fq-radius); }
+.fq-launch-panel input { font-family: var(--fq-mono); font-size: 12px; }
+.fq-launch-panel > button { align-self: flex-end; height: 26px; padding: 0 12px; border-radius: var(--fq-radius-sm); font-weight: 600; }
+.fq-segmented { display: flex; gap: 2px; padding: 2px; background: var(--fq-surface-2); border-radius: var(--fq-radius-sm); }
+.fq-segmented button { flex: 1; height: 24px; background: transparent; border: none; border-radius: 5px; color: var(--fq-text-muted); font-size: 12px; font-weight: 500; }
+.fq-segmented button.on { background: var(--fq-surface); color: var(--fq-text); font-weight: 650; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+
+/* Task details. */
+.fq-details-toggle {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 34px; padding: 0 14px; margin: 0;
+  background: none; border: none; font-size: 12px; font-weight: 650; text-align: left;
+}
+.fq-flip { transform: rotate(180deg); }
+.fq-details { padding: 4px 14px 10px; border-top: 1px solid var(--fq-border); display: flex; flex-direction: column; gap: 6px; }
+.fq-details dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 10px; margin: 6px 0 0; font-size: 12px; }
+.fq-details dt { color: var(--fq-text-muted); }
+.fq-details dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.fq-detail-agent { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 12px; padding-top: 4px; }
+.fq-detail-agent > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* KAI-133: the condensed card (Settings › Appearance › Task cards; the design
+   approved on the KAI-133 canvas). Smaller type and tighter padding; View
+   Context and the ▸ Summary disclosure share the badge row, which never wraps;
+   the summary it opens runs edge to edge below the head; agent rows are one
+   line; Task details lives only in the ⋯ menu. */
+.fq-card.condensed .fq-card-head { gap: 8px; padding: 8px 10px 2px 8px; }
+.fq-card.condensed .fq-check { width: 24px; height: 24px; }
+.fq-card.condensed .fq-check .fq-icon { width: 17px; height: 17px; }
+.fq-card.condensed .fq-collapse { width: 20px; height: 18px; }
+.fq-card.condensed .fq-card-main { gap: 4px; }
+.fq-card.condensed .fq-title { font-size: 13px; font-weight: 600; padding-top: 1px; }
+.fq-card.condensed .fq-pinned { padding-top: 2px; }
+.fq-card.condensed .fq-key { font-size: 10.5px; }
+.queue-rail .fq-card.condensed .fq-more { width: 24px; height: 16px; }
+.fq-card.condensed .fq-badges { gap: 5px; flex-wrap: nowrap; }
+.queue-rail .fq-card.condensed .fq-badge { font-size: 8.5px; }
+.queue-rail .fq-view-context-inline {
+  display: inline-flex; align-items: center; gap: 3px; height: 16px; padding: 0 5px;
+  background: var(--fq-surface-2); border: 1px solid transparent; border-radius: var(--fq-radius-sm);
+  font-size: 8.5px; font-weight: 550; color: var(--fq-text); white-space: nowrap;
+}
+.queue-rail .fq-view-context-inline .fq-icon { width: 11px; height: 11px; }
+.queue-rail .fq-view-context-inline:hover { background: var(--fq-surface-hover); }
+.queue-rail .fq-summary-toggle {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0 2px; background: none; border: none;
+  font-size: 8.5px; font-weight: 600; color: var(--fq-text-muted); white-space: nowrap;
+}
+.queue-rail .fq-summary-toggle:hover { color: var(--fq-text); }
+.fq-summary-toggle .fq-icon { width: 8px; height: 8px; transition: transform 0.15s; }
+.fq-summary-toggle.open .fq-icon { transform: rotate(90deg); }
+.fq-summary-full { padding: 2px 10px 4px; }
+.fq-summary-full .fq-summary { font-size: 11.5px; }
+.fq-card.condensed .fq-agents { gap: 3px; padding: 0 10px 6px; }
+.fq-card.condensed .fq-agents-toggle { font-size: 11px; padding: 1px 0; }
+.queue-rail .fq-agent.compact { align-items: center; gap: 6px; padding: 2px 8px; min-height: 24px; font-size: 11.5px; }
+.queue-rail .fq-agent.compact .fq-agent-glyph { padding-top: 0; }
+.queue-rail .fq-agent.compact .fq-agent-glyph .fq-icon { width: 12px; height: 12px; }
+.queue-rail .fq-agent.compact .fq-agent-body { flex-direction: row; align-items: center; gap: 6px; }
+/* The title keeps the row's width and ellipsizes last; the pill never shrinks. */
+.queue-rail .fq-agent.compact .agent-title { font-size: 11.5px; flex: 1 1 auto; min-width: 0; }
+.queue-rail .fq-agent.compact .fq-agent-meta { font-size: 10px; flex: 0 0 auto; }
+.queue-rail .fq-agent.compact .fq-agent-input { flex: 1 1 auto; }
+.queue-rail .fq-agent.compact .fq-status-pill { font-size: 10px; padding: 2px 8px; margin-left: auto; }
+.queue-rail .fq-card.condensed .fq-split-main, .queue-rail .fq-card.condensed .fq-split-menu { height: 22px; font-size: 11px; }
+.fq-card.condensed .fq-new-agent-provider { font-size: 10px; }
+.fq-card.condensed .fq-details { padding: 4px 10px 8px; font-size: 11px; }
+
+/* Popover menu (fixed, so the rail's scroll box never clips it). */
+.fq-menu-button { cursor: pointer; }
+.fq-menu {
+  position: fixed; z-index: 50;
+  max-height: 60vh; overflow-y: auto;
+  padding: 5px;
+  background: var(--fq-surface);
+  border: 1px solid var(--fq-border-strong);
+  border-radius: var(--fq-radius);
+  box-shadow: var(--fq-shadow);
+  color: var(--fq-text);
+  font: var(--fq-font-size)/1.35 var(--fq-font);
+}
+.fq-menu-item {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  padding: 4px 8px; border: none; border-radius: 5px; background: none;
+  color: var(--fq-text); font: inherit; text-align: left; cursor: pointer;
+}
+.fq-menu-item:hover:not(:disabled) { background: var(--fq-accent); color: var(--fq-on-accent); }
+.fq-menu-item:disabled { opacity: 0.45; cursor: default; }
+.fq-menu-item.danger { color: var(--fq-danger); }
+.fq-menu-item.danger:hover:not(:disabled) { background: var(--fq-danger); color: var(--fq-on-accent); }
+.fq-menu-check { width: 12px; flex: none; }
+.fq-menu-label { flex: 1; }
+.fq-menu-hint { color: var(--fq-text-muted); font-size: 11px; }
+.fq-menu-section { padding: 6px 8px 2px 26px; font-size: 11px; font-weight: 600; color: var(--fq-text-muted); }
+.fq-menu-note { padding: 6px 10px 6px 26px; font-size: 12px; color: var(--fq-text-muted); white-space: normal; } /* KAI-110 lane 4 */
+.fq-menu-separator { height: 1px; margin: 4px 6px; background: var(--fq-border); }
+
+/* Sheets (New Task, New Project). */
+.fq-sheet-backdrop {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding-top: 10vh;
+  background: var(--fq-overlay);
+}
+.fq-sheet {
+  width: min(480px, calc(100vw - 32px));
+  padding: 18px 20px;
+  background: var(--fq-surface);
+  border: 1px solid var(--fq-border-strong);
+  border-radius: 14px;
+  box-shadow: var(--fq-shadow);
+  color: var(--fq-text);
+  font: var(--fq-font-size)/1.4 var(--fq-font);
+}
+.fq-sheet h2 { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+.fq-sheet form { display: flex; flex-direction: column; gap: 12px; }
+.fq-field { display: flex; flex-direction: column; gap: 4px; }
+.fq-field > span { font-size: 12px; font-weight: 650; }
+.fq-field small { font-size: 11px; }
+.fq-sheet input, .fq-sheet textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; }
+.fq-sheet textarea { resize: vertical; }
+.fq-sheet button { font: inherit; color: inherit; cursor: pointer; }
+.fq-sheet .fq-segmented button.on { color: var(--fq-tone, var(--fq-text)); }
+.fq-sheet .fq-card-message { margin: 0; }
+.fq-match-question { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--fq-border); border-radius: 6px; background: var(--fq-surface-sunken); font-size: 13px; }
+.fq-match-actions { display: flex; gap: 8px; }
+
+.fq-task-cancel { align-self: flex-start; }
+/* KAI-153: saved drafts slide out of Create Task and line up beneath it, one card each. The
+   popover is portalled to <body> at fixed coordinates (the wide sheet scrolls and would clip
+   it); its padding bridges the gap to the button so the pointer never crosses dead space, and
+   HoverIntent (task-drafts.ts) keeps it open briefly after the pointer leaves. */
+.fq-task-create { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+.fq-task-create-buttons { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.fq-draft-entry { display: inline-flex; flex: none; }
+/* WebKit sends no pointer events through a disabled button, and Create Task is disabled while the
+   prompt is empty, exactly when drafts matter: let the pointer reach the wrapper instead. */
+.fq-task-create-buttons button:disabled { pointer-events: none; }
+.fq-sheet .fq-row-end .fq-drafts-trigger { padding: 4px 9px; background: transparent; color: var(--fq-text-muted); }
+.fq-sheet .fq-row-end .fq-drafts-trigger[aria-expanded="true"] { color: var(--fq-text); background: var(--fq-surface-hover); }
+.fq-drafts-trigger span { display: inline-block; min-width: 16px; margin-left: 3px; padding: 0 4px; border-radius: var(--fq-radius-pill); background: var(--fq-surface-hover); color: var(--fq-text); font-size: 10px; text-align: center; }
+.fq-draft-popover {
+  position: fixed; z-index: 1001;
+  width: min(340px, calc(100vw - 32px)); padding-top: 6px;
+  color: var(--fq-text); font: var(--fq-font-size)/1.4 var(--fq-font);
+  visibility: hidden; pointer-events: none;
+  transition: visibility 0s linear 200ms;
+}
+.fq-draft-popover.above { padding-top: 0; padding-bottom: 6px; }
+.fq-draft-popover.open { visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.fq-draft-list {
+  display: flex; flex-direction: column; gap: 5px;
+  max-height: var(--fq-draft-max, 300px); margin: 0 -10px; padding: 2px 10px 12px;
+  overflow-y: auto; overscroll-behavior: contain; list-style: none;
+}
+.fq-draft-popover.above .fq-draft-list { flex-direction: column-reverse; padding: 12px 10px 2px; }
+.fq-draft-list li {
+  --fq-draft-slide: calc(-12px - var(--i, 0) * 9px);
+  flex: none; display: flex; align-items: flex-start; gap: 3px;
+  background: var(--fq-surface); border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  opacity: 0; transform: translateY(var(--fq-draft-slide)) scale(0.96); transform-origin: top right;
+  transition: opacity 110ms ease, transform 150ms ease, background-color 100ms ease;
+}
+.fq-draft-popover.above .fq-draft-list li { --fq-draft-slide: calc(12px + var(--i, 0) * 9px); transform-origin: bottom right; }
+.fq-draft-popover.open .fq-draft-list li {
+  opacity: 1; transform: none;
+  transition: opacity 160ms ease calc(var(--i, 0) * 35ms), transform 240ms cubic-bezier(0.2, 0.9, 0.25, 1.05) calc(var(--i, 0) * 35ms), background-color 100ms ease;
+}
+.fq-draft-list li:hover, .fq-draft-list li:focus-within { background: var(--fq-surface-hover); }
+.fq-draft-list .fq-draft-restore {
+  flex: 1; font: inherit; color: inherit; cursor: pointer; display: flex; align-items: flex-start; gap: 7px; min-width: 0;
+  padding: 8px 5px 8px 9px; border: 0; background: none; text-align: left;
+}
+.fq-draft-restore .fq-icon { flex: none; margin-top: 2px; color: var(--fq-text-muted); }
+.fq-draft-restore span {
+  min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; font-size: 12px;
+}
+.fq-draft-list .fq-draft-delete {
+  flex: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; margin: 4px 4px 0 0; padding: 0;
+  border: 0; border-radius: var(--fq-radius-sm); background: transparent; color: var(--fq-text-muted);
+}
+.fq-draft-list .fq-draft-delete:hover:not(:disabled) { background: var(--fq-danger-soft); color: var(--fq-danger); }
+@media (prefers-reduced-motion: reduce) {
+  .fq-draft-list li, .fq-draft-popover.open .fq-draft-list li { transform: none; transition: opacity 80ms linear; }
+}
+
+/* The card the Inspector shows: a hairline accent border (KAI-112). Attention no
+   longer colors borders; the card's attention badge and the agent rows' attention
+   lines carry it. The 0.5px margin offsets the thinner border so nothing shifts. */
+.queue-rail .fq-card.selected { border-color: var(--fq-accent); border-width: 0.5px; margin: 0.5px; }
+
+/* After a save conflict: the latest saved version beside the user's kept text. */
+.queue-rail .fq-conflict-note { padding: 6px 8px; border-radius: var(--fq-radius-sm); background: var(--fq-warning-soft); color: var(--fq-warning); font-size: 12px; overflow-wrap: anywhere; }
+
+/* Agent naming (Wave 2). */
+.queue-rail .fq-agent-more { margin-left: auto; }
+.queue-rail .fq-agent-more .fq-more { width: 24px; height: 18px; }
+.queue-rail .fq-agent-input { flex: 1; min-width: 0; font: inherit; font-weight: 600; color: var(--fq-text); background: var(--fq-surface-sunken); border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm); padding: 2px 6px; }
+.queue-rail .fq-agent .fq-card-message { margin: 2px 0 0; }
+.fq-launch-panel input.fq-agent-name { font-family: var(--fq-font); }
+/* KAI-099: Focus Queue-style New Task and New Agent sheets. */
+.fq-sheet.wide { width: min(560px, calc(100vw - 32px)); max-height: 84vh; overflow-y: auto; }
+.fq-launch-fields { display: flex; flex-direction: column; gap: 10px; padding: 10px; background: var(--fq-surface-sunken); border: 1px solid var(--fq-border); border-radius: var(--fq-radius); }
+.fq-launch-row { display: flex; gap: 10px; }
+.fq-launch-row > .fq-field { flex: 1; min-width: 0; }
+.fq-toggle { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.fq-sheet .fq-toggle input { width: auto; }
+.fq-toggle-row { display: flex; flex-wrap: wrap; gap: 6px 20px; } /* KAI-236 */
+.fq-toggle-row .fq-toggle .fq-icon { margin-right: -3px; color: var(--fq-role); }
+.fq-toggle-row .fq-toggle:has(input:disabled) { opacity: 0.55; }
+.fq-sheet select { font: inherit; color: var(--fq-text); background: var(--fq-surface-sunken); border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm); padding: 5px 8px; }
+
+/* KAI-103: Advanced features under New Task and New Agent, and the Settings sheet's sections. */
+/* KAI-190: New Task's collapsed Title and summary block, and the Device box under the Agent box. */
+.fq-task-fields { display: block; padding: 8px 10px; border: 1px solid var(--fq-border); border-radius: var(--fq-radius); }
+.fq-task-fields[open] > summary { margin-bottom: 10px; }
+.fq-task-fields > .fq-field + .fq-field { margin-top: 10px; }
+.fq-task-fields > summary { display: flex; align-items: baseline; gap: 8px; min-width: 0; cursor: pointer; user-select: none; list-style: none; }
+.fq-task-fields > summary::-webkit-details-marker { display: none; }
+.fq-task-fields > summary::before { content: "▸"; display: inline-block; font-size: 10px; color: var(--fq-text-muted); transition: transform 120ms ease; }
+.fq-task-fields[open] > summary::before { transform: rotate(90deg); }
+.fq-task-fields-label { font-size: 12px; font-weight: 650; white-space: nowrap; }
+.fq-task-fields-preview { flex: 1; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fq-task-fields[open] .fq-task-fields-preview { display: none; }
+.fq-device-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fq-device-head .spacer { flex: 1; }
+.fq-device-title { font-size: 12px; font-weight: 650; }
+.fq-device-head .fq-connection { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.fq-device-list { display: flex; flex-direction: column; gap: 4px; }
+.fq-sheet button.fq-device { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "dot name meta" ". detail detail"; align-items: center; column-gap: 8px; row-gap: 1px; width: 100%; padding: 6px 8px; text-align: left; background: var(--fq-surface); border: 1px solid var(--fq-border); border-radius: var(--fq-radius); }
+.fq-sheet button.fq-device.on { border-color: var(--fq-accent); box-shadow: 0 0 0 1px var(--fq-accent) inset; }
+.fq-sheet button.fq-device.unavailable, .fq-sheet button.fq-device:disabled { cursor: default; opacity: 0.6; }
+.fq-device .fq-dot { grid-area: dot; }
+.fq-device .fq-dot.online { background: var(--fq-sync-live); }
+.fq-device-name { grid-area: name; min-width: 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fq-device-meta { grid-area: meta; font-size: 11.5px; color: var(--fq-text-muted); white-space: nowrap; }
+.fq-device-meta > span + span::before, .fq-task-fields-preview > span + span::before { content: " · "; }
+.fq-device-detail { grid-area: detail; font-size: 11px; color: var(--fq-text-muted); }
+.fq-advanced { border-top: 1px solid var(--fq-border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.fq-advanced > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; user-select: none; }
+.fq-advanced[open] > summary { margin-bottom: 4px; }
+.fq-settings { display: flex; flex-direction: column; gap: 14px; }
+.fq-settings-section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--fq-border); }
+.fq-settings-section h3 { margin: 0; font-size: 13px; }
+/* KAI-118: Settings › Notifications, one row per event class and one column per channel. */
+.fq-settings-section h4 { margin: 6px 0 0; font-size: 12px; color: var(--fq-text-muted); }
+.fq-notify-grid { width: 100%; border-collapse: collapse; }
+.fq-notify-grid th, .fq-notify-grid td { padding: 6px 4px; border-bottom: 1px solid var(--fq-border); text-align: center; font-weight: normal; }
+.fq-notify-grid thead th { font-size: 12px; color: var(--fq-text-muted); }
+.fq-notify-grid th[scope="row"] { text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.fq-notify-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.fq-settings-section code { font-family: var(--fq-mono); font-size: 11px; user-select: all; }
+/* KAI-128: Settings › Terminal, the look of agent terminals. */
+.fq-terminal-colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 12px; }
+.fq-terminal-color { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.fq-sheet .fq-terminal-color input[type="color"] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm); background: none; cursor: pointer; flex: none; }
+.fq-terminal-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+@media (max-width: 520px) { .fq-terminal-grid { grid-template-columns: 1fr 1fr; } }
+.fq-row-start { display: flex; gap: 8px; }
+.fq-row-start button { padding: 4px 10px; border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm); background: var(--fq-surface-2); font-size: 12px; }
+
+/* KAI-110 lane 3: the "Create a project" wizard (Focus Queue's ProjectCreationWizard). */
+.pw-wizard { width: min(620px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
+.pw-wizard h2 { margin: 0; }
+.pw-steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--fq-text-muted); }
+.pw-sep { color: var(--fq-text-faint); }
+.pw-steps li.current { color: var(--fq-text); font-weight: 650; }
+.pw-body { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--fq-border); min-width: 0; }
+.pw-body h3 { margin: 4px 0 0; font-size: 13px; font-weight: 650; }
+.pw-body h3.pw-gap { margin-top: 10px; }
+.pw-body p { margin: 0; font-size: 12.5px; }
+.pw-required { position: relative; flex: 1; min-width: 0; }
+.pw-required.missing > input, .pw-required.missing > textarea { border-color: var(--fq-danger); box-shadow: 0 0 0 1px var(--fq-danger-soft); }
+.pw-required-badge { position: absolute; top: 5px; right: 8px; font-size: 10px; font-weight: 650; color: var(--fq-danger); pointer-events: none; }
+.pw-row { display: flex; align-items: center; gap: 8px; }
+.pw-row.small button { font-size: 12px; }
+.fq-sheet .pw-row > button, .pw-body > div > button, .pw-github button, .pw-footer button {
+  padding: 5px 10px; border-radius: var(--fq-radius-sm); border: 1px solid var(--fq-border-strong); background: var(--fq-surface-sunken); white-space: nowrap;
+}
+.pw-warning { color: var(--fq-warning); font-size: 12px; }
+.pw-success { color: var(--fq-success); font-size: 12.5px; font-weight: 600; }
+.pw-error { padding: 8px 10px; border-radius: var(--fq-radius-sm); background: var(--fq-danger-soft); color: var(--fq-danger); font-size: 12.5px; }
+.pw-selectable { user-select: text; overflow-wrap: anywhere; }
+.pw-subhead { font-size: 12.5px; }
+.fq-sheet .pw-remote { display: flex; gap: 8px; align-items: flex-start; text-align: left; padding: 6px 8px; border-radius: var(--fq-radius-sm); border: 1px solid var(--fq-border); background: transparent; }
+.fq-sheet .pw-remote.on { border-color: var(--fq-accent); background: var(--fq-accent-soft); }
+.pw-remote > span:last-child { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.pw-radio { color: var(--fq-accent); }
+.fq-sheet .pw-link { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--fq-accent-text); font-size: 12px; }
+.pw-github { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--fq-radius); background: var(--fq-surface-sunken); border: 1px solid var(--fq-border); }
+.pw-progress { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fq-text-muted); }
+.pw-spinner { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--fq-border-strong); border-top-color: var(--fq-accent); animation: pw-spin 0.8s linear infinite; }
+@keyframes pw-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pw-spinner { animation: none; } }
+.pw-toggle.disabled { color: var(--fq-text-faint); }
+.pw-document > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.pw-review { display: grid; grid-template-columns: 7.5em 1fr; gap: 4px 12px; margin: 0; font-size: 12.5px; }
+.pw-review > div { display: contents; }
+.pw-review dt { color: var(--fq-text-muted); }
+.pw-review dd { margin: 0; }
+.pw-body hr { width: 100%; border: 0; border-top: 1px solid var(--fq-border); margin: 4px 0; }
+.pw-purpose { white-space: pre-wrap; }
+.pw-process { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: var(--fq-radius); border: 1px solid var(--fq-border); }
+.pw-badge { font-size: 10px; font-weight: 650; color: var(--fq-text-muted); background: var(--fq-surface-hover); padding: 2px 7px; border-radius: var(--fq-radius-pill); }
+.pw-footer { display: flex; align-items: center; gap: 8px; }
+.pw-spacer { flex: 1; }
+.fq-sheet .pw-footer button.primary { background: var(--fq-accent); border-color: transparent; color: var(--fq-on-accent); font-weight: 600; }
+.fq-sheet .pw-footer button:disabled { opacity: 0.5; cursor: default; }
+
+/* KAI-128: New Task's Start and Repeat (Focus Queue TaskCreatorView), and the header's "· N scheduled" link. */
+.fq-sheet .fq-schedule-fields input[type="datetime-local"] { width: auto; max-width: 100%; font: inherit; color: var(--fq-text); background: var(--fq-surface-sunken); border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm); }
+.fq-repeat-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; flex-wrap: wrap; }
+.fq-sheet .fq-repeat-row input { width: 72px; }
+.fq-project-header .fq-scheduled-link { margin-left: 4px; color: var(--fq-text-muted); font-size: 11px; font-weight: 500; text-decoration: underline; white-space: nowrap; cursor: pointer; }
+.fq-project-header .fq-scheduled-link:hover { color: var(--fq-text); }
+
+/* KAI-193 L5 (M21 section 8): another Mac's agent, "on MacBook" or "MacBook offline". */
+.fq-host-badge { --fq-tone: var(--fq-accent-text, var(--fq-accent)); white-space: nowrap; flex: none; }
+.fq-host-badge.offline { --fq-tone: var(--fq-text-muted); }
+.fq-host-note { margin: 8px 12px; padding: 8px 10px; border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm); color: var(--fq-text-muted); font-size: 12px; }

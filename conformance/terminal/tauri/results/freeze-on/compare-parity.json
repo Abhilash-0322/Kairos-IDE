@@ -1,0 +1,31 @@
+{
+  "match": true,
+  "electron_ok": true,
+  "webkit_ok": true,
+  "per_job": [
+    {
+      "job": "parity",
+      "electron_ok": true,
+      "webkit_ok": true,
+      "electron": {
+        "ok": true,
+        "failures": 0,
+        "cuts": 305,
+        "parity": 305
+      },
+      "webkit": {
+        "ok": true,
+        "failures": 0,
+        "cuts": 305,
+        "parity": 305
+      },
+      "same_outcome": true
+    }
+  ],
+  "only_electron": [],
+  "only_webkit": [],
+  "lines": {
+    "electron": 16,
+    "webkit": 16
+  }
+}

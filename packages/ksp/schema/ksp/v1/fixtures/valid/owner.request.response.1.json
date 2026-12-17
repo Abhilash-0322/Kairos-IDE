@@ -1,0 +1,5 @@
+{
+  "type": "owner.request",
+  "direction": "response",
+  "body": { "session_id": "01a26737-0000-7000-8000-000000000002", "runtime_epoch": 1 }
+}

@@ -1,0 +1,5 @@
+{
+  "type": "status.feedback",
+  "direction": "response",
+  "body": {}
+}

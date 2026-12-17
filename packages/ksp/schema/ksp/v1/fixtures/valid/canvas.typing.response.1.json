@@ -1,0 +1,7 @@
+{
+  "type": "canvas.typing",
+  "direction": "response",
+  "body": {
+    "presence": "typing"
+  }
+}

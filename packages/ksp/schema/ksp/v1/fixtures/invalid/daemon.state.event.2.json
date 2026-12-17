@@ -1,0 +1,13 @@
+{
+  "type": "daemon.state",
+  "direction": "event",
+  "body": {
+    "state": "stopping",
+    "daemon_epoch": 3
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/state",
+    "keyword": "enum"
+  }
+}

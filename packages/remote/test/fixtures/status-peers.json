@@ -1,0 +1,49 @@
+{
+  "Version": "1.96.4-t41cb72f27",
+  "BackendState": "Running",
+  "TailscaleIPs": ["100.64.0.1", "fd7a:115c:a1e0::1"],
+  "Self": {
+    "ID": "nExample1CNTRL",
+    "HostName": "mac",
+    "DNSName": "mac.example-tailnet.ts.net.",
+    "OS": "macOS",
+    "UserID": 1000000000000001,
+    "TailscaleIPs": ["100.64.0.1", "fd7a:115c:a1e0::1"],
+    "LastSeen": "0001-01-01T00:00:00Z",
+    "Online": true
+  },
+  "Peer": {
+    "nodekey:0000000000000000000000000000000000000000000000000000000000000002": {
+      "ID": "nExample2CNTRL",
+      "HostName": "owner’s Mac mini",
+      "DNSName": "mac-mini.example-tailnet.ts.net.",
+      "OS": "macOS",
+      "TailscaleIPs": ["100.64.0.2"],
+      "LastSeen": "0001-01-01T00:00:00Z",
+      "Online": true
+    },
+    "nodekey:0000000000000000000000000000000000000000000000000000000000000003": {
+      "ID": "nExample3CNTRL",
+      "HostName": "linux-tower",
+      "DNSName": "linux-tower.example-tailnet.ts.net.",
+      "OS": "linux",
+      "TailscaleIPs": ["100.64.0.3"],
+      "LastSeen": "2026-10-16T11:39:03.1Z",
+      "Online": false
+    },
+    "nodekey:0000000000000000000000000000000000000000000000000000000000000004": {
+      "ID": "nExample4CNTRL",
+      "HostName": "localhost",
+      "DNSName": "iphone.example-tailnet.ts.net.",
+      "OS": "iOS",
+      "TailscaleIPs": ["100.64.0.4"],
+      "LastSeen": "0001-01-01T00:00:00Z",
+      "Online": true
+    },
+    "nodekey:0000000000000000000000000000000000000000000000000000000000000005": {
+      "HostName": "no-id",
+      "OS": "linux",
+      "Online": true
+    }
+  }
+}

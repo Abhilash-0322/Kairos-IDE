@@ -1,0 +1,14 @@
+{
+  "type": "terminal.snapshot",
+  "direction": "request",
+  "body": {
+    "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195",
+    "runtime_epoch": 1,
+    "max_bytes": 0
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/max_bytes",
+    "keyword": "minimum"
+  }
+}

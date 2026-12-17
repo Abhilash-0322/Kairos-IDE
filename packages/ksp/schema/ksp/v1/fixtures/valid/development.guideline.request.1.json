@@ -1,0 +1,7 @@
+{
+  "type": "development.guideline",
+  "direction": "request",
+  "body": {
+    "name": "prd-guideline.md"
+  }
+}

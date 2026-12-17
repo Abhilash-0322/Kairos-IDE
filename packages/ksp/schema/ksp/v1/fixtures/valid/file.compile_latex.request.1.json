@@ -1,0 +1,8 @@
+{
+  "type": "file.compile_latex",
+  "direction": "request",
+  "body": {
+    "root": { "kind": "workspace", "agent_id": "01a243c0-3f17-71ab-b013-bbe173a0571c" },
+    "path": "paper/main.tex"
+  }
+}

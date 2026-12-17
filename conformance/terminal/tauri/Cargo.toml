@@ -1,0 +1,30 @@
+[package]
+name = "kairos-wk-harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Test-only WKWebView harness for the real-xterm fidelity jobs (KAI-082,
+# KAI-073 WP10). It is its own Cargo workspace with its own Cargo.lock, so
+# neither the root workspace nor the desktop crate ever builds it. Every
+# direct dependency is one of the pre-approved desktop crates at the exact
+# version pinned in apps/desktop/src-tauri/Cargo.lock; `check-pins.mjs` proves
+# every locked package here matches that lockfile. It is never shipped.
+[workspace]
+
+[[bin]]
+name = "kairos-wk-harness"
+path = "src/main.rs"
+
+# KAI-116: `run.mjs --unstable` builds with tauri/unstable, as the desktop's
+# default `preview` feature does since M19, so the six jobs can be re-run on
+# the child-view main webview (M13 section 9.4). Off by default.
+[features]
+unstable = ["tauri/unstable"]
+
+[dependencies]
+tauri = { version = "=2.12.7", features = [] }
+serde_json = "=1.0.154"
+
+[build-dependencies]
+tauri-build = { version = "=2.7.6", features = [] }

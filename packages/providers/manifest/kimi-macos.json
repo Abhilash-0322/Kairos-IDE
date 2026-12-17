@@ -1,0 +1,292 @@
+{
+  "provider": "kimi",
+  "adapter": "full",
+  "version_range": ">=2.7.2 <2.8.0",
+  "os": "macos",
+  "version_probe": {
+    "value": [
+      "--version"
+    ],
+    "state": "verified-local",
+    "source": "~/.kimi-code/bin/kimi --version -> '2.7.2' (KAI-068, 2026-11-21)"
+  },
+  "launch": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "KAI-068 live QA 2026-11-21: kairos session create --provider kimi spawned kimi 2.7.2 through the kairos-pty host and attach showed the TUI"
+    },
+    "argv_template": {
+      "value": [
+        "<abs kimi path>",
+        "<user argv>"
+      ],
+      "state": "verified-local",
+      "source": "kimi --help (KAI-068, 2026-11-21): every option is the user's choice; Kairos adds none yet",
+      "note": "Descriptive only. The launch spec adds each Kairos flag from its own fact below, and only when that fact is verified."
+    },
+    "forbidden_flags": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "trust review of kimi's flags and subcommands (web, app, acp and the hidden --environment escape the worktree model); KAI-026-equivalent review for kimi"
+    },
+    "prerequisites": {
+      "value": [
+        "kimi login (OAuth device flow) or an equivalent credential under KIMI_CODE_HOME"
+      ],
+      "state": "documented",
+      "source": "https://www.kimi.com/code/docs/en/kimi-code-cli/reference/kimi-command.html (kimi login)"
+    },
+    "cwd_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: kimi --help (KAI-068, 2026-11-21) lists no cwd flag; the PTY spawn sets the working directory"
+    },
+    "config_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: kimi --help (KAI-068, 2026-11-21) lists no inline config flag"
+    },
+    "context_config_key": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "find Kimi Code's scoped-context injection point (config.toml or a flag); KAI-040-equivalent review for kimi"
+    },
+    "sandbox_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: kimi has permission modes (--yolo, --auto), not a sandbox (kimi --help, KAI-068 2026-11-21)"
+    },
+    "sandbox_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable"
+    },
+    "approval_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "decide whether Kairos launches pass --yolo or --auto, or keep kimi's default Ask When Needed (kimi --help, KAI-068 2026-11-21)"
+    },
+    "approval_policy": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "same review as approval_flag"
+    },
+    "no_alt_screen_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "M3 terminal conformance with kimi (M8 section 7.4)"
+    },
+    "home_env": {
+      "value": "KIMI_CODE_HOME",
+      "state": "documented",
+      "source": "https://www.kimi.com/code/docs/en/kimi-code-cli/reference/kimi-command.html (kimi doctor reads files under KIMI_CODE_HOME or ~/.kimi-code)"
+    }
+  },
+  "identity": {
+    "conversation_id_sources": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "verify where a TUI launch records its session id (state.json under the session directory, or session_index.jsonl); then implement capture"
+    },
+    "id_in_child_env": {
+      "value": null,
+      "state": "reported",
+      "source": "ECC Focus Queue agent contract: 'Kimi exports no session ID to the shell'",
+      "settle_by": "inspect the environment of a live kimi 2.7.2 process"
+    },
+    "transcript_path_pattern": {
+      "value": "$KIMI_CODE_HOME/sessions/wd_<workspace>_<hash>/session_<uuid>/state.json",
+      "state": "verified-local",
+      "source": "ls ~/.kimi-code/sessions (KAI-068, 2026-11-21): wd_<uuid>_<hex>/session_<uuid>/{state.json,agents,logs,notify}"
+    },
+    "rollout_session_meta_is_thread_id": {
+      "value": false,
+      "state": "verified-local",
+      "source": "KAI-068: no Kimi rollout reader exists; nothing binds from a transcript"
+    }
+  },
+  "status_sources": [
+    {
+      "kind": "hook",
+      "rank": 4,
+      "available": {
+        "value": true,
+        "state": "documented",
+        "source": "M8 section 7.2: the agent's own agent.report observations through the Kairos CLI with its report token",
+        "note": "Off until the CLI verb exists (M8 section 15, outline 1.10)."
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "agent.report carries runtime states directly"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [
+          "Kairos CLI agent.report verb (outline 1.10)"
+        ],
+        "state": "reported",
+        "source": "M8 section 15",
+        "settle_by": "KAI-022, outline 1.10"
+      }
+    },
+    {
+      "kind": "transcript",
+      "rank": 3,
+      "available": {
+        "value": false,
+        "state": "verified-local",
+        "source": "KAI-068: no Kimi transcript reader exists yet; the path pattern is recorded under identity"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "KAI-068"
+      },
+      "expiry_seconds": {
+        "value": 300,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "not applicable"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "KAI-068"
+      }
+    },
+    {
+      "kind": "process",
+      "rank": 2,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 kairos-pty host events, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 4"
+      },
+      "expiry_seconds": {
+        "value": 5,
+        "state": "inferred",
+        "source": "M8 section 8.2 (M1 reconnect window)",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    },
+    {
+      "kind": "heuristic",
+      "rank": 1,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 session.list head_seq, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 5"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    }
+  ],
+  "resume": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "M8 section 6.3: relaunch only; a Kimi session-id source is unverified (identity.conversation_id_sources)"
+    },
+    "by": {
+      "value": "relaunch",
+      "state": "verified-local",
+      "source": "M8 section 6.3"
+    },
+    "argv_template": {
+      "value": [
+        "<abs kimi path>",
+        "<user argv>"
+      ],
+      "state": "verified-local",
+      "source": "M8 section 6.3: the same argv as a new runtime"
+    }
+  },
+  "approvals": {
+    "waiting_observable_via": {
+      "value": [],
+      "state": "verified-local",
+      "source": "KAI-068: no approval observation is implemented for kimi"
+    },
+    "answer_in_terminal": {
+      "value": true,
+      "state": "verified-local",
+      "source": "the PTY is the only channel"
+    }
+  },
+  "sandbox": {
+    "available": {
+      "value": false,
+      "state": "verified-local",
+      "source": "M8 section 16: the manifest reports provider sandboxes only; kimi has permission modes, not a sandbox"
+    },
+    "modes": {
+      "value": [],
+      "state": "verified-local",
+      "source": "M8 section 16"
+    },
+    "default_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable"
+    }
+  },
+  "hooks": {
+    "kairos_policy": {
+      "value": "none",
+      "state": "verified-local",
+      "source": "KAI-068: no Kairos-owned hooks for kimi; Kimi Code's own config.toml hooks are unreviewed"
+    },
+    "config_override_shape": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "review Kimi Code's hooks configuration (kimi-code-cli/customization/hooks.html) the way KAI-026 E1 reviewed Codex's"
+    },
+    "sandbox_reaches_sink": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: no Kairos-owned hooks"
+    }
+  },
+  "structured_stream": {
+    "tui_thread_subscription": {
+      "value": false,
+      "state": "verified-local",
+      "source": "KAI-068: no structured-stream reader exists for kimi"
+    }
+  },
+  "reviewed": {
+    "by_task": "KAI-068",
+    "at": "2026-11-21"
+  }
+}

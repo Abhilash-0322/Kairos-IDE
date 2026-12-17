@@ -1,0 +1,10 @@
+{
+  "type": "task.get",
+  "direction": "request",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/task_id",
+    "keyword": "required"
+  }
+}

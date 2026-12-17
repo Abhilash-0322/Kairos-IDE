@@ -1,0 +1,26 @@
+{
+  "type": "status.feedback",
+  "direction": "request",
+  "body": {
+    "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+    "verdict": "right",
+    "correct": null,
+    "note": null,
+    "surface": "cli",
+    "shown": {
+      "state": "running",
+      "activity": "known",
+      "source": "hook",
+      "channel": "codex:hook:Stop",
+      "since": "2026-11-18T20:00:00.000Z",
+      "confirmed_at": "2026-11-18T20:00:05.000Z",
+      "stale": false,
+      "provider_state": null,
+      "corroboration": "not_required",
+      "ended": null,
+      "exit_code": null,
+      "completion": null,
+      "wait_reason": null
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "file.compile_latex",
+  "direction": "response",
+  "body": {
+    "status": "unavailable",
+    "reason": "tectonic_missing",
+    "message": "Tectonic is not installed.",
+    "path": "main.tex",
+    "main_path": "main.tex",
+    "output_id": null,
+    "cached": false,
+    "engine": null,
+    "duration_ms": 0,
+    "compiled_at": null,
+    "log": "",
+    "log_truncated": false,
+    "errors": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/pdf",
+    "keyword": "required"
+  }
+}

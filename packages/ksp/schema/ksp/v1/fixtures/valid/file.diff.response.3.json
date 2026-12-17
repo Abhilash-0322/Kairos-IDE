@@ -1,0 +1,11 @@
+{
+  "type": "file.diff",
+  "direction": "response",
+  "body": {
+    "base_oid": "1111111111111111111111111111111111111111",
+    "head_oid": null,
+    "files": [],
+    "truncated": true,
+    "counts_truncated": true
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "session.pause",
+  "direction": "request",
+  "body": {
+    "command_id": "p-1"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/session_id",
+    "keyword": "required"
+  }
+}

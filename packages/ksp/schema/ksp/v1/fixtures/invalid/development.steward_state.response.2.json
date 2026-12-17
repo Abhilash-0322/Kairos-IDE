@@ -1,0 +1,12 @@
+{
+  "type": "development.steward_state",
+  "direction": "response",
+  "body": {
+    "running": "no"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/running",
+    "keyword": "type"
+  }
+}

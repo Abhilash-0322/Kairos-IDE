@@ -1,0 +1,13 @@
+{
+  "type": "file.outputs.read",
+  "direction": "request",
+  "body": {
+    "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708192",
+    "path": ""
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/path",
+    "keyword": "minLength"
+  }
+}

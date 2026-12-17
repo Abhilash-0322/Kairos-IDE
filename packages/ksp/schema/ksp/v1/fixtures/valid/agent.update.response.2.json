@@ -1,0 +1,23 @@
+{
+  "type": "agent.update",
+  "direction": "response",
+  "body": {
+    "agent": {
+      "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708194",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+      "provider": "codex",
+      "provider_session_id": "thread-1",
+      "runtime": null,
+      "title": null,
+      "description": null,
+      "revision": 0
+    },
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708198",
+      "type": "agent.update",
+      "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "committed_at": "2026-11-26T21:00:00.000Z",
+      "replayed": true
+    }
+  }
+}

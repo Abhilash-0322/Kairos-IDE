@@ -1,0 +1,36 @@
+{
+  "type": "workspace.inspect",
+  "direction": "response",
+  "body": {
+    "workspace": {
+      "workspace_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e643",
+      "repository_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e644",
+      "task_id": null,
+      "agent_id": null,
+      "kind": "linked",
+      "path": "/repo/.worktrees/kai-1-agent/01a1f5b2",
+      "trash_path": null,
+      "branch": "kairos/kai-1-agent/01a1f5b2",
+      "base_oid": null,
+      "head_oid": null,
+      "state": "ready",
+      "ownership": {
+        "ok": false,
+        "failed": [
+          "O9"
+        ]
+      },
+      "dirty": null,
+      "ahead": null,
+      "behind": null,
+      "merged": null,
+      "open_operation": null,
+      "checked_at": "2026-11-19T21:00:00.000Z"
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/workspace/ownership/ok",
+    "keyword": "const"
+  }
+}

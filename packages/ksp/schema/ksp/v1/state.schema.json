@@ -1,0 +1,591 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "state.schema.json",
+  "$comment": "State group, from outline 1.9. attention.list is KAI-024 P-7 (M4 section 6.1); M20 owns AttentionRecord. agent.report kind observation is M8 section 8.1's body (Telemetry, M4 section 6.6).",
+  "$defs": {
+    "attention.list.request": {
+      "$comment": "Phase 1 accepts only scope host with open true; any other value is E_INVALID_ARGUMENT, not E_SCHEMA.",
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "open": {
+          "type": "boolean"
+        },
+        "cursor": {
+          "$ref": "common.schema.json#/$defs/Cursor"
+        },
+        "limit": {
+          "$ref": "common.schema.json#/$defs/ListLimit"
+        }
+      },
+      "required": [
+        "scope",
+        "open",
+        "cursor",
+        "limit"
+      ]
+    },
+    "AttentionRecord": {
+      "$comment": "M20 owns the fields.",
+      "type": "object"
+    },
+    "attention.list.response": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AttentionRecord"
+          },
+          "maxItems": 500
+        },
+        "next_cursor": {
+          "$ref": "common.schema.json#/$defs/Cursor"
+        }
+      },
+      "required": [
+        "records",
+        "next_cursor"
+      ]
+    },
+    "task.update.request": {
+      "$comment": "M8 section 5.1 and the KAI-091 lane contract. At least one changed field. Status rules: a closed task reopens only by the user (E_TASK_CLOSED); a stale expected_revision is E_REVISION_CONFLICT with details.current_revision. One task.updated event per commit. KAI-091 additive field, pending the maintainer's confirmation (pre-freeze minor 0).",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "title": {
+          "$ref": "setup.schema.json#/$defs/SetupText"
+        },
+        "status": {
+          "$ref": "setup.schema.json#/$defs/SetupTaskStatus"
+        },
+        "summary": {
+          "$ref": "setup.schema.json#/$defs/SetupTaskSummary"
+        },
+        "priority": {
+          "$ref": "setup.schema.json#/$defs/SetupTaskPriority"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean",
+          "$comment": "KAI-119 (M16 queue operations, outline 3.4): archive hides the task from the rail's lists without changing its status or running cleanup; false unarchives."
+        },
+        "order_key": {
+          "$ref": "setup.schema.json#/$defs/SetupText"
+        }
+      },
+      "required": [
+        "command_id",
+        "task_id",
+        "expected_revision"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "title"
+          ]
+        },
+        {
+          "required": [
+            "status"
+          ]
+        },
+        {
+          "required": [
+            "summary"
+          ]
+        },
+        {
+          "required": [
+            "priority"
+          ]
+        },
+        {
+          "required": [
+            "pinned"
+          ]
+        },
+        {
+          "required": [
+            "archived"
+          ]
+        },
+        {
+          "required": [
+            "order_key"
+          ]
+        }
+      ]
+    },
+    "task.update.response": {
+      "type": "object",
+      "properties": {
+        "task": {
+          "$ref": "setup.schema.json#/$defs/SetupTaskView"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        },
+        "cleanup": {
+          "$comment": "KAI-088 lane B: present when the update resolved or cancelled the task and kairosd ran its cleanup (plan.md 2026-11-26). Not part of the receipt.",
+          "$ref": "cleanup.schema.json#/$defs/TaskCleanup"
+        }
+      },
+      "required": [
+        "task",
+        "receipt"
+      ]
+    },
+    "agent.update.request": {
+      "$comment": "KAI-091 lane 10 (Wave 2 lane contract): renames or redescribes an agent. At least one of title or description; null clears it. A stale expected_revision is E_REVISION_CONFLICT with details.current_revision. An update whose values all equal the row is a no-op (receipted, no revision bump, no event); otherwise one agent.updated event commits with the change. Pre-freeze minor 0, additive. KAI-125: resolution (completed, closed, archived) records how the user finished the agent and null reopens it; a label like title (revision bump, one agent.updated event with changed.resolution and changed.resolved_at; kairosd stamps resolved_at). KAI-236: role appoints the agent as its task's orchestrator or takes the role away; role_from (with role orchestrator) names the orchestrator of the same task that hands it over, in the same transaction. Each agent whose role changed takes a revision and one agent.updated event with changed.role; the task's other open agents get changed.role_notice (no revision). E_INVALID_ARGUMENT for a shell, another task's agent, or a role_from that no longer holds the role.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "title": {
+          "$ref": "identity.schema.json#/$defs/AgentTitle"
+        },
+        "description": {
+          "$ref": "identity.schema.json#/$defs/AgentDescription"
+        },
+        "resolution": {
+          "$ref": "identity.schema.json#/$defs/AgentResolution"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["engineering", "orchestrator"]
+        },
+        "role_from": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "agent_id",
+        "expected_revision"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "title"
+          ]
+        },
+        {
+          "required": [
+            "description"
+          ]
+        },
+        {
+          "required": [
+            "resolution"
+          ]
+        },
+        {
+          "required": [
+            "role"
+          ]
+        }
+      ]
+    },
+    "agent.update.response": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "identity.schema.json#/$defs/AgentView"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "agent",
+        "receipt"
+      ]
+    },
+    "agent.activity.request": {
+      "$comment": "KAI-104: sets or clears an agent's live activity line. text is trimmed and must then be one line of 1 to 60 code points (E_INVALID_ARGUMENT otherwise; maxLength here is only a loose bound so padding is trimmed, not refused); null clears. An observation, not a label: no expected_revision and no revision bump. An unchanged value is a receipted no-op with no event; otherwise one agent.updated event commits with changed { activity } and cause \"activity\". Pre-freeze minor 0, additive.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "command_id",
+        "agent_id",
+        "text"
+      ]
+    },
+    "agent.activity.response": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "identity.schema.json#/$defs/AgentView"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "agent",
+        "receipt"
+      ]
+    },
+    "agent.report.observation.request": {
+      "$comment": "Sent only on a hook connection bound by a hook token (M4 section 5.2); session_id and runtime_epoch must equal the binding's, else E_RUNTIME_TOKEN. observation holds what the Codex hook client keeps (M8 section 8.1, KAI-026 M5): no message, path, or tool input. The one exception is user_prompt on UserPromptSubmit (the maintainer, KAI-088 D1 option A, 2026-11-24); kairosd removes it before normalizeHook, so observations never store it. The provider adapter's normalizeHook decides the rest; a payload it rejects is E_INVALID_ARGUMENT and writes nothing.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "observation"
+        },
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "runtime_epoch": {
+          "$ref": "common.schema.json#/$defs/Epoch"
+        },
+        "observation": {
+          "type": "object",
+          "properties": {
+            "hook_event_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "session_id": {
+              "type": "string",
+              "maxLength": 256,
+              "$comment": "The provider's conversation id (Codex thread), not the Kairos session. Empty only in an Antigravity report made before its conversation exists."
+            },
+            "turn_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "tool_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "agent_type": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "agent_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "kairos_observed_at": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "$comment": "Unix milliseconds when the hook client ran; kairosd never takes a time later than its own receipt."
+            },
+            "user_prompt": {
+              "type": "string",
+              "maxLength": 61440,
+              "$comment": "UserPromptSubmit only: the user's typed input. The hook client cuts it on a code-point boundary so its JSON-escaped UTF-8 form is at most 61,440 bytes (capPrompt in @kairos/context), keeping the body under M8's 64 KiB cap. maxLength counts characters, so it is only a loose bound; kairosd re-caps by bytes before storing."
+            },
+            "user_prompt_truncated": {
+              "type": "boolean",
+              "$comment": "True when the hook client shortened user_prompt."
+            },
+            "agent_state": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "$comment": "Antigravity's status line (KAI-218), which names no event."
+            },
+            "conversation_id": {
+              "type": "string",
+              "maxLength": 256,
+              "$comment": "Antigravity's conversation; empty until it has one."
+            },
+            "tool_confirmation_pending": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kairos_observed_at"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "hook_event_name",
+                "session_id"
+              ],
+              "properties": {
+                "session_id": {
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "required": [
+                "agent_state"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "session_id",
+        "runtime_epoch",
+        "observation"
+      ]
+    },
+    "agent.report.observation.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "observation"
+        },
+        "observation_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "effect": {
+          "enum": [
+            "transition",
+            "refresh",
+            "ignored"
+          ],
+          "$comment": "M8 section 8.3: what the status engine did with it. ignored still records it (row 18)."
+        }
+      },
+      "required": [
+        "kind",
+        "observation_id",
+        "effect"
+      ],
+      "$comment": "The kind repeats the request's variant field so response validation dispatches to this row (M4 section 5.2)."
+    },
+    "ArtifactRef": {
+      "$comment": "M8 section 4. command is provenance only; kairosd never runs it.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "path"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "minLength": 1
+            },
+            "output_path": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "command",
+            "output_path"
+          ]
+        }
+      ]
+    },
+    "agent.report.completion.request": {
+      "$comment": "M8 sections 4 and 9. A report with no artifact, an empty claim, or a refused path is stored as verified:false, never a schema error. M8 section 11 caps the body at 64 KiB.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "completion"
+        },
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "runtime_epoch": {
+          "$ref": "common.schema.json#/$defs/Epoch"
+        },
+        "claimed_outcome": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "validation_artifacts": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "state.schema.json#/$defs/ArtifactRef"
+          }
+        },
+        "remaining_risks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "command_id",
+        "session_id",
+        "runtime_epoch",
+        "claimed_outcome",
+        "validation_artifacts",
+        "remaining_risks"
+      ]
+    },
+    "agent.report.completion.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "completion"
+        },
+        "completion_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "failing_rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attention_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "kind",
+        "completion_id",
+        "verified",
+        "failing_rules",
+        "state",
+        "attention_id",
+        "receipt"
+      ]
+    },
+    "attention.set.acknowledge.request": {
+      "$comment": "M20 section 4: the user acknowledges one record (roles desktop and cli, and remote devices at respond or above). op raise is a separate variant, hook only, not yet registered.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "op": {
+          "const": "acknowledge"
+        },
+        "attention_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id",
+        "op",
+        "attention_id"
+      ]
+    },
+    "attention.set.acknowledge.response": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "acknowledge"
+        },
+        "attention_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "acknowledged_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "enum": [
+                "cleared",
+                "acknowledged",
+                "superseded"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "op",
+        "attention_id",
+        "acknowledged_at",
+        "resolution",
+        "changed",
+        "receipt"
+      ],
+      "$comment": "Carries op, like agent.report responses carry kind, so a variant row resolves its response (M4 section 5.2)."
+    }
+  }
+}

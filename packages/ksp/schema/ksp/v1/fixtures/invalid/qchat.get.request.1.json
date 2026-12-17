@@ -1,0 +1,12 @@
+{
+  "type": "qchat.get",
+  "direction": "request",
+  "body": {
+    "wait_ms": 9000
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/wait_ms",
+    "keyword": "maximum"
+  }
+}

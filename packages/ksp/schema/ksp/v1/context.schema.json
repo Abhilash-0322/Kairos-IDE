@@ -1,0 +1,1200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context.schema.json",
+  "$comment": "Context group (M4 section 6.1, outline 1.5). Bodies are M6 section 7; PlacementReceipt is M6 section 4.4. data.place takes scope, target_id and text as plain strings on purpose: an unknown scope, an unknown target, or a bad fact is a receipt, never a KSP error (M6 section 7).",
+  "$defs": {
+    "Scope": {
+      "enum": [
+        "user",
+        "project",
+        "task"
+      ]
+    },
+    "ReceiptCode": {
+      "enum": [
+        "R_QUEUE_OVERFLOW",
+        "R_CAPTURE_OFF",
+        "R_TRANSIENT",
+        "R_NOT_DURABLE",
+        "R_INJECTION",
+        "R_SECRET",
+        "R_AMBIGUOUS",
+        "R_EMPTY",
+        "R_TOO_LONG",
+        "R_MULTILINE",
+        "R_TOO_MANY_SENTENCES",
+        "R_UNKNOWN_SCOPE",
+        "R_UNKNOWN_TARGET",
+        "R_DUPLICATE",
+        "R_BUDGET_EXCEEDED",
+        "R_PATH_SYMLINK",
+        "R_PATH_TRAVERSAL",
+        "R_NOT_REGULAR_FILE",
+        "R_CONCURRENT_EDIT",
+        "R_IO"
+      ],
+      "$comment": "M6 section 4.4 receipt codes."
+    },
+    "PlacementReceipt": {
+      "$comment": "M6 section 4.4. path is relative to the support directory, with / separators.",
+      "type": "object",
+      "properties": {
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "item_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "placer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stage": {
+          "enum": [
+            "queue",
+            "gate",
+            "classify",
+            "validate",
+            "budget",
+            "write",
+            "project"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "placed",
+            "duplicate",
+            "rejected",
+            "failed",
+            "skipped",
+            "dropped"
+          ]
+        },
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "context.schema.json#/$defs/ReceiptCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "context.schema.json#/$defs/Scope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "added": {
+          "type": "boolean"
+        },
+        "file_bytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limit_bytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "placed_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "receipt_id",
+        "item_id",
+        "placer_id",
+        "stage",
+        "outcome",
+        "code",
+        "reason",
+        "scope",
+        "target_id",
+        "path",
+        "added",
+        "file_bytes",
+        "limit_bytes",
+        "placed_at"
+      ]
+    },
+    "data.place.request": {
+      "$comment": "M6 section 7. Idempotent by command_id: a retry replays the original placement receipt.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "scope",
+        "target_id",
+        "text"
+      ]
+    },
+    "data.place.response": {
+      "$comment": "The placement receipt plus the M4 section 7 command receipt. A rejected fact is a success response whose outcome is not placed.",
+      "allOf": [
+        {
+          "$ref": "context.schema.json#/$defs/PlacementReceipt"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "receipt": {
+              "$ref": "common.schema.json#/$defs/Receipt"
+            }
+          },
+          "required": [
+            "receipt"
+          ]
+        }
+      ]
+    },
+    "data.ensure.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        }
+      },
+      "required": [
+        "command_id"
+      ]
+    },
+    "data.ensure.response": {
+      "$comment": "Relative paths of scope data files created and already present (M6 section 7).",
+      "type": "object",
+      "properties": {
+        "created": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "existing": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "created",
+        "existing",
+        "receipt"
+      ]
+    },
+    "context.read.request": {
+      "$comment": "scope is a plain string so an unknown one answers E_UNKNOWN_SCOPE, not E_SCHEMA (M6 section 7). Other kinds are later-phase.",
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "facts"
+        }
+      },
+      "required": [
+        "scope",
+        "target_id",
+        "kind"
+      ]
+    },
+    "context.read.response": {
+      "$comment": "lines are the fact lines (^- .+) in file order, without line endings. sha256 and bytes cover the whole file; a missing file reads as empty.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit_bytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "path",
+        "lines",
+        "sha256",
+        "bytes",
+        "limit_bytes"
+      ]
+    },
+    "CoreSettings": {
+      "$comment": "KAI-103: Focus Queue's Settings > Core agents in <support>/settings.json. capture.enabled is proactive data extraction (M6, default on); capture.store_user_prompts saves each user prompt to the task's prompts.md and user_prompts (default on); placement.* is the task placement agent that names new tasks and agents; extraction.* null follows placement.",
+      "type": "object",
+      "properties": {
+        "capture.enabled": {
+          "type": "boolean"
+        },
+        "capture.store_user_prompts": {
+          "type": "boolean"
+        },
+        "placement.enabled": {
+          "type": "boolean"
+        },
+        "activity.enabled": {
+          "type": "boolean",
+          "$comment": "KAI-104: Live agent status. Each user prompt updates its agent's one-phrase activity line (agent.activity) with one call on the extraction model. Default on."
+        },
+        "development.steward": {
+          "type": "boolean",
+          "$comment": "KAI-110 lane 2: the background development steward, one placement-model pass per project when its tasks or planning files change (at most every 120 s; a failure retries after 30 min). Default on. Optional so older daemons' answers stay valid."
+        },
+        "placement.provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "copilot"
+          ]
+        },
+        "placement.model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "placement.effort": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        },
+        "placement.strategy": {
+          "enum": [
+            "off",
+            "strict",
+            "balanced",
+            "feature",
+            "modules"
+          ],
+          "$comment": "KAI-152: the task matching strategy (Settings > Task placement agent > Task matching). strict, one small call, is the default; off routes by session, task, and task key only. Optional so older daemons' answers stay valid."
+        },
+        "placement.match_confidence": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 1,
+          "$comment": "KAI-152: the confidence a match needs to join, for every strategy. Default 0.6."
+        },
+        "models.provider_order": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "claude",
+              "codex",
+              "copilot"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "$comment": "KAI-152: the providers Kairos's own small model calls may use, best first. Default claude, codex, copilot."
+        },
+        "extraction.provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "copilot",
+            null
+          ]
+        },
+        "extraction.model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "extraction.effort": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        },
+        "permissions.claude": {
+          "enum": [
+            "ask",
+            "auto",
+            "bypass",
+            "acceptEdits",
+            "plan",
+            "dontAsk"
+          ],
+          "$comment": "Claude-native default: ask = Manual, auto = Auto, bypass = Dangerously skip permissions; acceptEdits, plan, and dontAsk use Claude's named modes. Reviewed manifest facts supply launch flags. Optional for older daemons; null in a patch clears to ask. Separate from planned Kairos OS sandboxing."
+        },
+        "permissions.codex": {
+          "enum": [
+            "ask",
+            "auto",
+            "bypass"
+          ],
+          "$comment": "Codex default: ask = workspace-write/on-request; auto = workspace-write/never; bypass = danger-full-access/never. These are Codex approvals and its own sandbox, not Kairos OS sandboxing."
+        },
+        "permissions.kimi": {
+          "enum": [
+            "ask",
+            "auto",
+            "bypass"
+          ],
+          "$comment": "Kimi default: ask adds no permission flag and follows Kimi configuration (usually Always Ask); auto = Ask When Needed (--yolo); bypass = Never Ask (--auto)."
+        },
+        "permissions.copilot": {
+          "enum": [
+            "ask",
+            "bypass"
+          ],
+          "$comment": "Copilot interactive modes: ask follows configured native defaults and existing allow rules; bypass allows tools, paths and URLs subject to deny/organization/sandbox policy. Resume retains saved native permissions; configured default does not reset saved Allow all."
+        },
+        "permissions.gemini": {
+          "enum": [
+            "ask",
+            "acceptEdits",
+            "plan",
+            "bypass"
+          ],
+          "$comment": "KAI-218: Gemini CLI approval modes: ask = default (asks before each tool), acceptEdits = auto_edit (file edits approved, other tools ask), plan = plan (read-only tools), bypass = yolo (every tool approved). Gemini's own approvals, not Kairos OS sandboxing. Optional for older daemons."
+        },
+        "permissions.antigravity": {
+          "enum": [
+            "ask",
+            "acceptEdits",
+            "plan",
+            "auto",
+            "bypass"
+          ],
+          "$comment": "KAI-218: Antigravity CLI modes: ask = its default mode (asks before edits, commands, web and MCP tools), acceptEdits = accept-edits, plan = plan, auto = auto (agy judges what is safe; not for business accounts), bypass = --dangerously-skip-permissions. Antigravity's own approvals, not Kairos OS sandboxing. Optional for older daemons."
+        },
+        "qchat.provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "copilot"
+          ],
+          "$comment": "KAI-130: the QChat agent (Focus Queue's chat agent): its provider (default claude), model and effort (null: FQ's chat default, claude-sonnet-5 at low effort on Claude and the CLI's own default on Codex), and auto_clear_minutes (an idle QChat tab is cleared after this many minutes; null never). Optional so older daemons' answers stay valid."
+        },
+        "qchat.model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "qchat.effort": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        },
+        "qchat.auto_clear_minutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 43200
+        },
+        "qchat.orchestrator.provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "copilot"
+          ],
+          "$comment": "KAI-154: QChat's Orchestrator (the orchestrator tab and every task chat): its own provider (default claude), model and effort (null: claude-opus-5-5 at medium effort on Claude, the CLI's default on Codex). watch (default off) lets it act when supervised agents stop; quiet (default on) holds per-agent notices for records it handles; color (#rrggbb, null: #bf5af2) themes its panel. Optional so older daemons' answers stay valid."
+        },
+        "qchat.orchestrator.model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "qchat.orchestrator.effort": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        },
+        "qchat.orchestrator.watch": {
+          "type": "boolean"
+        },
+        "qchat.orchestrator.quiet": {
+          "type": "boolean"
+        },
+        "qchat.orchestrator.color": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "qchat.orchestrator.permission": {
+          "enum": [
+            "ask",
+            "auto",
+            "bypass",
+            "acceptEdits",
+            "plan",
+            "dontAsk",
+            null
+          ],
+          "$comment": "KAI-165: the permission mode the Orchestrator's turns run in; null is bypass."
+        },
+        "sessions.resume_after_restart": {
+          "type": "boolean",
+          "$comment": "KAI-159 D1: sessions a Mac restart, logout, or PTY host loss ended resume on their own (default on)."
+        },
+        "sessions.idle_suspend_minutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 1440,
+          "$comment": "KAI-166: Settings › Suspend idle agents. An agent waiting for input this many minutes is closed to free its session slot and memory; a resume continues its conversation. Only agents resumable into the same conversation; a launch's own idle_exit_minutes wins. Null (default): off. Optional so older daemons' answers stay valid."
+        },
+        "notify.enabled": {
+          "type": "boolean",
+          "$comment": "KAI-118, M20 device delivery master switch (default on). Off sends nothing on any channel; in-app attention never turns off."
+        },
+        "notify.auto_clear.enabled": {
+          "type": "boolean",
+          "$comment": "KAI-231: auto-clear task notices (`kairos notify`) after a delay (default on)."
+        },
+        "notify.auto_clear.minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 43200,
+          "$comment": "KAI-231: default delay in minutes before a task notice auto-clears (default 4320 = 3 days)."
+        },
+        "notify.auto_clear.require_viewed": {
+          "type": "boolean",
+          "$comment": "KAI-231: wait until the user clicks the task or views the notice before starting the countdown (default on)."
+        },
+        "notify.completed.os": {
+          "type": "boolean",
+          "$comment": "KAI-118: one toggle per event class (completed; blocked = needs approval, question, blocked, failed; idle = a turn ended; requested = attention.set raises and supervision faults) and channel (os, email, imessage). Defaults: os on for completed, blocked, idle; all others off."
+        },
+        "notify.completed.email": {
+          "type": "boolean"
+        },
+        "notify.completed.imessage": {
+          "type": "boolean"
+        },
+        "notify.blocked.os": {
+          "type": "boolean"
+        },
+        "notify.blocked.email": {
+          "type": "boolean"
+        },
+        "notify.blocked.imessage": {
+          "type": "boolean"
+        },
+        "notify.idle.os": {
+          "type": "boolean"
+        },
+        "notify.idle.email": {
+          "type": "boolean"
+        },
+        "notify.idle.imessage": {
+          "type": "boolean"
+        },
+        "notify.requested.os": {
+          "type": "boolean"
+        },
+        "notify.requested.email": {
+          "type": "boolean"
+        },
+        "notify.requested.imessage": {
+          "type": "boolean"
+        },
+        "notify.orchestrator.os": {
+          "type": "boolean",
+          "$comment": "KAI-154: the QChat orchestrator's escalations (Orchestrator needs you); os default on."
+        },
+        "notify.orchestrator.email": {
+          "type": "boolean"
+        },
+        "notify.orchestrator.imessage": {
+          "type": "boolean"
+        },
+        "notify.email.to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 254,
+          "$comment": "KAI-118: the email recipient; null means email is not configured."
+        },
+        "notify.email.from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 254
+        },
+        "notify.email.host": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 253
+        },
+        "notify.email.port": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "notify.email.security": {
+          "enum": [
+            "tls",
+            "starttls"
+          ]
+        },
+        "notify.email.user": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 254,
+          "$comment": "KAI-118: the SMTP login. Its password is a macOS Keychain item (service \"Kairos SMTP\", account = this login), never a setting."
+        },
+        "notify.imessage.to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 254,
+          "$comment": "KAI-118: an iMessage phone number or Apple ID email; null means iMessage is not configured."
+        }
+      },
+      "required": [
+        "capture.enabled",
+        "capture.store_user_prompts",
+        "placement.enabled",
+        "activity.enabled",
+        "placement.provider",
+        "placement.model",
+        "placement.effort",
+        "extraction.provider",
+        "extraction.model",
+        "extraction.effort"
+      ]
+    },
+    "settings.get.request": {
+      "$comment": "KAI-103. scope names the settings group; core (Focus Queue's Settings > Core agents) is the only one.",
+      "type": "object",
+      "properties": {
+        "scope": {
+          "const": "core"
+        }
+      }
+    },
+    "settings.get.response": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "$ref": "#/$defs/CoreSettings"
+        },
+        "malformed": {
+          "type": "boolean",
+          "$comment": "settings.json did not parse; capture.enabled reads as off and updates are refused until it is fixed."
+        }
+      },
+      "required": [
+        "settings",
+        "malformed"
+      ]
+    },
+    "settings.update.request": {
+      "$comment": "KAI-103. Each key in changes is one CoreSettings key; null clears an optional key to its default. Idempotent: the same changes leave the same file.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "changes": {
+          "type": "object",
+          "properties": {
+            "capture.enabled": {
+              "type": "boolean"
+            },
+            "capture.store_user_prompts": {
+              "type": "boolean"
+            },
+            "placement.enabled": {
+              "type": "boolean"
+            },
+            "activity.enabled": {
+              "type": "boolean"
+            },
+            "development.steward": {
+              "type": "boolean"
+            },
+            "placement.provider": {
+              "enum": [
+                "claude",
+                "codex",
+                "copilot"
+              ]
+            },
+            "placement.model": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "placement.effort": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 16
+            },
+            "placement.strategy": {
+              "enum": [
+                "off",
+                "strict",
+                "balanced",
+                "feature",
+                "modules"
+              ],
+              "$comment": "KAI-152: the task matching strategy (Settings > Task placement agent > Task matching). strict, one small call, is the default; off routes by session, task, and task key only. Optional so older daemons' answers stay valid."
+            },
+            "placement.match_confidence": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0.3,
+              "maximum": 1,
+              "$comment": "KAI-152: the confidence a match needs to join, for every strategy. Default 0.6."
+            },
+            "models.provider_order": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "enum": [
+                  "claude",
+                  "codex",
+                  "copilot"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 3,
+              "$comment": "KAI-152: the providers Kairos's own small model calls may use, best first. Default claude, codex, copilot."
+            },
+            "extraction.provider": {
+              "enum": [
+                "claude",
+                "codex",
+                "copilot",
+                null
+              ]
+            },
+            "extraction.model": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "extraction.effort": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 16
+            },
+            "permissions.claude": {
+              "enum": [
+                "ask",
+                "auto",
+                "bypass",
+                "acceptEdits",
+                "plan",
+                "dontAsk",
+                null
+              ],
+              "$comment": "Claude-native default: ask = Manual, auto = Auto, bypass = Dangerously skip permissions; acceptEdits, plan, and dontAsk use Claude's named modes. Reviewed manifest facts supply launch flags. Optional for older daemons; null in a patch clears to ask. Separate from planned Kairos OS sandboxing."
+            },
+            "permissions.codex": {
+              "enum": [
+                "ask",
+                "auto",
+                "bypass",
+                null
+              ],
+              "$comment": "Codex default: ask = workspace-write/on-request; auto = workspace-write/never; bypass = danger-full-access/never. These are Codex approvals and its own sandbox, not Kairos OS sandboxing."
+            },
+            "permissions.kimi": {
+              "enum": [
+                "ask",
+                "auto",
+                "bypass",
+                null
+              ],
+              "$comment": "Kimi default: ask adds no permission flag and follows Kimi configuration (usually Always Ask); auto = Ask When Needed (--yolo); bypass = Never Ask (--auto)."
+            },
+            "permissions.copilot": {
+              "enum": [
+                "ask",
+                "bypass",
+                null
+              ],
+              "$comment": "Copilot interactive modes: ask follows native configuration; bypass allows tools, paths and URLs subject to policy. null clears to the default."
+            },
+            "permissions.gemini": {
+              "enum": [
+                "ask",
+                "acceptEdits",
+                "plan",
+                "bypass",
+                null
+              ],
+              "$comment": "Gemini CLI approval modes: ask = default, acceptEdits = auto_edit, plan = plan, bypass = yolo. null clears to ask."
+            },
+            "permissions.antigravity": {
+              "enum": [
+                "ask",
+                "acceptEdits",
+                "plan",
+                "auto",
+                "bypass",
+                null
+              ],
+              "$comment": "Antigravity CLI modes: ask = default, acceptEdits = accept-edits, plan = plan, auto = auto, bypass = --dangerously-skip-permissions. null clears to ask."
+            },
+            "qchat.provider": {
+              "enum": [
+                "claude",
+                "codex",
+                "copilot"
+              ]
+            },
+            "qchat.model": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "qchat.effort": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 16
+            },
+            "qchat.auto_clear_minutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 43200
+            },
+            "qchat.orchestrator.provider": {
+              "enum": [
+                "claude",
+                "codex",
+                "copilot"
+              ]
+            },
+            "qchat.orchestrator.model": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "qchat.orchestrator.effort": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 16
+            },
+            "qchat.orchestrator.watch": {
+              "type": "boolean"
+            },
+            "qchat.orchestrator.quiet": {
+              "type": "boolean"
+            },
+            "qchat.orchestrator.color": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "qchat.orchestrator.permission": {
+              "enum": [
+                "ask",
+                "auto",
+                "bypass",
+                "acceptEdits",
+                "plan",
+                "dontAsk",
+                null
+              ],
+              "$comment": "KAI-165: the permission mode the Orchestrator's turns run in; null is bypass."
+            },
+            "sessions.resume_after_restart": {
+              "type": "boolean",
+              "$comment": "KAI-159 D1: sessions a Mac restart, logout, or PTY host loss ended resume on their own (default on)."
+            },
+            "sessions.idle_suspend_minutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 1440,
+              "$comment": "KAI-166: whole minutes, or null to turn the setting off."
+            },
+            "notify.enabled": {
+              "type": "boolean"
+            },
+            "notify.auto_clear.enabled": {
+              "type": "boolean"
+            },
+            "notify.auto_clear.minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 43200
+            },
+            "notify.auto_clear.require_viewed": {
+              "type": "boolean"
+            },
+            "notify.completed.os": {
+              "type": "boolean"
+            },
+            "notify.completed.email": {
+              "type": "boolean"
+            },
+            "notify.completed.imessage": {
+              "type": "boolean"
+            },
+            "notify.blocked.os": {
+              "type": "boolean"
+            },
+            "notify.blocked.email": {
+              "type": "boolean"
+            },
+            "notify.blocked.imessage": {
+              "type": "boolean"
+            },
+            "notify.idle.os": {
+              "type": "boolean"
+            },
+            "notify.idle.email": {
+              "type": "boolean"
+            },
+            "notify.idle.imessage": {
+              "type": "boolean"
+            },
+            "notify.requested.os": {
+              "type": "boolean"
+            },
+            "notify.requested.email": {
+              "type": "boolean"
+            },
+            "notify.requested.imessage": {
+              "type": "boolean"
+            },
+            "notify.orchestrator.os": {
+              "type": "boolean"
+            },
+            "notify.orchestrator.email": {
+              "type": "boolean"
+            },
+            "notify.orchestrator.imessage": {
+              "type": "boolean"
+            },
+            "notify.email.to": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 254
+            },
+            "notify.email.from": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 254
+            },
+            "notify.email.host": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 253
+            },
+            "notify.email.port": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "notify.email.security": {
+              "enum": [
+                "tls",
+                "starttls"
+              ]
+            },
+            "notify.email.user": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 254
+            },
+            "notify.imessage.to": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 254
+            }
+          },
+          "$comment": "At least one CoreSettings key. Unknown keys are ignored (M4-C12); kairosd refuses a change set with no known key with E_INVALID_ARGUMENT."
+        }
+      },
+      "required": [
+        "command_id",
+        "changes"
+      ]
+    },
+    "settings.update.response": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "$ref": "#/$defs/CoreSettings"
+        },
+        "malformed": {
+          "type": "boolean",
+          "$comment": "settings.json did not parse; capture.enabled reads as off and updates are refused until it is fixed."
+        }
+      },
+      "required": [
+        "settings",
+        "malformed"
+      ]
+    },
+    "prompt.record.request": {
+      "$comment": "KAI-103: the prompt a New Task or New Agent sheet launched with. kairosd answers at once, then off the caller's path appends it to the task's prompts.md (capture.store_user_prompts), runs the data extraction agent (the agent's or task's proactive_extraction override, else capture.enabled), and runs the task placement agent for the fields named in name_task and name_agent. A command_id seen again starts nothing new.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "agent_id": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 61440
+        },
+        "task_created": {
+          "type": "boolean",
+          "$comment": "True when this launch or sheet created the task; false when the agent joined an existing one."
+        },
+        "proactive_extraction": {
+          "type": "boolean",
+          "$comment": "Advanced features: saved as this agent's (or, with no agent, this task's) override of capture.enabled."
+        },
+        "agent_activity": {
+          "type": "boolean",
+          "$comment": "KAI-104 Advanced features: saved as this agent's (or, with no agent, this task's) override of activity.enabled (Live agent status)."
+        },
+        "name_task": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "title",
+              "summary",
+              "priority"
+            ]
+          },
+          "maxItems": 3
+        },
+        "name_agent": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "title",
+              "description"
+            ]
+          },
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "command_id",
+        "task_id",
+        "agent_id",
+        "prompt"
+      ]
+    },
+    "prompt.record.response": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "agent_id": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proactive_extraction": {
+          "type": "boolean"
+        },
+        "agent_activity": {
+          "type": "boolean",
+          "$comment": "KAI-104: whether Live agent status now runs for this agent or task."
+        },
+        "prompt_saved": {
+          "type": "boolean"
+        },
+        "naming": {
+          "type": "boolean"
+        },
+        "replayed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "task_id",
+        "agent_id",
+        "proactive_extraction",
+        "agent_activity",
+        "prompt_saved",
+        "naming",
+        "replayed"
+      ]
+    }
+  }
+}

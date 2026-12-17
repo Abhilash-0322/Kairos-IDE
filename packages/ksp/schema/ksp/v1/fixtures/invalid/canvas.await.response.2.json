@@ -1,0 +1,16 @@
+{
+  "type": "canvas.await",
+  "direction": "response",
+  "body": {
+    "status": "feedback",
+    "through": 2,
+    "session_ended": true,
+    "ended_by": "user",
+    "file": "/tmp/mock/login.html"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/items",
+    "keyword": "required"
+  }
+}

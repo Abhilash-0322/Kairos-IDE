@@ -1,0 +1,44 @@
+{
+  "type": "remote.status",
+  "direction": "response",
+  "body": {
+    "enabled": true,
+    "phase": "degraded",
+    "url": null,
+    "https_port": 8443,
+    "owner_only": true,
+    "keep_awake": false,
+    "ack_ct_notice": true,
+    "owner_login": "owner@example.com",
+    "checks": [
+      {
+        "id": "tailscale_installed",
+        "state": "ok",
+        "summary": "Tailscale 1.90.0 (Homebrew)",
+        "fix": null
+      },
+      {
+        "id": "https_certs",
+        "state": "fail",
+        "summary": "HTTPS certificates are off for this tailnet",
+        "fix": {
+          "kind": "open_url",
+          "label": "Open DNS settings",
+          "value": "https://login.tailscale.com/admin/dns"
+        }
+      },
+      {
+        "id": "not_tagged",
+        "state": "skipped",
+        "summary": "Waiting for the checks above",
+        "fix": null
+      }
+    ],
+    "active_connections": 0
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/checked_at",
+    "keyword": "required"
+  }
+}

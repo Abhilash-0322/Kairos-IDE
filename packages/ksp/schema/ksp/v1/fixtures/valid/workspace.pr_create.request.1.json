@@ -1,0 +1,10 @@
+{
+  "type": "workspace.pr_create",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+    "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+    "title": "KAI-1: widgets",
+    "body": "What, why, how."
+  }
+}

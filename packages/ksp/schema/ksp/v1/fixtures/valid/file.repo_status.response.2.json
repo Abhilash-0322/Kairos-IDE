@@ -1,0 +1,21 @@
+{
+  "type": "file.repo_status",
+  "direction": "response",
+  "body": {
+    "path": "/Users/me/repo",
+    "main_branch": "main",
+    "checked_out": null,
+    "main_oid": null,
+    "head_oid": null,
+    "upstream": null,
+    "ahead": null,
+    "behind": null,
+    "fetched_at_ms": null,
+    "fetch_error": "git fetch exited 128",
+    "incoming": [],
+    "outgoing": [],
+    "recent": [],
+    "files": [],
+    "files_truncated": false
+  }
+}

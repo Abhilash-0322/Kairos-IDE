@@ -1,0 +1,18 @@
+{
+  "type": "development.mutate",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081c1",
+    "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101",
+    "op": {
+      "kind": "set_step_status",
+      "step": "concept",
+      "status": "finished"
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/op",
+    "keyword": "oneOf"
+  }
+}

@@ -1,0 +1,426 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notifications.schema.json",
+  "$comment": "KAI-118, M20 device delivery receipts (outline 3.10). One notification per attention record per channel: notification.claim appends notification.dispatched the first time a channel claims a record and answers claimed false after that, durably across restarts; notification.report appends notification.delivered with the outcome, once per claim. Both events use the attention aggregate and change no attention row. Channels: os (the Tauri app's native notification), email and imessage (kairosd). KAI-156: attention.notify (kairos notify) and attention.notice_file; NoticeView is the AttentionRecord notice field.",
+  "$defs": {
+    "NotifyChannel": {
+      "enum": [
+        "os",
+        "email",
+        "imessage"
+      ]
+    },
+    "NotifyOutcome": {
+      "enum": [
+        "shown",
+        "sent",
+        "failed"
+      ]
+    },
+    "notification.claim.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "attention_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "channel": {
+          "$ref": "notifications.schema.json#/$defs/NotifyChannel"
+        }
+      },
+      "required": [
+        "command_id",
+        "attention_id",
+        "channel"
+      ]
+    },
+    "notification.claim.response": {
+      "type": "object",
+      "properties": {
+        "attention_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "channel": {
+          "$ref": "notifications.schema.json#/$defs/NotifyChannel"
+        },
+        "claimed": {
+          "type": "boolean",
+          "$comment": "True only for the first claim of this record and channel; only then may the caller notify."
+        },
+        "dispatched_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "When the winning claim was made; null when nothing was claimed because the wait already cleared."
+        },
+        "why": {
+          "enum": [
+            "already_dispatched",
+            "cleared"
+          ],
+          "$comment": "Present when claimed is false: another claim won, or a waiting_input, waiting_approval, or blocked record resolved before the claim."
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "attention_id",
+        "channel",
+        "claimed",
+        "dispatched_at",
+        "receipt"
+      ]
+    },
+    "notification.report.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "attention_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "channel": {
+          "$ref": "notifications.schema.json#/$defs/NotifyChannel"
+        },
+        "outcome": {
+          "$ref": "notifications.schema.json#/$defs/NotifyOutcome"
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 300,
+          "$comment": "Why a delivery failed; never a credential."
+        }
+      },
+      "required": [
+        "command_id",
+        "attention_id",
+        "channel",
+        "outcome"
+      ]
+    },
+    "notification.report.response": {
+      "type": "object",
+      "properties": {
+        "attention_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "channel": {
+          "$ref": "notifications.schema.json#/$defs/NotifyChannel"
+        },
+        "recorded": {
+          "type": "boolean",
+          "$comment": "False when this record and channel already have an outcome."
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "attention_id",
+        "channel",
+        "recorded",
+        "receipt"
+      ]
+    },
+    "NoticeFileView": {
+      "type": "object",
+      "$comment": "KAI-156: the notice's attached Markdown file, copied into the task folder. path is relative to <support>/tasks/<KEY>/ (file.read root task); source_path is where the caller read it.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120,
+          "pattern": "^[^/\\\\]+\\.[mM][dD]$"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 196608
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_path": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "bytes",
+        "sha256",
+        "source_path"
+      ]
+    },
+    "NoticeView": {
+      "type": "object",
+      "$comment": "KAI-156: what an AttentionRecord of kind requested, reason notify carries in its optional notice field.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "file": {
+          "anyOf": [
+            {
+              "$ref": "notifications.schema.json#/$defs/NoticeFileView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "auto_clear_minutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 43200
+        },
+        "viewed_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clear_unseen": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "title",
+        "body",
+        "file"
+      ]
+    },
+    "attention.notify.request": {
+      "type": "object",
+      "$comment": "KAI-156 `kairos notify`: one new attention record (kind requested, reason notify) on the task, routed by M20 device delivery under the notice class. From an agent's report token (role hook) the task must be the agent's own and the record names that agent; otherwise it is task-scoped. file.text is the Markdown file's UTF-8 text (at most 196,608 bytes encoded, checked by kairosd), which kairosd stores under tasks/<KEY>/notices/<command_id>/<name>.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 4,
+                  "maxLength": 120,
+                  "pattern": "^[^/\\\\]+\\.[mM][dD]$"
+                },
+                "source_path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 196608
+                }
+              },
+              "required": [
+                "name",
+                "source_path",
+                "text"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "auto_clear_minutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 43200,
+          "$comment": "KAI-231: per-notice auto-clear delay in minutes (null never auto-clears; omitted uses Settings default)."
+        },
+        "clear_unseen": {
+          "type": "boolean",
+          "$comment": "KAI-231: true lets the notice auto-clear even before the user clicks/views the task."
+        }
+      },
+      "required": [
+        "command_id",
+        "task_id",
+        "title",
+        "body"
+      ]
+    },
+    "attention.notify.response": {
+      "type": "object",
+      "properties": {
+        "attention_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "scope": {
+          "enum": [
+            "agent",
+            "task"
+          ]
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "agent_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "notice": {
+          "$ref": "notifications.schema.json#/$defs/NoticeView"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "attention_id",
+        "scope",
+        "task_id",
+        "agent_id",
+        "notice",
+        "receipt"
+      ]
+    },
+    "attention.notice_file.request": {
+      "type": "object",
+      "$comment": "KAI-156: the text of a notice's attached file, for surfaces without file.read (a paired phone).",
+      "properties": {
+        "attention_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "attention_id"
+      ]
+    },
+    "attention.notice_file.response": {
+      "type": "object",
+      "properties": {
+        "attention_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "file": {
+          "$ref": "notifications.schema.json#/$defs/NoticeFileView"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "Null when the stored copy is gone or no longer matches its sha256."
+        },
+        "missing": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "attention_id",
+        "file",
+        "text",
+        "missing"
+      ]
+    },
+    "attention.notice_view.request": {
+      "type": "object",
+      "$comment": "KAI-231: marks open kairos notify notices on a task (or one notice by attention_id) viewed when the user clicks the task or opens its file.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "attention_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "command_id"
+      ]
+    },
+    "attention.notice_view.response": {
+      "type": "object",
+      "properties": {
+        "updated_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attention_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          }
+        },
+        "viewed_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "updated_count",
+        "attention_ids",
+        "viewed_at",
+        "receipt"
+      ]
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "usage.sessions",
+  "direction": "request",
+  "body": {
+    "from": 1764547200000,
+    "to": 1764633600000
+  }
+}

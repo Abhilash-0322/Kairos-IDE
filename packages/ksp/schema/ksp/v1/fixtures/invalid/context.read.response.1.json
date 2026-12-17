@@ -1,0 +1,16 @@
+{
+  "type": "context.read",
+  "direction": "response",
+  "body": {
+    "path": "user/data.md",
+    "lines": [],
+    "sha256": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "bytes": 0,
+    "limit_bytes": 2000
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/sha256",
+    "keyword": "pattern"
+  }
+}

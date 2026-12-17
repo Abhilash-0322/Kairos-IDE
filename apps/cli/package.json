@@ -1,0 +1,21 @@
+{
+  "name": "@kairos/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "kairos": "./dist/main.js"
+  },
+  "dependencies": {
+    "@kairos/domain": "workspace:*",
+    "@kairos/kairosd": "workspace:*",
+    "@kairos/ksp": "workspace:*",
+    "@kairos/storage": "workspace:*"
+  }
+}

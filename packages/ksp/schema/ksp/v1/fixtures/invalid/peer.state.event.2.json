@@ -1,0 +1,28 @@
+{
+  "type": "peer.state",
+  "direction": "event",
+  "body": {
+    "enabled": "yes",
+    "member": true,
+    "peer_set_id": null,
+    "sync": {
+      "enabled": true,
+      "available": true,
+      "note": null,
+      "host_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f70a001",
+      "label": "MacBook",
+      "peer_set_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f70c003",
+      "remote_phase": "on",
+      "keep_all_evidence": false
+    },
+    "my_join": null,
+    "pending_joins": 0,
+    "connected": [],
+    "observed_at": "x"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/enabled",
+    "keyword": "type"
+  }
+}

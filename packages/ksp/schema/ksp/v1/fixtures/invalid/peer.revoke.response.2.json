@@ -1,0 +1,30 @@
+{
+  "type": "peer.revoke",
+  "direction": "response",
+  "body": {
+    "member": {
+      "host_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f70b002",
+      "label": "Mac Mini",
+      "github_user_id": 0,
+      "self": false,
+      "approved_by": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f70a001",
+      "approved_at": "2026-12-11T22:00:00.000Z",
+      "revoked_at": null,
+      "online": true,
+      "connected": true,
+      "dns_name": "mini.example-tailnet.ts.net"
+    },
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708100",
+      "type": "peer.configure",
+      "input_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "committed_at": "2026-12-11T22:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/member/github_user_id",
+    "keyword": "minimum"
+  }
+}

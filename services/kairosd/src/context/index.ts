@@ -1,0 +1,160 @@
+// kairosd's central context files (outline 1.4 wired into the daemon, M6 section 8). It holds the
+// one `ContextFiles` instance: it creates the B2 layout from M5 identity, keeps the path-and-hash
+// index in `kairos.db`, and rescans on startup, reconnect, and watcher gaps. The 1.7 launch lane
+// reads context through `files`, so the daemon exposes the same instance it rescans.
+//
+// Context files never block the daemon: every failure here is traced as an attention event and
+// the daemon carries on (M6 section 9).
+import { CONTEXT_HANDLER_MODULE, ContextFiles, ID_PATTERN, StorageFileIndex, type LayoutInput, type RescanReport, type StorageLike } from "@kairos/context";
+import { isAppProject } from "@kairos/domain/project-rules";
+import type { IdentityStore } from "../identity/index.js";
+import { PLACEMENT_HANDLER_MODULE } from "./store.js";
+
+/** Pass these in `openStorage`'s `handlerModules` next to `IDENTITY_HANDLER_MODULES`. */
+export const CONTEXT_HANDLER_MODULES: readonly string[] = [CONTEXT_HANDLER_MODULE, PLACEMENT_HANDLER_MODULE];
+export { createContextService, type ContextService } from "./placement.js";
+export { createCaptureFeed, PROVISIONAL_CAPTURE_CLASSIFIER, storageScopeResolver, type CaptureFeed } from "./capture-feed.js";
+
+type Trace = (event: string, fields: object) => void;
+
+export interface ContextRuntime {
+  /** The daemon-held service. Later lanes read context files through it. */
+  readonly files: ContextFiles;
+  /** Startup: reconcile the index with the disk, create what is missing, rebuild missing generated files. */
+  start(): Promise<void>;
+  /** A client or the host link reconnected: pick up new tasks and rescan. Never throws. */
+  reconnect(): Promise<void>;
+  /** Start the fs watcher (step 8). Returns a function that stops it. */
+  watch(): () => void;
+  /**
+   * Shutdown: refuse new reconnects and resolve once the queued start and reconnect work has
+   * finished, so none of it reads storage or traces after the daemon stops. Never rejects.
+   */
+  close(): Promise<void>;
+}
+
+const PAGE = 500;
+
+/**
+ * The layout input comes from M5 identity reads and nowhere else. A task's folder is named by its
+ * `key` (M8 section 3.1) and a project's by its `project_id`. An ID that is not one safe path
+ * component is skipped and traced, so one bad row cannot stop the rest.
+ */
+export async function loadLayoutInput(identity: IdentityStore, trace: Trace): Promise<LayoutInput> {
+  const input: LayoutInput = { projects: [], tasks: [] };
+  const safe = (kind: string, id: string): boolean => {
+    if (ID_PATTERN.test(id)) return true;
+    trace("context.skipped_id", { kind, id: id.slice(0, 80) });
+    return false;
+  };
+  let after: string | null = null;
+  for (;;) {
+    const page = await identity.projectsAfter(after, PAGE);
+    for (const project of page) {
+      // KAI-187: All has no project folder files; its only file is the user scope's data.md.
+      if (isAppProject(project.project_id)) continue;
+      if (safe("project", project.project_id)) input.projects.push({ projectId: project.project_id });
+    }
+    if (page.length < PAGE) break;
+    after = page[page.length - 1]!.project_id;
+  }
+  after = null;
+  for (;;) {
+    const page = await identity.tasksAfter(null, after, PAGE);
+    for (const task of page) {
+      if (safe("task key", task.key) && safe("project", task.project_id)) {
+        input.tasks.push({ taskId: task.key, projectId: task.project_id, title: task.title });
+      }
+    }
+    if (page.length < PAGE) break;
+    after = page[page.length - 1]!.task_id;
+  }
+  return input;
+}
+
+export function createContext(options: { support: string; storage: StorageLike; identity: IdentityStore; trace: Trace; hintOverflow?: number | undefined }): ContextRuntime {
+  const { trace } = options;
+  const some = (paths: string[]) => paths.slice(0, 10);
+  const summary = (report: RescanReport) => ({
+    reason: report.reason,
+    // The first ten paths of each kind, so a trace reader can see what a rescan found without the index.
+    changed_paths: some(report.changed),
+    added_paths: some(report.added),
+    missing_paths: some(report.missing),
+    flagged_paths: report.flagged.slice(0, 10),
+    total: report.total,
+    added: report.added.length,
+    changed: report.changed.length,
+    missing: report.missing.length,
+    restored: report.restored.length,
+    flagged: report.flagged.length,
+    skipped: report.skipped.length,
+    ms: Math.round(report.durationMs),
+  });
+  const files = new ContextFiles({
+    support: options.support,
+    index: new StorageFileIndex(options.storage),
+    ...(options.hintOverflow === undefined ? {} : { hintOverflow: options.hintOverflow }),
+    onRescan: (report) => trace("context.rescan", summary(report)),
+    onError: (reason, error) => trace("attention.context_rescan_failed", { reason, message: (error as Error).message }),
+  });
+
+  // One piece of context work runs at a time, and a reconnect queued behind running work is shared by every caller.
+  let chain: Promise<void> = Promise.resolve();
+  let started = false;
+  let queuedReconnect: Promise<void> | null = null;
+  let closed = false;
+  const serial = (work: () => Promise<void>): Promise<void> => (chain = chain.then(work, work));
+
+  /** Reads identity and creates the files of tasks and projects the index has not seen. */
+  async function ensureAll(): Promise<void> {
+    const input = await loadLayoutInput(options.identity, trace);
+    const result = await files.ensure(input);
+    if (result.created.length > 0) trace("context.ensure", { created: result.created.length, existing: result.existing.length });
+  }
+
+  return {
+    files,
+    start() {
+      return serial(async () => {
+        try {
+          // Reconcile first, so edits made while the daemon was down are indexed before anything is created.
+          await files.startup();
+          await ensureAll();
+          const regenerated = await files.regenerateMissing();
+          if (regenerated.length > 0) trace("context.regenerated", { files: regenerated.length });
+        } catch (error) {
+          trace("attention.context_startup_failed", { message: (error as Error).message });
+        } finally {
+          started = true;
+        }
+      });
+    },
+    reconnect() {
+      // A hello that arrives while the daemon is still starting is covered by the startup rescan.
+      if (!started || closed) return Promise.resolve();
+      queuedReconnect ??= serial(async () => {
+        queuedReconnect = null;
+        try {
+          await ensureAll();
+          await files.reconnect();
+          const regenerated = await files.regenerateMissing();
+          if (regenerated.length > 0) trace("context.regenerated", { files: regenerated.length });
+        } catch (error) {
+          trace("attention.context_reconnect_failed", { message: (error as Error).message });
+        }
+      });
+      return queuedReconnect;
+    },
+    watch() {
+      const stop = files.watch();
+      trace("context.watching", { support: "user, projects, tasks" });
+      return stop;
+    },
+    close() {
+      closed = true;
+      // serial() runs work whether the previous step resolved or rejected, so the chain itself never rejects.
+      return chain.catch(() => undefined);
+    },
+  };
+}

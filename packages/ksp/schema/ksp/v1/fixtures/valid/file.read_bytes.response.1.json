@@ -1,0 +1,16 @@
+{
+  "type": "file.read_bytes",
+  "direction": "response",
+  "body": {
+    "path": "evidence/shot.png",
+    "size": 3,
+    "offset": 0,
+    "length": 3,
+    "data_base64": "iVBO",
+    "media_type": "image/png",
+    "disk_revision": "sha256:abababababababababababababababababababababababababababababababab",
+    "mtime_ms": 1764185400000,
+    "eof": true,
+    "too_large": false
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "agent.get",
+  "direction": "response",
+  "body": {
+    "agent": {
+      "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708194",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+      "provider": "codex",
+      "provider_session_id": "thread-1",
+      "runtime": {
+        "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195",
+        "runtime_epoch": 1
+      }
+    },
+    "launch_role": {
+      "role": "orchestrator",
+      "source": "explicit"
+    }
+  }
+}

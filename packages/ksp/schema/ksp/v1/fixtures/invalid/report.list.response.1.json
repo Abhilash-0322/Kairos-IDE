@@ -1,0 +1,12 @@
+{
+  "type": "report.list",
+  "direction": "response",
+  "body": {
+    "reports": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/unread",
+    "keyword": "required"
+  }
+}

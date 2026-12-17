@@ -1,0 +1,11 @@
+{
+  "type": "placement.resolve",
+  "direction": "request",
+  "body": {
+    "command_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e643",
+    "project_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e644",
+    "prompt": "Fix the login redirect",
+    "create": false,
+    "match": true
+  }
+}

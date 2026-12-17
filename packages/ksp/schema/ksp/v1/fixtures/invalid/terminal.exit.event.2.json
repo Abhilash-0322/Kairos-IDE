@@ -1,0 +1,14 @@
+{
+  "type": "terminal.exit",
+  "direction": "event",
+  "body": {
+    "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195",
+    "runtime_epoch": 1,
+    "seq": 12
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/exit",
+    "keyword": "required"
+  }
+}

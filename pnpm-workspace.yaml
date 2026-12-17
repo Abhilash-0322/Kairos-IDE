@@ -1,0 +1,24 @@
+packages:
+  - apps/*
+  - services/*
+  - packages/*
+  - conformance
+  - benchmarks
+
+# Every direct dependency is written as an exact version.
+saveExact: true
+engineStrict: true
+
+# Never reuse a compiled addon from the store. Each install builds or fetches
+# its own binary, so Linux logs always show node-pty compiling from source.
+sideEffectsCacheRead: false
+sideEffectsCacheWrite: false
+
+# Install scripts are denied unless listed here. node-pty compiles on Linux and
+# restores spawn-helper's exec bit on macOS.
+allowBuilds:
+  node-pty: true
+
+patchedDependencies:
+  '@xterm/addon-webgl@0.19.0': patches/@xterm__addon-webgl@0.19.0.patch
+  '@xterm/xterm@6.0.0': patches/@xterm__xterm@6.0.0.patch

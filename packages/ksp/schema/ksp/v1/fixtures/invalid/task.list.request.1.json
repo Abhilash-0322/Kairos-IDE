@@ -1,0 +1,12 @@
+{
+  "type": "task.list",
+  "direction": "request",
+  "body": {
+    "limit": 1000
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/limit",
+    "keyword": "maximum"
+  }
+}

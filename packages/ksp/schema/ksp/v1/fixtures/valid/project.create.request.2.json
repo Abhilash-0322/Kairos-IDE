@@ -1,0 +1,8 @@
+{
+  "type": "project.create",
+  "direction": "request",
+  "body": {
+    "command_id": "phase-0-id",
+    "name": "First project"
+  }
+}

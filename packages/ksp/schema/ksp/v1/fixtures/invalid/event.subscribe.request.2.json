@@ -1,0 +1,12 @@
+{
+  "type": "event.subscribe",
+  "direction": "request",
+  "body": {
+    "types": null
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/after",
+    "keyword": "required"
+  }
+}

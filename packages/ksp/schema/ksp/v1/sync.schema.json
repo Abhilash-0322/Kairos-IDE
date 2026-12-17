@@ -1,0 +1,1113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sync.schema.json",
+  "$comment": "Sync group (M21 multi-host sync, KAI-193 lane L1; design docs/modules/m21-multi-host-sync.md). sync.hello, sync.pull, sync.push and sync.snapshot are peer-callable: a linked peer host calls them over the M12 gateway as role peer (L2). sync.status, sync.catalog, sync.project.add and sync.project.remove are local desktop and CLI rows for the Devices and sync screen (L4) and `kairos sync`.",
+  "$defs": {
+    "Vector": {
+      "type": "object",
+      "$comment": "origin host_id -> highest origin_seq held."
+    },
+    "Hlc": {
+      "type": "string",
+      "pattern": "^[0-9]{13}-[0-9]{6}-.+$",
+      "$comment": "Hybrid logical clock: <wall ms, 13 digits>-<counter, 6 digits>-<origin host_id>; sortable as text."
+    },
+    "Change": {
+      "type": "object",
+      "$comment": "One change-log entry (M21 section 5.1).",
+      "properties": {
+        "origin_host_id": {
+          "type": "string"
+        },
+        "origin_seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hlc": {
+          "$ref": "sync.schema.json#/$defs/Hlc"
+        },
+        "table": {
+          "type": "string"
+        },
+        "row_id": {
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "upsert",
+            "delete"
+          ]
+        },
+        "fields": {
+          "type": "object",
+          "$comment": "Synced columns that changed (all synced columns on insert)."
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "origin_host_id",
+        "origin_seq",
+        "hlc",
+        "table",
+        "row_id",
+        "op",
+        "fields",
+        "project_id",
+        "schema_version"
+      ]
+    },
+    "SnapshotRow": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "row_id": {
+          "type": "string"
+        },
+        "origin_host_id": {
+          "type": "string"
+        },
+        "created_hlc": {
+          "type": "string"
+        },
+        "deleted_hlc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fields": {
+          "type": "object"
+        },
+        "clocks": {
+          "type": "object",
+          "$comment": "field -> HLC of the value held."
+        }
+      },
+      "required": [
+        "table",
+        "row_id",
+        "origin_host_id",
+        "created_hlc",
+        "deleted_hlc",
+        "project_id",
+        "fields",
+        "clocks"
+      ]
+    },
+    "Hello": {
+      "type": "object",
+      "$comment": "sync.hello both ways: versions, vector, the projects this host keeps, and its conflict-copy counts. A different protocol major stops sync between the two hosts.",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "protocol_version": {
+          "type": "string"
+        },
+        "app_version": {
+          "type": "string"
+        },
+        "vector": {
+          "$ref": "sync.schema.json#/$defs/Vector"
+        },
+        "subscriptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "complete": {
+          "description": "Subscribed projects this host holds completely (their snapshot is done). Absent means none.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "parked": {
+          "description": "Projects with rows still parked on this host (R1 B2-2). A peer does not count this host as keeping them for sync.project.remove. Absent means none.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "conflicts": {
+          "type": "object"
+        },
+        "wall_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "host_id",
+        "label",
+        "schema_version",
+        "protocol_version",
+        "app_version",
+        "vector",
+        "subscriptions",
+        "conflicts",
+        "wall_ms"
+      ]
+    },
+    "SnapshotCursor": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "s": {
+              "description": "Source within table t: 0 the table, 1 its peer_* mirror (owned tables), then its tombstones. Absent means 0.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "row": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "t",
+            "row"
+          ]
+        }
+      ]
+    },
+    "sync.hello.request": {
+      "$ref": "sync.schema.json#/$defs/Hello"
+    },
+    "sync.hello.response": {
+      "$ref": "sync.schema.json#/$defs/Hello"
+    },
+    "sync.pull.request": {
+      "type": "object",
+      "$comment": "Gossip pull: every stored change the caller's vector lacks, from any origin, in the server's receive order. `after` is the server's log cursor from the previous page.",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        },
+        "vector": {
+          "$ref": "sync.schema.json#/$defs/Vector"
+        },
+        "after": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      },
+      "required": [
+        "vector"
+      ]
+    },
+    "sync.pull.response": {
+      "type": "object",
+      "properties": {
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "sync.schema.json#/$defs/Change"
+          },
+          "maxItems": 500
+        },
+        "next_after": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "more": {
+          "type": "boolean"
+        },
+        "resnapshot": {
+          "type": "boolean",
+          "$comment": "The caller is below this host's pruned floor: take sync.snapshot, then pull again."
+        }
+      },
+      "required": [
+        "changes",
+        "next_after",
+        "more",
+        "resnapshot"
+      ]
+    },
+    "sync.push.request": {
+      "type": "object",
+      "$comment": "Changes the caller holds and this host lacks, sent as they commit. Apply is idempotent by (origin_host_id, origin_seq); a gap is not stored and makes the receiver pull.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "host_id": {
+          "type": "string"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "sync.schema.json#/$defs/Change"
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "command_id",
+        "host_id",
+        "changes"
+      ]
+    },
+    "sync.push.response": {
+      "type": "object",
+      "properties": {
+        "applied": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gap": {
+          "type": "boolean"
+        },
+        "vector": {
+          "$ref": "sync.schema.json#/$defs/Vector"
+        }
+      },
+      "required": [
+        "applied",
+        "gap",
+        "vector"
+      ]
+    },
+    "sync.snapshot.request": {
+      "type": "object",
+      "$comment": "A page of current rows with field clocks and tombstones: the catalog (projects, repositories) and each asked project this host keeps.",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "catalog": {
+          "type": "boolean"
+        },
+        "after": {
+          "$ref": "sync.schema.json#/$defs/SnapshotCursor"
+        }
+      }
+    },
+    "sync.snapshot.response": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "sync.schema.json#/$defs/SnapshotRow"
+          }
+        },
+        "vector": {
+          "$ref": "sync.schema.json#/$defs/Vector"
+        },
+        "next": {
+          "$ref": "sync.schema.json#/$defs/SnapshotCursor"
+        },
+        "missing_projects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "rows",
+        "vector",
+        "next",
+        "missing_projects"
+      ]
+    },
+    "PeerStatus": {
+      "type": "object",
+      "$comment": "behind_by: changes this host holds that the peer has not applied. missing_here: changes the peer said it holds that this host lacks. needs_update names the host_id that must update (older schema or protocol), or null.",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "app_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema_version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protocol_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_sync_at": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hello_at": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "behind_by": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing_here": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clock_skew_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clock_warning": {
+          "type": "boolean"
+        },
+        "needs_update": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "host_id",
+        "label",
+        "online",
+        "behind_by",
+        "missing_here",
+        "clock_warning",
+        "needs_update"
+      ]
+    },
+    "sync.status.request": {
+      "type": "object",
+      "properties": {
+        "host_id": {
+          "type": "string",
+          "$comment": "Only this peer (and this host)."
+        }
+      }
+    },
+    "sync.status.response": {
+      "type": "object",
+      "$comment": "M21 section 10 device headers: this host, then every peer it has heard from.",
+      "properties": {
+        "host": {
+          "type": "object",
+          "properties": {
+            "host_id": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "schema_version": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "protocol_version": {
+              "type": "string"
+            },
+            "app_version": {
+              "type": "string"
+            },
+            "log_entries": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pending": {
+              "type": "array"
+            },
+            "subscriptions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "needs_snapshot": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "conflicts": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "host_id",
+            "label",
+            "schema_version",
+            "protocol_version",
+            "app_version",
+            "subscriptions"
+          ]
+        },
+        "peers": {
+          "type": "array",
+          "items": {
+            "$ref": "sync.schema.json#/$defs/PeerStatus"
+          }
+        },
+        "host_id": {
+          "type": "string"
+        },
+        "pending_changes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "$ref": "sync.schema.json#/$defs/StatusHost"
+          }
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "project_id": {
+                "type": "string"
+              },
+              "cells": {
+                "type": "array",
+                "items": {
+                  "$ref": "sync.schema.json#/$defs/StatusCell"
+                }
+              }
+            },
+            "required": [
+              "project_id",
+              "cells"
+            ]
+          }
+        }
+      },
+      "required": [
+        "host_id",
+        "pending_changes",
+        "hosts",
+        "projects",
+        "host",
+        "peers"
+      ]
+    },
+    "CatalogHost": {
+      "type": "object",
+      "$comment": "One matrix cell: subscribed (data kept) and, per origin_url, whether the repository is cloned there. Data only = subscribed with a repository missing.",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "subscribed": {
+          "type": "boolean"
+        },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "origin_url": {
+                "type": "string"
+              },
+              "present": {
+                "type": "boolean"
+              },
+              "path": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "main_head": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ahead": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "behind": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "origin_url",
+              "present"
+            ]
+          }
+        },
+        "unmatched_repositories": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conflicts": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "installed": {
+          "type": "boolean",
+          "$comment": "The project's data is kept on this host (same as subscribed)."
+        },
+        "running_agents": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "host_id",
+        "label",
+        "subscribed",
+        "repositories"
+      ]
+    },
+    "sync.catalog.request": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "$comment": "Only this project."
+        }
+      }
+    },
+    "sync.catalog.response": {
+      "type": "object",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "project_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "task_prefix": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "settings_scope": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "origin_urls": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hosts": {
+                "type": "array",
+                "items": {
+                  "$ref": "sync.schema.json#/$defs/CatalogHost"
+                }
+              },
+              "prefix": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "project_id",
+              "name",
+              "hosts"
+            ]
+          }
+        }
+      },
+      "required": [
+        "host_id",
+        "projects"
+      ]
+    },
+    "sync.project.add.request": {
+      "type": "object",
+      "$comment": "Add to this Mac. preview: true answers the folders L2's installer proposes and changes nothing. Otherwise clone the chosen repositories (L2's RepoInstaller), then keep the project's data and take its snapshot from a peer that keeps it.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "preview": {
+          "type": "boolean"
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "origin_url": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "origin_url",
+              "path"
+            ]
+          }
+        }
+      },
+      "required": [
+        "command_id",
+        "project_id"
+      ]
+    },
+    "sync.project.add.response": {
+      "type": "object",
+      "$comment": "A preview answers project_id and repositories only.",
+      "properties": {
+        "project_id": {
+          "type": "string"
+        },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "origin_url": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "existing": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "origin_url",
+              "path",
+              "existing"
+            ]
+          }
+        },
+        "subscribed": {
+          "type": "boolean"
+        },
+        "finished": {
+          "type": "boolean"
+        },
+        "snapshot": {
+          "enum": [
+            "done",
+            "waiting_for_peer"
+          ]
+        }
+      },
+      "required": [
+        "project_id"
+      ]
+    },
+    "sync.project.remove.request": {
+      "type": "object",
+      "$comment": "Remove from this Mac: stop syncing the project and drop its local data copy. Never touches clones or any other Mac. E_REFUSED when agents of the project ran here, or for the All project.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "project_id"
+      ]
+    },
+    "sync.project.remove.response": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string"
+        },
+        "subscribed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id",
+        "subscribed"
+      ]
+    },
+    "sync.changed.event": {
+      "type": "object",
+      "$comment": "Server push to a linked peer: new log entries exist; pull.",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        },
+        "head": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "host_id"
+      ]
+    },
+    "StatusHost": {
+      "type": "object",
+      "$comment": "One device header of the section 10 matrix. Times are ISO 8601. model and github_login come from L2 and are null here.",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        },
+        "self": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "last_seen_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kairos_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema_version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sync_protocol": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "github_login": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_sync_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "behind_by": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clock_skew_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "host_id",
+        "self",
+        "label",
+        "online"
+      ]
+    },
+    "StatusCell": {
+      "type": "object",
+      "$comment": "One (project, host) cell. kairosd's state wins over one the screen would derive from sync.catalog.",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "up_to_date",
+            "syncing",
+            "data_only",
+            "not_here",
+            "conflict",
+            "needs_update",
+            "offline"
+          ]
+        },
+        "synced_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pending_changes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conflicts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "update_host": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_seen_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "behind_by": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "host_id",
+        "state"
+      ]
+    }
+  }
+}

@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "requests.schema.json",
+  "$comment": "Request bodies, controller to host, keyed by request type (M2 section 7).",
+  "$defs": {
+    "host.hello": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "$ref": "common.schema.json#/$defs/Protocol"
+        },
+        "role": {
+          "const": "controller"
+        },
+        "controller_epoch": {
+          "type": "integer"
+        },
+        "token": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "client": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "version"
+          ]
+        }
+      },
+      "required": [
+        "protocol",
+        "role",
+        "controller_epoch",
+        "token",
+        "capabilities",
+        "client"
+      ]
+    },
+    "host.ping": {
+      "type": "object"
+    },
+    "host.drain": {
+      "type": "object",
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "grace_ms": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "approval_id",
+        "grace_ms"
+      ]
+    },
+    "session.list": {
+      "type": "object"
+    },
+    "session.release": {
+      "$ref": "common.schema.json#/$defs/Key"
+    },
+    "pty.spawn": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "argv": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "cwd": {
+              "type": "string"
+            },
+            "env": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "lease_gen": {
+              "type": "integer"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "scrollback_lines": {
+                      "type": "integer"
+                    },
+                    "palette": {
+                      "$ref": "common.schema.json#/$defs/Palette"
+                    }
+                  },
+                  "required": [
+                    "scrollback_lines",
+                    "palette"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "argv",
+            "cwd",
+            "env",
+            "lease_gen"
+          ]
+        }
+      ]
+    },
+    "pty.resize": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lease_gen": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "lease_gen"
+          ]
+        }
+      ]
+    },
+    "pty.terminate": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "grace_ms": {
+              "type": "integer"
+            }
+          },
+          "required": []
+        }
+      ]
+    },
+    "lease.set": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lease_gen": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "lease_gen"
+          ]
+        }
+      ]
+    },
+    "stream.subscribe": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "lossy",
+                "lossless"
+              ]
+            },
+            "from_seq": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "enum": [
+                    "latest",
+                    "oldest"
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "enum": [
+                "focused",
+                "normal"
+              ]
+            }
+          },
+          "required": [
+            "mode",
+            "from_seq",
+            "priority"
+          ]
+        }
+      ]
+    },
+    "stream.unsubscribe": {
+      "$ref": "common.schema.json#/$defs/Key"
+    },
+    "stream.snapshot": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "max_bytes": {
+              "type": "integer"
+            },
+            "wait_ms": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "max_bytes",
+            "wait_ms"
+          ]
+        }
+      ]
+    }
+  }
+}

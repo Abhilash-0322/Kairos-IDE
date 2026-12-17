@@ -1,0 +1,14 @@
+{
+  "type": "connection.error",
+  "direction": "event",
+  "body": {
+    "code": "frame",
+    "message": "bad frame",
+    "retryable": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/code",
+    "keyword": "pattern"
+  }
+}

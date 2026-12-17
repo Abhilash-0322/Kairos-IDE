@@ -1,0 +1,12 @@
+{
+  "type": "sync.status",
+  "direction": "request",
+  "body": {
+    "host_id": 7
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/host_id",
+    "keyword": "type"
+  }
+}

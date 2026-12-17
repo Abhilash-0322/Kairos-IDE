@@ -1,0 +1,191 @@
+{
+  "Version": "1.96.4-t41cb72f27",
+  "TUN": true,
+  "BackendState": "Running",
+  "HaveNodeKey": true,
+  "AuthURL": "",
+  "TailscaleIPs": [
+    "100.64.0.1",
+    "fd7a:115c:a1e0::1"
+  ],
+  "Self": {
+    "ID": "nExample1CNTRL",
+    "PublicKey": "nodekey:0000000000000000000000000000000000000000000000000000000000000001",
+    "HostName": "mac",
+    "DNSName": "mac.example-tailnet.ts.net.",
+    "OS": "macOS",
+    "UserID": 1000000000000001,
+    "TailscaleIPs": [
+      "100.64.0.1",
+      "fd7a:115c:a1e0::1"
+    ],
+    "AllowedIPs": [
+      "100.64.0.1/32",
+      "fd7a:115c:a1e0::1/128"
+    ],
+    "Addrs": [
+      "192.0.2.10:49592",
+      "192.0.2.11:49592",
+      "192.0.2.12:49592"
+    ],
+    "CurAddr": "",
+    "Relay": "nyc",
+    "PeerRelay": "",
+    "RxBytes": 0,
+    "TxBytes": 0,
+    "Created": "2026-05-05T20:55:12.736998977Z",
+    "LastWrite": "0001-01-01T00:00:00Z",
+    "LastSeen": "0001-01-01T00:00:00Z",
+    "LastHandshake": "0001-01-01T00:00:00Z",
+    "Online": true,
+    "ExitNode": false,
+    "ExitNodeOption": false,
+    "Active": false,
+    "PeerAPIURL": [
+      "http://100.64.0.1:63014",
+      "http://[fd7a:115c:a1e0::1]:58137"
+    ],
+    "TaildropTarget": 0,
+    "NoFileSharingReason": "",
+    "Capabilities": [
+      "HTTPS://TAILSCALE.COM/s/DEPRECATED-NODE-CAPS#see-https://github.com/tailscale/tailscale/issues/11508",
+      "default-auto-update",
+      "funnel",
+      "https://tailscale.com/cap/file-sharing",
+      "https://tailscale.com/cap/funnel-ports?ports=443,8443,10000",
+      "https://tailscale.com/cap/is-admin",
+      "https://tailscale.com/cap/is-owner",
+      "https://tailscale.com/cap/ssh",
+      "https://tailscale.com/cap/tailnet-lock",
+      "probe-udp-lifetime",
+      "ssh-behavior-v1",
+      "ssh-env-vars",
+      "store-appc-routes",
+      "tailnet-display-name"
+    ],
+    "CapMap": {
+      "default-auto-update": [
+        true
+      ],
+      "funnel": null,
+      "https://tailscale.com/cap/file-sharing": null,
+      "https://tailscale.com/cap/funnel-ports?ports=443,8443,10000": null,
+      "https://tailscale.com/cap/is-admin": null,
+      "https://tailscale.com/cap/is-owner": null,
+      "https://tailscale.com/cap/ssh": null,
+      "https://tailscale.com/cap/tailnet-lock": null,
+      "probe-udp-lifetime": null,
+      "ssh-behavior-v1": null,
+      "ssh-env-vars": null,
+      "store-appc-routes": null,
+      "tailnet-display-name": [
+        "example-tailnet"
+      ]
+    },
+    "InNetworkMap": true,
+    "InMagicSock": false,
+    "InEngine": false
+  },
+  "Health": [],
+  "MagicDNSSuffix": "example-tailnet.ts.net",
+  "CurrentTailnet": {
+    "Name": "owner@example.com",
+    "MagicDNSSuffix": "example-tailnet.ts.net",
+    "MagicDNSEnabled": true
+  },
+  "CertDomains": null,
+  "Peer": {
+    "nodekey:0000000000000000000000000000000000000000000000000000000000000002": {
+      "ID": "nExample2CNTRL",
+      "PublicKey": "nodekey:0000000000000000000000000000000000000000000000000000000000000002",
+      "HostName": "linux-box",
+      "DNSName": "linux-box.example-tailnet.ts.net.",
+      "OS": "linux",
+      "UserID": 1000000000000001,
+      "TailscaleIPs": [
+        "100.64.0.2",
+        "fd7a:115c:a1e0::2"
+      ],
+      "AllowedIPs": [
+        "100.64.0.2/32",
+        "fd7a:115c:a1e0::2/128"
+      ],
+      "Addrs": null,
+      "CurAddr": "",
+      "Relay": "lax",
+      "PeerRelay": "",
+      "RxBytes": 0,
+      "TxBytes": 0,
+      "Created": "2026-05-04T00:59:36.859450506Z",
+      "LastWrite": "0001-01-01T00:00:00Z",
+      "LastSeen": "2026-10-16T11:39:03.1Z",
+      "LastHandshake": "0001-01-01T00:00:00Z",
+      "Online": false,
+      "ExitNode": false,
+      "ExitNodeOption": false,
+      "Active": false,
+      "PeerAPIURL": [
+        "http://100.64.0.2:52320",
+        "http://[fd7a:115c:a1e0::2]:47300"
+      ],
+      "TaildropTarget": 5,
+      "NoFileSharingReason": "",
+      "sshHostKeys": [
+        "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC0dEpAl7XEwiNJpuGNdL7aNfvNATfkA3UECH7cQyjMtTm1DVMYzFZvRsngaPRuFi9jNAD4+xvAa9Cv88nh5OjHH/o3Pfh7iQwcBIHyxIegVJAebUFR7lmxtBoOLof7CDfsQXrnWwtI39hA9W/IiSX1dfh21zbrow5/h1yI8ddYn8wUqr1HxWC25EVxVrHBYrQOa4VVGFmheAcZ6X0xEIuz8bzJou4W/WWizVNPcLj4LGuuijJNznlxuG72erkVWNaTNQNatBDgeZxuYXsRjnCtPJIkkke6LNkA7vx5CWPCq19iIYNRiQ65cY+a6bQXbhmJuujI7DBZ0kUsuTAzLTN/K37UkbCRaTtEXy5CENUGDpSHWQiRlVs4Ca568M+/CDG9HA+fyYL1djUQVsjmMNybaIS/++lHMjOpS6+Hi4pU1lztkHPMRNgdJDz4TurrFjt/0jQ0BbfzET5NfM/M87Qi81PyfM/5oorC7Ie1AbVtt5anZxRqW8mtUiZ5ir3IqwU=",
+        "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBGdO8l+U1o5vItrZ4jXGq96dDtWbEv0Jt+sPoHMS+47RWZbiw+f35+R+K0d3QfN/6nCjfsVGNhJ/Q6BfNRqHiXI=",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINPk77CQhJzQ7Wq8JSSjbngUXTCAulioTp6AHtIooEnZ"
+      ],
+      "InNetworkMap": true,
+      "InMagicSock": true,
+      "InEngine": false
+    },
+    "nodekey:0000000000000000000000000000000000000000000000000000000000000003": {
+      "ID": "nExample3CNTRL",
+      "PublicKey": "nodekey:0000000000000000000000000000000000000000000000000000000000000003",
+      "HostName": "localhost",
+      "DNSName": "phone.example-tailnet.ts.net.",
+      "OS": "iOS",
+      "UserID": 1000000000000001,
+      "TailscaleIPs": [
+        "100.64.0.3",
+        "fd7a:115c:a1e0::3"
+      ],
+      "AllowedIPs": [
+        "100.64.0.3/32",
+        "fd7a:115c:a1e0::3/128"
+      ],
+      "Addrs": null,
+      "CurAddr": "",
+      "Relay": "nyc",
+      "PeerRelay": "",
+      "RxBytes": 0,
+      "TxBytes": 0,
+      "Created": "2026-05-01T20:08:38.992297146Z",
+      "LastWrite": "2026-11-25T18:35:36.483999292-05:00",
+      "LastSeen": "0001-01-01T00:00:00Z",
+      "LastHandshake": "0001-01-01T00:00:00Z",
+      "Online": true,
+      "ExitNode": false,
+      "ExitNodeOption": false,
+      "Active": false,
+      "PeerAPIURL": [
+        "http://100.64.0.3:64686",
+        "http://[fd7a:115c:a1e0::3]:46990"
+      ],
+      "TaildropTarget": 1,
+      "NoFileSharingReason": "",
+      "InNetworkMap": true,
+      "InMagicSock": true,
+      "InEngine": false
+    }
+  },
+  "User": {
+    "1000000000000001": {
+      "ID": 1000000000000001,
+      "LoginName": "owner@example.com",
+      "DisplayName": "Owner",
+      "ProfilePicURL": ""
+    }
+  },
+  "ClientVersion": null
+}

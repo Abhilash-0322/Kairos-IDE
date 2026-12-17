@@ -1,0 +1,8 @@
+# Source text is stored and checked out with LF on every OS.
+* text=auto eol=lf
+
+# Terminal and benchmark fixtures are byte-exact: no line-ending conversion,
+# no diff or merge driver. Their SHA-256 must match on every lane.
+conformance/**/fixtures/** -text -diff -merge
+benchmarks/**/fixtures/** -text -diff -merge
+services/kairosd/test/fixtures/*.vt -text -diff -merge

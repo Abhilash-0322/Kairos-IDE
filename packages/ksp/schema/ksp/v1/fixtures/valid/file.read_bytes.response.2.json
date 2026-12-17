@@ -1,0 +1,16 @@
+{
+  "type": "file.read_bytes",
+  "direction": "response",
+  "body": {
+    "path": "evidence/huge.pdf",
+    "size": 26214401,
+    "offset": 0,
+    "length": 0,
+    "data_base64": "",
+    "media_type": "application/pdf",
+    "disk_revision": null,
+    "mtime_ms": 1764185400000,
+    "eof": true,
+    "too_large": true
+  }
+}

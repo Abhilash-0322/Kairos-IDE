@@ -1,0 +1,20 @@
+{
+  "type": "usage.limits",
+  "direction": "response",
+  "body": {
+    "providers": [
+      {
+        "provider": "claude",
+        "windows": [{ "window": "five_hour", "used_percent": 140, "resets_at": null }],
+        "observed_at": null,
+        "stale": false,
+        "note": null
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/providers/0/windows/0/used_percent",
+    "keyword": "maximum"
+  }
+}

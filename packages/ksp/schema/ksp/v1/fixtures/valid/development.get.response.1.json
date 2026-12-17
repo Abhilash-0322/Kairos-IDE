@@ -1,0 +1,84 @@
+{
+  "type": "development.get",
+  "direction": "response",
+  "body": {
+    "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101",
+    "process": {
+      "schemaVersion": 1,
+      "enabled": true,
+      "currentPhase": "planning",
+      "steps": {
+        "concept": {
+          "status": "inProgress",
+          "note": "Linked tasks open: KAI-001.",
+          "updatedAt": "2026-12-02T17:00:00.000Z",
+          "source": "tasks",
+          "checkedArtifacts": []
+        }
+      },
+      "modules": [
+        {
+          "id": "m1",
+          "name": "Coordinator daemon",
+          "file": "modules/m1-coordinator.md",
+          "criteriaAccepted": false,
+          "implemented": false,
+          "qaAccepted": false
+        }
+      ],
+      "links": {
+        "KAI-001": {
+          "phase": "planning",
+          "step": "concept",
+          "source": "human",
+          "updatedAt": "2026-12-02T17:00:00.000Z"
+        },
+        "KAI-002": {
+          "phase": "planning",
+          "step": null,
+          "source": "steward",
+          "updatedAt": "2026-12-02T17:00:00.000Z"
+        }
+      },
+      "dependencies": {
+        "KAI-002": [
+          "KAI-001"
+        ]
+      },
+      "contracts": {},
+      "updatedAt": "2026-12-02T17:00:00.000Z"
+    },
+    "project_dir": "/Users/example/Library/Application Support/Kairos/projects/0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101",
+    "artifacts": [
+      {
+        "artifact": "concept.md",
+        "file": "concept.md",
+        "step_id": "concept",
+        "exists": true,
+        "checked": false
+      }
+    ],
+    "module_files": [
+      {
+        "file": "m1-coordinator.md",
+        "path": "/repo/docs/modules/m1-coordinator.md",
+        "location": "repository",
+        "module_id": "m1",
+        "title": "Coordinator daemon",
+        "one_line": "",
+        "status": "draft",
+        "has_other_copy": false,
+        "tracked_as": "m1"
+      }
+    ],
+    "tickets": [
+      {
+        "id": "KAI-001",
+        "title": "Concept",
+        "summary": "",
+        "status": "in-progress",
+        "isOpen": true
+      }
+    ]
+  }
+}

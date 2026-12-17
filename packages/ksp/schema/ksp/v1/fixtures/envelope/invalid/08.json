@@ -1,0 +1,9 @@
+{
+  "message": {
+    "v": 1,
+    "kind": "res",
+    "id": "1",
+    "type": "hello",
+    "ok": true
+  }
+}

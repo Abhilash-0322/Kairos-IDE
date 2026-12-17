@@ -1,0 +1,13 @@
+{
+  "type": "launch.devices",
+  "direction": "response",
+  "body": {
+    "tailscale": { "state": "running", "note": null },
+    "devices": [
+      { "device_id": "nExample1CNTRL", "name": "mac", "dns_name": "mac.example-tailnet.ts.net", "os": "macOS", "online": true, "self": true, "last_seen": null, "launchable": true, "reason": null },
+      { "device_id": "nExample2CNTRL", "name": "owner’s Mac mini", "dns_name": "mac-mini.example-tailnet.ts.net", "os": "macOS", "online": true, "self": false, "last_seen": null, "launchable": false, "reason": "Kairos cannot launch on another device yet" },
+      { "device_id": "nExample3CNTRL", "name": "linux-tower", "dns_name": "linux-tower.example-tailnet.ts.net", "os": "linux", "online": false, "self": false, "last_seen": "2026-10-16T11:39:03.100Z", "launchable": false, "reason": "Offline" }
+    ],
+    "observed_at": "2026-12-11T21:30:00.000Z"
+  }
+}

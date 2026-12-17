@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "suite": "pty-conformance",
+  "commit": "56d4eb02e131766ead87915169359b3b0c02a614",
+  "recordedAt": "2026-11-11T23:22:09.414Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "high-power"
+  },
+  "fixtureDigest": "sha256:adfda92758e43001db82cb5a3a01305d129a9b22a3bc0043cd0bae7313f37b6f",
+  "variance": {
+    "method": "stddev",
+    "sampleCount": 2,
+    "value": 0
+  },
+  "measurements": [
+    {
+      "name": "max-unapplied",
+      "unit": "bytes",
+      "samples": [
+        1573696,
+        1573696
+      ],
+      "labels": {
+        "order": "model-none,model-stalled"
+      }
+    },
+    {
+      "name": "delivered",
+      "unit": "bytes",
+      "samples": [
+        67108869,
+        67108869
+      ]
+    }
+  ],
+  "labels": {
+    "gate": "G8",
+    "cell": "rust/darwin",
+    "result": "pass",
+    "modelNone": "{\"ok\":true,\"maxUnapplied\":1573696,\"bytes\":67108869,\"notes\":{\"pausedAt\":1573696,\"reads_paused\":true,\"modelPaused\":false}}",
+    "modelStalled": "{\"ok\":true,\"maxUnapplied\":1573696,\"bytes\":67108869,\"notes\":{\"pausedAt\":1573696,\"reads_paused\":true,\"modelHeld\":true,\"modelPaused\":true}}"
+  }
+}

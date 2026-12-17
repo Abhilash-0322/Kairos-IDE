@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "name": "synchronized-output",
+  "kind": "synthetic",
+  "purpose": "Mode 2026 blocks around full redraws, including one still open at the end of the stream and one in the alternate screen.",
+  "catches": [
+    "torn frame presented as final",
+    "mode 2026 lost on restore (serializer skips it)"
+  ],
+  "covers": [
+    "sync-output"
+  ],
+  "program": {
+    "name": "synthetic",
+    "version": "generate-synthetic@1"
+  },
+  "platform": "any",
+  "recorded_at": "2026-11-10",
+  "term": "xterm-256color",
+  "cols": 50,
+  "rows": 10,
+  "events": [
+    {"t":0,"out":"Gw=="},
+    {"t":2,"out":"Wz8y"},
+    {"t":3,"out":"MDI2aBs="},
+    {"t":4,"out":"W0gbWw=="},
+    {"t":5,"out":"Mg=="},
+    {"t":8,"out":"SmZyYW1lIA=="},
+    {"t":9,"out":"b25lDQps"},
+    {"t":11,"out":"aW5lIA=="},
+    {"t":12,"out":"dHdvG1s/Mg=="},
+    {"t":13,"out":"MDI2bA=="},
+    {"t":18,"out":"G1s/MjAy"},
+    {"t":19,"out":"Ng=="},
+    {"t":20,"out":"aBtbSBtb"},
+    {"t":21,"out":"Mkpmcg=="},
+    {"t":22,"out":"YW1l"},
+    {"t":24,"out":"IHR3bw0K"},
+    {"t":25,"out":"cGFydA=="},
+    {"t":26,"out":"aWFs"},
+    {"t":31,"out":"IHJlcw=="},
+    {"t":32,"out":"dCBvZiBmcg=="},
+    {"t":34,"out":"YW1lIHR3bw=="},
+    {"t":36,"out":"G1s/MjA="},
+    {"t":39,"out":"MjZs"},
+    {"t":44,"out":"G1s="},
+    {"t":47,"out":"PzEwNDk="},
+    {"t":50,"out":"aA=="},
+    {"t":53,"out":"G1s/MjA="},
+    {"t":55,"out":"MjY="},
+    {"t":56,"out":"aBtbSGE="},
+    {"t":59,"out":"bHQgZnJhbQ=="},
+    {"t":60,"out":"ZRtbPw=="},
+    {"t":61,"out":"MjAyNmw="},
+    {"t":66,"out":"G1s/MjAyNg=="},
+    {"t":68,"out":"aBtb"},
+    {"t":69,"out":"SHU="},
+    {"t":70,"out":"bmZpbmlz"},
+    {"t":72,"out":"aGVkIGE="},
+    {"t":73,"out":"bHQgZg=="},
+    {"t":75,"out":"cmFtZQ=="}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "canvas.await",
+  "direction": "request",
+  "body": {
+    "key": "0123456789ab",
+    "wait_ms": 20000,
+    "agent_name": "Claude Code"
+  }
+}

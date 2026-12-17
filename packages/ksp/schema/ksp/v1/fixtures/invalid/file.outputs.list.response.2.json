@@ -1,0 +1,13 @@
+{
+  "type": "file.outputs.list",
+  "direction": "response",
+  "body": {
+    "entries": [],
+    "truncated": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/exists",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "build": {
+    "frontendDist": "../dist/mobile-web",
+    "devUrl": null,
+    "beforeDevCommand": null,
+    "beforeBuildCommand": "pnpm run build:deps && pnpm run build:mobile"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "mobile",
+        "title": "Kairos",
+        "create": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost https://*.ts.net:* wss://*.ts.net:*; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src about: https://*.ts.net:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "iOS": {
+      "minimumSystemVersion": "17.0"
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": [
+            "kairos"
+          ],
+          "appLink": false
+        }
+      ]
+    }
+  }
+}

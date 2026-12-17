@@ -1,0 +1,3676 @@
+{
+  "$comment": "M4 section 10 registry: one row per type (or per variant). Role checks, class checks, capability checks, compatibility-core membership, and minor gating read this file, so code cannot disagree with it. hook_tokens lists which runtime-token kinds (M4 section 5.2) may send the row on a hook connection. remote_access (M12, KAI-094) is the lowest device access level that may send or receive the row on a gateway connection with role remote; null means never remote. The remote role is not in `roles`: the local endpoint refuses it. peer (M21 section 6, KAI-193), optional, true when an approved peer Mac (role peer, on a gateway connection) may send or receive the row; absent means never. Only sync.* and owner.* rows may say so, and the peer role is not in `roles` either.",
+  "protocol": {
+    "major": 1,
+    "minor": 0
+  },
+  "capabilities": [
+    "terminal.stream",
+    "event.push"
+  ],
+  "roles": [
+    "desktop",
+    "cli",
+    "hook"
+  ],
+  "messages": [
+    {
+      "type": "hello",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Handshake",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "hook",
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": true,
+      "phase": "0, 1.1",
+      "request": "identity.schema.json#/$defs/hello.request",
+      "response": "identity.schema.json#/$defs/hello.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "project.list",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": true,
+      "phase": "1.1",
+      "request": "identity.schema.json#/$defs/project.list.request",
+      "response": "identity.schema.json#/$defs/project.list.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "task.get",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": true,
+      "phase": "1.1",
+      "request": "identity.schema.json#/$defs/task.get.request",
+      "response": "identity.schema.json#/$defs/task.get.response",
+      "event": null,
+      "remote_access": "observe",
+      "peer": true
+    },
+    {
+      "type": "agent.get",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": true,
+      "phase": "1.1",
+      "request": "identity.schema.json#/$defs/agent.get.request",
+      "response": "identity.schema.json#/$defs/agent.get.response",
+      "event": null,
+      "remote_access": "observe",
+      "peer": true
+    },
+    {
+      "type": "project.create",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.3",
+      "request": "identity.schema.json#/$defs/project.create.request",
+      "response": "identity.schema.json#/$defs/project.create.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "task.create",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.3",
+      "request": "identity.schema.json#/$defs/task.create.request",
+      "response": "identity.schema.json#/$defs/task.create.response",
+      "event": null,
+      "remote_access": "respond"
+    },
+    {
+      "type": "task.list",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.3",
+      "request": "identity.schema.json#/$defs/task.list.request",
+      "response": "identity.schema.json#/$defs/task.list.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "task.resolve",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-156",
+      "request": "identity.schema.json#/$defs/task.resolve.request",
+      "response": "identity.schema.json#/$defs/task.resolve.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "project.add_repository",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.3, 1.7",
+      "request": "workspaces.schema.json#/$defs/project.add_repository.request",
+      "response": "workspaces.schema.json#/$defs/project.add_repository.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "project.discover",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.3",
+      "request": "project-setup.schema.json#/$defs/project.discover.request",
+      "response": "project-setup.schema.json#/$defs/project.discover.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "project.github_check",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.3",
+      "request": "project-setup.schema.json#/$defs/project.github_check.request",
+      "response": "project-setup.schema.json#/$defs/project.github_check.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "project.setup",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.3",
+      "request": "project-setup.schema.json#/$defs/project.setup.request",
+      "response": "project-setup.schema.json#/$defs/project.setup.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "project.choose_path",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.3",
+      "request": "project-setup.schema.json#/$defs/project.choose_path.request",
+      "response": "project-setup.schema.json#/$defs/project.choose_path.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "project.validate",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.3",
+      "request": "project-setup.schema.json#/$defs/project.validate.request",
+      "response": "project-setup.schema.json#/$defs/project.validate.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "project.update",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-156",
+      "request": "project-setup.schema.json#/$defs/project.update.request",
+      "response": "project-setup.schema.json#/$defs/project.update.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "attention.list",
+      "variant": null,
+      "group": "State",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.9",
+      "request": "state.schema.json#/$defs/attention.list.request",
+      "response": "state.schema.json#/$defs/attention.list.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "attention.set",
+      "variant": {
+        "field": "op",
+        "value": "acknowledge"
+      },
+      "group": "State",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.9, 4.7",
+      "request": "state.schema.json#/$defs/attention.set.acknowledge.request",
+      "response": "state.schema.json#/$defs/attention.set.acknowledge.response",
+      "event": null,
+      "remote_access": "respond",
+      "peer": true
+    },
+    {
+      "type": "notification.claim",
+      "variant": null,
+      "group": "State",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.10",
+      "request": "notifications.schema.json#/$defs/notification.claim.request",
+      "response": "notifications.schema.json#/$defs/notification.claim.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "notification.report",
+      "variant": null,
+      "group": "State",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.10",
+      "request": "notifications.schema.json#/$defs/notification.report.request",
+      "response": "notifications.schema.json#/$defs/notification.report.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "attention.notify",
+      "variant": null,
+      "group": "State",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.10",
+      "request": "notifications.schema.json#/$defs/attention.notify.request",
+      "response": "notifications.schema.json#/$defs/attention.notify.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "attention.notice_file",
+      "variant": null,
+      "group": "State",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.10",
+      "request": "notifications.schema.json#/$defs/attention.notice_file.request",
+      "response": "notifications.schema.json#/$defs/attention.notice_file.response",
+      "event": null,
+      "remote_access": "observe",
+      "peer": true
+    },
+    {
+      "type": "attention.notice_view",
+      "variant": null,
+      "group": "State",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.10",
+      "request": "notifications.schema.json#/$defs/attention.notice_view.request",
+      "response": "notifications.schema.json#/$defs/attention.notice_view.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "task.update",
+      "variant": null,
+      "group": "State",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.9, 2.1",
+      "request": "state.schema.json#/$defs/task.update.request",
+      "response": "state.schema.json#/$defs/task.update.response",
+      "event": null,
+      "remote_access": "operate",
+      "peer": true
+    },
+    {
+      "type": "agent.update",
+      "variant": null,
+      "group": "State",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.9",
+      "request": "state.schema.json#/$defs/agent.update.request",
+      "response": "state.schema.json#/$defs/agent.update.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "agent.activity",
+      "variant": null,
+      "group": "State",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.9",
+      "request": "state.schema.json#/$defs/agent.activity.request",
+      "response": "state.schema.json#/$defs/agent.activity.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "agent.report",
+      "variant": {
+        "field": "kind",
+        "value": "observation"
+      },
+      "group": "State",
+      "kind": "req",
+      "class": "Telemetry",
+      "roles": [
+        "hook"
+      ],
+      "hook_tokens": [
+        "hook"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.6, 1.9",
+      "request": "state.schema.json#/$defs/agent.report.observation.request",
+      "response": "state.schema.json#/$defs/agent.report.observation.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "agent.report",
+      "variant": {
+        "field": "kind",
+        "value": "completion"
+      },
+      "group": "State",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.9",
+      "request": "state.schema.json#/$defs/agent.report.completion.request",
+      "response": "state.schema.json#/$defs/agent.report.completion.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "session.create",
+      "variant": null,
+      "group": "Sessions",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "0, 1.7, 1.10",
+      "request": "sessions.schema.json#/$defs/session.create.request",
+      "response": "sessions.schema.json#/$defs/session.create.response",
+      "event": null,
+      "remote_access": "operate",
+      "peer": true
+    },
+    {
+      "type": "session.attach",
+      "variant": null,
+      "group": "Sessions",
+      "kind": "req",
+      "class": "Stream",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "terminal.stream",
+      "core": false,
+      "phase": "0, 1.10",
+      "request": "sessions.schema.json#/$defs/session.attach.request",
+      "response": "sessions.schema.json#/$defs/session.attach.response",
+      "event": null,
+      "remote_access": "observe",
+      "peer": true
+    },
+    {
+      "type": "session.list",
+      "variant": null,
+      "group": "Sessions",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": true,
+      "phase": "0, 1.10",
+      "request": "sessions.schema.json#/$defs/session.list.request",
+      "response": "sessions.schema.json#/$defs/session.list.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "session.terminate",
+      "variant": null,
+      "group": "Sessions",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "0, 1.10",
+      "request": "sessions.schema.json#/$defs/session.terminate.request",
+      "response": "sessions.schema.json#/$defs/session.terminate.response",
+      "event": null,
+      "remote_access": "operate",
+      "peer": true
+    },
+    {
+      "type": "session.resume",
+      "variant": null,
+      "group": "Sessions",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "0, 1.6",
+      "request": "sessions.schema.json#/$defs/session.resume.request",
+      "response": "sessions.schema.json#/$defs/session.resume.response",
+      "event": null,
+      "remote_access": "operate",
+      "peer": true
+    },
+    {
+      "type": "session.suspend_for_restart",
+      "variant": null,
+      "group": "Sessions",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-159",
+      "request": "sessions.schema.json#/$defs/session.suspend_for_restart.request",
+      "response": "sessions.schema.json#/$defs/session.suspend_for_restart.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "session.resume_paused",
+      "variant": null,
+      "group": "Sessions",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-220",
+      "request": "sessions.schema.json#/$defs/session.resume_paused.request",
+      "response": "sessions.schema.json#/$defs/session.resume_paused.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "session.pause",
+      "variant": null,
+      "group": "Sessions",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-220",
+      "request": "sessions.schema.json#/$defs/session.pause.request",
+      "response": "sessions.schema.json#/$defs/session.pause.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "terminal.input",
+      "variant": null,
+      "group": "Terminal",
+      "kind": "binary",
+      "class": "Stream",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "terminal.stream",
+      "core": false,
+      "phase": "0",
+      "request": null,
+      "response": null,
+      "event": null,
+      "direction": "to_daemon",
+      "remote_access": "operate",
+      "peer": true
+    },
+    {
+      "type": "terminal.resize",
+      "variant": null,
+      "group": "Terminal",
+      "kind": "req",
+      "class": "Stream",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "terminal.stream",
+      "core": false,
+      "phase": "0",
+      "request": "terminal.schema.json#/$defs/terminal.resize.request",
+      "response": "terminal.schema.json#/$defs/terminal.resize.response",
+      "event": null,
+      "remote_access": "operate",
+      "peer": true
+    },
+    {
+      "type": "terminal.snapshot",
+      "variant": null,
+      "group": "Terminal",
+      "kind": "req",
+      "class": "Stream",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "terminal.stream",
+      "core": false,
+      "phase": "0",
+      "request": "terminal.schema.json#/$defs/terminal.snapshot.request",
+      "response": "terminal.schema.json#/$defs/terminal.snapshot.response",
+      "event": null,
+      "remote_access": "observe",
+      "peer": true
+    },
+    {
+      "type": "lease.acquire",
+      "variant": null,
+      "group": "Terminal",
+      "kind": "req",
+      "class": "Stream",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "terminal.stream",
+      "core": false,
+      "phase": "0",
+      "request": "terminal.schema.json#/$defs/lease.acquire.request",
+      "response": "terminal.schema.json#/$defs/lease.acquire.response",
+      "event": null,
+      "remote_access": "operate",
+      "peer": true
+    },
+    {
+      "type": "terminal.ack",
+      "variant": null,
+      "group": "Terminal",
+      "kind": "evt",
+      "class": "Stream",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "terminal.stream",
+      "core": false,
+      "phase": "0",
+      "request": null,
+      "response": null,
+      "event": "terminal.schema.json#/$defs/terminal.ack.event",
+      "direction": "to_daemon",
+      "remote_access": "observe",
+      "peer": true
+    },
+    {
+      "type": "connection.error",
+      "variant": null,
+      "group": "Events",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "0",
+      "request": null,
+      "response": null,
+      "event": "events.schema.json#/$defs/connection.error.event",
+      "direction": "to_client",
+      "remote_access": "observe"
+    },
+    {
+      "type": "daemon.state",
+      "variant": null,
+      "group": "Events",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "event.push",
+      "core": false,
+      "phase": "0, 1.1",
+      "request": null,
+      "response": null,
+      "event": "events.schema.json#/$defs/daemon.state.event",
+      "direction": "to_client",
+      "remote_access": "observe"
+    },
+    {
+      "type": "session.state",
+      "variant": null,
+      "group": "Events",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "event.push",
+      "core": false,
+      "phase": "0",
+      "request": null,
+      "response": null,
+      "event": "events.schema.json#/$defs/session.state.event",
+      "direction": "to_client",
+      "remote_access": "observe"
+    },
+    {
+      "type": "terminal.input_ack",
+      "variant": null,
+      "group": "Events",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "terminal.stream",
+      "core": false,
+      "phase": "0",
+      "request": null,
+      "response": null,
+      "event": "events.schema.json#/$defs/terminal.input_ack.event",
+      "direction": "to_client",
+      "remote_access": "observe",
+      "peer": true
+    },
+    {
+      "type": "terminal.resized",
+      "variant": null,
+      "group": "Events",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "terminal.stream",
+      "core": false,
+      "phase": "0",
+      "request": null,
+      "response": null,
+      "event": "events.schema.json#/$defs/terminal.resized.event",
+      "direction": "to_client",
+      "remote_access": "observe",
+      "peer": true
+    },
+    {
+      "type": "terminal.exit",
+      "variant": null,
+      "group": "Events",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "terminal.stream",
+      "core": false,
+      "phase": "0",
+      "request": null,
+      "response": null,
+      "event": "events.schema.json#/$defs/terminal.exit.event",
+      "direction": "to_client",
+      "remote_access": "observe",
+      "peer": true
+    },
+    {
+      "type": "terminal.resync",
+      "variant": null,
+      "group": "Events",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "terminal.stream",
+      "core": false,
+      "phase": "0",
+      "request": null,
+      "response": null,
+      "event": "events.schema.json#/$defs/terminal.resync.event",
+      "direction": "to_client",
+      "remote_access": "observe",
+      "peer": true
+    },
+    {
+      "type": "data.place",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.5",
+      "request": "context.schema.json#/$defs/data.place.request",
+      "response": "context.schema.json#/$defs/data.place.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "data.ensure",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.5",
+      "request": "context.schema.json#/$defs/data.ensure.request",
+      "response": "context.schema.json#/$defs/data.ensure.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "context.read",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.5",
+      "request": "context.schema.json#/$defs/context.read.request",
+      "response": "context.schema.json#/$defs/context.read.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "settings.get",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.5",
+      "request": "context.schema.json#/$defs/settings.get.request",
+      "response": "context.schema.json#/$defs/settings.get.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "settings.update",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.5",
+      "request": "context.schema.json#/$defs/settings.update.request",
+      "response": "context.schema.json#/$defs/settings.update.response",
+      "event": null,
+      "remote_access": "operate"
+    },
+    {
+      "type": "prompt.record",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.5",
+      "request": "context.schema.json#/$defs/prompt.record.request",
+      "response": "context.schema.json#/$defs/prompt.record.response",
+      "event": null,
+      "remote_access": "respond",
+      "peer": true
+    },
+    {
+      "type": "workspace.inspect",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.7",
+      "request": "workspaces.schema.json#/$defs/workspace.inspect.request",
+      "response": "workspaces.schema.json#/$defs/workspace.inspect.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "cleanup.preview",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "5.1",
+      "request": "cleanup.schema.json#/$defs/cleanup.preview.request",
+      "response": "cleanup.schema.json#/$defs/cleanup.preview.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "cleanup.execute",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "5.1",
+      "request": "cleanup.schema.json#/$defs/cleanup.execute.request",
+      "response": "cleanup.schema.json#/$defs/cleanup.execute.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "workspace.purge",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "5.1",
+      "request": "cleanup.schema.json#/$defs/workspace.purge.request",
+      "response": "cleanup.schema.json#/$defs/workspace.purge.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "placement.resolve",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.7",
+      "request": "placement.schema.json#/$defs/placement.resolve.request",
+      "response": "placement.schema.json#/$defs/placement.resolve.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "workspace.fetch",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "5.1",
+      "request": "workspaces.schema.json#/$defs/workspace.fetch.request",
+      "response": "workspaces.schema.json#/$defs/workspace.fetch.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "workspace.push",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "5.1",
+      "request": "workspaces.schema.json#/$defs/workspace.push.request",
+      "response": "workspaces.schema.json#/$defs/workspace.push.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "workspace.pr_create",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "5.1",
+      "request": "workspaces.schema.json#/$defs/workspace.pr_create.request",
+      "response": "workspaces.schema.json#/$defs/workspace.pr_create.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "workspace.pr_view",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "5.1",
+      "request": "workspaces.schema.json#/$defs/workspace.pr_view.request",
+      "response": "workspaces.schema.json#/$defs/workspace.pr_view.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "workspace.remote_delete",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "5.1",
+      "request": "workspaces.schema.json#/$defs/workspace.remote_delete.request",
+      "response": "workspaces.schema.json#/$defs/workspace.remote_delete.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "repository.configure",
+      "variant": null,
+      "group": "Workspaces",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "5.1",
+      "request": "workspaces.schema.json#/$defs/repository.configure.request",
+      "response": "workspaces.schema.json#/$defs/repository.configure.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "usage.record",
+      "variant": null,
+      "group": "Analytics",
+      "kind": "req",
+      "class": "Telemetry",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.8",
+      "request": "analytics.schema.json#/$defs/usage.record.request",
+      "response": "analytics.schema.json#/$defs/usage.record.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "usage.query",
+      "variant": null,
+      "group": "Analytics",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.8",
+      "request": "analytics.schema.json#/$defs/usage.query.request",
+      "response": "analytics.schema.json#/$defs/usage.query.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "usage.sessions",
+      "variant": null,
+      "group": "Analytics",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.1",
+      "request": "analytics.schema.json#/$defs/usage.sessions.request",
+      "response": "analytics.schema.json#/$defs/usage.sessions.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "status.feedback",
+      "variant": null,
+      "group": "Analytics",
+      "kind": "req",
+      "class": "Control",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.8",
+      "request": "analytics.schema.json#/$defs/status.feedback.request",
+      "response": "analytics.schema.json#/$defs/status.feedback.response",
+      "event": null,
+      "remote_access": "respond"
+    },
+    {
+      "type": "event.subscribe",
+      "variant": null,
+      "group": "State",
+      "kind": "req",
+      "class": "Stream",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.9, 2.1",
+      "request": "events.schema.json#/$defs/event.subscribe.request",
+      "response": "events.schema.json#/$defs/event.subscribe.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "event",
+      "variant": null,
+      "group": "Events",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.9, 2.1",
+      "request": null,
+      "response": null,
+      "event": "events.schema.json#/$defs/event.event",
+      "direction": "to_client",
+      "remote_access": "observe"
+    },
+    {
+      "type": "event.overrun",
+      "variant": null,
+      "group": "Events",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "1.9, 2.1",
+      "request": null,
+      "response": null,
+      "event": "events.schema.json#/$defs/event.overrun.event",
+      "direction": "to_client",
+      "remote_access": "observe"
+    },
+    {
+      "type": "remote.status",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.7",
+      "request": "remote.schema.json#/$defs/remote.status.request",
+      "response": "remote.schema.json#/$defs/remote.status.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "launch.devices",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-190",
+      "request": "remote.schema.json#/$defs/launch.devices.request",
+      "response": "remote.schema.json#/$defs/launch.devices.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "remote.configure",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.7",
+      "request": "remote.schema.json#/$defs/remote.configure.request",
+      "response": "remote.schema.json#/$defs/remote.configure.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "device.pair_begin",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.7",
+      "request": "remote.schema.json#/$defs/device.pair_begin.request",
+      "response": "remote.schema.json#/$defs/device.pair_begin.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "device.pair_cancel",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.7",
+      "request": "remote.schema.json#/$defs/device.pair_cancel.request",
+      "response": "remote.schema.json#/$defs/device.pair_cancel.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "device.list",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.7",
+      "request": "remote.schema.json#/$defs/device.list.request",
+      "response": "remote.schema.json#/$defs/device.list.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "device.update",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.7",
+      "request": "remote.schema.json#/$defs/device.update.request",
+      "response": "remote.schema.json#/$defs/device.update.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "device.revoke",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.7",
+      "request": "remote.schema.json#/$defs/device.revoke.request",
+      "response": "remote.schema.json#/$defs/device.revoke.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "remote.whoami",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Query",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.7",
+      "request": "remote.schema.json#/$defs/remote.whoami.request",
+      "response": "remote.schema.json#/$defs/remote.whoami.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "remote.state",
+      "variant": null,
+      "group": "Remote",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "event.push",
+      "core": false,
+      "phase": "4.7",
+      "request": null,
+      "response": null,
+      "event": "remote.schema.json#/$defs/remote.state.event",
+      "remote_access": null,
+      "direction": "to_client"
+    },
+    {
+      "type": "file.list",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.5",
+      "request": "files.schema.json#/$defs/file.list.request",
+      "response": "files.schema.json#/$defs/file.list.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "file.read",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.5",
+      "request": "files.schema.json#/$defs/file.read.request",
+      "response": "files.schema.json#/$defs/file.read.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "file.read_bytes",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.5",
+      "request": "files.schema.json#/$defs/file.read_bytes.request",
+      "response": "files.schema.json#/$defs/file.read_bytes.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "file.stat",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.5",
+      "request": "files.schema.json#/$defs/file.stat.request",
+      "response": "files.schema.json#/$defs/file.stat.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "file.save",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.5",
+      "request": "files.schema.json#/$defs/file.save.request",
+      "response": "files.schema.json#/$defs/file.save.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "file.diff",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.7",
+      "request": "files.schema.json#/$defs/file.diff.request",
+      "response": "files.schema.json#/$defs/file.diff.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "file.repo_status",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-241",
+      "request": "files.schema.json#/$defs/file.repo_status.request",
+      "response": "files.schema.json#/$defs/file.repo_status.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "file.compile_latex",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-122 lane I",
+      "request": "latex.schema.json#/$defs/file.compile_latex.request",
+      "response": "latex.schema.json#/$defs/file.compile_latex.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "file.outputs.list",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-156 lane D",
+      "request": "files.schema.json#/$defs/file.outputs.list.request",
+      "response": "files.schema.json#/$defs/file.outputs.list.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "file.outputs.read",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-156 lane D",
+      "request": "files.schema.json#/$defs/file.outputs.read.request",
+      "response": "files.schema.json#/$defs/file.read.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "file.outputs.open",
+      "variant": null,
+      "group": "Files",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-156 lane D",
+      "request": "files.schema.json#/$defs/file.outputs.open.request",
+      "response": "files.schema.json#/$defs/file.outputs.open.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "development.get",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 1",
+      "request": "development.schema.json#/$defs/development.get.request",
+      "response": "development.schema.json#/$defs/development.get.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.mutate",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 1",
+      "request": "development.schema.json#/$defs/development.mutate.request",
+      "response": "development.schema.json#/$defs/development.mutate.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.fq_projects",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 5",
+      "request": "development-fq.schema.json#/$defs/development.fq_projects.request",
+      "response": "development-fq.schema.json#/$defs/development.fq_projects.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.import_fq",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 5",
+      "request": "development-fq.schema.json#/$defs/development.import_fq.request",
+      "response": "development-fq.schema.json#/$defs/development.import_fq.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.guideline",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 2",
+      "request": "development-tools.schema.json#/$defs/development.guideline.request",
+      "response": "development-tools.schema.json#/$defs/development.guideline.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.sync",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 2",
+      "request": "development-tools.schema.json#/$defs/development.sync.request",
+      "response": "development-tools.schema.json#/$defs/development.sync.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.steward_state",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 2",
+      "request": "development-tools.schema.json#/$defs/development.steward_state.request",
+      "response": "development-tools.schema.json#/$defs/development.steward_state.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.contracts",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 2",
+      "request": "development-tools.schema.json#/$defs/development.contracts.request",
+      "response": "development-tools.schema.json#/$defs/development.contracts.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.contract_sign",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 2",
+      "request": "development-tools.schema.json#/$defs/development.contract_sign.request",
+      "response": "development-tools.schema.json#/$defs/development.contract_sign.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.contract_revoke",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 2",
+      "request": "development-tools.schema.json#/$defs/development.contract_revoke.request",
+      "response": "development-tools.schema.json#/$defs/development.contract_revoke.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.contract_discard_draft",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 2",
+      "request": "development-tools.schema.json#/$defs/development.contract_discard_draft.request",
+      "response": "development-tools.schema.json#/$defs/development.contract_discard_draft.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.contract_generate",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 2",
+      "request": "development-tools.schema.json#/$defs/development.contract_generate.request",
+      "response": "development-tools.schema.json#/$defs/development.contract_generate.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "development.map",
+      "variant": null,
+      "group": "Development",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-110 lane 2",
+      "request": "development-tools.schema.json#/$defs/development.map.request",
+      "response": "development-tools.schema.json#/$defs/development.map.response",
+      "event": null,
+      "remote_access": null,
+      "provisional": "KSP v1 freeze option A (the maintainer, 2026-12-02): may change in a v1 minor, with a CHANGELOG line, until the KAI-110 gate"
+    },
+    {
+      "type": "report.generate",
+      "variant": null,
+      "group": "Reports",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.2, 4.5 (KAI-117)",
+      "request": "reports.schema.json#/$defs/report.generate.request",
+      "response": "reports.schema.json#/$defs/report.generate.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "report.cancel",
+      "variant": null,
+      "group": "Reports",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.2, 4.5 (KAI-117)",
+      "request": "reports.schema.json#/$defs/report.cancel.request",
+      "response": "reports.schema.json#/$defs/report.cancel.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "report.mark_read",
+      "variant": null,
+      "group": "Reports",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.2, 4.5 (KAI-117)",
+      "request": "reports.schema.json#/$defs/report.mark_read.request",
+      "response": "reports.schema.json#/$defs/report.mark_read.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "report.list",
+      "variant": null,
+      "group": "Reports",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.2, 4.5 (KAI-117)",
+      "request": "reports.schema.json#/$defs/report.list.request",
+      "response": "reports.schema.json#/$defs/report.list.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "report.get",
+      "variant": null,
+      "group": "Reports",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.2, 4.5 (KAI-117)",
+      "request": "reports.schema.json#/$defs/report.get.request",
+      "response": "reports.schema.json#/$defs/report.get.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "report.schedule_set",
+      "variant": null,
+      "group": "Reports",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.2, 4.5 (KAI-117)",
+      "request": "reports.schema.json#/$defs/report.schedule_set.request",
+      "response": "reports.schema.json#/$defs/report.schedule_set.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "report.schedule_delete",
+      "variant": null,
+      "group": "Reports",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.2, 4.5 (KAI-117)",
+      "request": "reports.schema.json#/$defs/report.schedule_delete.request",
+      "response": "reports.schema.json#/$defs/report.schedule_delete.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "report.schedules",
+      "variant": null,
+      "group": "Reports",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "4.2, 4.5 (KAI-117)",
+      "request": "reports.schema.json#/$defs/report.schedules.request",
+      "response": "reports.schema.json#/$defs/report.schedules.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "schedule.list",
+      "variant": null,
+      "group": "Schedules",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-128",
+      "request": "schedules.schema.json#/$defs/schedule.list.request",
+      "response": "schedules.schema.json#/$defs/schedule.list.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "schedule.add",
+      "variant": null,
+      "group": "Schedules",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-128",
+      "request": "schedules.schema.json#/$defs/schedule.add.request",
+      "response": "schedules.schema.json#/$defs/schedule.add.response",
+      "event": null,
+      "remote_access": "operate",
+      "peer": true
+    },
+    {
+      "type": "schedule.cancel",
+      "variant": null,
+      "group": "Schedules",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-128",
+      "request": "schedules.schema.json#/$defs/schedule.cancel.request",
+      "response": "schedules.schema.json#/$defs/schedule.cancel.response",
+      "event": null,
+      "remote_access": "operate",
+      "peer": true
+    },
+    {
+      "type": "schedule.retime",
+      "variant": null,
+      "group": "Schedules",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-128",
+      "request": "schedules.schema.json#/$defs/schedule.retime.request",
+      "response": "schedules.schema.json#/$defs/schedule.retime.response",
+      "event": null,
+      "remote_access": "operate",
+      "peer": true
+    },
+    {
+      "type": "capacity.get",
+      "variant": null,
+      "group": "Capacity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-129",
+      "request": "capacity.schema.json#/$defs/capacity.get.request",
+      "response": "capacity.schema.json#/$defs/capacity.get.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "usage.limits",
+      "variant": null,
+      "group": "Capacity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-173",
+      "request": "capacity.schema.json#/$defs/usage.limits.request",
+      "response": "capacity.schema.json#/$defs/usage.limits.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "approval.list",
+      "variant": null,
+      "group": "Sessions",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "ECX-030",
+      "request": "approvals.schema.json#/$defs/approval.list.request",
+      "response": "approvals.schema.json#/$defs/approval.list.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "approval.answer",
+      "variant": null,
+      "group": "Sessions",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "ECX-030",
+      "request": "approvals.schema.json#/$defs/approval.answer.request",
+      "response": "approvals.schema.json#/$defs/approval.answer.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "install.status",
+      "variant": null,
+      "group": "Install",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-195",
+      "request": "install.schema.json#/$defs/install.status.request",
+      "response": "install.schema.json#/$defs/install.status.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "install.drain",
+      "variant": null,
+      "group": "Install",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-195",
+      "request": "install.schema.json#/$defs/install.drain.request",
+      "response": "install.schema.json#/$defs/install.drain.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "qchat.get",
+      "variant": null,
+      "group": "QChat",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-130",
+      "request": "qchat.schema.json#/$defs/qchat.get.request",
+      "response": "qchat.schema.json#/$defs/qchat.get.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "qchat.send",
+      "variant": null,
+      "group": "QChat",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-130",
+      "request": "qchat.schema.json#/$defs/qchat.send.request",
+      "response": "qchat.schema.json#/$defs/qchat.send.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "qchat.stop",
+      "variant": null,
+      "group": "QChat",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-130",
+      "request": "qchat.schema.json#/$defs/qchat.stop.request",
+      "response": "qchat.schema.json#/$defs/qchat.stop.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "qchat.clear",
+      "variant": null,
+      "group": "QChat",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-130",
+      "request": "qchat.schema.json#/$defs/qchat.clear.request",
+      "response": "qchat.schema.json#/$defs/qchat.clear.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "qchat.tab.create",
+      "variant": null,
+      "group": "QChat",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-130",
+      "request": "qchat.schema.json#/$defs/qchat.tab.create.request",
+      "response": "qchat.schema.json#/$defs/qchat.tab.create.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "qchat.tab.close",
+      "variant": null,
+      "group": "QChat",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-130",
+      "request": "qchat.schema.json#/$defs/qchat.tab.close.request",
+      "response": "qchat.schema.json#/$defs/qchat.tab.close.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "qchat.tab.select",
+      "variant": null,
+      "group": "QChat",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-130",
+      "request": "qchat.schema.json#/$defs/qchat.tab.select.request",
+      "response": "qchat.schema.json#/$defs/qchat.tab.select.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "library.commit",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.8",
+      "request": "library.schema.json#/$defs/library.commit.request",
+      "response": "library.schema.json#/$defs/library.commit.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "library.document",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.8",
+      "request": "library.schema.json#/$defs/library.document.request",
+      "response": "library.schema.json#/$defs/library.document.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "library.list",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.8",
+      "request": "library.schema.json#/$defs/library.list.request",
+      "response": "library.schema.json#/$defs/library.list.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "library.get",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.8",
+      "request": "library.schema.json#/$defs/library.get.request",
+      "response": "library.schema.json#/$defs/library.get.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "library.link",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.8",
+      "request": "library.schema.json#/$defs/library.link.request",
+      "response": "library.schema.json#/$defs/library.link.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "library.unlink",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.8",
+      "request": "library.schema.json#/$defs/library.unlink.request",
+      "response": "library.schema.json#/$defs/library.unlink.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "library.delete",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.8",
+      "request": "library.schema.json#/$defs/library.delete.request",
+      "response": "library.schema.json#/$defs/library.delete.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "library.export",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.8",
+      "request": "library.schema.json#/$defs/library.export.request",
+      "response": "library.schema.json#/$defs/library.export.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "library.validate",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.8",
+      "request": "library.schema.json#/$defs/library.validate.request",
+      "response": "library.schema.json#/$defs/library.validate.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "canvas.open",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.open.request",
+      "response": "canvas.schema.json#/$defs/canvas.open.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "canvas.list",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.list.request",
+      "response": "canvas.schema.json#/$defs/canvas.list.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "canvas.get",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.get.request",
+      "response": "canvas.schema.json#/$defs/canvas.get.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "canvas.read",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.read.request",
+      "response": "canvas.schema.json#/$defs/canvas.read.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "canvas.watch",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.watch.request",
+      "response": "canvas.schema.json#/$defs/canvas.watch.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "canvas.await",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.await.request",
+      "response": "canvas.schema.json#/$defs/canvas.await.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "canvas.ack",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.ack.request",
+      "response": "canvas.schema.json#/$defs/canvas.ack.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "canvas.reply",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.reply.request",
+      "response": "canvas.schema.json#/$defs/canvas.reply.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "canvas.typing",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Telemetry",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.typing.request",
+      "response": "canvas.schema.json#/$defs/canvas.typing.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "canvas.feedback",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.feedback.request",
+      "response": "canvas.schema.json#/$defs/canvas.feedback.response",
+      "event": null,
+      "remote_access": "respond"
+    },
+    {
+      "type": "canvas.upload",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Telemetry",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.upload.request",
+      "response": "canvas.schema.json#/$defs/canvas.upload.response",
+      "event": null,
+      "remote_access": "respond"
+    },
+    {
+      "type": "canvas.end",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli",
+        "hook"
+      ],
+      "hook_tokens": [
+        "report"
+      ],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.end.request",
+      "response": "canvas.schema.json#/$defs/canvas.end.response",
+      "event": null,
+      "remote_access": "respond"
+    },
+    {
+      "type": "canvas.draft.get",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.draft.get.request",
+      "response": "canvas.schema.json#/$defs/canvas.draft.get.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "canvas.draft.put",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.draft.put.request",
+      "response": "canvas.schema.json#/$defs/canvas.draft.put.response",
+      "event": null,
+      "remote_access": "respond"
+    },
+    {
+      "type": "canvas.frame",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.frame.request",
+      "response": "canvas.schema.json#/$defs/canvas.frame.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "canvas.browser",
+      "variant": null,
+      "group": "Canvas",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "3.9",
+      "request": "canvas.schema.json#/$defs/canvas.browser.request",
+      "response": "canvas.schema.json#/$defs/canvas.browser.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "sync.hello",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Query",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "sync.schema.json#/$defs/sync.hello.request",
+      "response": "sync.schema.json#/$defs/sync.hello.response",
+      "event": null,
+      "remote_access": null,
+      "peer": true
+    },
+    {
+      "type": "sync.pull",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Query",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "sync.schema.json#/$defs/sync.pull.request",
+      "response": "sync.schema.json#/$defs/sync.pull.response",
+      "event": null,
+      "remote_access": null,
+      "peer": true
+    },
+    {
+      "type": "sync.push",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "sync.schema.json#/$defs/sync.push.request",
+      "response": "sync.schema.json#/$defs/sync.push.response",
+      "event": null,
+      "remote_access": null,
+      "peer": true
+    },
+    {
+      "type": "sync.snapshot",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Query",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "sync.schema.json#/$defs/sync.snapshot.request",
+      "response": "sync.schema.json#/$defs/sync.snapshot.response",
+      "event": null,
+      "remote_access": null,
+      "peer": true
+    },
+    {
+      "type": "sync.status",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "sync.schema.json#/$defs/sync.status.request",
+      "response": "sync.schema.json#/$defs/sync.status.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "sync.catalog",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "sync.schema.json#/$defs/sync.catalog.request",
+      "response": "sync.schema.json#/$defs/sync.catalog.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "sync.project.add",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "sync.schema.json#/$defs/sync.project.add.request",
+      "response": "sync.schema.json#/$defs/sync.project.add.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "sync.project.remove",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "sync.schema.json#/$defs/sync.project.remove.request",
+      "response": "sync.schema.json#/$defs/sync.project.remove.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "sync.changed",
+      "variant": null,
+      "group": "Sync",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": null,
+      "response": null,
+      "event": "sync.schema.json#/$defs/sync.changed.event",
+      "direction": "to_client",
+      "remote_access": null,
+      "peer": true
+    },
+    {
+      "type": "peer.list",
+      "variant": null,
+      "group": "Peer",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "peer.schema.json#/$defs/peer.list.request",
+      "response": "peer.schema.json#/$defs/peer.list.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "peer.github",
+      "variant": null,
+      "group": "Peer",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "peer.schema.json#/$defs/peer.github.request",
+      "response": "peer.schema.json#/$defs/peer.github.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "peer.configure",
+      "variant": null,
+      "group": "Peer",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "peer.schema.json#/$defs/peer.configure.request",
+      "response": "peer.schema.json#/$defs/peer.configure.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "peer.join_request",
+      "variant": null,
+      "group": "Peer",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "peer.schema.json#/$defs/peer.join_request.request",
+      "response": "peer.schema.json#/$defs/peer.join_request.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "peer.join_approve",
+      "variant": null,
+      "group": "Peer",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "peer.schema.json#/$defs/peer.join_approve.request",
+      "response": "peer.schema.json#/$defs/peer.join_approve.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "peer.join_deny",
+      "variant": null,
+      "group": "Peer",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "peer.schema.json#/$defs/peer.join_deny.request",
+      "response": "peer.schema.json#/$defs/peer.join_deny.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "peer.revoke",
+      "variant": null,
+      "group": "Peer",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "peer.schema.json#/$defs/peer.revoke.request",
+      "response": "peer.schema.json#/$defs/peer.revoke.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "peer.state",
+      "variant": null,
+      "group": "Peer",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "event.push",
+      "core": false,
+      "phase": "KAI-193",
+      "request": null,
+      "response": null,
+      "event": "peer.schema.json#/$defs/peer.state.event",
+      "remote_access": null,
+      "direction": "to_client"
+    },
+    {
+      "type": "sync.files.status",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193 L3",
+      "request": "sync-files.schema.json#/$defs/sync.files.status.request",
+      "response": "sync-files.schema.json#/$defs/sync.files.status.response",
+      "event": null,
+      "remote_access": null,
+      "peer": true
+    },
+    {
+      "type": "sync.files.conflicts",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193 L3",
+      "request": "sync-files.schema.json#/$defs/sync.files.conflicts.request",
+      "response": "sync-files.schema.json#/$defs/sync.files.conflicts.response",
+      "event": null,
+      "remote_access": null,
+      "peer": true
+    },
+    {
+      "type": "sync.files.fetch",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193 L3",
+      "request": "sync-files.schema.json#/$defs/sync.files.fetch.request",
+      "response": "sync-files.schema.json#/$defs/sync.files.fetch.response",
+      "event": null,
+      "remote_access": null,
+      "peer": true
+    },
+    {
+      "type": "sync.blob.get",
+      "variant": null,
+      "group": "Sync",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193 L3",
+      "request": "sync-files.schema.json#/$defs/sync.blob.get.request",
+      "response": "sync-files.schema.json#/$defs/sync.blob.get.response",
+      "event": null,
+      "remote_access": null,
+      "peer": true
+    },
+    {
+      "type": "owner.agent_update",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "owner.schema.json#/$defs/owner.agent_update.request",
+      "response": "owner.schema.json#/$defs/owner.agent_update.response",
+      "event": null,
+      "remote_access": null,
+      "peer": true
+    },
+    {
+      "type": "owner.request",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-193",
+      "request": "owner.schema.json#/$defs/owner.request.request",
+      "response": "owner.schema.json#/$defs/owner.request.response",
+      "event": null,
+      "remote_access": null
+    }
+  ]
+}

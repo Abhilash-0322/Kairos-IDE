@@ -1,0 +1,50 @@
+{
+  "type": "development.contract_generate",
+  "direction": "response",
+  "body": {
+    "contracts": [
+      {
+        "role": "engineering",
+        "file": "/s/projects/p/agent-contract.md",
+        "file_exists": true,
+        "draft_file": "/s/projects/p/agent-contract.draft.md",
+        "has_draft": false,
+        "state": "live",
+        "signoff": {
+          "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "signedAt": "2026-12-02T18:00:00.000Z",
+          "signedBy": "human",
+          "text": "# Demo engineering agent contract\n"
+        },
+        "lint": []
+      },
+      {
+        "role": "orchestrator",
+        "file": "/s/projects/p/orchestration.md",
+        "file_exists": false,
+        "draft_file": "/s/projects/p/orchestration.draft.md",
+        "has_draft": true,
+        "state": "missing",
+        "lint": [
+          {
+            "text": "Line 3: uses emphasis (“MUST”)."
+          }
+        ]
+      }
+    ],
+    "review_file": "/r",
+    "files": [],
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7082a1",
+      "type": "development.contract_generate",
+      "input_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "committed_at": "2026-12-02T18:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/model",
+    "keyword": "required"
+  }
+}

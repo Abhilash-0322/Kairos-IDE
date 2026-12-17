@@ -1,0 +1,7 @@
+{
+  "type": "session.resume_paused",
+  "direction": "request",
+  "body": {
+    "command_id": "r-1"
+  }
+}

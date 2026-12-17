@@ -1,0 +1,43 @@
+{
+  "name": "kairos",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.28.9",
+  "engines": {
+    "node": "24.22.2",
+    "pnpm": "11.28.9"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.22.2",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "postinstall": "node scripts/fix-node-pty-helper.mjs",
+    "verify": "pnpm install --frozen-lockfile && pnpm run check:pins && pnpm run check:toolchain && pnpm run lint && pnpm run build && pnpm run typecheck && pnpm run test && pnpm run rust && pnpm run system-info",
+    "ci:local": "node scripts/ci-local.mjs",
+    "ci:quick": "node scripts/ci-quick.mjs",
+    "ci:fast": "node scripts/ci-fast.mjs",
+    "heavy": "node scripts/heavy.mjs",
+    "drain": "node scripts/drain.mjs",
+    "check:keeper-exit": "node services/kairos-pty/rust/checks/keeper-exit.mjs",
+    "check:terminate-respawn": "node services/kairos-pty/rust/checks/terminate-respawn.mjs",
+    "check:pins": "node scripts/check-pins.mjs",
+    "check:toolchain": "node scripts/check-toolchain.mjs",
+    "lint": "oxlint --deny-warnings apps services packages conformance benchmarks scripts",
+    "build": "tsc -b && pnpm --filter @kairos/desktop run build:renderer && pnpm --filter @kairos/remote-web run build:web",
+    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "test": "node scripts/run-tests.mjs",
+    "coverage:map": "node scripts/coverage-map.mjs --out artifacts/coverage-map",
+    "rust": "cargo build --locked -p kairos-pty && cargo test --locked -p kairos-pty && cargo run --locked --quiet -p kairos-pty --bin kairos-pty",
+    "system-info": "pnpm --filter @kairos/benchmarks run system-info"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "oxlint": "1.91.0",
+    "typescript": "7.0.2"
+  }
+}

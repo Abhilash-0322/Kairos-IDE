@@ -1,0 +1,16 @@
+{
+  "type": "project.github_check",
+  "direction": "response",
+  "body": {
+    "account": "example",
+    "check": {
+      "full_name": "example/new-product",
+      "url": "https://github.com/example/new-product"
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/check/is_available",
+    "keyword": "required"
+  }
+}

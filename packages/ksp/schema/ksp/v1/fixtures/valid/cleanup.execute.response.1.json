@@ -1,0 +1,41 @@
+{
+  "type": "cleanup.execute",
+  "direction": "response",
+  "body": {
+    "plan_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708201",
+    "items": [
+      {
+        "workspace_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708202",
+        "outcome": "done",
+        "code": null
+      },
+      {
+        "workspace_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708203",
+        "outcome": "skipped",
+        "code": "R_PRIMARY"
+      }
+    ],
+    "retired": [
+      {
+        "workspace_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708202",
+        "repository_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708201",
+        "primary_path": "/r",
+        "branch": "kairos/kai-1-x",
+        "head_oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "merged": true,
+        "integrated_via": "ancestor",
+        "branch_deleted": true,
+        "archive_ref": null,
+        "archive_oid": null,
+        "trash_path": "/r/.worktrees/.trash/kai-1/x-20261126T210000Z"
+      }
+    ],
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708209",
+      "type": "cleanup.execute",
+      "input_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "committed_at": "2026-11-26T21:00:00.000Z",
+      "replayed": false
+    }
+  }
+}

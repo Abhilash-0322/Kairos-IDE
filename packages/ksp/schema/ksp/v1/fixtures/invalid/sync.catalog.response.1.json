@@ -1,0 +1,12 @@
+{
+  "type": "sync.catalog",
+  "direction": "response",
+  "body": {
+    "projects": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/host_id",
+    "keyword": "required"
+  }
+}

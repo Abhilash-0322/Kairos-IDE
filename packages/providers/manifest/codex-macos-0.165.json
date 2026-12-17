@@ -1,0 +1,374 @@
+{
+  "provider": "codex",
+  "adapter": "full",
+  "version_range": ">=0.165.0 <0.166.0",
+  "os": "macos",
+  "version_probe": {
+    "value": [
+      "--version"
+    ],
+    "state": "verified-local",
+    "source": "/opt/homebrew/Caskroom/codex/0.165.0/bin/codex --version -> 'codex-cli 0.165.0' (KAI-026 draft 3.1; re-run by KAI-036 2026-11-16)"
+  },
+  "launch": {
+    "context_config_key": {
+      "value": "developer_instructions",
+      "state": "verified-source",
+      "source": "openai/codex rust-v0.165.0 codex-rs/core/src/config/mod.rs:674-675,3953: developer_instructions loaded from config and retained as a separate message; https://raw.githubusercontent.com/openai/codex/rust-v0.165.0/codex-rs/core/src/config/mod.rs; Codex configuration reference: https://developers.openai.com/codex/config-reference/#developer_instructions (KAI-040)"
+    },
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "KAI-026 capability-manifest-draft.md 3.1: Homebrew cask binary, Mach-O arm64"
+    },
+    "argv_template": {
+      "value": [
+        "<abs codex path>",
+        "-C",
+        "<worktree>",
+        "-s",
+        "workspace-write",
+        "-a",
+        "on-request"
+      ],
+      "state": "inferred",
+      "source": "KAI-026 draft 3.2",
+      "settle_by": "M8-C7 codex-live run",
+      "note": "Descriptive only. The launch spec adds each flag from its own fact below, and only when that fact is verified."
+    },
+    "forbidden_flags": {
+      "value": [
+        "--dangerously-bypass-approvals-and-sandbox",
+        "--yolo",
+        "--dangerously-bypass-hook-trust",
+        "--worktree"
+      ],
+      "state": "verified-source",
+      "source": "codex-rs/utils/cli/src/shared_options.rs:56,63,71 at 360319d8 (KAI-026 draft 3.2)"
+    },
+    "prerequisites": {
+      "value": [],
+      "state": "inferred",
+      "source": "KAI-026 draft 3.2 shell_requirement",
+      "settle_by": "M8-C7 codex-live run"
+    },
+    "cwd_flag": {
+      "value": "-C",
+      "state": "verified-local",
+      "source": "codex --help: '-C, --cd <DIR>' (KAI-036 2026-11-16); codex-rs/utils/cli/src/shared_options.rs:67"
+    },
+    "config_flag": {
+      "value": "-c",
+      "state": "verified-local",
+      "source": "codex --help: '-c, --config <key=value>' (KAI-026 draft 3.2; KAI-036 2026-11-16); KAI-026 tasks/KAI-026/evidence/codex-live-tests-2026-11-18.md E1 (session-flag hooks)"
+    },
+    "sandbox_flag": {
+      "value": "-s",
+      "state": "verified-local",
+      "source": "codex --help: '-s, --sandbox <SANDBOX_MODE>' [possible values: read-only, workspace-write, danger-full-access] (KAI-036 2026-11-16)"
+    },
+    "sandbox_mode": {
+      "value": "workspace-write",
+      "state": "verified-local",
+      "source": "codex --help possible values for -s (KAI-026 draft 3.7; KAI-036 2026-11-16)",
+      "note": "The mode Kairos asks for. The provider's own default stays unknown (sandbox.default_mode, E6)."
+    },
+    "approval_flag": {
+      "value": "-a",
+      "state": "verified-local",
+      "source": "codex --help: '-a, --ask-for-approval <APPROVAL_POLICY>' (KAI-036 2026-11-16)"
+    },
+    "approval_policy": {
+      "value": "on-request",
+      "state": "verified-source",
+      "source": "codex-rs/protocol/src/protocol.rs:1106-1107 (#[default]); codex --help lists on-request (KAI-026 draft 3.6)"
+    },
+    "no_alt_screen_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "M3 terminal conformance with Codex (M8 section 7.4); the flag exists (codex-rs/tui/src/cli.rs:85) but whether Kairos should pass it is open"
+    },
+    "home_env": {
+      "value": "CODEX_HOME",
+      "state": "verified-source",
+      "source": "codex-rs/utils/home-dir/src/lib.rs:6-14 (KAI-026 draft 3.2)"
+    },
+    "permission_modes": {
+      "value": {
+        "ask": [
+          "-s",
+          "workspace-write",
+          "-a",
+          "on-request"
+        ],
+        "auto": [
+          "-s",
+          "workspace-write",
+          "-a",
+          "never"
+        ],
+        "bypass": [
+          "-s",
+          "danger-full-access",
+          "-a",
+          "never"
+        ]
+      },
+      "state": "verified-local",
+      "source": "codex-cli 0.165.0 --help, 2026-12-03: '-s, --sandbox' [read-only, workspace-write, danger-full-access] and '-a, --ask-for-approval' [on-request, never]",
+      "note": "ask is the launch's sandbox_mode and approval_policy facts. bypass reaches the same state as the forbidden --dangerously-bypass-approvals-and-sandbox through the two verified flags, only when the user picks it."
+    }
+  },
+  "identity": {
+    "conversation_id_sources": {
+      "value": [
+        "hook:SessionStart.session_id",
+        "rollout:session_meta.payload.id",
+        "env:CODEX_THREAD_ID"
+      ],
+      "state": "inferred",
+      "source": "KAI-026 draft 3.3",
+      "settle_by": "M8-C7 codex-live run"
+    },
+    "id_in_child_env": {
+      "value": "CODEX_THREAD_ID",
+      "state": "verified-source",
+      "source": "codex-rs/core/src/exec_env.rs:30-35; codex-rs/core/src/unified_exec/process_manager.rs:1492-1494 (KAI-026 draft 3.3)"
+    },
+    "transcript_path_pattern": {
+      "value": "$CODEX_HOME/sessions/YYYY/MM/DD/rollout-YYYY-MM-DDTHH-MM-SS-<thread_id>.jsonl",
+      "state": "verified-source",
+      "source": "codex-rs/rollout/src/recorder.rs:1775-1790; codex-rs/rollout/src/rollout_file_name.rs:62-67 (KAI-026 draft 3.3)"
+    },
+    "rollout_session_meta_is_thread_id": {
+      "value": true,
+      "state": "verified-local",
+      "source": "KAI-026 draft 3.3: session_meta.payload.id == session_id in local rollout rollout-2026-11-12T16-01-51-01a1d191-*.jsonl (n=1); file name carries <thread_id> (rollout_file_name.rs:62-67)",
+      "note": "n=1; M8-C7's five live sessions re-check it."
+    }
+  },
+  "status_sources": [
+    {
+      "kind": "hook",
+      "rank": 4,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "KAI-026 tasks/KAI-026/evidence/codex-live-tests-2026-11-18.md E1 (session-flag hooks with session-flag trust fire on 0.165.0) and E4 (untrusted ones are skipped silently)"
+      },
+      "maps_to_runtime_states": {
+        "value": {
+          "SessionStart": "running",
+          "UserPromptSubmit": "running",
+          "PreToolUse": "running",
+          "PostToolUse": "running",
+          "PreCompact": "running",
+          "PostCompact": "running",
+          "PreModelRequest": "running",
+          "PostModelRequest": "running",
+          "PermissionRequest": "waiting_approval",
+          "Stop": "waiting_input",
+          "Interrupt": "waiting_input"
+        },
+        "state": "verified-local",
+        "source": "KAI-026 tasks/KAI-026/evidence/codex-live-tests-2026-11-18.md E1 (0.165.0 exec: SessionStart, UserPromptSubmit, Pre/PostModelRequest, Pre/PostToolUse, Stop fired in turn order) and E2 (PermissionRequest after PreToolUse; Escape fires Interrupt without Stop; Pre/PostCompact on /compact; seen on a 0.170.0 daemon); event semantics from KAI-026 trust review 2.4 [S]; M8 sections 6.1 and 7.4",
+        "note": "SessionEnd, SubagentStart, and SubagentStop stay unmapped: they never set the parent's state. Exit comes from the PTY, not SessionEnd, which arrived 60 s after /quit in daemon mode (E2)."
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "KAI-026 trust review mitigation M6",
+        "settle_by": "outline 1.6 measurement of real Codex hook gaps (M8 section 8.2)"
+      },
+      "preconditions": {
+        "value": [
+          "live tests E1-E4 pass",
+          "the installed hook client passes M3 at launch",
+          "CODEX_HOME outside every agent-writable root (M11)"
+        ],
+        "state": "verified-local",
+        "source": "KAI-026 tasks/KAI-026/evidence/codex-live-tests-2026-11-18.md; trust review section 5 update (2026-11-18)"
+      }
+    },
+    {
+      "kind": "transcript",
+      "rank": 3,
+      "available": {
+        "value": true,
+        "state": "verified-source",
+        "source": "codex-rs/rollout/src/recorder.rs:1775-1790 (KAI-026 draft 3.3); absent under codex exec --ephemeral"
+      },
+      "maps_to_runtime_states": {
+        "value": {
+          "task_started": "running",
+          "turn_started": "running",
+          "task_complete": "waiting_input",
+          "turn_complete": "waiting_input",
+          "turn_aborted": "waiting_input"
+        },
+        "state": "verified-source",
+        "source": "codex-rs/protocol/src/protocol.rs:1519,1528,1642 (KAI-026 draft 3.3)",
+        "note": "Format documented as unstable: 'the transcript format isn't a stable interface'."
+      },
+      "expiry_seconds": {
+        "value": 300,
+        "state": "inferred",
+        "source": "KAI-026 draft 3.4",
+        "settle_by": "outline 1.6 measurement of real Codex rollout gaps"
+      },
+      "preconditions": {
+        "value": [
+          "not --ephemeral",
+          "rollout readable by the user"
+        ],
+        "state": "verified-source",
+        "source": "codex-rs/exec/src/cli.rs:41-42 (KAI-026 draft 3.5)"
+      }
+    },
+    {
+      "kind": "process",
+      "rank": 2,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 kairos-pty host events, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 4: a live process alone is running, activity unknown"
+      },
+      "expiry_seconds": {
+        "value": 5,
+        "state": "inferred",
+        "source": "M8 section 8.2 (M1 reconnect window)",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    },
+    {
+      "kind": "heuristic",
+      "rank": 1,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 session.list head_seq, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 5: activity only"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    }
+  ],
+  "resume": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "codex resume --help (KAI-026 draft 3.5; KAI-036 2026-11-16)"
+    },
+    "by": {
+      "value": "conversation_id",
+      "state": "verified-local",
+      "source": "codex resume --help: 'Session id (UUID) or session name. UUIDs take precedence'"
+    },
+    "argv_template": {
+      "value": [
+        "<abs codex path>",
+        "resume",
+        "<provider_session_id>",
+        "-C",
+        "<worktree>",
+        "-s",
+        "workspace-write",
+        "-a",
+        "on-request"
+      ],
+      "state": "verified-local",
+      "source": "codex resume --help lists -C, -s, -a (KAI-036 2026-11-16)",
+      "note": "Never --last or the picker."
+    }
+  },
+  "approvals": {
+    "waiting_observable_via": {
+      "value": [
+        "hook:PermissionRequest",
+        "app-server:ThreadActiveFlag.WaitingOnApproval"
+      ],
+      "state": "documented",
+      "source": "Doc 'PermissionRequest'; app-server-protocol v2/thread.rs:1715-1719 (KAI-026 draft 3.6)"
+    },
+    "answer_in_terminal": {
+      "value": true,
+      "state": "inferred",
+      "source": "KAI-026 draft 3.6 (normal prompt appears when no hook decides)",
+      "settle_by": "M8-C7 codex-live run"
+    }
+  },
+  "sandbox": {
+    "available": {
+      "value": true,
+      "state": "verified-source",
+      "source": "codex-rs/sandboxing/src/seatbelt.rs:62 (KAI-026 draft 3.7)"
+    },
+    "modes": {
+      "value": [
+        "read-only",
+        "workspace-write",
+        "danger-full-access"
+      ],
+      "state": "verified-local",
+      "source": "codex --help (KAI-026 draft 3.7; KAI-036 2026-11-16)"
+    },
+    "default_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "KAI-026 live test E6"
+    }
+  },
+  "hooks": {
+    "kairos_policy": {
+      "value": "enabled",
+      "state": "verified-local",
+      "source": "KAI-026 tasks/KAI-026/evidence/codex-live-tests-2026-11-18.md: E1, E2, E4 PASS and E3 answered on codex-cli 0.165.0 (2026-11-18); the maintainer E2 = B (2026-11-15); trust review mitigations M1, M3, M4, M5 (client side), M6 and M11 built in packages/providers (KAI-036, assigned by KAI-021 2026-11-18)",
+      "note": "A launch carries the hooks only when hookPlan's checks pass; otherwise it runs without them and says why (runtime.hooks = \"off\")."
+    },
+    "config_override_shape": {
+      "value": "inline-table:hooks+state:session-flags",
+      "state": "verified-local",
+      "source": "KAI-026 tasks/KAI-026/evidence/codex-live-tests-2026-11-18.md E1: 14 hooks plus their trust table in ONE -c inline table, hooks={<Event>=[{hooks=[{type=\"command\",command=\"...\",timeout=N}]}],state={\"/<session-flags>/config.toml:<event>:0:0\"={trusted_hash=\"sha256:...\"}}}, fired 10 events in an exec turn with config.toml unchanged. The same hooks without the trust table fired none. A dotted hooks.state.\"<key>\" flag is ignored with only a stderr warning (E1 run e1b).",
+      "note": "Rendered by renderCodexHookTable; trust hashes by codexHookHash, which reproduces Codex's hooks/list currentHash (14 of 14 E1 hashes, codex-hooks.test.mjs)."
+    },
+    "sandbox_reaches_sink": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "KAI-026 live test E3 (forgery reach from inside the sandbox)"
+    }
+  },
+  "structured_stream": {
+    "tui_thread_subscription": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "KAI-026 live test E5 (app-server subscription to a TUI-driven thread)"
+    }
+  },
+  "reviewed": {
+    "by_task": "KAI-026, encoded by KAI-036",
+    "at": "2026-11-16"
+  }
+}

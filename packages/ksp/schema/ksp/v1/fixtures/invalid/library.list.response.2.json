@@ -1,0 +1,36 @@
+{
+  "type": "library.list",
+  "direction": "response",
+  "body": {
+    "project": {
+      "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081d1",
+      "name": "Kairos"
+    },
+    "task": null,
+    "modules": [],
+    "design_docs": [],
+    "artifacts": [],
+    "links": [
+      {
+        "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081c1",
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081d1",
+        "module_id": null,
+        "origin_task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+        "target_kind": "url",
+        "target": "https://example.com/pr/7",
+        "label": "PR 7",
+        "link_type": "pull_request",
+        "position": 0,
+        "producer_kind": "user",
+        "producer_id": null,
+        "created_at": "2026-12-02T10:00:00.000Z",
+        "removed_at": null
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/links/0/position",
+    "keyword": "minimum"
+  }
+}

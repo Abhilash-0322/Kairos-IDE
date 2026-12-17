@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "capacity.schema.json",
+  "$comment": "Capacity group (KAI-129; the maintainer, 2026-12-04): Focus Queue's capacity panel, ported. kairosd reads the whole machine's CPU, memory, and swap (not just Kairos's processes), the way Focus Queue's SystemCapacitySampler does: CPU is busy (user + system + nice) over total per-core ticks since the previous sample, memory is active + wired + compressed pages over physical memory. kairosd keeps the last 12 samples' headroom (1 - max(cpu, memory)) for the trend. Read-only and advisory: nothing here blocks a launch, except that kairosd refuses a launch while session_slots is full (KAI-166). KAI-173 (the maintainer, 2026-12-07) adds usage.limits: each signed-in provider's 5-hour and weekly plan usage, for the status bar. KAI-203 (the maintainer, 2026-12-14) adds Copilot, Gemini, and daily and monthly windows, and (2026-12-15) Antigravity.",
+  "$defs": {
+    "CapacityTrend": {
+      "enum": ["rising", "steady", "easing"],
+      "$comment": "Rising: headroom is shrinking (load climbing). Fewer than 4 samples read steady."
+    },
+    "Fraction": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "ByteCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "SessionSlots": {
+      "type": "object",
+      "$comment": "KAI-166: the PTY host's session slots. used counts the host's own generations from spawning to exiting (M2 section 4.4); max is the host's max_sessions (64). At used >= max a launch or resume is refused with E_LIMIT_SESSIONS before anything is written. Read fresh on every request, whatever max_age_ms says. Absent when no host is attached (nothing runs) or from a kairosd before KAI-166.",
+      "properties": {
+        "used": { "type": "integer", "minimum": 0 },
+        "max": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["used", "max"]
+    },
+    "LimitWindow": {
+      "type": "object",
+      "$comment": "KAI-173: one plan usage-limit window. used_percent is the provider's own figure (0 to 100). A reading is never extrapolated: once resets_at passes after observed_at, the window is answered unchanged and the provider stale with a note, until the provider reports the new window.",
+      "properties": {
+        "window": { "enum": ["five_hour", "daily", "weekly", "monthly"] },
+        "used_percent": { "type": "number", "minimum": 0, "maximum": 100 },
+        "resets_at": { "anyOf": [{ "$ref": "common.schema.json#/$defs/Timestamp" }, { "type": "null" }] }
+      },
+      "required": ["window", "used_percent", "resets_at"]
+    },
+    "ProviderLimits": {
+      "type": "object",
+      "$comment": "KAI-173: one signed-in provider's limits. Claude: Claude Code's OAuth usage endpoint. Codex: the newest rate_limits observation across its session rollouts (no network), listed only while $CODEX_HOME/auth.json exists; when kairosd's bounded scan cannot prove a reading newest, it is answered stale with a note. Kimi: Kimi Code's /usages endpoint (its month total is the monthly window). Copilot (KAI-203): the premium-request quota from gh api /copilot_internal/user, monthly, listed while the copilot CLI is installed and gh is signed in. Gemini: reserved; Gemini CLI has no quota read for personal accounts. Antigravity (KAI-203): the Gemini models' limits from agy usage --json, listed while agy login --status reports a sign-in. windows lists only the windows the plan has (Codex Pro Lite reports weekly only) and is empty when nothing was ever read.",
+      "properties": {
+        "provider": { "enum": ["claude", "codex", "kimi", "copilot", "gemini", "antigravity"] },
+        "windows": { "type": "array", "items": { "$ref": "#/$defs/LimitWindow" }, "maxItems": 4, "$comment": "Shortest window first: five_hour, daily, weekly, monthly." },
+        "observed_at": { "anyOf": [{ "$ref": "common.schema.json#/$defs/Timestamp" }, { "type": "null" }], "$comment": "When the provider reported these numbers; null when nothing was ever read." },
+        "stale": { "type": "boolean", "$comment": "The latest read failed, or a window reset after observed_at: windows is not current (or is empty)." },
+        "note": { "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }], "$comment": "Why the reading is stale or empty, in a few words. Never carries a credential or a response body." }
+      },
+      "required": ["provider", "windows", "observed_at", "stale", "note"]
+    },
+    "usage.limits.request": {
+      "type": "object",
+      "$comment": "KAI-173. kairosd reads each provider at most once a minute (a smaller max_age_ms is raised to that floor), waits 5 minutes after a rate-limit answer, and retries other failures at the floor.",
+      "properties": {
+        "max_age_ms": { "type": "integer", "minimum": 0, "maximum": 3600000, "$comment": "Reuse a reading at most this old; default 60000." }
+      }
+    },
+    "usage.limits.response": {
+      "type": "object",
+      "properties": {
+        "providers": { "type": "array", "items": { "$ref": "#/$defs/ProviderLimits" }, "maxItems": 8, "$comment": "Signed-in providers only, in the order claude, codex, kimi, copilot, gemini, antigravity." }
+      },
+      "required": ["providers"]
+    },
+    "capacity.get.request": {
+      "type": "object",
+      "$comment": "Several views may poll at once; a sample younger than max_age_ms is answered again instead of taken anew, so the CPU delta and the trend history keep their cadence.",
+      "properties": {
+        "max_age_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000,
+          "$comment": "Reuse a sample at most this old; default 1000. 0 always samples."
+        }
+      }
+    },
+    "capacity.get.response": {
+      "type": "object",
+      "properties": {
+        "sampled_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "cpu_used_fraction": { "$ref": "#/$defs/Fraction", "$comment": "0 on the first sample after kairosd starts (the counters are being primed)." },
+        "cpu_core_count": { "type": "integer", "minimum": 1 },
+        "memory_used_fraction": { "$ref": "#/$defs/Fraction" },
+        "memory_used_bytes": { "$ref": "#/$defs/ByteCount" },
+        "memory_total_bytes": { "$ref": "#/$defs/ByteCount" },
+        "swap_used_bytes": { "$ref": "#/$defs/ByteCount" },
+        "live_agent_count": { "type": "integer", "minimum": 0, "$comment": "Agents with a starting, running, or terminating session on this kairosd." },
+        "trend": { "$ref": "#/$defs/CapacityTrend" },
+        "session_slots": { "$ref": "#/$defs/SessionSlots" }
+      },
+      "required": [
+        "sampled_at",
+        "cpu_used_fraction",
+        "cpu_core_count",
+        "memory_used_fraction",
+        "memory_used_bytes",
+        "memory_total_bytes",
+        "swap_used_bytes",
+        "live_agent_count",
+        "trend"
+      ]
+    }
+  }
+}

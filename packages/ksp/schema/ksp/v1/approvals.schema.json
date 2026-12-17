@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "approvals.schema.json",
+  "$comment": "Permission prompts across live agents (ECX-030; the maintainer, 2026-12-15). kairosd reads each live agent's screen and recognises the provider's own permission dialog (packages/domain/src/approval-dialog.ts), so a provider version with no hooks is covered too. Only this Mac's agents. Role cli only: the desktop answers in the terminal, and neither row is reachable remotely.",
+  "$defs": {
+    "ApprovalPrompt": {
+      "type": "object",
+      "$comment": "One open dialog. dialog_id names this dialog on this session generation; it survives a redraw. detail is the dialog's text above its options. can_always: it offers a don't-ask-again option. risk: why a bulk approval holds it. truncated: the provider (or the 1,200 character bound) cut detail short.",
+      "properties": {
+        "dialog_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "agent_title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "copilot",
+            "gemini",
+            "antigravity",
+            "kimi"
+          ]
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "task_key": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "runtime_epoch": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "options": {
+          "type": "array",
+          "maxItems": 9,
+          "items": {
+            "type": "string",
+            "maxLength": 400
+          }
+        },
+        "can_always": {
+          "type": "boolean"
+        },
+        "risk": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "dialog_id",
+        "agent_id",
+        "agent_title",
+        "provider",
+        "task_id",
+        "task_key",
+        "session_id",
+        "runtime_epoch",
+        "detail",
+        "options",
+        "can_always",
+        "risk",
+        "truncated"
+      ]
+    },
+    "ApprovalResult": {
+      "type": "object",
+      "$comment": "approved: typed, and the dialog went away (asks_again: another one is already open). held: it has a risk and was not named with risky. not_offered: no don't-ask-again option. changed: the dialog changed or closed first, so nothing was typed. unconfirmed: typed, but the dialog still shows or the write's outcome is unknown. failed: nothing was typed.",
+      "properties": {
+        "dialog_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "agent_title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "copilot",
+            "gemini",
+            "antigravity",
+            "kimi"
+          ]
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "task_key": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "runtime_epoch": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "options": {
+          "type": "array",
+          "maxItems": 9,
+          "items": {
+            "type": "string",
+            "maxLength": 400
+          }
+        },
+        "can_always": {
+          "type": "boolean"
+        },
+        "risk": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "outcome": {
+          "enum": [
+            "approved",
+            "held",
+            "not_offered",
+            "changed",
+            "unconfirmed",
+            "failed"
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 400
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "asks_again": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "dialog_id",
+        "agent_id",
+        "agent_title",
+        "provider",
+        "task_id",
+        "task_key",
+        "session_id",
+        "runtime_epoch",
+        "detail",
+        "options",
+        "can_always",
+        "risk",
+        "truncated",
+        "outcome",
+        "note",
+        "asks_again"
+      ]
+    },
+    "ApprovalUnreadable": {
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "task_key": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 400
+        }
+      },
+      "required": [
+        "agent_id",
+        "task_key",
+        "reason"
+      ]
+    },
+    "approval.list.request": {
+      "type": "object",
+      "$comment": "No filter: every live agent. Filters combine.",
+      "properties": {
+        "agent_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          }
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "approval.list.response": {
+      "type": "object",
+      "$comment": "scanned: live agents read. unreadable: agents whose screen could not be read, so their prompts are unknown.",
+      "properties": {
+        "prompts": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/ApprovalPrompt"
+          }
+        },
+        "scanned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unreadable": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/ApprovalUnreadable"
+          }
+        }
+      },
+      "required": [
+        "prompts",
+        "scanned",
+        "unreadable"
+      ]
+    },
+    "approval.answer.request": {
+      "type": "object",
+      "$comment": "Approves every matching open prompt. Needs a filter or all: true (E_INVALID_ARGUMENT). choice always takes the provider's don't-ask-again option. risky also answers prompts with a risk, and needs agent_ids. A repeated command_id replays its answer while kairosd runs.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "agent_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          }
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "all": {
+          "type": "boolean"
+        },
+        "choice": {
+          "enum": [
+            "once",
+            "always"
+          ]
+        },
+        "risky": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command_id",
+        "choice"
+      ]
+    },
+    "approval.answer.response": {
+      "type": "object",
+      "properties": {
+        "results": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/ApprovalResult"
+          }
+        },
+        "scanned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unreadable": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/ApprovalUnreadable"
+          }
+        }
+      },
+      "required": [
+        "results",
+        "scanned",
+        "unreadable"
+      ]
+    }
+  }
+}

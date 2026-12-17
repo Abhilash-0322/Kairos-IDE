@@ -1,0 +1,15 @@
+{
+  "type": "session.create",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708198",
+    "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+    "agent_id": null,
+    "provider": "codex",
+    "provider_options": {},
+    "title": "Fix the login flow",
+    "description": "Reproduces and fixes the expired-token redirect.",
+    "cols": 80,
+    "rows": 24
+  }
+}

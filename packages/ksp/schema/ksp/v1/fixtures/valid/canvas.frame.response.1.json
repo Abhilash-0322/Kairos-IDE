@@ -1,0 +1,8 @@
+{
+  "type": "canvas.frame",
+  "direction": "response",
+  "body": {
+    "path": "/canvas/frame/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/index.html",
+    "expires_at": "2026-12-04T09:30:00.000Z"
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "suite": "pty-conformance",
+  "commit": "4f79f2372f4abe992d12eaeed950776b653be8f2",
+  "recordedAt": "2026-11-11T02:11:18.792Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "high-power"
+  },
+  "fixtureDigest": "sha256:0068bde955543ed31c000cf00fc8e21400425a72c60da5bcf772f291f1558763",
+  "variance": {
+    "method": "stddev",
+    "sampleCount": 8,
+    "value": 13.136049566528198
+  },
+  "measurements": [
+    {
+      "name": "host-rss",
+      "unit": "MiB",
+      "samples": [
+        56.95,
+        86.09,
+        89.84,
+        94.86,
+        94.89,
+        94.92,
+        94.92,
+        94.92
+      ],
+      "labels": {
+        "child": "raw"
+      }
+    },
+    {
+      "name": "host-rss",
+      "unit": "MiB",
+      "samples": [
+        95.36,
+        95.88,
+        95.91,
+        101.97,
+        113.41,
+        113.44,
+        113.53,
+        113.56
+      ],
+      "labels": {
+        "child": "canonical"
+      }
+    }
+  ],
+  "labels": {
+    "gate": "G13",
+    "cell": "node/darwin",
+    "result": "pass",
+    "summary": "[{\"mode\":\"raw\",\"maxMiB\":94.921875,\"refused\":1,\"acceptedFrames\":16},{\"mode\":\"canonical\",\"maxMiB\":113.5625,\"refused\":0,\"acceptedFrames\":183}]"
+  }
+}

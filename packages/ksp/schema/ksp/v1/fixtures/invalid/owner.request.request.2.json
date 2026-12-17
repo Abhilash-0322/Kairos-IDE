@@ -1,0 +1,10 @@
+{
+  "type": "owner.request",
+  "direction": "request",
+  "body": {
+    "command_id": "01a26737-0000-7000-8000-000000000001",
+    "host_id": "01a20000-0000-7000-8000-00000000bbbb",
+    "type": "task.get"
+  },
+  "expect": { "code": "E_SCHEMA", "pointer": "/body", "keyword": "required" }
+}

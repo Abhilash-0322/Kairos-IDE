@@ -1,0 +1,130 @@
+/* KAI-127 lane 2: Settings › Appearance (AppearanceTab.tsx) and its Terminal card
+   (queue/TerminalSettings.tsx). Colors and radii are --fq-* tokens only. */
+.appearance-swatches {
+  display: flex; flex-wrap: wrap; gap: 6px 14px;
+  margin: 0; padding: 0; list-style: none;
+  font-size: 12px; color: var(--fq-text-muted);
+}
+.appearance-swatches li { display: flex; align-items: center; gap: 6px; }
+.appearance-swatch { width: 10px; height: 10px; border-radius: var(--fq-radius-pill); flex: none; }
+
+.appearance-advanced > summary {
+  cursor: pointer; width: fit-content;
+  font-size: 13px; font-weight: 600; color: var(--fq-text);
+}
+.appearance-advanced[open] > summary { margin-bottom: 8px; }
+
+.appearance-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.appearance-field > span { font-size: 12px; font-weight: 650; }
+.appearance-field input, .appearance-field select { width: 100%; box-sizing: border-box; }
+
+.appearance-terminal-colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 12px; }
+.appearance-terminal-color { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.appearance-terminal-color input[type="color"] {
+  width: 28px; height: 22px; padding: 0; flex: none; cursor: pointer;
+  background: none; border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm);
+}
+.appearance-terminal-color .settings-caption { display: inline; }
+.settings-page button.appearance-link {
+  padding: 0; background: none; border: none;
+  font-size: 12px; color: var(--fq-accent-text);
+}
+.settings-page button.appearance-link:hover { text-decoration: underline; }
+.appearance-terminal-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+@media (max-width: 520px) { .appearance-terminal-grid { grid-template-columns: 1fr 1fr; } }
+
+/* KAI-131: Settings › Appearance › Background (BackgroundPicker.tsx). Each preview sets its own
+   --fq-* variables inline, so everything inside it draws in that background's colors. */
+.bg-picker { display: flex; flex-direction: column; gap: 8px; }
+.bg-picker-heading { display: flex; flex-direction: column; gap: 2px; }
+.bg-picker-heading > span { font-size: 13px; font-weight: 600; }
+.bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.settings-page button.bg-option {
+  display: flex; flex-direction: column; gap: 5px; padding: 5px; text-align: left;
+  background: transparent; border: 1px solid var(--fq-border); border-radius: var(--fq-radius);
+  color: var(--fq-text); cursor: pointer;
+}
+.settings-page button.bg-option:hover { border-color: var(--fq-border-strong); }
+.settings-page button.bg-option.on { border-color: var(--fq-accent); box-shadow: 0 0 0 1px var(--fq-accent); }
+.bg-option-label { font-size: 12px; font-weight: 600; padding: 0 3px 1px; }
+
+.bg-preview {
+  display: flex; gap: 6px; height: 64px; padding: 6px; box-sizing: border-box;
+  background: var(--fq-bg); border-radius: var(--fq-radius-sm); overflow: hidden;
+  border: 1px solid rgba(127, 127, 127, 0.22); color: var(--fq-text);
+}
+/* KAI-223: Liquid Glass's card, its translucent window over a stand-in desktop. */
+.bg-preview.glass {
+  background:
+    linear-gradient(180deg, var(--fq-window), var(--fq-window)),
+    radial-gradient(circle at 18% 20%, #e8a27a 0 22%, transparent 48%),
+    radial-gradient(circle at 85% 80%, #6f9bd8 0 26%, transparent 55%),
+    linear-gradient(135deg, #b9c7d6, #6c7a8c);
+}
+.bg-preview-side {
+  width: 18px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 4px 3px;
+  background: var(--fq-sidebar-bg); border-radius: 4px;
+}
+.bg-preview-side i { display: block; height: 3px; border-radius: 2px; background: var(--fq-text-faint); }
+.bg-preview-side i:first-child { background: var(--fq-text-muted); }
+.bg-preview-card {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 4px 6px;
+  background: var(--fq-surface); border: 1px solid rgba(127, 127, 127, 0.18); border-radius: 6px;
+  font-size: 9.5px; line-height: 1.25; white-space: nowrap;
+}
+.bg-preview-card > span { overflow: hidden; text-overflow: ellipsis; }
+.bg-preview-key { font-family: var(--fq-mono); font-size: 8.5px; color: var(--fq-text-faint); }
+.bg-preview-title { font-weight: 650; color: var(--fq-text); }
+.bg-preview-status { display: flex; align-items: center; gap: 3px; color: var(--fq-agent-tone); }
+.bg-preview-status b { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
+.bg-preview-status em { font-style: normal; color: var(--fq-text-muted); }
+
+.bg-details { display: flex; flex-direction: column; gap: 8px; }
+/* KAI-223: Liquid Glass's opacity slider, under the grid while Liquid Glass is chosen. */
+.bg-glass-opacity { display: flex; flex-direction: column; gap: 4px; }
+.bg-glass-opacity label { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.bg-glass-opacity input[type="range"] { flex: 1; max-width: 280px; accent-color: var(--fq-accent); }
+.bg-glass-opacity output { min-width: 3.5ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--fq-text-muted); }
+.bg-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.bg-color-field { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.bg-color-field.shown > span { font-weight: 600; }
+.bg-color-field code { font-family: var(--fq-mono); font-size: 11.5px; color: var(--fq-text-muted); }
+.bg-color-field input[type="color"] {
+  width: 28px; height: 22px; padding: 0; flex: none; cursor: pointer;
+  background: none; border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm);
+}
+
+/* KAI-131: Settings › Appearance › Highlight color (HighlightPicker.tsx). Round swatches, the chosen
+   one ringed in the text color (the highlight itself may be any color); Custom is a color input
+   shown as a rainbow until a color is picked. The preview sets its own --fq-* variables inline. */
+.hl-picker { display: flex; flex-direction: column; gap: 8px; }
+.hl-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.hl-swatches { display: flex; flex-wrap: wrap; gap: 9px; padding: 3px; }
+.settings-page button.hl-swatch, .hl-swatch {
+  position: relative; width: 22px; height: 22px; padding: 0; flex: none; box-sizing: border-box;
+  border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.2); cursor: pointer;
+}
+.hl-swatch:hover { filter: brightness(1.08); }
+.hl-swatch.on { box-shadow: 0 0 0 2px var(--fq-bg), 0 0 0 4px var(--fq-text); }
+.hl-swatch:focus-visible, .hl-custom:focus-within { outline: none; box-shadow: 0 0 0 2px var(--fq-bg), 0 0 0 4px var(--fq-text-muted); }
+.hl-swatch.on:focus-visible, .hl-custom.on:focus-within { box-shadow: 0 0 0 2px var(--fq-bg), 0 0 0 4px var(--fq-text); }
+.hl-custom.unset { background: conic-gradient(#ff453a, #ff9f0a, #ffd60a, #30d158, #40c8e0, #0a84ff, #bf5af2, #ff375f, #ff453a); }
+.hl-custom input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.hl-name { font-size: 12px; color: var(--fq-text-muted); font-variant-numeric: tabular-nums; }
+
+.hl-preview {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; max-width: 560px;
+  background: var(--fq-surface); color: var(--fq-text); font-size: 12px;
+  border: 1px solid rgba(127, 127, 127, 0.22); border-radius: var(--fq-radius);
+}
+.hl-preview-button {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--fq-radius-sm);
+  background: var(--fq-accent); color: var(--fq-on-accent); font-weight: 600;
+}
+.hl-preview-row { padding: 3px 8px; border-radius: var(--fq-radius-sm); background: var(--fq-accent-soft); color: var(--fq-text); }
+.hl-preview-row b { font-family: var(--fq-mono); font-weight: 500; font-size: 11px; color: var(--fq-accent-text); margin-right: 4px; }
+.hl-preview-link { color: var(--fq-accent-text); text-decoration: underline; text-underline-offset: 2px; }
+.hl-preview-field {
+  padding: 3px 8px; border-radius: var(--fq-radius-sm); color: var(--fq-text-muted);
+  background: var(--fq-surface-sunken); border: 1px solid var(--fq-accent); box-shadow: var(--fq-focus-ring);
+}

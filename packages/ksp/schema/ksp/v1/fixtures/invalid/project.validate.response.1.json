@@ -1,0 +1,12 @@
+{
+  "type": "project.validate",
+  "direction": "response",
+  "body": {
+    "ok": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/ok",
+    "keyword": "const"
+  }
+}

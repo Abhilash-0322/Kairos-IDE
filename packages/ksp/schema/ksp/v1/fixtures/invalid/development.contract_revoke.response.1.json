@@ -1,0 +1,18 @@
+{
+  "type": "development.contract_revoke",
+  "direction": "response",
+  "body": {
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7082a1",
+      "type": "development.contract_revoke",
+      "input_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "committed_at": "2026-12-02T18:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/contracts",
+    "keyword": "required"
+  }
+}

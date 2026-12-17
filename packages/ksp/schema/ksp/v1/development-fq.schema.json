@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "development-fq.schema.json",
+  "$comment": "KAI-110 lane 5: Import from Focus Queue (master plan C2, narrowed to development-process staging; KAI-110 decision D1 option A, the linked tasks are imported). Explicit (only these methods read Focus Queue), fenced (one storage command for the database, every file write under the development store lock), backed up (an online SQLite backup and a project folder copy before any write), rehearsed on copies (a live run needs a passing rehearsal of the same input within 24 hours, or skip_rehearsal), and validated with a quarantine (every record not imported is in the result and the report).",
+  "$defs": {
+    "FqProject": {
+      "type": "object",
+      "properties": {
+        "fq_project_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "task_prefix": {
+          "type": "string"
+        },
+        "repository_path": {
+          "type": "string"
+        },
+        "phase": {
+          "$ref": "development.schema.json#/$defs/DevelopmentPhase"
+        },
+        "links": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "modules": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "fq_project_id",
+        "name",
+        "task_prefix",
+        "repository_path",
+        "phase",
+        "links",
+        "modules"
+      ]
+    },
+    "FqImportCounts": {
+      "type": "object",
+      "properties": {
+        "tasks_created": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tasks_updated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tasks_unchanged": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "links": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dependencies": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "modules": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "contracts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "documents_copied": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "documents_unchanged": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "concept_prompts": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "tasks_created",
+        "tasks_updated",
+        "tasks_unchanged",
+        "steps",
+        "links",
+        "dependencies",
+        "modules",
+        "contracts",
+        "documents_copied",
+        "documents_unchanged",
+        "concept_prompts"
+      ]
+    },
+    "FqQuarantine": {
+      "$comment": "A record the import could not take as it is. summary_truncated and title_truncated records were imported, cut to Kairos's caps; every other kind was not imported.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "unknown_step",
+            "unknown_module",
+            "invalid_key",
+            "foreign_key",
+            "summary_truncated",
+            "title_truncated",
+            "missing_document",
+            "missing_task",
+            "invalid_task",
+            "unknown_field",
+            "invalid_document_name",
+            "status_refused"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "subject",
+        "detail"
+      ]
+    },
+    "development.fq_projects.request": {
+      "type": "object",
+      "properties": {}
+    },
+    "development.fq_projects.response": {
+      "$comment": "Focus Queue projects whose development.json has enabled: true. Read from Focus Queue's support folder only when called.",
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "development-fq.schema.json#/$defs/FqProject"
+          }
+        }
+      },
+      "required": [
+        "projects"
+      ]
+    },
+    "development.import_fq.request": {
+      "$comment": "project_id names the Kairos project to import into; without it the project whose repository is Focus Queue's repositoryPath is reused, else one is created. rehearse runs the whole import on copies in a temporary support root and leaves live state untouched. skip_rehearsal (a reason) lets a live run go ahead without a passing rehearsal; it is recorded in the result and the report.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "fq_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "rehearse": {
+          "type": "boolean"
+        },
+        "skip_rehearsal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "command_id",
+        "fq_project_id"
+      ]
+    },
+    "development.import_fq.response": {
+      "$comment": "A refusal answers E_REFUSED with details.code process_off (Focus Queue's process is off) or rehearsal_required, or malformed_file (Kairos's development.json is malformed and is never overwritten). A task that changed during the import answers E_REVISION_CONFLICT and nothing is written to the database. backups is null for a rehearsal; report_path is the rehearsal report under <support>/fq-import/ for a rehearsal, else <support>/projects/<project_id>/fq-import-report.md.",
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "project_created": {
+          "type": "boolean"
+        },
+        "fq_project_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rehearsal": {
+          "type": "boolean"
+        },
+        "input_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "imported": {
+          "$ref": "development-fq.schema.json#/$defs/FqImportCounts"
+        },
+        "contracts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "enum": [
+                  "engineering",
+                  "orchestrator"
+                ]
+              },
+              "state": {
+                "enum": [
+                  "live",
+                  "pending",
+                  "missing"
+                ]
+              }
+            },
+            "required": [
+              "role",
+              "state"
+            ]
+          }
+        },
+        "backups": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "database": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "project_folder": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "database",
+                "project_folder"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kept": {
+          "$comment": "Kairos documents kept as <name>.kairos-backup-<UTC stamp> before Focus Queue's replaced them, relative to the project folder.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "quarantine": {
+          "type": "array",
+          "items": {
+            "$ref": "development-fq.schema.json#/$defs/FqQuarantine"
+          }
+        },
+        "kairos_only": {
+          "$comment": "Records Kairos had that Focus Queue does not; a re-run replaces the process from Focus Queue and reports them here.",
+          "type": "object",
+          "properties": {
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "dependencies": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "modules": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "links",
+            "dependencies",
+            "modules"
+          ]
+        },
+        "reconcile_changes": {
+          "$comment": "What the next reconcile changes after the import; empty when Focus Queue's process is already reconciled with its tasks.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "report_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "skip_rehearsal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "project_id",
+        "project_name",
+        "project_created",
+        "fq_project_id",
+        "rehearsal",
+        "input_hash",
+        "imported",
+        "contracts",
+        "backups",
+        "kept",
+        "quarantine",
+        "kairos_only",
+        "reconcile_changes",
+        "report_path",
+        "notes",
+        "receipt"
+      ]
+    }
+  }
+}

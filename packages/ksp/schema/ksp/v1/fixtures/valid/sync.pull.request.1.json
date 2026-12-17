@@ -1,0 +1,12 @@
+{
+  "type": "sync.pull",
+  "direction": "request",
+  "body": {
+    "host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+    "vector": {
+      "01a26724-8084-7719-b73a-121a0c3fea4f": 10
+    },
+    "after": 0,
+    "limit": 500
+  }
+}

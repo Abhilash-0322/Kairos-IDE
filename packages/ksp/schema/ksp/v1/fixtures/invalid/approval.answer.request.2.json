@@ -1,0 +1,14 @@
+{
+  "type": "approval.answer",
+  "direction": "request",
+  "body": {
+    "command_id": "01a27b66-c0fa-7367-993b-879ff8d87286",
+    "all": true,
+    "choice": "deny"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/choice",
+    "keyword": "enum"
+  }
+}

@@ -1,0 +1,2 @@
+[2m2026-11-18T20:08:17.753961Z[0m [31mERROR[0m [2mcodex_app_server[0m[2m:[0m Codex is ignoring 1 unrecognized configuration setting. Check for typos or deprecated settings.
+  session-flags: `hooks.state."/<session-flags>/config.toml:session_start:0:0"` is ignored.

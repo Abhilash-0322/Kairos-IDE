@@ -1,0 +1,188 @@
+/* QChat (KAI-130 QChat port): Focus Queue's queue chat look. Agent messages sit on the plain
+   surface and the user's on the raised one, each row divided by a hairline; the composer is a
+   rounded field with a round send button and an accent outline while focused. */
+
+.qchat { display: flex; flex-direction: column; min-height: 0; flex: 1; gap: 6px; font-size: 12.5px; }
+.qchat .spacer { flex: 1; }
+
+/* KAI-154: the mode switch (Orchestrator | App assistant). The Orchestrator's panel takes its own
+   theme color through the accent tokens (orchestrator-theme.ts), so every accent below follows it. */
+.qchat-modes { display: flex; gap: 2px; padding: 2px; flex-shrink: 0; border-radius: var(--fq-radius-sm); border: 1px solid var(--fq-border); background: var(--fq-surface); }
+.qchat-mode { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 24px; padding: 0 8px; border: none; border-radius: 5px; background: transparent; color: var(--fq-text-muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.qchat-mode:hover:not(:disabled):not(.on) { background: var(--fq-surface-hover); color: var(--fq-text); }
+.qchat-mode.on { background: var(--fq-accent-soft); color: var(--fq-accent-text); font-weight: 600; }
+.qchat-mode .qchat-spinner { margin-top: 0; }
+.qchat-mode-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fq-accent); flex-shrink: 0; }
+.qchat-mode-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--fq-warning, #ff9f0a); color: #1c1c1e; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+
+.qchat.orchestrator .qchat-settings { border-color: color-mix(in srgb, var(--fq-accent) 45%, var(--fq-border)); background: color-mix(in srgb, var(--fq-accent) 7%, var(--fq-surface)); }
+.qchat.orchestrator .qchat-transcript { border-color: color-mix(in srgb, var(--fq-accent) 35%, var(--fq-border)); }
+.qchat.orchestrator .qchat-msg.agent .qchat-msg-label { color: var(--fq-accent-text); }
+.qchat.orchestrator .qchat-msg.user .qchat-msg-label { color: var(--fq-text-muted); }
+
+/* The Watch agents switch and its status line. */
+.qchat-orch-bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; min-width: 0; padding: 0 2px; font-size: 11.5px; }
+.qchat-watch { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; color: var(--fq-text); font-weight: 500; cursor: default; }
+.qchat-watch input { accent-color: var(--fq-accent); margin: 0; }
+.qchat-experimental { flex-shrink: 0; padding: 1px 6px; border-radius: var(--fq-radius-pill); font-size: 9.5px; font-weight: 600; color: var(--fq-text-muted); background: var(--fq-surface-2); }
+.qchat-watch-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fq-text-muted); }
+.qchat-watch-status.paused { color: var(--fq-warning); }
+
+/* Needs-you lines: what the Orchestrator brings to the user, inside its reply (KAI-165: the cards
+   above the transcript repeated them and are gone). An open one keeps its Dismiss. */
+.qchat-needs-lines { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.qchat-needs-line { padding: 5px 8px 6px; border-radius: var(--fq-radius-sm); border: 1px solid color-mix(in srgb, var(--fq-warning) 45%, var(--fq-border)); background: var(--fq-warning-soft); }
+.qchat-needs-line.failure { border-color: color-mix(in srgb, var(--fq-danger) 45%, var(--fq-border)); }
+.qchat-needs-head { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 10.5px; }
+.qchat-needs-tag { flex-shrink: 0; font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--fq-warning); }
+.qchat-needs-caption { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--fq-text); }
+.qchat-needs-text { margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--fq-text); user-select: text; -webkit-user-select: text; }
+.qchat-needs-dismiss { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: none; border-radius: 4px; background: none; color: var(--fq-text-muted); }
+.qchat-needs-dismiss:hover:not(:disabled) { background: var(--fq-surface-hover); color: var(--fq-text); }
+
+/* A watch note (Kairos's own line that started an orchestrator turn). */
+.qchat-msg.watch { background: color-mix(in srgb, var(--fq-accent) 6%, var(--fq-surface)); box-shadow: inset 3px 0 0 var(--fq-accent); }
+.qchat-msg.watch .qchat-msg-label { color: var(--fq-accent-text); }
+.qchat-msg.watch .qchat-md { color: var(--fq-text-muted); font-size: 12px; }
+
+/* The live turn: headline, analyzed agents, and a terminal-style tail of tools, commands, and output. */
+.qchat-live { margin: 8px; border-radius: var(--fq-radius-sm); border: 1px solid color-mix(in srgb, var(--fq-accent) 40%, var(--fq-border)); background: var(--fq-surface-2); overflow: hidden; }
+.qchat-live-head { display: flex; align-items: flex-start; gap: 7px; padding: 6px 8px; font-size: 12px; color: var(--fq-text); }
+.qchat-live-headline { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qchat-analyzing { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 8px 6px; }
+.qchat-analyzing-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--fq-accent-text); }
+.qchat-analyzing-chip { max-width: 100%; padding: 1px 6px; border-radius: 9px; background: var(--fq-accent-soft); color: var(--fq-accent-text); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qchat-live-lines { max-height: 190px; overflow-y: auto; padding: 6px 8px; background: #111214; color: #d6d6d8; font: 10.5px/1.45 var(--fq-mono); user-select: text; -webkit-user-select: text; }
+.qchat-live-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.qchat-live-line.command { color: #8fd18f; }
+.qchat-live-line.tool { color: color-mix(in srgb, var(--fq-accent) 70%, #ffffff); }
+.qchat-live-line.output { color: #9a9aa0; }
+.qchat-live-line.thinking { color: #8a8a90; font-style: italic; }
+.qchat-live-line.error { color: #ff6b61; }
+.qchat-live-line.text { color: #e8e8ea; }
+
+/* Tab strip: the shown tab carries the accent; a running tab spins. */
+.qchat-tabs { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+.qchat-tabs::-webkit-scrollbar { display: none; }
+.qchat-tab { display: flex; align-items: center; flex-shrink: 0; max-width: 160px; border-radius: var(--fq-radius-sm); background: var(--fq-surface-2); color: var(--fq-text-muted); border: 1px solid transparent; }
+.qchat-tab.on { background: var(--fq-accent-soft); color: var(--fq-accent-text); border-color: color-mix(in srgb, var(--fq-accent) 45%, transparent); }
+.qchat-tab-pick { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 4px 3px 8px; background: none; border: none; color: inherit; font-size: 11.5px; font-weight: 500; }
+.qchat-tab:not(:has(.qchat-tab-close)) .qchat-tab-pick { padding-right: 8px; }
+.qchat-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qchat-tab-close, .qchat-tab-add { display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: inherit; border-radius: 4px; }
+.qchat-tab-close { width: 16px; height: 16px; margin-right: 3px; opacity: 0.7; }
+.qchat-tab-close:hover:not(:disabled), .qchat-tab-add:hover:not(:disabled) { opacity: 1; background: var(--fq-surface-hover); }
+.qchat-tab-add { width: 22px; height: 22px; flex-shrink: 0; color: var(--fq-text-muted); }
+
+/* Settings bar: FQ's rounded bar of plain menus (caption text and a small chevron), then Clear Chat
+   as plain caption text. The model menu ellipsizes first, so the bar keeps one line. */
+.qchat-settings { display: flex; align-items: center; gap: 7px; flex-shrink: 0; min-width: 0; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--fq-border); background: var(--fq-surface); }
+.qchat-menu { display: inline-flex; align-items: center; gap: 3px; min-width: 0; flex: 0 0 auto; padding: 2px 3px; margin: 0 -3px; border: none; border-radius: 4px; background: none; color: var(--fq-text); font-size: 11.5px; white-space: nowrap; }
+.qchat-menu.model { flex-shrink: 1; }
+.qchat-menu:hover:not(:disabled) { background: var(--fq-surface-hover); }
+.qchat-menu-text { overflow: hidden; text-overflow: ellipsis; }
+.qchat-menu .fq-icon { flex-shrink: 0; color: var(--fq-text-muted); }
+.qchat-clear { flex-shrink: 0; padding: 2px 3px; margin-right: -3px; border: none; border-radius: 4px; background: none; color: var(--fq-text-muted); font-size: 11.5px; white-space: nowrap; }
+.qchat-clear:hover:not(:disabled) { color: var(--fq-text); background: var(--fq-surface-hover); }
+.qchat button:disabled { opacity: 0.45; cursor: default; }
+
+.qchat-scope { color: var(--fq-text-faint); font-size: 11px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* KAI-227: what the shown Orchestrator covers, and the All Orchestrator's strip of project Orchestrators. */
+.qchat-scope.covers { display: flex; align-items: center; gap: 8px; color: var(--fq-text-muted); }
+.qchat-scope-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.qchat-scope.covers .fq-link { flex-shrink: 0; font-size: 11px; }
+.qchat-projects { display: flex; flex-wrap: wrap; gap: 4px; flex-shrink: 0; max-height: 78px; overflow-y: auto; }
+.qchat-project { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 22px; padding: 0 8px; border: 1px solid var(--fq-border); border-radius: 11px; background: var(--fq-surface); color: var(--fq-text); font-size: 11px; }
+.qchat-project:hover { background: var(--fq-surface-hover); }
+.qchat-project-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qchat-project .qchat-spinner { margin-top: 0; }
+
+.qchat-note { padding: 6px 9px; border-radius: var(--fq-radius-sm); background: var(--fq-surface-2); color: var(--fq-text-muted); font-size: 11.5px; flex-shrink: 0; }
+.qchat-note.bad { background: var(--fq-warning-soft); color: var(--fq-warning); }
+
+/* Transcript. */
+.qchat-transcript { flex: 1; min-height: 80px; overflow-y: auto; border-radius: var(--fq-radius); border: 1px solid var(--fq-border); background: var(--fq-surface); }
+.qchat-earlier { display: block; width: 100%; padding: 6px; background: none; border: none; border-bottom: 1px solid var(--fq-border); color: var(--fq-accent-text); font-size: 11.5px; }
+.qchat-earlier:hover:not(:disabled) { text-decoration: underline; }
+.qchat-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 28px 18px; text-align: center; color: var(--fq-text-muted); font-size: 12px; line-height: 1.45; }
+.qchat-empty p { margin: 0; }
+.qchat-empty .fq-icon { color: var(--fq-text-faint); }
+
+.qchat-msg { padding: 8px 10px 9px; border-bottom: 1px solid var(--fq-border); }
+.qchat-msg.agent { background: var(--fq-surface); }
+.qchat-msg.user { background: var(--fq-surface-2); }
+.qchat-msg.failed { box-shadow: inset 3px 0 0 var(--fq-danger); }
+.qchat-msg-head { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.qchat-msg-label { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; color: var(--fq-text-muted); }
+.qchat-msg.user .qchat-msg-label { color: var(--fq-accent-text); }
+.qchat-msg-failed { font-size: 10px; font-weight: 600; color: var(--fq-danger); }
+.qchat-copy { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: none; border: none; border-radius: 4px; color: var(--fq-text-faint); opacity: 0; }
+.qchat-msg:hover .qchat-copy, .qchat-copy:focus-visible { opacity: 1; }
+.qchat-copy:hover { color: var(--fq-text); background: var(--fq-surface-hover); }
+
+/* Markdown inside a message: the document viewer's rules at chat size. */
+.viewer-md-body.qchat-md { padding: 0; max-width: none; font-size: 12.5px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
+.qchat-md p { margin: 0.35em 0; }
+.qchat-md > :first-child { margin-top: 0; }
+.qchat-md > :last-child { margin-bottom: 0; }
+.qchat-md h1, .qchat-md h2, .qchat-md h3 { font-size: 1.05em; border: none; padding: 0; margin: 0.8em 0 0.3em; }
+.qchat-md .viewer-md-pre { font-size: 11.5px; padding: 7px 9px; }
+
+.qchat-progress { display: flex; align-items: flex-start; gap: 7px; line-height: 1.45; padding: 9px 10px; color: var(--fq-text-muted); font-size: 12px; }
+.qchat-spinner { width: 9px; height: 9px; flex-shrink: 0; margin-top: 4px; border-radius: 50%; border: 1.5px solid var(--fq-border-strong); border-top-color: var(--fq-accent); animation: qchat-spin 0.8s linear infinite; }
+.qchat-dots span { animation: qchat-dot 1.2s steps(1, end) infinite; opacity: 0; }
+.qchat-dots span:nth-child(2) { animation-delay: 0.3s; }
+.qchat-dots span:nth-child(3) { animation-delay: 0.6s; }
+@keyframes qchat-spin { to { transform: rotate(360deg); } }
+@keyframes qchat-dot { 0%, 100% { opacity: 0; } 25%, 75% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .qchat-spinner { animation: none; }
+  .qchat-dots span { animation: none; opacity: 1; }
+}
+
+.qchat-confirm, .qchat-error { flex-shrink: 0; }
+
+/* Composer: a rounded field with the round send (or stop) button inside it. */
+.qchat-composer { display: flex; align-items: flex-end; gap: 6px; flex-shrink: 0; padding: 5px 5px 5px 10px; border-radius: 14px; border: 1px solid var(--fq-border-strong); background: var(--fq-surface); }
+.qchat-composer:focus-within { border-color: var(--fq-accent); box-shadow: 0 0 0 1px var(--fq-accent); }
+.qchat-composer textarea { flex: 1; min-height: 20px; resize: none; padding: 3px 0; border: none; outline: none; background: none; color: var(--fq-text); font: 12.5px/1.45 var(--fq-font); }
+.qchat-composer textarea::placeholder { color: var(--fq-text-faint); }
+.qchat-send { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; border: none; background: var(--fq-accent); color: var(--fq-on-accent); }
+.qchat-send.stop { background: var(--fq-text); color: var(--fq-surface); }
+.qchat .qchat-send:disabled { background: var(--fq-surface-hover); color: var(--fq-text-faint); opacity: 1; }
+
+/* The rail's tab row with QChat: a narrower New task button, so Focus N | Completed N | QChat
+   fit the 340px rail; a long count ellipsizes instead of wrapping. */
+.fq-tabs { gap: 5px; }
+.fq-tabs > .fq-tab-add { width: 30px; flex-shrink: 0; }
+.fq-tabs .fq-tab-group { min-width: 0; }
+.fq-tabs .fq-tab-group > button { flex: 1 1 auto; min-width: 0; padding: 0 5px; overflow: hidden; text-overflow: ellipsis; }
+
+/* KAI-231: a QChat header drags to the other side (shell.css draws where it can land). */
+.qchat-draggable { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.qchat-draggable:active { cursor: grabbing; }
+.qchat-grip { flex-shrink: 0; color: var(--fq-text-faint); font-size: 13px; line-height: 1; }
+.qchat-draggable:hover .qchat-grip { color: var(--fq-text-muted); }
+
+/* FQ's Queue chat side panel, in the inspector column. */
+.qchat-side { display: flex; flex-direction: column; min-height: 0; height: 100%; gap: 8px; }
+.qchat-side-head { display: flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--fq-text); }
+.qchat-side-title { font-size: 13px; font-weight: 600; }
+.qchat-side-head .spacer { flex: 1; }
+
+.inspector-chat { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.qchat-side-close { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: none; border-radius: 5px; background: none; color: var(--fq-text-muted); }
+.qchat-side-close:hover { background: var(--fq-surface-hover); color: var(--fq-text); }
+
+/* The inspector column while it shows a chat (the side panel, or a task's Chat): as wide as the
+   rail (FQ's side panel starts at 320), and the transcript scrolls instead of the column. */
+.shell-inspector:has(.qchat) { width: 340px; display: flex; flex-direction: column; overflow: hidden; }
+.shell-inspector > .inspector.chat { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.inspector-switch { display: flex; gap: 2px; padding: 2px; margin-bottom: 10px; flex-shrink: 0; background: var(--fq-surface); border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm); }
+.inspector-switch button { flex: 1; height: 22px; background: transparent; border: none; border-radius: 5px; color: var(--fq-text-muted); font-size: 11.5px; font-weight: 500; }
+.inspector-switch button.on { background: var(--fq-surface-hover); color: var(--fq-text); font-weight: 600; }
+.inspector-chat-task { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-shrink: 0; font-size: 12px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Settings › Harness › QChat agent: the auto-clear amount beside its unit. */
+.settings-qchat-clear { display: inline-flex; align-items: center; gap: 6px; }
+.settings-page .settings-qchat-clear input[type="number"] { width: 64px; }

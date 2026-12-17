@@ -1,0 +1,10 @@
+{
+  "type": "file.compile_latex",
+  "direction": "request",
+  "body": {
+    "root": { "kind": "task", "task_id": "01a243c0-3f17-71ab-b013-bbe173a0571c" },
+    "path": "evidence/report.tex",
+    "output_id": "9f2c1e0b7a4d3c2b1a09f8e7d6c5b4a39f2c1e0b7a4d3c2b1a09f8e7d6c5b4a3",
+    "offset": 131072
+  }
+}

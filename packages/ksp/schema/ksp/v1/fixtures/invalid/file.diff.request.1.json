@@ -1,0 +1,14 @@
+{
+  "type": "file.diff",
+  "direction": "request",
+  "body": {
+    "root": {
+      "kind": "workspace"
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/root/agent_id",
+    "keyword": "required"
+  }
+}

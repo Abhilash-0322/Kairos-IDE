@@ -1,0 +1,23 @@
+{
+  "type": "peer.configure",
+  "direction": "response",
+  "body": {
+    "sync": {
+      "enabled": true,
+      "available": true,
+      "note": null,
+      "host_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f70a001",
+      "label": "MacBook",
+      "peer_set_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f70c003",
+      "remote_phase": "on",
+      "keep_all_evidence": false
+    },
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708100",
+      "type": "peer.configure",
+      "input_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "committed_at": "2026-12-11T22:00:00.000Z",
+      "replayed": false
+    }
+  }
+}

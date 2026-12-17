@@ -1,0 +1,19 @@
+{
+  "type": "development.map",
+  "direction": "response",
+  "body": {
+    "path": "/s/projects/p/project-map.html",
+    "tasks": 12,
+    "ghosts": 4,
+    "documents": 9,
+    "edges": 15,
+    "written": true,
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7082a1",
+      "type": "development.map",
+      "input_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "committed_at": "2026-12-02T18:00:00.000Z",
+      "replayed": false
+    }
+  }
+}

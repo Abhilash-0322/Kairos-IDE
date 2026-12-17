@@ -1,0 +1,103 @@
+{
+  "_note": "Recorded from codex-cli 0.177.4 `codex app-server` hooks/list on 2026-12-15 (KAI-156 lane H): the 14 session-flag hooks of one renderCodexHookTable -c value, in an empty CODEX_HOME.",
+  "hooks": [
+    {
+      "key": "/<session-flags>/config.toml:pre_model_request:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev PreModelRequest",
+      "timeout": 2,
+      "currentHash": "sha256:762d09d87e2348e9bc3121551c5c96537a312cf4e285e39e5f6e8769c84a5f4a",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:post_model_request:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev PostModelRequest",
+      "timeout": 2,
+      "currentHash": "sha256:53a1f45992af9e3dbaf52e53bfb7adb8e7240459582d00f81426a09d2ea36cf8",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:pre_tool_use:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev PreToolUse",
+      "timeout": 2,
+      "currentHash": "sha256:f3fcd8e61c5a2bd5e512cfa87ab06bae976bf933594951853b554652b3945acf",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:permission_request:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev PermissionRequest",
+      "timeout": 2,
+      "currentHash": "sha256:deef6fbff9281fd7caeddb54bb2a8370fba42bb5f52fac223860d84534a59172",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:post_tool_use:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev PostToolUse",
+      "timeout": 2,
+      "currentHash": "sha256:7879d21e4ce545ee7bcfa9b6fc7f559b1b840eced8cbea8cbbf2da5a960da064",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:pre_compact:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev PreCompact",
+      "timeout": 2,
+      "currentHash": "sha256:07120bd632386bb4805edde5b5138f05919a4a6876fbce1717f5389625395ebd",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:post_compact:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev PostCompact",
+      "timeout": 2,
+      "currentHash": "sha256:7bdd59d2bab6e6cf3e1f26a7cd0e37d097f2c38512eaa7d9615a0686974e2ef3",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:session_start:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev SessionStart",
+      "timeout": 2,
+      "currentHash": "sha256:5574520a04da7bae2214456f57f7991ef1c56c2bdf63b299c30a32b583d18070",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:session_end:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev SessionEnd",
+      "timeout": 1,
+      "currentHash": "sha256:ec78f3d4776e97f0e026513410642f5ebb67b1f3854fba32f12797b0367a2e23",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:user_prompt_submit:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev UserPromptSubmit",
+      "timeout": 2,
+      "currentHash": "sha256:6515d44583d144d83e62f45d3c278660297b03b25be5f914bcb2853674136b3b",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:subagent_start:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev SubagentStart",
+      "timeout": 2,
+      "currentHash": "sha256:7c3d3fa1335837160f3fa696a6bc6e02c65039fc9946a790d81ae8f7836e5fa2",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:subagent_stop:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev SubagentStop",
+      "timeout": 2,
+      "currentHash": "sha256:274e9fb23ea4fa71fba84820873a864340c2d8be76d4484802e8f0f171088e3f",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:stop:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev Stop",
+      "timeout": 2,
+      "currentHash": "sha256:d150cb72a79eee170d2f3c7784bdbc64a546c4181c81536914bfa9262c5a7414",
+      "trustStatus": "trusted"
+    },
+    {
+      "key": "/<session-flags>/config.toml:interrupt:0:0",
+      "command": "'/bin/echo' \"a\\b\" 'é' --token x --ev Interrupt",
+      "timeout": 1,
+      "currentHash": "sha256:082cf3207f91856acee322222efa998fe8b05b459e0ff9275f6e14b8344fd381",
+      "trustStatus": "trusted"
+    }
+  ]
+}

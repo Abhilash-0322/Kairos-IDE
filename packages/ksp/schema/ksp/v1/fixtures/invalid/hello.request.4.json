@@ -1,0 +1,25 @@
+{
+  "type": "hello",
+  "direction": "request",
+  "body": {
+    "protocol": {
+      "major": 1,
+      "minor": 0
+    },
+    "token": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "role": "",
+    "capabilities": [
+      "terminal.stream",
+      "event.push"
+    ],
+    "client": {
+      "name": "kairos-desktop",
+      "version": "0.0.0"
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/role",
+    "keyword": "minLength"
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "match": false,
+  "electron_ok": true,
+  "webkit_ok": true,
+  "per_job": [
+    {
+      "job": "mutation",
+      "electron_ok": true,
+      "webkit_ok": true,
+      "electron": {
+        "ok": true,
+        "failed": 0
+      },
+      "webkit": {
+        "ok": true,
+        "failed": 0
+      },
+      "same_outcome": true
+    },
+    {
+      "job": "tracked",
+      "electron_ok": true,
+      "webkit_ok": true,
+      "electron": {
+        "ok": true,
+        "failed": 0
+      },
+      "webkit": {
+        "ok": true,
+        "failed": 0
+      },
+      "same_outcome": true
+    },
+    {
+      "job": "replies",
+      "electron_ok": true,
+      "webkit_ok": true,
+      "electron": {
+        "ok": true,
+        "failed": 0,
+        "exercised": 3
+      },
+      "webkit": {
+        "ok": true,
+        "failed": 0,
+        "exercised": 3
+      },
+      "same_outcome": true
+    },
+    {
+      "job": "sync",
+      "electron_ok": true,
+      "webkit_ok": true,
+      "electron": {
+        "ok": true,
+        "failed": 0,
+        "checked": 52
+      },
+      "webkit": {
+        "ok": true,
+        "failed": 0,
+        "checked": 52
+      },
+      "same_outcome": true
+    },
+    {
+      "job": "mouse",
+      "electron_ok": true,
+      "webkit_ok": true,
+      "electron": {
+        "ok": true,
+        "failed": 0
+      },
+      "webkit": {
+        "ok": true,
+        "failed": 0
+      },
+      "same_outcome": true
+    }
+  ],
+  "only_electron": [
+    "pass mouse 1003+1016 pixels: reference 1b5b3c303b33313b34354d1b5b3c303b33313b34356d restored 1b5b3c303b33313b34354d1b5b3c303b33313b34356d",
+    "pass mouse 1003+1016 pixels (restoration off): reference 1b5b3c303b33313b34354d1b5b3c303b33313b34356d restored 1b5b4d2024231b5b4d232423",
+    "pass mouse vim-edit-session cut 20: reference 1b5b3c303b32313b394d1b5b3c303b32313b396d restored 1b5b3c303b32313b394d1b5b3c303b32313b396d"
+  ],
+  "only_webkit": [
+    "pass mouse 1003+1016 pixels: reference 1b5b3c303b33313b34324d1b5b3c303b33313b34326d restored 1b5b3c303b33313b34324d1b5b3c303b33313b34326d",
+    "pass mouse 1003+1016 pixels (restoration off): reference 1b5b3c303b33313b34324d1b5b3c303b33313b34326d restored 1b5b4d2024231b5b4d232423",
+    "pass mouse vim-edit-session cut 20: reference 1b5b491b5b3c303b32313b394d1b5b3c303b32313b396d restored 1b5b491b5b3c303b32313b394d1b5b3c303b32313b396d"
+  ],
+  "lines": {
+    "electron": 45,
+    "webkit": 45
+  }
+}

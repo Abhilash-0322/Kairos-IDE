@@ -1,0 +1,26 @@
+{
+  "type": "usage.query",
+  "direction": "response",
+  "body": {
+    "rows": [
+      {
+        "key": {
+          "provider": "codex"
+        },
+        "estimated_input_tokens": 2,
+        "reported_input_tokens": null,
+        "reported_output_tokens": null,
+        "reported_total_tokens": null,
+        "cached_input_tokens": null,
+        "runs": 1,
+        "estimated_only_runs": 1
+      }
+    ],
+    "data_quality": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/rows/0/estimate_method",
+    "keyword": "required"
+  }
+}

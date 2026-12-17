@@ -1,0 +1,14 @@
+{
+  "type": "file.stat",
+  "direction": "request",
+  "body": {
+    "root": {
+      "kind": "workspace",
+      "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191"
+    },
+    "paths": [
+      "src/main.ts",
+      "README.md"
+    ]
+  }
+}

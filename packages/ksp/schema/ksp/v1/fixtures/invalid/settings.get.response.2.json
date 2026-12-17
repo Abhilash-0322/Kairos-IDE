@@ -1,0 +1,24 @@
+{
+  "type": "settings.get",
+  "direction": "response",
+  "body": {
+    "settings": {
+      "capture.enabled": "yes",
+      "capture.store_user_prompts": true,
+      "placement.enabled": true,
+      "activity.enabled": true,
+      "placement.provider": "claude",
+      "placement.model": null,
+      "placement.effort": null,
+      "extraction.provider": null,
+      "extraction.model": null,
+      "extraction.effort": null
+    },
+    "malformed": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/settings/capture.enabled",
+    "keyword": "type"
+  }
+}

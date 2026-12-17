@@ -1,0 +1,18 @@
+{
+  "type": "file.read",
+  "direction": "response",
+  "body": {
+    "path": "plan.md",
+    "tier": "full",
+    "encoding": "utf-8",
+    "eol": "lf",
+    "text": "# Plan\n",
+    "bytes": 7,
+    "disk_revision": "sha256:abababababababababababababababababababababababababababababababab",
+    "truncated": false,
+    "long_lines": false,
+    "offset": 0,
+    "length": 7,
+    "mtime_ms": 1764185400000
+  }
+}

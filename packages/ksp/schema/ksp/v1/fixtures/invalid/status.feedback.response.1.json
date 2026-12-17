@@ -1,0 +1,10 @@
+{
+  "type": "status.feedback",
+  "direction": "response",
+  "body": null,
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "",
+    "keyword": "type"
+  }
+}

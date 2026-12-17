@@ -1,0 +1,12 @@
+{
+  "type": "daemon.state",
+  "direction": "event",
+  "body": {
+    "state": "ready"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/daemon_epoch",
+    "keyword": "required"
+  }
+}

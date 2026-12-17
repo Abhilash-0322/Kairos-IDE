@@ -1,0 +1,12 @@
+{
+  "type": "connection.error",
+  "direction": "event",
+  "body": {
+    "code": "E_FRAME",
+    "message": "bad frame",
+    "retryable": false,
+    "details": {
+      "anything": true
+    }
+  }
+}

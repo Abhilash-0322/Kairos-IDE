@@ -1,0 +1,17 @@
+{
+  "type": "peer.github",
+  "direction": "response",
+  "body": {
+    "github": {
+      "state": "signed_in",
+      "login": "fixture",
+      "user_id": 0,
+      "guidance": null
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/github/user_id",
+    "keyword": "minimum"
+  }
+}

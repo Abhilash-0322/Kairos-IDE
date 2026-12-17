@@ -1,0 +1,30 @@
+{
+  "type": "sync.files.conflicts",
+  "direction": "response",
+  "body": {
+    "conflicts": [
+      {
+        "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101",
+        "file_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110",
+        "scope": "repo",
+        "owner_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110",
+        "task_key": "KAI-193",
+        "path": "agent-log.md",
+        "copy_path": "agent-log.conflict-Mac-Mini-2026-12-11.md",
+        "kept_hlc": "1797030000000-000001-0193a6f0-7c1e-7d2a-9b3c-4d5e6f708120",
+        "kept_origin": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708120",
+        "copy_hlc": "1797030000000-000001-0193a6f0-7c1e-7d2a-9b3c-4d5e6f708120",
+        "copy_origin": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708121",
+        "created_at": "2026-12-11T22:00:00.000Z",
+        "created_by": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708120",
+        "resolved_at": null
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/conflicts/0/scope",
+    "keyword": "enum"
+  }
+}

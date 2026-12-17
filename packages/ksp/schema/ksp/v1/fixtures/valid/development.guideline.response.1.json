@@ -1,0 +1,9 @@
+{
+  "type": "development.guideline",
+  "direction": "response",
+  "body": {
+    "name": "prd-guideline.md",
+    "path": "/s/development-guidelines/prd-guideline.md",
+    "text": "# Product requirements guideline\n"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "install.drain",
+  "direction": "response",
+  "body": {
+    "started": false,
+    "reason": "busy",
+    "message": "x",
+    "log": null
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/reason",
+    "keyword": "enum"
+  }
+}

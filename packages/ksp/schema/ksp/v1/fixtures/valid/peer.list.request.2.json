@@ -1,0 +1,7 @@
+{
+  "type": "peer.list",
+  "direction": "request",
+  "body": {
+    "refresh": true
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "type": "schedule.add",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708103",
+    "schedule": {
+      "action": "launch",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708111",
+      "title": "PR bot",
+      "prompt": "Review the open PRs.",
+      "fire_at": "2026-12-07T07:30:00.000Z",
+      "window_end": "2026-12-07T08:00:00.000Z",
+      "on_late": "next_day",
+      "provider": "codex",
+      "provider_options": {
+        "argv": [
+          "-c",
+          "sandbox_workspace_write.network_access=true",
+          "--add-dir",
+          "/Users/me/Documents/ECC"
+        ],
+        "role": "orchestrator",
+        "permissions": "auto"
+      }
+    }
+  }
+}

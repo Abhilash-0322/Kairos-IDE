@@ -1,0 +1,8 @@
+{
+  "type": "session.pause",
+  "direction": "response",
+  "body": {
+    "outcome": "suspended",
+    "runtime_epoch": 2
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "report.generate",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101",
+    "kind": "user",
+    "scope": {
+      "type": "task",
+      "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708103"
+    },
+    "period": {
+      "from": "2026-12-01T00:00:00Z",
+      "to": 1764720000000
+    },
+    "params": {
+      "x_tokens": 800
+    }
+  }
+}

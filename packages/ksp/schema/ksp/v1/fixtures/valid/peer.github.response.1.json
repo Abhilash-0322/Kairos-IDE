@@ -1,0 +1,12 @@
+{
+  "type": "peer.github",
+  "direction": "response",
+  "body": {
+    "github": {
+      "state": "signed_in",
+      "login": "fixture",
+      "user_id": 42,
+      "guidance": null
+    }
+  }
+}

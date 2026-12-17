@@ -1,0 +1,45 @@
+{
+  "type": "placement.resolve",
+  "direction": "response",
+  "body": {
+    "placement": {
+      "schema_version": 1,
+      "placement_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e643",
+      "generated_at": "2026-11-26T20:00:00.000Z",
+      "status": "placed",
+      "reason": "created-task",
+      "message": "A new task was created from the prompt.",
+      "remediation": null,
+      "cwd": "/Users/example/src/app",
+      "project_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e644",
+      "project_name": "App",
+      "task_prefix": "APP",
+      "project_inbox": false,
+      "candidates": [],
+      "task_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e645",
+      "task_key": "APP-001",
+      "task_title": "Fix the login redirect",
+      "task_created": true,
+      "agent_id": null,
+      "provider_session_id": null,
+      "repository_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e646",
+      "repository_path": "/Users/example/src/app",
+      "repository_remote": "git@github.com:example/app.git",
+      "workspace_id": null,
+      "workspace_path": null,
+      "branch": null,
+      "user_data_path": "/Users/example/Kairos/user/data.md",
+      "project_data_path": "/Users/example/Kairos/projects/01a1f5b2-c013-768e-b0ba-f7a46c27e644/data.md",
+      "task_data_path": "/Users/example/Kairos/tasks/APP-001/data.md",
+      "record_path": "/Users/example/Kairos/placements/01a1f5b2-c013-768e-b0ba-f7a46c27e643.json",
+      "prompt_hint": "Fix the login redirect"
+    },
+    "receipt": {
+      "command_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e643",
+      "type": "placement.resolve",
+      "input_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "committed_at": "2026-11-26T20:00:00.000Z",
+      "replayed": false
+    }
+  }
+}

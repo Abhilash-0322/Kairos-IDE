@@ -1,0 +1,5 @@
+{
+  "type": "settings.get",
+  "direction": "request",
+  "body": {}
+}

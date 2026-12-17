@@ -1,0 +1,13 @@
+{
+  "type": "file.list",
+  "direction": "response",
+  "body": {
+    "path": "",
+    "entries": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/truncated",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "data.place",
+  "direction": "request",
+  "body": {
+    "scope": "user",
+    "target_id": "user",
+    "text": "A fact."
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/command_id",
+    "keyword": "required"
+  }
+}

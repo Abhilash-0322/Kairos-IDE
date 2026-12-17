@@ -1,0 +1,419 @@
+{
+  "schemaVersion": 1,
+  "suite": "budget-idle-cpu",
+  "commit": "9345aed5652707d0606211a16fad1b1da0cd8a1e",
+  "recordedAt": "2026-12-03T04:30:53.408Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 60
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "automatic"
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "cv",
+    "sampleCount": 5,
+    "value": 0.0235
+  },
+  "measurements": [
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0.147167,
+        0.137306,
+        0.119471,
+        0.119044,
+        0.123557
+      ],
+      "labels": {
+        "component": "kairos",
+        "sessions": "30",
+        "run": "1",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0.147167,
+        0.137306,
+        0.119471,
+        0.119044,
+        0.123557
+      ],
+      "labels": {
+        "component": "host",
+        "sessions": "30",
+        "run": "1",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "component": "keepers",
+        "sessions": "30",
+        "run": "1",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "component": "shells",
+        "sessions": "30",
+        "run": "1",
+        "intervalSec": "60",
+        "excludedFromKairos": "true"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0.150869,
+        0.136628,
+        0.128979,
+        0.127561,
+        0.134771
+      ],
+      "labels": {
+        "component": "kairos",
+        "sessions": "30",
+        "run": "2",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0.150869,
+        0.136628,
+        0.128979,
+        0.127561,
+        0.134771
+      ],
+      "labels": {
+        "component": "host",
+        "sessions": "30",
+        "run": "2",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "component": "keepers",
+        "sessions": "30",
+        "run": "2",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "component": "shells",
+        "sessions": "30",
+        "run": "2",
+        "intervalSec": "60",
+        "excludedFromKairos": "true"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0.148271,
+        0.138972,
+        0.134316,
+        0.120913,
+        0.126708
+      ],
+      "labels": {
+        "component": "kairos",
+        "sessions": "30",
+        "run": "3",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0.148271,
+        0.138972,
+        0.134316,
+        0.120913,
+        0.126708
+      ],
+      "labels": {
+        "component": "host",
+        "sessions": "30",
+        "run": "3",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "component": "keepers",
+        "sessions": "30",
+        "run": "3",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "component": "shells",
+        "sessions": "30",
+        "run": "3",
+        "intervalSec": "60",
+        "excludedFromKairos": "true"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0.145622,
+        0.134421,
+        0.136478,
+        0.137171,
+        0.129021
+      ],
+      "labels": {
+        "component": "kairos",
+        "sessions": "30",
+        "run": "4",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0.145622,
+        0.134421,
+        0.136478,
+        0.137171,
+        0.129021
+      ],
+      "labels": {
+        "component": "host",
+        "sessions": "30",
+        "run": "4",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "component": "keepers",
+        "sessions": "30",
+        "run": "4",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "component": "shells",
+        "sessions": "30",
+        "run": "4",
+        "intervalSec": "60",
+        "excludedFromKairos": "true"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0.142447,
+        0.133408,
+        0.136452,
+        0.138115,
+        0.13498
+      ],
+      "labels": {
+        "component": "kairos",
+        "sessions": "30",
+        "run": "5",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0.142447,
+        0.133408,
+        0.136452,
+        0.138115,
+        0.13498
+      ],
+      "labels": {
+        "component": "host",
+        "sessions": "30",
+        "run": "5",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "component": "keepers",
+        "sessions": "30",
+        "run": "5",
+        "intervalSec": "60",
+        "excludedFromKairos": "false"
+      }
+    },
+    {
+      "name": "cpu-percent-one-core",
+      "unit": "percent",
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "labels": {
+        "component": "shells",
+        "sessions": "30",
+        "run": "5",
+        "intervalSec": "60",
+        "excludedFromKairos": "true"
+      }
+    }
+  ],
+  "labels": {
+    "row": "Idle CPU, 1/10/30 shells, four visible panes",
+    "disposition": "proxy-lower-bound",
+    "proxyNote": "Rust PTY host + session keepers only; no kairosd, model process, desktop app, or renderer. Cannot pass the gate; gate at outline 4.4",
+    "gate": "Kairos CPU < 3% of one logical core over 5 min",
+    "sessions": "30",
+    "shellArgv": "/bin/zsh -f -i",
+    "shellProcesses": "30",
+    "paneSize": "200x50",
+    "windowSec": "300",
+    "warmupSec": "30",
+    "hostBinary": "~/Documents/Github/Kairos/.worktrees/kai-117/agents/bb22d0a0-2c07-4db8-bd69-0d86f2b96cca/target/release/kairos-pty",
+    "hostCell": "rust",
+    "hostImpl": "portable-pty",
+    "hostVersion": "0.0.0",
+    "hostBuild": "rust-portable-pty-0.9.0",
+    "model": "none",
+    "method": "proc_pid_rusage user+system CPU ns delta / wall time, per interval; tree from ps ppid",
+    "quietState": "busy",
+    "quietFailed": "display_count,display_mode,auto_brightness,foreground_apps,third_party_agents,agent_processes,swap_used,cpu_idle,load_average,hot_processes,post:display_count,post:display_mode,post:auto_brightness,post:foreground_apps,post:third_party_agents,post:agent_processes,post:swap_used",
+    "preflightSha256": "b9da9c3346ae36692b0fb5565375bf9c4f7f4e625d8e4d4d5534d53104128bd6"
+  }
+}

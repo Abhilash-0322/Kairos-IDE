@@ -1,0 +1,15 @@
+{
+  "type": "attention.list",
+  "direction": "request",
+  "body": {
+    "scope": "host",
+    "open": "yes",
+    "cursor": null,
+    "limit": 50
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/open",
+    "keyword": "type"
+  }
+}

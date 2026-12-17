@@ -1,0 +1,467 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "$comment": "Structural rules only. Value ranges (cols, rows, grace_ms, epochs, UTF-8 well-formedness) are checked by the host and return E_INVALID_ARGUMENT, per M2 section 12.",
+  "$defs": {
+    "Uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "Int": {
+      "type": "integer"
+    },
+    "Key": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "runtime_epoch": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "session_id",
+        "runtime_epoch"
+      ]
+    },
+    "Dims": {
+      "type": "object",
+      "properties": {
+        "cols": {
+          "type": "integer"
+        },
+        "rows": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cols",
+        "rows"
+      ]
+    },
+    "Protocol": {
+      "type": "object",
+      "properties": {
+        "major": {
+          "type": "integer"
+        },
+        "minor": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "major",
+        "minor"
+      ]
+    },
+    "Err": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^E_[A-Z_]+$"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "details": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ]
+    },
+    "Palette": {
+      "type": "object",
+      "properties": {
+        "fg": {
+          "type": "string"
+        },
+        "bg": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "ansi": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "fg",
+        "bg",
+        "cursor",
+        "ansi"
+      ]
+    },
+    "SnapshotMeta": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "runtime_epoch": {
+          "type": "integer"
+        },
+        "snapshot_id": {
+          "type": "string"
+        },
+        "format": {
+          "const": 1
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "cols": {
+          "type": "integer"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "bytes": {
+          "type": "integer"
+        },
+        "chunks": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "fidelity": {
+          "enum": [
+            "declared",
+            "gap"
+          ]
+        },
+        "approximations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scrollback_rows": {
+          "type": "integer"
+        },
+        "scrollback_dropped_rows": {
+          "type": "integer"
+        },
+        "active_buffer": {
+          "enum": [
+            "normal",
+            "alternate"
+          ]
+        },
+        "sync_active": {
+          "type": "boolean"
+        },
+        "carry_bytes": {
+          "type": "integer"
+        },
+        "engine": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "adapter_version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "version",
+            "adapter_version"
+          ]
+        },
+        "captured_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "runtime_epoch",
+        "snapshot_id",
+        "format",
+        "seq",
+        "cols",
+        "rows",
+        "bytes",
+        "chunks",
+        "sha256",
+        "fidelity",
+        "approximations",
+        "scrollback_rows",
+        "scrollback_dropped_rows",
+        "active_buffer",
+        "sync_active",
+        "carry_bytes",
+        "engine",
+        "captured_at"
+      ]
+    },
+    "Exit": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "enum": [
+            "exited",
+            "terminated",
+            "killed",
+            "host_drain"
+          ]
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "signal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "output_complete": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "tree_clean": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "survivors": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "final_seq": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reason",
+        "exit_code",
+        "signal",
+        "output_complete",
+        "tree_clean",
+        "survivors",
+        "final_seq"
+      ]
+    },
+    "SessionSummary": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/Dims"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "spawning",
+                "running",
+                "terminating",
+                "exiting",
+                "exited",
+                "failed"
+              ]
+            },
+            "pid": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "started_at": {
+              "type": "string"
+            },
+            "lease_gen": {
+              "type": "integer"
+            },
+            "last_input_seq": {
+              "type": "integer"
+            },
+            "head_seq": {
+              "type": "integer"
+            },
+            "oldest_seq": {
+              "type": "integer"
+            },
+            "model_applied_seq": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "fidelity": {
+              "enum": [
+                "declared",
+                "gap",
+                "none"
+              ]
+            },
+            "reads_paused": {
+              "type": "boolean"
+            },
+            "exit": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "common.schema.json#/$defs/Exit"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "pid",
+            "started_at",
+            "lease_gen",
+            "last_input_seq",
+            "head_seq",
+            "oldest_seq",
+            "model_applied_seq",
+            "fidelity",
+            "reads_paused",
+            "exit"
+          ]
+        }
+      ]
+    },
+    "Limits": {
+      "type": "object",
+      "properties": {
+        "max_control_body": {
+          "type": "integer"
+        },
+        "max_binary_body": {
+          "type": "integer"
+        },
+        "max_output_chunk": {
+          "type": "integer"
+        },
+        "max_snapshot_chunk": {
+          "type": "integer"
+        },
+        "ring_bytes": {
+          "type": "integer"
+        },
+        "ring_high": {
+          "type": "integer"
+        },
+        "ring_low": {
+          "type": "integer"
+        },
+        "max_sessions": {
+          "type": "integer"
+        },
+        "max_retained_exits": {
+          "type": "integer"
+        },
+        "max_retained_streams": {
+          "type": "integer"
+        },
+        "input_window": {
+          "type": "integer"
+        },
+        "max_requests_in_flight": {
+          "type": "integer"
+        },
+        "socket_send_budget": {
+          "type": "integer"
+        },
+        "control_reserve": {
+          "type": "integer"
+        },
+        "hello_timeout_ms": {
+          "type": "integer"
+        },
+        "exit_drain_ms": {
+          "type": "integer"
+        },
+        "spawn_timeout_ms": {
+          "type": "integer"
+        },
+        "ping_interval_ms": {
+          "type": "integer"
+        },
+        "cols": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ]
+        },
+        "rows": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ]
+        }
+      },
+      "required": [
+        "max_control_body",
+        "max_binary_body",
+        "max_output_chunk",
+        "max_snapshot_chunk",
+        "ring_bytes",
+        "ring_high",
+        "ring_low",
+        "max_sessions",
+        "max_retained_exits",
+        "max_retained_streams",
+        "input_window",
+        "max_requests_in_flight",
+        "socket_send_budget",
+        "control_reserve",
+        "hello_timeout_ms",
+        "exit_drain_ms",
+        "spawn_timeout_ms",
+        "ping_interval_ms",
+        "cols",
+        "rows"
+      ]
+    }
+  }
+}

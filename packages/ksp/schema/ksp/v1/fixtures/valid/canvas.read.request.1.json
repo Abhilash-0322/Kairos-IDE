@@ -1,0 +1,9 @@
+{
+  "type": "canvas.read",
+  "direction": "request",
+  "body": {
+    "task": "KAI-116",
+    "key": "0123456789ab",
+    "offset": 0
+  }
+}

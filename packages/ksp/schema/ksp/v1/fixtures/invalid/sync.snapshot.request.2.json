@@ -1,0 +1,12 @@
+{
+  "type": "sync.snapshot",
+  "direction": "request",
+  "body": {
+    "catalog": "yes"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/catalog",
+    "keyword": "type"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "sync.files.status",
+  "direction": "response",
+  "body": {
+    "enabled": true,
+    "keep_all_evidence": false,
+    "eager_max_bytes": 1,
+    "projects": [
+      {
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110",
+        "eager_files": 2,
+        "eager_bytes": 4096,
+        "lazy_files": 1,
+        "lazy_bytes": -1,
+        "conflicts": 1
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/projects/0/lazy_bytes",
+    "keyword": "minimum"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "device.list",
+  "direction": "response",
+  "body": {
+    "devices": [],
+    "offers": []
+  }
+}

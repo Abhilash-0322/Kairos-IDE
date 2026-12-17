@@ -1,0 +1,13 @@
+{
+  "type": "sync.push",
+  "direction": "request",
+  "body": {
+    "host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+    "changes": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/command_id",
+    "keyword": "required"
+  }
+}

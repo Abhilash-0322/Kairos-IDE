@@ -1,0 +1,27 @@
+{
+  "type": "sync.hello",
+  "direction": "request",
+  "body": {
+    "host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+    "label": "Mac Mini",
+    "schema_version": "24",
+    "protocol_version": "1.0",
+    "app_version": "0.1.0",
+    "vector": {
+      "01a26737-3563-70d6-a0c4-d8b3aed3621c": 4,
+      "01a26724-8084-7719-b73a-121a0c3fea4f": 12
+    },
+    "subscriptions": [
+      "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110"
+    ],
+    "conflicts": {
+      "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110": 1
+    },
+    "wall_ms": 1765492000000
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/schema_version",
+    "keyword": "type"
+  }
+}

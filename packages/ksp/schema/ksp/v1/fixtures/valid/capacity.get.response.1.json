@@ -1,0 +1,15 @@
+{
+  "type": "capacity.get",
+  "direction": "response",
+  "body": {
+    "sampled_at": "2026-12-04T21:20:00.000Z",
+    "cpu_used_fraction": 0.42,
+    "cpu_core_count": 12,
+    "memory_used_fraction": 0.61,
+    "memory_used_bytes": 14640000000,
+    "memory_total_bytes": 24000000000,
+    "swap_used_bytes": 1250000000,
+    "live_agent_count": 3,
+    "trend": "rising"
+  }
+}

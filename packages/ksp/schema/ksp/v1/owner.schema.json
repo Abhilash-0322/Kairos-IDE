@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "owner.schema.json",
+  "$comment": "M21 section 8 (KAI-193 lane L5): agents on another Mac. HostTag marks a row this host mirrors from another Mac (L1's peer_* tables). owner.request sends one request to another Mac's kairosd through this host, so the desktop and the phone keep one connection. A host forwards to its peer with the peer-callable rows themselves (\"peer\": true in messages.json); owner.agent_update is the peer-only row for agent.update, whose remote_access is null.",
+  "$defs": {
+    "HostTag": {
+      "type": "object",
+      "$comment": "On a row from another Mac's mirror: its owner. The state is what the owner last sent, never proof of a live process. disabled_reason is set while the owner is not connected, and actions on the row are then refused with E_OWNER_UNAVAILABLE.",
+      "properties": {
+        "host_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "last_seen": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disabled_reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 300
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "host_id",
+        "label",
+        "online",
+        "last_seen",
+        "state",
+        "state_at",
+        "disabled_reason"
+      ]
+    },
+    "owner.request.request": {
+      "type": "object",
+      "$comment": "type is one of session.create, task.update, prompt.record, task.get, agent.get; body is that row's request, validated by the owner. The answer is the owner's response, or its refusal with the owner's code.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId",
+          "$comment": "The inner body's command_id when it has one, else a fresh one; the owner's receipt is the inner row's."
+        },
+        "host_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "type": {
+          "enum": [
+            "session.create",
+            "task.update",
+            "prompt.record",
+            "task.get",
+            "agent.get"
+          ]
+        },
+        "body": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "command_id",
+        "host_id",
+        "type",
+        "body"
+      ]
+    },
+    "owner.request.response": {
+      "type": "object",
+      "$comment": "The owner's response to the named row, unchanged."
+    },
+    "owner.agent_update.request": {
+      "$ref": "state.schema.json#/$defs/agent.update.request",
+      "$comment": "Orchestrator decision (a), 2026-12-11: another of the user's Macs renames, describes, resolves, or reopens an agent this Mac runs. The body is agent.update's; this Mac runs its own agent.update handler with the same validation and revision check."
+    },
+    "owner.agent_update.response": {
+      "$ref": "state.schema.json#/$defs/agent.update.response"
+    }
+  }
+}

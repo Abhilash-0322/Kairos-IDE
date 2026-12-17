@@ -1,0 +1,66 @@
+{
+  "type": "development.sync",
+  "direction": "response",
+  "body": {
+    "process": {
+      "schemaVersion": 1,
+      "enabled": true,
+      "currentPhase": "planning",
+      "steps": {
+        "concept": {
+          "status": "inProgress",
+          "note": "Linked tasks open: KAI-001.",
+          "updatedAt": "2026-12-02T17:00:00.000Z",
+          "source": "tasks",
+          "checkedArtifacts": []
+        }
+      },
+      "modules": [
+        {
+          "id": "m1",
+          "name": "Coordinator daemon",
+          "file": "modules/m1-coordinator.md",
+          "criteriaAccepted": false,
+          "implemented": false,
+          "qaAccepted": false
+        }
+      ],
+      "links": {
+        "KAI-001": {
+          "phase": "planning",
+          "step": "concept",
+          "source": "human",
+          "updatedAt": "2026-12-02T17:00:00.000Z"
+        },
+        "KAI-002": {
+          "phase": "planning",
+          "step": null,
+          "source": "steward",
+          "updatedAt": "2026-12-02T17:00:00.000Z"
+        }
+      },
+      "dependencies": {
+        "KAI-002": [
+          "KAI-001"
+        ]
+      },
+      "contracts": {},
+      "updatedAt": "2026-12-02T17:00:00.000Z"
+    },
+    "steward": {
+      "ranAt": "2026-12-02T18:00:00.000Z"
+    },
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7082a1",
+      "type": "development.sync",
+      "input_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "committed_at": "2026-12-02T18:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/steward/signature",
+    "keyword": "required"
+  }
+}

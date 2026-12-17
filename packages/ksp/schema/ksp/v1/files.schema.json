@@ -1,0 +1,1064 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "files.schema.json",
+  "$comment": "Files group (M4 section 6.6, master plan M17 and P7, outline 3.5 pulled forward by KAI-091). Bodies are docs/modules/m17-files.md section 4 (draft). Paths are relative to the root, use / separators, and are checked by kairosd on every request: traversal answers E_PATH_TRAVERSAL, a symlink resolving outside the root answers E_PATH_SYMLINK, and .git is never listed, read, or written.",
+  "$defs": {
+    "FileRoot": {
+      "$comment": "What a path is relative to. workspace: the agent's worktree (M9). task and project: the M6 section 8 context folders under <support>. repository: the project's primary checkout, read-only (file.save answers E_READ_ONLY).",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "workspace"
+            },
+            "agent_id": {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "agent_id"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "task"
+            },
+            "task_id": {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "task_id"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "project"
+            },
+            "project_id": {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "project_id"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "repository"
+            },
+            "project_id": {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "project_id"
+          ]
+        }
+      ]
+    },
+    "RelativePath": {
+      "$comment": "Relative to the root, / separated. Empty names the root itself (file.list only). kairosd normalizes empty and . segments away and refuses .. and absolute paths with E_PATH_TRAVERSAL.",
+      "type": "string",
+      "maxLength": 4096
+    },
+    "FilePath": {
+      "$comment": "A RelativePath that names a file, so never empty.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "DiskRevision": {
+      "$comment": "SHA-256 of the bytes on disk (M17, P7 step 1).",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "EntryKind": {
+      "enum": [
+        "file",
+        "dir",
+        "symlink"
+      ]
+    },
+    "FileEntry": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "kind": {
+          "$ref": "files.schema.json#/$defs/EntryKind"
+        },
+        "size": {
+          "$comment": "lstat bytes for files and symlinks; null for directories.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mtime_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "kind",
+        "size",
+        "mtime_ms"
+      ]
+    },
+    "file.list.request": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "$ref": "files.schema.json#/$defs/FileRoot"
+        },
+        "path": {
+          "$ref": "files.schema.json#/$defs/RelativePath"
+        },
+        "depth": {
+          "$comment": "Default 1: the directory's own children. Symlinked directories are never descended.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        }
+      },
+      "required": [
+        "root",
+        "path"
+      ]
+    },
+    "file.list.response": {
+      "$comment": "Pre-order: within each directory, directories first, then files and symlinks, each by name; a directory's children follow it when depth allows. At most 5,000 entries and at most 240,000 bytes of encoded entries (a KSP control body is at most 262,144 bytes); truncated is true when more exist.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "files.schema.json#/$defs/RelativePath"
+        },
+        "entries": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "$ref": "files.schema.json#/$defs/FileEntry"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "entries",
+        "truncated"
+      ]
+    },
+    "file.read.request": {
+      "$comment": "offset and length select a byte window of the file. One response carries at most 196,608 bytes of it (a KSP control body is at most 262,144 bytes), so a larger file is read in windows.",
+      "type": "object",
+      "properties": {
+        "root": {
+          "$ref": "files.schema.json#/$defs/FileRoot"
+        },
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 196608
+        }
+      },
+      "required": [
+        "root",
+        "path"
+      ]
+    },
+    "file.read.response": {
+      "$comment": "M17 tiers: full up to 2 MiB, plain up to 16 MiB, viewer above, binary (NUL in the first 8,000 bytes) with text null. text covers bytes offset to offset + length, moved to UTF-8 character boundaries, without the BOM. truncated is true when text is not the whole file. disk_revision always covers the whole file.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "tier": {
+          "enum": [
+            "full",
+            "plain",
+            "viewer",
+            "binary"
+          ]
+        },
+        "encoding": {
+          "enum": [
+            "utf-8",
+            "utf-8-bom",
+            "other"
+          ]
+        },
+        "eol": {
+          "enum": [
+            "lf",
+            "crlf",
+            "mixed",
+            "none"
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "disk_revision": {
+          "$ref": "files.schema.json#/$defs/DiskRevision"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "long_lines": {
+          "type": "boolean"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mtime_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "tier",
+        "encoding",
+        "eol",
+        "text",
+        "bytes",
+        "disk_revision",
+        "truncated",
+        "long_lines",
+        "offset",
+        "length",
+        "mtime_ms"
+      ]
+    },
+    "file.read_bytes.request": {
+      "$comment": "KAI-122 lane H: one page of a file's raw bytes, base64, for viewers of images and PDF. A page is at most 147,456 bytes (base64 196,608 characters, inside the 262,144-byte control body), so a larger file is read in pages. Same root resolution and path containment as file.read.",
+      "type": "object",
+      "properties": {
+        "root": {
+          "$ref": "files.schema.json#/$defs/FileRoot"
+        },
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 147456
+        }
+      },
+      "required": [
+        "root",
+        "path"
+      ]
+    },
+    "file.read_bytes.response": {
+      "$comment": "size is the whole file. A file over 25 MiB answers too_large true, disk_revision null, and no data. media_type is image/png, image/jpeg, image/gif, image/webp, application/pdf (extension and magic bytes agree), image/svg+xml (by extension), else application/octet-stream. disk_revision covers the whole file, as file.read's does; a client paging a file restarts when it changes.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 147456
+        },
+        "data_base64": {
+          "type": "string",
+          "maxLength": 196608
+        },
+        "media_type": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "disk_revision": {
+          "anyOf": [
+            {
+              "$ref": "files.schema.json#/$defs/DiskRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mtime_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "eof": {
+          "type": "boolean"
+        },
+        "too_large": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "size",
+        "offset",
+        "length",
+        "data_base64",
+        "media_type",
+        "disk_revision",
+        "mtime_ms",
+        "eof",
+        "too_large"
+      ]
+    },
+    "file.stat.request": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "$ref": "files.schema.json#/$defs/FileRoot"
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "files.schema.json#/$defs/FilePath"
+          }
+        }
+      },
+      "required": [
+        "root",
+        "paths"
+      ]
+    },
+    "file.stat.response": {
+      "$comment": "One entry per requested path, in request order. A directory exists with disk_revision null. A refused path gets exists false and an error, without failing the others.",
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "$ref": "files.schema.json#/$defs/FilePath"
+              },
+              "exists": {
+                "type": "boolean"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "$ref": "files.schema.json#/$defs/EntryKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "disk_revision": {
+                "anyOf": [
+                  {
+                    "$ref": "files.schema.json#/$defs/DiskRevision"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "size": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "mtime_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "error": {
+                "$comment": "Present only when this one path was refused (E_PATH_TRAVERSAL, E_PATH_SYMLINK, E_INVALID_ARGUMENT); the entry then reads as missing. Other paths still answer.",
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^E_[A-Z0-9_]+$"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "exists",
+              "kind",
+              "disk_revision",
+              "size",
+              "mtime_ms"
+            ]
+          }
+        }
+      },
+      "required": [
+        "entries"
+      ]
+    },
+    "file.save.request": {
+      "$comment": "expected_disk_revision null means the file must not exist yet. A mismatch answers E_REVISION_CONFLICT with details.disk_revision. The write is atomic (temp, fsync, rename) and keeps the BOM and line endings the file had.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "root": {
+          "$ref": "files.schema.json#/$defs/FileRoot"
+        },
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "text": {
+          "type": "string"
+        },
+        "expected_disk_revision": {
+          "anyOf": [
+            {
+              "$ref": "files.schema.json#/$defs/DiskRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "command_id",
+        "root",
+        "path",
+        "text",
+        "expected_disk_revision"
+      ]
+    },
+    "file.save.response": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "disk_revision": {
+          "$ref": "files.schema.json#/$defs/DiskRevision"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "path",
+        "disk_revision",
+        "bytes",
+        "receipt"
+      ]
+    },
+    "OutputEntry": {
+      "$comment": "KAI-156 lane D: one regular file under the task's outputs/ folder. path is relative to outputs/, not to the task folder.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mtime_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "size",
+        "mtime_ms"
+      ]
+    },
+    "file.outputs.list.request": {
+      "$comment": "KAI-156 lane D: the task's deliverables folder, <support>/tasks/<KEY>/outputs/. kairosd resolves outputs/ as the root itself, so nothing outside it is listed, read, or opened: .. answers E_PATH_TRAVERSAL and a symlink resolving outside outputs/ (even into the same task folder) answers E_PATH_SYMLINK.",
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "task_id"
+      ]
+    },
+    "file.outputs.list.response": {
+      "$comment": "Regular files at any depth (up to 32 folders), newest mtime first, path as the tie-break. Names starting with a dot (and their folders), symlinks, and .git are skipped. exists is false, with no entries, when outputs/ does not exist yet; outputs/ being a symlink answers E_PATH_SYMLINK. At most 5,000 entries and 240,000 encoded bytes, as file.list; truncated is true when more exist.",
+      "type": "object",
+      "properties": {
+        "exists": {
+          "type": "boolean"
+        },
+        "entries": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "$ref": "files.schema.json#/$defs/OutputEntry"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "exists",
+        "entries",
+        "truncated"
+      ]
+    },
+    "file.outputs.read.request": {
+      "$comment": "KAI-156 lane D: one window of a file under outputs/ (path relative to outputs/). The response is file.read's, with path relative to outputs/.",
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 196608
+        }
+      },
+      "required": [
+        "task_id",
+        "path"
+      ]
+    },
+    "OutputsOpenAction": {
+      "$comment": "reveal: select the file (or, for the empty path, the outputs folder) in Finder. open: open a regular file in its default app; only document and media extensions open, anything else answers E_INVALID_ARGUMENT with details.reason not_openable, so a clicked .app or .command never runs.",
+      "enum": [
+        "reveal",
+        "open"
+      ]
+    },
+    "file.outputs.open.request": {
+      "$comment": "KAI-156 lane D: kairosd runs /usr/bin/open on this Mac (no shell). A Mutation, receipted, so a retry with the same command_id does not open twice.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "path": {
+          "$ref": "files.schema.json#/$defs/RelativePath"
+        },
+        "action": {
+          "$ref": "files.schema.json#/$defs/OutputsOpenAction"
+        }
+      },
+      "required": [
+        "command_id",
+        "task_id",
+        "path",
+        "action"
+      ]
+    },
+    "file.outputs.open.response": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "files.schema.json#/$defs/RelativePath"
+        },
+        "action": {
+          "$ref": "files.schema.json#/$defs/OutputsOpenAction"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "path",
+        "action",
+        "receipt"
+      ]
+    },
+    "DiffStatus": {
+      "enum": [
+        "added",
+        "modified",
+        "deleted",
+        "renamed"
+      ]
+    },
+    "DiffEntry": {
+      "$comment": "One changed path, worktree against base_oid. old_path is the rename source (status renamed), else null. additions and deletions are git diff --numstat counts; untracked files count their lines as additions. binary files report 0 and 0.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "old_path": {
+          "anyOf": [
+            {
+              "$ref": "files.schema.json#/$defs/FilePath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "files.schema.json#/$defs/DiffStatus"
+        },
+        "additions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "deletions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "binary": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "old_path",
+        "status",
+        "additions",
+        "deletions",
+        "binary"
+      ]
+    },
+    "file.diff.request": {
+      "$comment": "KAI-091 lane 9 (outline 3.7). Without path: the list of changed files. With path: one file's base and work texts; old_path names the base side of a rename (default path). Workspace roots only; another kind answers E_INVALID_ARGUMENT. kairosd runs only Git reads. Git reads run on a private copy of the index, never the real one, with core.fsmonitor off.",
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "workspace"
+            },
+            "agent_id": {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "agent_id"
+          ]
+        },
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "old_path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        }
+      },
+      "required": [
+        "root"
+      ]
+    },
+    "file.diff.list": {
+      "$comment": "The agent worktree (committed, staged, unstaged, and untracked but not ignored) against the workspace base_oid, sorted by path. Tracked changes fill the budget first, then untracked files, so untracked files never hide a tracked change. At most 5,000 files and at most 240,000 bytes of encoded entries; truncated is true when more exist. counts_truncated is true when untracked files went uncounted (0 additions) because the request's 64 MiB or 2 s line-count budget ran out. head_oid is null on an unborn branch.",
+      "type": "object",
+      "properties": {
+        "base_oid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+        },
+        "head_oid": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "$ref": "files.schema.json#/$defs/DiffEntry"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "counts_truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "base_oid",
+        "head_oid",
+        "files",
+        "truncated"
+      ]
+    },
+    "file.diff.file": {
+      "$comment": "One file. base_text is the blob at old_path in base_oid (null when absent there); work_text is the worktree file (null when deleted); a symlink's text is its target, as Git diffs it. Both texts drop a UTF-8 BOM. binary (NUL in the first 8,000 bytes, not UTF-8, or a submodule) and too_large (the two texts JSON-encoded exceed 240,000 bytes, the file.read text budget) answer both texts null.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "files.schema.json#/$defs/FilePath"
+        },
+        "old_path": {
+          "anyOf": [
+            {
+              "$ref": "files.schema.json#/$defs/FilePath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "base_oid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+        },
+        "base_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "work_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "binary": {
+          "type": "boolean"
+        },
+        "too_large": {
+          "type": "boolean"
+        },
+        "eol_changed": {
+          "$comment": "True when both sides are text and their line endings differ (lf, crlf, mixed). A text view shows CRLF and LF alike, so the renderer says so.",
+          "type": "boolean"
+        },
+        "bom_changed": {
+          "$comment": "True when one side has a UTF-8 BOM and the other does not; both texts drop the BOM.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "base_text",
+        "work_text",
+        "binary",
+        "too_large"
+      ]
+    },
+    "file.diff.response": {
+      "anyOf": [
+        {
+          "$ref": "files.schema.json#/$defs/file.diff.list"
+        },
+        {
+          "$ref": "files.schema.json#/$defs/file.diff.file"
+        }
+      ]
+    },
+    "RepoCommit": {
+      "$comment": "KAI-241. One commit of the main branch; subject is cut at 200 characters and author at 80, control characters removed.",
+      "type": "object",
+      "properties": {
+        "oid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "committed_at_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "oid",
+        "subject",
+        "author",
+        "committed_at_ms"
+      ]
+    },
+    "file.repo_status.request": {
+      "$comment": "KAI-241: Review's project view. The project's primary checkout and its main branch (the repository's integration ref) against that branch on origin. Without fetch kairosd only reads, comparing with the last fetched origin branch; with fetch true it first runs `git fetch --prune` of origin, which moves remote-tracking refs only, never a local branch or the checkout.",
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "fetch": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id"
+      ]
+    },
+    "file.repo_status.response": {
+      "$comment": "main_branch is the integration branch's short name. checked_out is the branch the primary checkout is on, null when detached. upstream is origin/<main_branch>, null when origin has no such branch; ahead and behind are then null. behind counts commits to pull, ahead commits to push. incoming, outgoing and recent list at most 30, 30 and 15 commits, newest first. fetched_at_ms is when the repository last fetched, null when never. fetch_error says why a requested fetch failed; the rest then compares with the last fetch. files are the checkout's uncommitted changes against HEAD.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "main_branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "checked_out": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "main_oid": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head_oid": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "upstream": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ahead": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "behind": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fetched_at_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fetch_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "incoming": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "$ref": "files.schema.json#/$defs/RepoCommit"
+          }
+        },
+        "outgoing": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "$ref": "files.schema.json#/$defs/RepoCommit"
+          }
+        },
+        "recent": {
+          "type": "array",
+          "maxItems": 15,
+          "items": {
+            "$ref": "files.schema.json#/$defs/RepoCommit"
+          }
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "$ref": "files.schema.json#/$defs/DiffEntry"
+          }
+        },
+        "files_truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "main_branch",
+        "checked_out",
+        "main_oid",
+        "head_oid",
+        "upstream",
+        "ahead",
+        "behind",
+        "fetched_at_ms",
+        "fetch_error",
+        "incoming",
+        "outgoing",
+        "recent",
+        "files",
+        "files_truncated"
+      ]
+    }
+  }
+}

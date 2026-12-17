@@ -1,0 +1,776 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schedules.schema.json",
+  "$comment": "Schedules group (M8 section 3.7, KAI-128; the maintainer, 2026-12-03): Focus Queue's scheduled agent actions, ported. A launch starts a new agent on a task at fire_at, once or every repeat_every_ms (the series stays anchored to fire_at). A resume sends one prompt to one existing agent's live session, pinned by target; it never launches, reopens, or repeats, and nothing is sent after expires_at. kairosd is the only writer and fires due schedules itself; each fire records one run (2-day history). Every add, retime, cancel, claim, fire, and finish appends schedule.updated on the schedule aggregate with {schedule_id, task_id, action, state, revision}.",
+  "$defs": {
+    "ScheduleAction": {
+      "enum": [
+        "launch",
+        "resume"
+      ],
+      "$comment": "launch: start a new agent (Focus Queue ScheduledLaunch). resume: one prompt to an existing live agent (Focus Queue ScheduledAgentResume, CLI --resume-agent)."
+    },
+    "ScheduleState": {
+      "enum": [
+        "pending",
+        "claimed",
+        "completed",
+        "failed",
+        "expired"
+      ],
+      "$comment": "pending until it fires. A repeating launch returns to pending with the next fire_at after each fire. A resume is claimed before any side effect and never becomes eligible again; claimed with no finish means delivery is unknown. expired: a resume whose expires_at passed before dispatch. Terminal rows are kept 2 days."
+    },
+    "ScheduleRunOutcome": {
+      "enum": [
+        "completed",
+        "interrupted",
+        "failed",
+        "skipped"
+      ],
+      "$comment": "completed: ran as scheduled. interrupted: started but cut short (a claim with unknown delivery). failed: ran into an error. skipped: did not run (task gone, or expired)."
+    },
+    "ScheduleJobKind": {
+      "enum": [
+        "timer",
+        "interval",
+        "cron"
+      ],
+      "$comment": "Timeline kind. timer: runs once. interval: repeats every interval. cron: a report schedule on a daily or weekly local clock."
+    },
+    "ScheduleTitle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "\\S"
+    },
+    "SchedulePrompt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000,
+      "pattern": "\\S"
+    },
+    "RepeatEveryMs": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 60000,
+          "maximum": 2678400000
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "$comment": "Null for a one-shot. At least one minute, at most 31 days."
+    },
+    "ScheduleTarget": {
+      "type": "object",
+      "$comment": "The identity a resume must still own when it fires. kairosd copies it from the agent's live session at add time; the caller names only the agent.",
+      "properties": {
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "agent_title": {
+          "$ref": "identity.schema.json#/$defs/AgentTitle"
+        },
+        "session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "runtime_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "provider_session_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workspace_path": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent_id",
+        "agent_title",
+        "session_id",
+        "runtime_epoch",
+        "provider_session_id",
+        "workspace_path"
+      ]
+    },
+    "Schedule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "action": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleAction"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "task_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "task_title": {
+          "type": "string"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "title": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleTitle"
+        },
+        "prompt": {
+          "$ref": "schedules.schema.json#/$defs/SchedulePrompt"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "provider_options": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "launch: the adapter options session.create receives (the prompt is added at fire time): argv, role, permissions, codex_home (codex). A command schedule (provider generic, KAI-156): { argv, cwd? }, and prompt is the command line kairosd derived from them. resume: null."
+        },
+        "fire_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "repeat_every_ms": {
+          "$ref": "schedules.schema.json#/$defs/RepeatEveryMs"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "resume only: the latest delivery time, at or after fire_at."
+        },
+        "window_end": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleWindowEnd"
+        },
+        "on_late": {
+          "anyOf": [
+            {
+              "$ref": "schedules.schema.json#/$defs/ScheduleOnLate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "KAI-156: null exactly when window_end is null. Optional so an older kairosd's answer stays valid; kairosd fills both."
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "schedules.schema.json#/$defs/ScheduleTarget"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleState"
+        },
+        "last_fired_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "claimed_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome_detail": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "updated_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prompt_truncated": {
+          "type": "boolean",
+          "$comment": "True when schedule.list cut the prompt to prompt_chars; every other answer carries the whole prompt."
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "task_id",
+        "task_key",
+        "task_title",
+        "project_id",
+        "title",
+        "prompt",
+        "prompt_truncated",
+        "provider",
+        "provider_options",
+        "fire_at",
+        "repeat_every_ms",
+        "expires_at",
+        "target",
+        "state",
+        "last_fired_at",
+        "claimed_at",
+        "finished_at",
+        "outcome_detail",
+        "created_at",
+        "updated_at",
+        "revision"
+      ]
+    },
+    "ScheduleRun": {
+      "type": "object",
+      "$comment": "One past fire, kept 2 days (at most 300, newest by scheduled_at). Report runs are not here: the timeline reads scheduled report runs from report.list.",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "schedule_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "action": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleAction"
+        },
+        "kind": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleJobKind"
+        },
+        "title": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agent_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "The agent a launch started, or the agent a resume targeted."
+        },
+        "scheduled_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "recorded_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "outcome": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleRunOutcome"
+        },
+        "command": {
+          "type": "boolean",
+          "$comment": "KAI-156: a command schedule's run. Optional so an older kairosd's answer stays valid."
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "KAI-156: a command run's session (watched until it ends)."
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "$comment": "KAI-156: a command run's exit code once its session ended (outcome completed on 0, else failed)."
+        },
+        "signal": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "KAI-156: the signal that ended a command run, if any."
+        },
+        "output_tail": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "KAI-156: the last characters of a command run's terminal output, as plain text."
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "KAI-156: when kairosd saw a command run's session end; null while it runs."
+        }
+      },
+      "required": [
+        "id",
+        "schedule_id",
+        "action",
+        "kind",
+        "title",
+        "detail",
+        "task_id",
+        "task_key",
+        "project_id",
+        "agent_id",
+        "scheduled_at",
+        "recorded_at",
+        "outcome"
+      ]
+    },
+    "ScheduleLaunchInput": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "launch"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "title": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleTitle"
+        },
+        "prompt": {
+          "$ref": "schedules.schema.json#/$defs/SchedulePrompt"
+        },
+        "fire_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "repeat_every_ms": {
+          "$ref": "schedules.schema.json#/$defs/RepeatEveryMs"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "provider_options": {
+          "type": "object",
+          "$comment": "argv (provider arguments), role (engineering or orchestrator), permissions (the provider's modes), codex_home (codex, absolute). Never binary or start_args."
+        },
+        "window_end": {
+          "$ref": "common.schema.json#/$defs/Timestamp",
+          "$comment": "KAI-156: optional launch window end (see ScheduleWindowEnd)."
+        },
+        "on_late": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleOnLate",
+          "$comment": "KAI-156: needs window_end; default skip."
+        }
+      },
+      "required": [
+        "action",
+        "task_id",
+        "title",
+        "prompt",
+        "fire_at",
+        "provider"
+      ]
+    },
+    "ScheduleResumeInput": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "resume"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "title": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleTitle"
+        },
+        "prompt": {
+          "$ref": "schedules.schema.json#/$defs/SchedulePrompt"
+        },
+        "fire_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "expires_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "action",
+        "task_id",
+        "agent_id",
+        "title",
+        "prompt",
+        "fire_at",
+        "expires_at"
+      ]
+    },
+    "schedule.list.request": {
+      "type": "object",
+      "$comment": "No filter lists every schedule. task_id or project_id narrows both schedules and runs. The desktop relay closes a connection on any frame over 256 KiB, so the desktop passes limit, runs_limit, and prompt_chars; the CLI may omit them.",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "$comment": "Most schedules returned, soonest fire_at first; default 500."
+        },
+        "runs_limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300,
+          "$comment": "Most runs returned, newest scheduled_at first; default 300."
+        },
+        "prompt_chars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000,
+          "$comment": "Cut each prompt to this many characters and set prompt_truncated; default: whole prompts."
+        }
+      }
+    },
+    "schedule.list.response": {
+      "type": "object",
+      "properties": {
+        "schedules": {
+          "type": "array",
+          "items": {
+            "$ref": "schedules.schema.json#/$defs/Schedule"
+          }
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "$ref": "schedules.schema.json#/$defs/ScheduleRun"
+          }
+        },
+        "now": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "truncated": {
+          "type": "boolean",
+          "$comment": "True when more schedules matched than limit."
+        }
+      },
+      "required": [
+        "schedules",
+        "runs",
+        "now",
+        "truncated"
+      ]
+    },
+    "schedule.add.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "schedule": {
+          "anyOf": [
+            {
+              "$ref": "schedules.schema.json#/$defs/ScheduleLaunchInput"
+            },
+            {
+              "$ref": "schedules.schema.json#/$defs/ScheduleResumeInput"
+            },
+            {
+              "$ref": "schedules.schema.json#/$defs/ScheduleCommandInput"
+            }
+          ]
+        }
+      },
+      "required": [
+        "command_id",
+        "schedule"
+      ]
+    },
+    "schedule.add.response": {
+      "type": "object",
+      "properties": {
+        "schedule": {
+          "$ref": "schedules.schema.json#/$defs/Schedule"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "$comment": "since 1.0: KAI-156 lane H. Requested launch options that will not apply to the installed provider CLI (permissions, idle_exit_minutes); absent when there are none. The launch or schedule still went ahead."
+        }
+      },
+      "required": [
+        "schedule",
+        "receipt"
+      ]
+    },
+    "schedule.cancel.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "schedule_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "command_id",
+        "schedule_id"
+      ]
+    },
+    "schedule.cancel.response": {
+      "type": "object",
+      "$comment": "Cancelling removes a pending schedule. A claimed or finished one answers E_CONFLICT.",
+      "properties": {
+        "schedule": {
+          "$ref": "schedules.schema.json#/$defs/Schedule"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "schedule",
+        "receipt"
+      ]
+    },
+    "schedule.retime.request": {
+      "type": "object",
+      "$comment": "Moves a pending schedule's next fire. A repeating launch keeps its interval from the new time. A resume refuses a fire_at after its expires_at.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "schedule_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "fire_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "command_id",
+        "schedule_id",
+        "fire_at"
+      ]
+    },
+    "schedule.retime.response": {
+      "type": "object",
+      "properties": {
+        "schedule": {
+          "$ref": "schedules.schema.json#/$defs/Schedule"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "schedule",
+        "receipt"
+      ]
+    },
+    "ScheduleOnLate": {
+      "enum": [
+        "skip",
+        "next_day"
+      ],
+      "$comment": "KAI-156: what a launch fired after its window_end does. skip: the run is recorded skipped (a one-shot fails, a repeat advances to its next fire). next_day: a one-shot moves to the same local time on the first later day whose window is still open and stays pending; the move is recorded as a skipped run."
+    },
+    "ScheduleWindowEnd": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "$comment": "KAI-156: launch only. The latest time this fire may still start: 1 minute to 31 days after fire_at, and for a repeat no longer than its interval. kairosd stores the length, so each repeat occurrence and a retime keep it. Null: no window (a missed fire still fires when kairosd next runs)."
+    },
+    "ScheduleCommandInput": {
+      "type": "object",
+      "$comment": "KAI-156: a command schedule. At fire_at kairosd starts a generic session on the task that runs argv (in cwd when given) in the PTY host, records its output with script(1), and records the exit code and output tail on the run when the session ends. No prompt: kairosd stores the command line as the schedule's prompt.",
+      "properties": {
+        "action": {
+          "const": "launch"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "title": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleTitle"
+        },
+        "fire_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "repeat_every_ms": {
+          "$ref": "schedules.schema.json#/$defs/RepeatEveryMs"
+        },
+        "window_end": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "on_late": {
+          "$ref": "schedules.schema.json#/$defs/ScheduleOnLate"
+        },
+        "provider": {
+          "const": "generic"
+        },
+        "provider_options": {
+          "type": "object",
+          "properties": {
+            "argv": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "cwd": {
+              "type": "string",
+              "minLength": 1,
+              "$comment": "An absolute directory to run in; default: the task's workspace."
+            }
+          },
+          "required": [
+            "argv"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "task_id",
+        "title",
+        "fire_at",
+        "provider",
+        "provider_options"
+      ]
+    }
+  }
+}

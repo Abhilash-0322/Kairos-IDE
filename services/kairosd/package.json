@@ -1,0 +1,28 @@
+{
+  "name": "@kairos/kairosd",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "kairosd": "./dist/main.js"
+  },
+  "dependencies": {
+    "@kairos/analytics": "workspace:*",
+    "@kairos/context": "workspace:*",
+    "@kairos/domain": "workspace:*",
+    "@kairos/git": "workspace:*",
+    "@kairos/ksp": "workspace:*",
+    "@kairos/library": "workspace:*",
+    "@kairos/providers": "workspace:*",
+    "@kairos/remote": "workspace:*",
+    "@kairos/reports": "workspace:*",
+    "@kairos/storage": "workspace:*",
+    "better-sqlite3": "13.0.3"
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "job": "parity",
+  "engine": "wkwebview",
+  "page": "index",
+  "renderer": "dom",
+  "freeze_prototype": true,
+  "fixtures": [
+    "claude-code-session.json",
+    "codex-session.json",
+    "htop-monitor.json"
+  ],
+  "window_focused": false,
+  "prefocus": false,
+  "background_throttling": "disabled",
+  "tauri_unstable": true,
+  "csp_config": "apps/desktop/src-tauri/tauri.conf.json",
+  "tauri": "2.12.7",
+  "wry": "0.57.3",
+  "xterm": "@xterm/xterm@6.0.0",
+  "webgl": "@xterm/addon-webgl@0.19.0",
+  "commit": "9957aac1b030f63c48e993a518c24be65548b159",
+  "exit": 0,
+  "started_at": "2026-12-02T22:19:47.706Z",
+  "generated_at": "2026-12-02T22:22:34.703Z",
+  "lines": [
+    {
+      "harness": "start",
+      "pid": 40018,
+      "page": "index.html"
+    },
+    {
+      "engine": {
+        "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+        "visibility": "hidden",
+        "has_focus": false,
+        "device_pixel_ratio": 2,
+        "page_csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "object_prototype_frozen": true,
+        "webgl2": true,
+        "renderer": "Apple GPU"
+      },
+      "params": {
+        "env": {
+          "KAI007_SERIALIZER": "extended"
+        },
+        "fixtures": [
+          "claude-code-session.json",
+          "codex-session.json",
+          "htop-monitor.json"
+        ],
+        "freeze_prototype": true,
+        "job": "parity",
+        "mode": "jobs",
+        "renderer": "dom"
+      }
+    },
+    {
+      "summary": "claude-code-session.json: 22 cuts (csi 3, osc 3, esc 3, utf8 3), 12 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 22 checked / 0 failed",
+      "result": {
+        "fixture": "claude-code-session.json",
+        "events": 51,
+        "cuts": 22,
+        "forced": {
+          "csi": 3,
+          "osc": 3,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 3,
+          "sync": 0,
+          "alt-edge": 0
+        },
+        "continuation": 12,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 22,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 60,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "claude-code-session.json: 22 cuts (csi 3, osc 3, esc 3, utf8 3), 12 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 2"
+      }
+    },
+    {
+      "heartbeat": {
+        "s": 120,
+        "visibility": "hidden",
+        "has_focus": false,
+        "last_summary": "claude-code-session.json: 22 cuts (csi 3, osc 3, esc 3, utf8 3), 12 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 2"
+      }
+    },
+    {
+      "summary": "codex-session.json: 28 cuts (csi 3, osc 3, esc 3, utf8 3, sync 3, alt-edge 3), 17 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 28 checked / 0 failed",
+      "result": {
+        "fixture": "codex-session.json",
+        "events": 216,
+        "cuts": 28,
+        "forced": {
+          "csi": 3,
+          "osc": 3,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 3,
+          "sync": 3,
+          "alt-edge": 3
+        },
+        "continuation": 17,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 28,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "summary": "htop-monitor.json: 18 cuts (csi 3, esc 3, utf8 3, alt-edge 3), 11 continuations; static failures 0, continuation failures 0, unfaithful 0, tracker 0, parity 18 checked / 0 failed",
+      "result": {
+        "fixture": "htop-monitor.json",
+        "events": 43,
+        "cuts": 18,
+        "forced": {
+          "csi": 3,
+          "osc": 0,
+          "dcs": 0,
+          "string": 0,
+          "esc": 3,
+          "utf8": 3,
+          "sync": 0,
+          "alt-edge": 3
+        },
+        "continuation": 11,
+        "static_failures": 0,
+        "continuation_failures": 0,
+        "unfaithful": 0,
+        "parity": 18,
+        "parity_failures": 0,
+        "failures": []
+      }
+    },
+    {
+      "summary": "parity TOTAL: 3 fixtures, 68 cuts in real xterm, 68 headless-vs-xterm parity checks, 0 failures (serializer extended)"
+    },
+    {
+      "renderer": "dom",
+      "webgl_stats": {
+        "opened": 0,
+        "loaded": 0,
+        "load_errors": 0,
+        "context_losses": 0
+      }
+    },
+    {
+      "final": true,
+      "ok": true,
+      "outcome": {
+        "parity": {
+          "ok": true,
+          "failures": 0,
+          "cuts": 68,
+          "parity": 68
+        }
+      }
+    }
+  ]
+}

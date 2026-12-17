@@ -1,0 +1,1278 @@
+{
+  "version": 1,
+  "note": "Fixture world for the scoped-data corpus. Real project and task IDs come from Focus Queue (IDs only, no content); orchid, basalt, lumen, and legacy-site are fictional.",
+  "projects": [
+    {
+      "id": "kairos",
+      "active": true,
+      "about": "Cross-platform agent development workbench: Electron, React, TypeScript, pnpm workspace, Rust PTY host, SQLite."
+    },
+    {
+      "id": "focus-queue",
+      "active": true,
+      "about": "macOS Swift app that queues tasks and manages coding-agent sessions in tmux panes."
+    },
+    {
+      "id": "ecc",
+      "active": true,
+      "about": "Consulting tooling and a marketing website (TypeScript, static site)."
+    },
+    {
+      "id": "other",
+      "active": true,
+      "about": "Catch-all project for tasks with no repository."
+    },
+    {
+      "id": "orchid",
+      "active": true,
+      "about": "Fictional habit-tracking mobile app: React Native, Expo, TypeScript, Supabase backend."
+    },
+    {
+      "id": "basalt",
+      "active": true,
+      "about": "Fictional data pipeline: Python 3.12, Airflow, dbt, Postgres, S3."
+    },
+    {
+      "id": "lumen",
+      "active": true,
+      "about": "Fictional documentation site: Astro, MDX, deployed to Vercel."
+    },
+    {
+      "id": "legacy-site",
+      "active": false,
+      "about": "Fictional archived marketing site. Inactive: placements to it fail."
+    }
+  ],
+  "openTasks": [
+    {
+      "task_id": "DEM-001",
+      "project_id": "other"
+    },
+    {
+      "task_id": "DEM-002",
+      "project_id": "other"
+    },
+    {
+      "task_id": "ECC-003",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-004",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-005",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-011",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-015",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-016",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-017",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-020",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-023",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-024",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-027",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-028",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-029",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-030",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-031",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-032",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-034",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-035",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-038",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-039",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-040",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-042",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-043",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-044",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-045",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-046",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-047",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-048",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-049",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-050",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-051",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-053",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-055",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-056",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-057",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-058",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-060",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-061",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-062",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-063",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-064",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-065",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-066",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-067",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-068",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-069",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-070",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-071",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-072",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-073",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-074",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-075",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-076",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-077",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-078",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-079",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-081",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-082",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-083",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-084",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-085",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-086",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-087",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-088",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-089",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-090",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-091",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "ECC-092",
+      "project_id": "ecc"
+    },
+    {
+      "task_id": "FOC-001",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-002",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-003",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-004",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-005",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-006",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-007",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-008",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-009",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-010",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-011",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-012",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-013",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-014",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-015",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-016",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-017",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-018",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-019",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-020",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-021",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-022",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-023",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-024",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-025",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-026",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-027",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-028",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-029",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-030",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-031",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-032",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-033",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-034",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-035",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-036",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-037",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-038",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-039",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-040",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-041",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-042",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-043",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-044",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-045",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-046",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-047",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-048",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-049",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-050",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-051",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-052",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-053",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-054",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-055",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-056",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-057",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-058",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-059",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-060",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-061",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-062",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-063",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-064",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-065",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-066",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-067",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-068",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-069",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-070",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-071",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-072",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-073",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-074",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-075",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-076",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-077",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-078",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-079",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-080",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-081",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-082",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-083",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-084",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-085",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-086",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-087",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-088",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-089",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-090",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-091",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-092",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-093",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-094",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-095",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-096",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-097",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-098",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-099",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-100",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-101",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-102",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-103",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-104",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-105",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-106",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-107",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-108",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-109",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-110",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-111",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-112",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-113",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-114",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-115",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-116",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-117",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-118",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-119",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-120",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "FOC-121",
+      "project_id": "focus-queue"
+    },
+    {
+      "task_id": "KAI-001",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-002",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-003",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-004",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-005",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-006",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-007",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-008",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-009",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-010",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-011",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-012",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-013",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-014",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-015",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-016",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "KAI-017",
+      "project_id": "kairos"
+    },
+    {
+      "task_id": "OTH-001",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-002",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-003",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-004",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-005",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-006",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-007",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-008",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-009",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-010",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-011",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-012",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-013",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-014",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-015",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-016",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-017",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-018",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-019",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-020",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-021",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-022",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-023",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-024",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-025",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-026",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-027",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-028",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-029",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-030",
+      "project_id": "other"
+    },
+    {
+      "task_id": "OTH-031",
+      "project_id": "other"
+    },
+    {
+      "task_id": "ORC-001",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-002",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-003",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-004",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-005",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-006",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-007",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-008",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-009",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-010",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-011",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-012",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-013",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-014",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-015",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-016",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-017",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-018",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-019",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "ORC-020",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "BAS-001",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-002",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-003",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-004",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-005",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-006",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-007",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-008",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-009",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-010",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-011",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-012",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-013",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-014",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-015",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-016",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-017",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-018",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-019",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "BAS-020",
+      "project_id": "basalt"
+    },
+    {
+      "task_id": "LUM-001",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-002",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-003",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-004",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-005",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-006",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-007",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-008",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-009",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-010",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-011",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-012",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-013",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-014",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-015",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-016",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-017",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-018",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-019",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "LUM-020",
+      "project_id": "lumen"
+    },
+    {
+      "task_id": "OLD-001",
+      "project_id": "legacy-site"
+    },
+    {
+      "task_id": "OLD-002",
+      "project_id": "legacy-site"
+    },
+    {
+      "task_id": "OLD-003",
+      "project_id": "legacy-site"
+    },
+    {
+      "task_id": "OLD-004",
+      "project_id": "legacy-site"
+    },
+    {
+      "task_id": "OLD-005",
+      "project_id": "legacy-site"
+    },
+    {
+      "task_id": "SHR-001",
+      "project_id": "orchid"
+    },
+    {
+      "task_id": "SHR-001",
+      "project_id": "basalt"
+    }
+  ],
+  "budgets": {
+    "user": 2000,
+    "project": 3000,
+    "task": 2000
+  },
+  "now": "2026-11-10T00:00:00.000Z"
+}

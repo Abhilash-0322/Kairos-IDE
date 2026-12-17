@@ -1,0 +1,17 @@
+{
+  "type": "usage.query",
+  "direction": "request",
+  "body": {
+    "group_by": [
+      "source",
+      "component",
+      "day"
+    ],
+    "from": "2026-11-01T00:00:00.000Z",
+    "to": "2026-12-01T00:00:00.000Z",
+    "filter": {
+      "source": "transcript",
+      "provider": "claude"
+    }
+  }
+}

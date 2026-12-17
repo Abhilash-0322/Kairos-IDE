@@ -1,0 +1,57 @@
+{
+  "type": "cleanup.preview",
+  "direction": "response",
+  "body": {
+    "plan_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708201",
+    "plan_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "expires_at": "2026-11-26T21:10:00.000Z",
+    "items": [
+      {
+        "workspace_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708202",
+        "path": "/r/.worktrees/kai-1/agents/x",
+        "branch": "kairos/kai-1-x",
+        "head_oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "merged": true,
+        "integrated_via": "merge-tree",
+        "branch_kept": null,
+        "dirty": {
+          "staged": 0,
+          "unstaged": 1,
+          "untracked": 0,
+          "conflicted": 0
+        },
+        "steps": [
+          "archive",
+          "move_to_trash",
+          "detach",
+          "delete_branch",
+          "end_sessions"
+        ],
+        "archive_ref": "refs/kairos/archive/kai-1/x/20261126T210000Z-0193a6f0-7c1e-7d2a-9b3c-4d5e6f708201",
+        "trash_path": "/r/.worktrees/.trash/kai-1/x-20261126T210000Z",
+        "sessions": [
+          {
+            "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708203",
+            "state": "completed"
+          }
+        ],
+        "refused": null
+      },
+      {
+        "workspace_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708203",
+        "path": "/r",
+        "branch": null,
+        "head_oid": null,
+        "merged": null,
+        "integrated_via": null,
+        "branch_kept": null,
+        "dirty": null,
+        "steps": [],
+        "archive_ref": null,
+        "trash_path": null,
+        "sessions": [],
+        "refused": "R_PRIMARY"
+      }
+    ]
+  }
+}

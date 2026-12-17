@@ -1,0 +1,10 @@
+{
+  "type": "report.schedules",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/schedules",
+    "keyword": "required"
+  }
+}

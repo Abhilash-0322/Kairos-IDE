@@ -1,0 +1,510 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		052C826444A951E7BFFF39D8 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CA8B1759A77F839E62862B31 /* WebKit.framework */; };
+		12C5B066E5B230F0D0E2EFB5 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7E0CE6B24D11A1FEEFD4AC96 /* CoreGraphics.framework */; };
+		2AD8F29A3A6826F804E31F4E /* assets in Resources */ = {isa = PBXBuildFile; fileRef = B928E52020AAC0568A69C97A /* assets */; };
+		2DD89D5C1338F79AC64DEF84 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0F4E2B5992E06B4E56DFA67A /* Security.framework */; };
+		34D0ED522302F7C278D06A30 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 1CBA866EC86B2B25229E16C9 /* libapp.a */; };
+		6DFDD0807A64D298120CDBDF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 085B598A55192C7947D08BD4 /* Assets.xcassets */; };
+		7F25FC2CF72E6F867E14D697 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 015E5E5059ADDEDCA2CF7D03 /* Metal.framework */; };
+		8D6A94B93E4EBEBDEC6CE785 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 273AB50AEC293A74B254726E /* LaunchScreen.storyboard */; };
+		9CA286412A08CBCA5B158C2B /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ECE4E2140931DC8A449105E0 /* UIKit.framework */; };
+		9D51DD5BD9C9EE37410A086D /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = CF239816D3EEC6370DFFE50F /* main.mm */; };
+		B470A85E4B74F5B384D0A5D9 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 185758DCB78FB2568F15D358 /* MetalKit.framework */; };
+		CBF03BFBBDCB5A2A888AD561 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 80064468FF4F62EE1BE1BF8A /* QuartzCore.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		015E5E5059ADDEDCA2CF7D03 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		06C447AFDB96A3F16BA1CCCC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		07972EE76D96470EF80CC08D /* security.rs */ = {isa = PBXFileReference; path = security.rs; sourceTree = "<group>"; };
+		085B598A55192C7947D08BD4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		0F4E2B5992E06B4E56DFA67A /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		1258D6DD11D93F1F81B61877 /* mod.rs */ = {isa = PBXFileReference; path = mod.rs; sourceTree = "<group>"; };
+		185758DCB78FB2568F15D358 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		1CBA866EC86B2B25229E16C9 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		273AB50AEC293A74B254726E /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		2B8E3454C842623AF8EB7872 /* frame.rs */ = {isa = PBXFileReference; path = frame.rs; sourceTree = "<group>"; };
+		367428A044BC00021B10C54F /* launch-probe.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "launch-probe.js"; sourceTree = "<group>"; };
+		38E3A963C7A3E7F37E35788D /* mobile.rs */ = {isa = PBXFileReference; path = mobile.rs; sourceTree = "<group>"; };
+		44F7FE9B382708D468D6E944 /* mod.rs */ = {isa = PBXFileReference; path = mod.rs; sourceTree = "<group>"; };
+		5AD4BA804B33B1866D2C1CB4 /* package_probe.rs */ = {isa = PBXFileReference; path = package_probe.rs; sourceTree = "<group>"; };
+		756F14EA452E84CA963B195C /* support.rs */ = {isa = PBXFileReference; path = support.rs; sourceTree = "<group>"; };
+		765F40C928DE9D57949E670A /* commands.rs */ = {isa = PBXFileReference; path = commands.rs; sourceTree = "<group>"; };
+		7E0CE6B24D11A1FEEFD4AC96 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		80064468FF4F62EE1BE1BF8A /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		87C6A180129F97902F3A27D9 /* kairos-desktop_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "kairos-desktop_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		98230F2DB19D9FADB1D6C00C /* staging.rs */ = {isa = PBXFileReference; path = staging.rs; sourceTree = "<group>"; };
+		9919C24D703A49F37068FFBC /* daemon.rs */ = {isa = PBXFileReference; path = daemon.rs; sourceTree = "<group>"; };
+		9C400C1A43116573DC8F9975 /* preview.rs */ = {isa = PBXFileReference; path = preview.rs; sourceTree = "<group>"; };
+		B928E52020AAC0568A69C97A /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		BB4C7EC4EE36F43A6AFED5E4 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		C361A4E6DACBF27392A37496 /* kairos-desktop_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "kairos-desktop_iOS.entitlements"; sourceTree = "<group>"; };
+		CA13B6CC9B0C1BC69D2FDF9F /* probe.rs */ = {isa = PBXFileReference; path = probe.rs; sourceTree = "<group>"; };
+		CA8B1759A77F839E62862B31 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		CF239816D3EEC6370DFFE50F /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		CF630068BFE422C56ABEFF64 /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		D5A7C465A6985FA1A83DA93F /* relay_tests.rs */ = {isa = PBXFileReference; path = relay_tests.rs; sourceTree = "<group>"; };
+		EB07A70366A61B581BC4AE9E /* update_drill.rs */ = {isa = PBXFileReference; path = update_drill.rs; sourceTree = "<group>"; };
+		EB54104B1D6B94BF4DC63E2D /* policy_tests.rs */ = {isa = PBXFileReference; path = policy_tests.rs; sourceTree = "<group>"; };
+		ECE4E2140931DC8A449105E0 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		EE63A03D3E475A6DAD1BA730 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
+		FC8BA0113A99B24CBC4DFBF3 /* policy.rs */ = {isa = PBXFileReference; path = policy.rs; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		36A586A1DC626FDB074D029C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				34D0ED522302F7C278D06A30 /* libapp.a in Frameworks */,
+				12C5B066E5B230F0D0E2EFB5 /* CoreGraphics.framework in Frameworks */,
+				7F25FC2CF72E6F867E14D697 /* Metal.framework in Frameworks */,
+				B470A85E4B74F5B384D0A5D9 /* MetalKit.framework in Frameworks */,
+				CBF03BFBBDCB5A2A888AD561 /* QuartzCore.framework in Frameworks */,
+				2DD89D5C1338F79AC64DEF84 /* Security.framework in Frameworks */,
+				9CA286412A08CBCA5B158C2B /* UIKit.framework in Frameworks */,
+				052C826444A951E7BFFF39D8 /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		00E3C734F0568ACAF13B2E29 /* Externals */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Externals;
+			sourceTree = "<group>";
+		};
+		1BC24451C5D600B74C97334E /* lifecycle */ = {
+			isa = PBXGroup;
+			children = (
+				9919C24D703A49F37068FFBC /* daemon.rs */,
+				367428A044BC00021B10C54F /* launch-probe.js */,
+				1258D6DD11D93F1F81B61877 /* mod.rs */,
+				CA13B6CC9B0C1BC69D2FDF9F /* probe.rs */,
+				98230F2DB19D9FADB1D6C00C /* staging.rs */,
+				756F14EA452E84CA963B195C /* support.rs */,
+			);
+			path = lifecycle;
+			sourceTree = "<group>";
+		};
+		2627B69610DE9CDD7B4D8B35 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				7E0CE6B24D11A1FEEFD4AC96 /* CoreGraphics.framework */,
+				1CBA866EC86B2B25229E16C9 /* libapp.a */,
+				015E5E5059ADDEDCA2CF7D03 /* Metal.framework */,
+				185758DCB78FB2568F15D358 /* MetalKit.framework */,
+				80064468FF4F62EE1BE1BF8A /* QuartzCore.framework */,
+				0F4E2B5992E06B4E56DFA67A /* Security.framework */,
+				ECE4E2140931DC8A449105E0 /* UIKit.framework */,
+				CA8B1759A77F839E62862B31 /* WebKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		3131D7DDC814C92D13A07576 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				87C6A180129F97902F3A27D9 /* kairos-desktop_iOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4491BB6C70F01F68B01CCC79 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				6170769F305C04FAE08B8B37 /* kairos-desktop */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		6170769F305C04FAE08B8B37 /* kairos-desktop */ = {
+			isa = PBXGroup;
+			children = (
+				CF239816D3EEC6370DFFE50F /* main.mm */,
+				A0AD6573618B2DFFB12E63CA /* bindings */,
+			);
+			path = "kairos-desktop";
+			sourceTree = "<group>";
+		};
+		900DAC9A71AAD10F5BF78EDE /* src */ = {
+			isa = PBXGroup;
+			children = (
+				765F40C928DE9D57949E670A /* commands.rs */,
+				CF630068BFE422C56ABEFF64 /* lib.rs */,
+				EE63A03D3E475A6DAD1BA730 /* main.rs */,
+				38E3A963C7A3E7F37E35788D /* mobile.rs */,
+				5AD4BA804B33B1866D2C1CB4 /* package_probe.rs */,
+				9C400C1A43116573DC8F9975 /* preview.rs */,
+				07972EE76D96470EF80CC08D /* security.rs */,
+				EB07A70366A61B581BC4AE9E /* update_drill.rs */,
+				CAD5936AFE08DFBB4C89DC6C /* ksp */,
+				1BC24451C5D600B74C97334E /* lifecycle */,
+			);
+			name = src;
+			path = ../../src;
+			sourceTree = "<group>";
+		};
+		90B7AF15C48568950D7EAAF5 = {
+			isa = PBXGroup;
+			children = (
+				B928E52020AAC0568A69C97A /* assets */,
+				085B598A55192C7947D08BD4 /* Assets.xcassets */,
+				273AB50AEC293A74B254726E /* LaunchScreen.storyboard */,
+				00E3C734F0568ACAF13B2E29 /* Externals */,
+				CD23D735A5EBEEEF6E3658F1 /* kairos-desktop_iOS */,
+				4491BB6C70F01F68B01CCC79 /* Sources */,
+				900DAC9A71AAD10F5BF78EDE /* src */,
+				2627B69610DE9CDD7B4D8B35 /* Frameworks */,
+				3131D7DDC814C92D13A07576 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A0AD6573618B2DFFB12E63CA /* bindings */ = {
+			isa = PBXGroup;
+			children = (
+				BB4C7EC4EE36F43A6AFED5E4 /* bindings.h */,
+			);
+			path = bindings;
+			sourceTree = "<group>";
+		};
+		CAD5936AFE08DFBB4C89DC6C /* ksp */ = {
+			isa = PBXGroup;
+			children = (
+				2B8E3454C842623AF8EB7872 /* frame.rs */,
+				44F7FE9B382708D468D6E944 /* mod.rs */,
+				EB54104B1D6B94BF4DC63E2D /* policy_tests.rs */,
+				FC8BA0113A99B24CBC4DFBF3 /* policy.rs */,
+				D5A7C465A6985FA1A83DA93F /* relay_tests.rs */,
+			);
+			path = ksp;
+			sourceTree = "<group>";
+		};
+		CD23D735A5EBEEEF6E3658F1 /* kairos-desktop_iOS */ = {
+			isa = PBXGroup;
+			children = (
+				06C447AFDB96A3F16BA1CCCC /* Info.plist */,
+				C361A4E6DACBF27392A37496 /* kairos-desktop_iOS.entitlements */,
+			);
+			path = "kairos-desktop_iOS";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		FBF6E6F8B156D29A1C38CB19 /* kairos-desktop_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 15D93DA988D6DF9F463A0F22 /* Build configuration list for PBXNativeTarget "kairos-desktop_iOS" */;
+			buildPhases = (
+				274E36126C6196537B93BC7E /* Build Rust Code */,
+				136BC60E45D14958235EB809 /* Sources */,
+				CCCDCC8962F4C4D6D51C2093 /* Resources */,
+				36A586A1DC626FDB074D029C /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "kairos-desktop_iOS";
+			packageProductDependencies = (
+			);
+			productName = "kairos-desktop_iOS";
+			productReference = 87C6A180129F97902F3A27D9 /* kairos-desktop_iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		2630954795BB3290BBAA9661 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 91B1BB68344B6BF9885BF887 /* Build configuration list for PBXProject "kairos-desktop" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 90B7AF15C48568950D7EAAF5;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 3131D7DDC814C92D13A07576 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				FBF6E6F8B156D29A1C38CB19 /* kairos-desktop_iOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CCCDCC8962F4C4D6D51C2093 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6DFDD0807A64D298120CDBDF /* Assets.xcassets in Resources */,
+				8D6A94B93E4EBEBDEC6CE785 /* LaunchScreen.storyboard in Resources */,
+				2AD8F29A3A6826F804E31F4E /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		274E36126C6196537B93BC7E /* Build Rust Code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Code";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a",
+				"$(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "pnpm tauri ios xcode-script -v --platform \"${PLATFORM_DISPLAY_NAME:?}\" --sdk-root \"${SDKROOT:?}\" --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:?}\" --header-search-paths \"${HEADER_SEARCH_PATHS:?}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration \"${CONFIGURATION:?}\" ${FORCE_COLOR} ${ARCHS:?}\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		136BC60E45D14958235EB809 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9D51DD5BD9C9EE37410A086D /* main.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		2BA63B47C2D066C8EDD46065 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "kairos-desktop_iOS/kairos-desktop_iOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "kairos-desktop_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.haelyra.kairos;
+				PRODUCT_NAME = Kairos;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = debug;
+		};
+		3D28F3E6FC94560C9FB1D7B7 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "kairos-desktop_iOS/kairos-desktop_iOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "kairos-desktop_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.haelyra.kairos;
+				PRODUCT_NAME = Kairos;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = release;
+		};
+		4C09EB6B84534756DCF1B677 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = release;
+		};
+		C2FD8EEE4125BE96683869BC /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		15D93DA988D6DF9F463A0F22 /* Build configuration list for PBXNativeTarget "kairos-desktop_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2BA63B47C2D066C8EDD46065 /* debug */,
+				3D28F3E6FC94560C9FB1D7B7 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		91B1BB68344B6BF9885BF887 /* Build configuration list for PBXProject "kairos-desktop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C2FD8EEE4125BE96683869BC /* debug */,
+				4C09EB6B84534756DCF1B677 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 2630954795BB3290BBAA9661 /* Project object */;
+}

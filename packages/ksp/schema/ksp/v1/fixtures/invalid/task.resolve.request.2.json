@@ -1,0 +1,12 @@
+{
+  "type": "task.resolve",
+  "direction": "request",
+  "body": {
+    "key": ""
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/key",
+    "keyword": "minLength"
+  }
+}

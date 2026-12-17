@@ -1,0 +1,171 @@
+{
+  "job": "mutation,tracked",
+  "engine": "wkwebview",
+  "page": "index",
+  "renderer": "dom",
+  "freeze_prototype": true,
+  "fixtures": null,
+  "window_focused": false,
+  "prefocus": false,
+  "background_throttling": "disabled",
+  "tauri_unstable": true,
+  "csp_config": "apps/desktop/src-tauri/tauri.conf.json",
+  "tauri": "2.12.7",
+  "wry": "0.57.3",
+  "xterm": "@xterm/xterm@6.0.0",
+  "webgl": "@xterm/addon-webgl@0.19.0",
+  "commit": "9957aac1b030f63c48e993a518c24be65548b159",
+  "exit": 0,
+  "started_at": "2026-12-02T22:01:27.512Z",
+  "generated_at": "2026-12-02T22:01:29.827Z",
+  "lines": [
+    {
+      "harness": "start",
+      "pid": 3158,
+      "page": "index.html"
+    },
+    {
+      "engine": {
+        "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+        "visibility": "hidden",
+        "has_focus": false,
+        "device_pixel_ratio": 2,
+        "page_csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "object_prototype_frozen": true,
+        "webgl2": true,
+        "renderer": "Apple GPU"
+      },
+      "params": {
+        "env": {
+          "KAI007_SERIALIZER": "extended"
+        },
+        "freeze_prototype": true,
+        "job": "mutation,tracked",
+        "mode": "jobs",
+        "renderer": "dom"
+      }
+    },
+    {
+      "summary": "mutation baseline (real xterm): 0 mismatches"
+    },
+    {
+      "summary": "pass mutation one cell -> normal.line[1].cell[2].chars"
+    },
+    {
+      "summary": "pass mutation one attribute -> normal.line[1].cell[2].bold"
+    },
+    {
+      "summary": "pass mutation one colour -> normal.line[0].cell[0].fg"
+    },
+    {
+      "summary": "pass mutation one underline style -> normal.line[0].cell[16].underlineStyle"
+    },
+    {
+      "summary": "pass mutation one mode -> modes.bracketedPasteMode"
+    },
+    {
+      "summary": "pass mutation one cursor field -> cursor.x"
+    },
+    {
+      "summary": "pass mutation mouse encoding -> tracked.mouseEncoding"
+    },
+    {
+      "summary": "pass mutation scroll region -> tracked.normal.scrollBottom"
+    },
+    {
+      "summary": "pass mutation cursor visibility -> tracked.cursorHidden"
+    },
+    {
+      "summary": "pass mutation cursor style -> tracked.cursorStyle, tracked.cursorStyleBlink"
+    },
+    {
+      "summary": "pass mutation tab stop -> tracked.normal.tabs"
+    },
+    {
+      "summary": "pass mutation saved cursor -> tracked.normal.savedRow, tracked.normal.savedX"
+    },
+    {
+      "summary": "pass mutation charset -> tracked.charsets"
+    },
+    {
+      "summary": "pass mutation synchronized output -> modes.synchronizedOutputMode, tracked.synchronizedOutput"
+    },
+    {
+      "summary": "pass mutation pen -> tracked.penBg"
+    },
+    {
+      "summary": "pass M3-C6 (mouse_encoding): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C7 (margins): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C7 (alternate) (margins): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 ?25 (cursor_visibility): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C17 (sync_output): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 DECSC (saved_cursor): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 charsets (charsets): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 DECSCUSR (cursor_style): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 ?12 (cursor_style): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 tab stops (tab_stops): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C21 pending wrap (pending_wrap): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C21 origin mode (modes): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C3 modes (modes): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C3 pen after saved cursor (pen): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C5 carry (parser_carry): on match, off fails"
+    },
+    {
+      "summary": "pass join state (combining mark after cut) (pending_wrap): on match, off fails"
+    },
+    {
+      "summary": "pass M3-C18 normal saved cursor under alt (normal_extras): on match, off fails"
+    },
+    {
+      "renderer": "dom",
+      "webgl_stats": {
+        "opened": 0,
+        "loaded": 0,
+        "load_errors": 0,
+        "context_losses": 0
+      }
+    },
+    {
+      "final": true,
+      "ok": true,
+      "outcome": {
+        "mutation": {
+          "ok": true,
+          "failed": 0
+        },
+        "tracked": {
+          "ok": true,
+          "failed": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "type": "library.delete",
+  "direction": "response",
+  "body": {
+    "item": "artifact",
+    "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081b1",
+    "revision": 0,
+    "artifact": {
+      "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081b1",
+      "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081d1",
+      "module_id": "m19",
+      "origin_task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+      "workspace_id": null,
+      "kind": "prototype",
+      "relative_path": "mockups/login.html",
+      "hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "size": 4,
+      "media_type": "text/html",
+      "retention_class": "task",
+      "redaction": "clean",
+      "producer_kind": "agent",
+      "producer_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708192",
+      "label": "Login mockup",
+      "doc_role": null,
+      "supersedes": null,
+      "created_at": "2026-12-02T10:00:00.000Z",
+      "head": true
+    },
+    "versions": 1,
+    "blobs_removed": 1,
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+      "type": "library.delete",
+      "input_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "committed_at": "2026-12-06T10:00:00.000Z",
+      "replayed": false
+    }
+  }
+}

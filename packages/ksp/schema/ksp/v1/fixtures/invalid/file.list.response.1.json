@@ -1,0 +1,22 @@
+{
+  "type": "file.list",
+  "direction": "response",
+  "body": {
+    "path": "",
+    "entries": [
+      {
+        "name": "x",
+        "path": "x",
+        "kind": "socket",
+        "size": 0,
+        "mtime_ms": 0
+      }
+    ],
+    "truncated": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/entries/0/kind",
+    "keyword": "enum"
+  }
+}

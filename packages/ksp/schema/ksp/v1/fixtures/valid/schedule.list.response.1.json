@@ -1,0 +1,88 @@
+{
+  "type": "schedule.list",
+  "direction": "response",
+  "body": {
+    "schedules": [
+      {
+        "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110",
+        "action": "launch",
+        "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708111",
+        "task_key": "KAI-128",
+        "task_title": "Port Focus Queue scheduling into Kairos",
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708112",
+        "title": "Nightly test run",
+        "prompt": "Run the nightly checks and report.",
+        "prompt_truncated": false,
+        "provider": "claude",
+        "provider_options": {
+          "argv": [
+            "claude"
+          ]
+        },
+        "fire_at": "2026-12-04T07:00:00.000Z",
+        "repeat_every_ms": 86400000,
+        "expires_at": null,
+        "target": null,
+        "state": "pending",
+        "last_fired_at": null,
+        "claimed_at": null,
+        "finished_at": null,
+        "outcome_detail": null,
+        "created_at": "2026-12-03T22:00:00.000Z",
+        "updated_at": "2026-12-03T22:00:00.000Z",
+        "revision": 0
+      },
+      {
+        "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708113",
+        "action": "resume",
+        "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708111",
+        "task_key": "KAI-128",
+        "task_title": "Port Focus Queue scheduling into Kairos",
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708112",
+        "title": "Morning follow-up",
+        "prompt": "Continue with the review fixes.",
+        "prompt_truncated": false,
+        "provider": "claude",
+        "provider_options": null,
+        "fire_at": "2026-12-04T07:00:00.000Z",
+        "repeat_every_ms": null,
+        "expires_at": "2026-12-04T07:30:00.000Z",
+        "target": {
+          "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708114",
+          "agent_title": "Lane A",
+          "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708115",
+          "runtime_epoch": 2,
+          "provider_session_id": "6f1c9e0a-1d5e-4b1e-9f3a-2b7c4d5e6f70",
+          "workspace_path": "/Users/me/repo/.worktrees/kai-128/a"
+        },
+        "state": "completed",
+        "last_fired_at": null,
+        "claimed_at": "2026-12-04T07:00:01.000Z",
+        "finished_at": "2026-12-04T07:00:03.000Z",
+        "outcome_detail": "Sent the scheduled prompt to existing Claude agent Lane A.",
+        "created_at": "2026-12-03T22:00:00.000Z",
+        "updated_at": "2026-12-03T22:00:00.000Z",
+        "revision": 2
+      }
+    ],
+    "runs": [
+      {
+        "id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708116",
+        "schedule_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708113",
+        "action": "resume",
+        "kind": "timer",
+        "title": "Morning follow-up",
+        "detail": "Sent the scheduled prompt to existing Claude agent Lane A.",
+        "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708111",
+        "task_key": "KAI-128",
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708112",
+        "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708114",
+        "scheduled_at": "2026-12-04T07:00:00.000Z",
+        "recorded_at": "2026-12-04T07:00:03.000Z",
+        "outcome": "completed"
+      }
+    ],
+    "now": "2026-12-04T07:05:00.000Z",
+    "truncated": false
+  }
+}

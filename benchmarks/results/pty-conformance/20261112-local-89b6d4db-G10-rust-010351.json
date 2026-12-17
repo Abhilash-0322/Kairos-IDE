@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "suite": "pty-conformance",
+  "commit": "89b6d4db0530ccd0cfcceff3c9f236d6873d5993",
+  "recordedAt": "2026-11-12T01:03:51.280Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "high-power"
+  },
+  "fixtureDigest": "sha256:adfda92758e43001db82cb5a3a01305d129a9b22a3bc0043cd0bae7313f37b6f",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "resizes",
+      "unit": "count",
+      "samples": [
+        30000
+      ]
+    }
+  ],
+  "labels": {
+    "gate": "G10",
+    "cell": "rust/darwin",
+    "result": "pass",
+    "failures": "[]"
+  }
+}

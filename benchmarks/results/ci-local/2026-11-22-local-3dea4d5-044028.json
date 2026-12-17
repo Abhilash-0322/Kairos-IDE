@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "suite": "ci-local",
+  "commit": "3dea4d59e73ac91c1bba92d068e9ee84ac8c19bf",
+  "recordedAt": "2026-11-22T04:46:16.974Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": null,
+    "displayRefreshHz": null
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "automatic"
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "total",
+      "unit": "s",
+      "samples": [
+        348.694
+      ]
+    },
+    {
+      "name": "clone",
+      "unit": "s",
+      "samples": [
+        0.198
+      ]
+    },
+    {
+      "name": "checkout",
+      "unit": "s",
+      "samples": [
+        1.648
+      ]
+    },
+    {
+      "name": "rust-host",
+      "unit": "s",
+      "samples": [
+        55.389
+      ]
+    },
+    {
+      "name": "verify",
+      "unit": "s",
+      "samples": [
+        291.27
+      ]
+    }
+  ],
+  "labels": {
+    "result": "fail",
+    "failedStep": "verify",
+    "log": "2026-11-22-local-3dea4d5-044028.log",
+    "load1mStart": "4.8",
+    "load1mEnd": "6.5",
+    "maxLoad": "12",
+    "lockWaitSeconds": "0",
+    "loadWaitSeconds": "0",
+    "priority": "taskpolicy -b",
+    "skips": "[]",
+    "ptyHostBin": "~/Library/Caches/kairos/integration-ci/KAI-021-3dea4d5-r1/kairos-pty-release/530e4457ea687cda881b89e758d183e83afb6d78/kairos-pty",
+    "historyRecorded": "true"
+  }
+}

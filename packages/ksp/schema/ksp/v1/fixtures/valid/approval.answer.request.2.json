@@ -1,0 +1,12 @@
+{
+  "type": "approval.answer",
+  "direction": "request",
+  "body": {
+    "command_id": "01a27b66-c0fa-7367-993b-879ff8d87286",
+    "agent_ids": [
+      "01a278ad-dc60-7615-a09b-6ebda8577370"
+    ],
+    "choice": "always",
+    "risky": true
+  }
+}

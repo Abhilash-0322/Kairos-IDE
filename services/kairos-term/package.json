@@ -1,0 +1,17 @@
+{
+  "name": "@kairos/kairos-term",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "kairos-term": "./main.mjs"
+  },
+  "files": [
+    "main.mjs",
+    "model-process.mjs"
+  ],
+  "dependencies": {
+    "@kairos/ksp": "workspace:*",
+    "@kairos/terminal-state": "workspace:*"
+  }
+}

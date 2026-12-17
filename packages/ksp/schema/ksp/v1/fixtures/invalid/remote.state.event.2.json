@@ -1,0 +1,29 @@
+{
+  "type": "remote.state",
+  "direction": "event",
+  "body": {
+    "enabled": true,
+    "phase": "on",
+    "url": "https://mac.example-tailnet.ts.net:8443/",
+    "https_port": 8443,
+    "owner_only": true,
+    "keep_awake": false,
+    "ack_ct_notice": true,
+    "owner_login": "owner@example.com",
+    "checks": [
+      {
+        "id": "made_up",
+        "state": "ok",
+        "summary": "Tailscale 1.90.0 (Homebrew)",
+        "fix": null
+      }
+    ],
+    "active_connections": 2,
+    "checked_at": "2026-11-27T05:00:00.000Z"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/checks/0/id",
+    "keyword": "enum"
+  }
+}

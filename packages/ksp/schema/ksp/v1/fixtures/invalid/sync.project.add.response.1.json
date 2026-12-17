@@ -1,0 +1,12 @@
+{
+  "type": "sync.project.add",
+  "direction": "response",
+  "body": {
+    "subscribed": true
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/project_id",
+    "keyword": "required"
+  }
+}

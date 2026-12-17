@@ -1,0 +1,6 @@
+{
+  "type": "launch.devices",
+  "direction": "request",
+  "body": { "max_age_ms": "5000" },
+  "expect": { "code": "E_SCHEMA", "pointer": "/max_age_ms", "keyword": "type" }
+}

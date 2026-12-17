@@ -1,0 +1,9 @@
+{
+  "type": "project.github_check",
+  "direction": "request",
+  "body": {
+    "directory": "/Users/you/code/example",
+    "repository": "example/new-product",
+    "create": true
+  }
+}

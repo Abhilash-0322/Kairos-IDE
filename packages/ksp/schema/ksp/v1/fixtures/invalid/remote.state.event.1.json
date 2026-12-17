@@ -1,0 +1,41 @@
+{
+  "type": "remote.state",
+  "direction": "event",
+  "body": {
+    "enabled": true,
+    "phase": "on",
+    "url": "https://mac.example-tailnet.ts.net:8443/",
+    "https_port": 8443,
+    "owner_only": true,
+    "keep_awake": false,
+    "ack_ct_notice": true,
+    "owner_login": "owner@example.com",
+    "checks": [
+      {
+        "id": "tailscale_installed",
+        "state": "ok",
+        "summary": "Tailscale 1.90.0 (Homebrew)",
+        "fix": null
+      },
+      {
+        "id": "https_certs",
+        "state": "ok",
+        "summary": "HTTPS certificates are off for this tailnet",
+        "fix": null
+      },
+      {
+        "id": "not_tagged",
+        "state": "ok",
+        "summary": "Waiting for the checks above",
+        "fix": null
+      }
+    ],
+    "active_connections": -1,
+    "checked_at": "2026-11-27T05:00:00.000Z"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/active_connections",
+    "keyword": "minimum"
+  }
+}

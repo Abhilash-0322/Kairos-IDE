@@ -1,0 +1,21 @@
+{
+  "type": "notification.claim",
+  "direction": "response",
+  "body": {
+    "attention_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708194",
+    "channel": "os",
+    "dispatched_at": null,
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708198",
+      "type": "notification.claim",
+      "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "committed_at": "2026-12-02T21:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/claimed",
+    "keyword": "required"
+  }
+}

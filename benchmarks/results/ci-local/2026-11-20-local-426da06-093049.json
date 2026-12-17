@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "suite": "ci-local",
+  "commit": "426da0661e65c671d915d3778aa20413e0cd3f8c",
+  "recordedAt": "2026-11-20T09:43:32.836Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 120
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "automatic"
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "total",
+      "unit": "s",
+      "samples": [
+        760.324
+      ]
+    },
+    {
+      "name": "clone",
+      "unit": "s",
+      "samples": [
+        0.196
+      ]
+    },
+    {
+      "name": "checkout",
+      "unit": "s",
+      "samples": [
+        1.133
+      ]
+    },
+    {
+      "name": "rust-host",
+      "unit": "s",
+      "samples": [
+        49.579
+      ]
+    },
+    {
+      "name": "verify",
+      "unit": "s",
+      "samples": [
+        709.33
+      ]
+    }
+  ],
+  "labels": {
+    "result": "pass",
+    "failedStep": "none",
+    "log": "2026-11-20-local-426da06-093049.log",
+    "load1mStart": "3.6",
+    "load1mEnd": "5.6",
+    "maxLoad": "12",
+    "lockWaitSeconds": "0",
+    "loadWaitSeconds": "0",
+    "priority": "taskpolicy -b",
+    "skips": "[\"services/kairos-pty: Linux uses a node-pty binary compiled from source — true (/private/tmp/kai021-ci-426da06/kairos-ci-VVeRAQ/services/kairos-pty/test/node-pty.smoke.test.mjs)\",\"services/kairosd: G-1.10-c: the CLI prints a replayed receipt as a replay of the original command and exits 0, changing nothing — outline 1.10 has not started: this spec row binds the CLI lane, pinned in docs/gates-1.7-1.10-black-box-spec.md (/private/tmp/kai021-ci-426da06/kairos-ci-VVeRAQ/services/kairosd/test/launch-gates.test.mjs)\",\"services/kairosd: G-1.10-d: the CLI exits non-zero on E_IDEMPOTENCY_CONFLICT and names the original command's receipt — outline 1.10 has not started: this spec row binds the CLI lane, pinned in docs/gates-1.7-1.10-black-box-spec.md (/private/tmp/kai021-ci-426da06/kairos-ci-VVeRAQ/services/kairosd/test/launch-gates.test.mjs)\",\"services/kairosd: G-1.10-e: the CLI renders a failed session with its remediation verbatim, never a blank line — outline 1.10 has not started: this spec row binds the CLI lane, pinned in docs/gates-1.7-1.10-black-box-spec.md (/private/tmp/kai021-ci-426da06/kairos-ci-VVeRAQ/services/kairosd/test/launch-gates.test.mjs)\",\"electron-as-node: Linux uses a node-pty binary compiled from source — no reason given\"]",
+    "ptyHostBin": "~/Library/Caches/kairos/integration-ci/KAI-021-426da06/kairos-pty-release/530e4457ea687cda881b89e758d183e83afb6d78/kairos-pty",
+    "historyRecorded": "true"
+  }
+}

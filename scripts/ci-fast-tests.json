@@ -1,0 +1,354 @@
+{
+  "_comment": [
+    "Core test files for ci:fast (KAI-101). Seconds are one alone-run each from the 2026-11-30 timing survey (busy machine, 3 parallel files); ci:fast starts the slowest first.",
+    "defer: files over 15 s alone, or load-bound, that ci:fast leaves to ci:quick even when changed.",
+    "triggers: slow files that run only when a path under one of their prefixes changed. Their seconds are survey times; alone at load 4 each takes about 8 s."
+  ],
+  "groups": [
+    {
+      "why": "Desktop renderer: 185 of 336 file changes in the 85 fix commits from 2026-11-01 to 2026-11-30 landed in apps/desktop. This group holds every desktop test file except renderer.test.mjs, which needs the vite bundle: 21 of the 22 desktop test files those fixes touched.",
+      "files": {
+        "apps/desktop/test/workbench-controller.test.mjs": 1.18,
+        "apps/desktop/test/queue-load.test.mjs": 1.25,
+        "apps/desktop/test/queue-rail.test.mjs": 2.56,
+        "apps/desktop/test/agent-role.test.mjs": 0.6,
+        "apps/desktop/test/schedule-page.test.mjs": 0.6,
+        "apps/desktop/test/schedule-model.test.mjs": 0.5,
+        "apps/desktop/test/schedule-api.test.mjs": 0.5,
+        "apps/desktop/test/schedule-entry.test.mjs": 0.6,
+        "apps/desktop/test/mobile-schedule.test.mjs": 0.6,
+        "apps/desktop/test/terminal-views.test.mjs": 1.18,
+        "apps/desktop/test/terminal-stream.test.mjs": 1.18,
+        "apps/desktop/test/files-panels.test.mjs": 7.62,
+        "apps/desktop/test/files-editor-session.test.mjs": 1.62,
+        "apps/desktop/test/files-tree-drafts.test.mjs": 5.67,
+        "apps/desktop/test/files-merge3.test.mjs": 0.77,
+        "apps/desktop/test/command-registry.test.mjs": 1.03,
+        "apps/desktop/test/command-palette.test.mjs": 2.26,
+        "apps/desktop/test/commands.test.mjs": 0.77,
+        "apps/desktop/test/bridge-tauri.test.mjs": 0.93,
+        "apps/desktop/test/bridge-tauri-ksp.test.mjs": 1.93,
+        "apps/desktop/test/bridge-create.test.mjs": 1.68,
+        "apps/desktop/test/attach-policy.test.mjs": 1.45,
+        "apps/desktop/test/m15-c9-journaled.test.mjs": 5.93,
+        "apps/desktop/test/viewers.test.mjs": 2.39,
+        "apps/desktop/test/review.test.mjs": 2.11,
+        "apps/desktop/test/review-demo.test.mjs": 0.88,
+        "apps/desktop/test/uuid.test.mjs": 0.97,
+        "apps/desktop/test/launch-options.test.mjs": 7.91,
+        "apps/desktop/test/first-prompt.test.mjs": 0.3,
+        "apps/desktop/test/load-model.test.mjs": 6.5,
+        "apps/desktop/test/agent-state.test.mjs": 2.84,
+        "apps/desktop/test/control-load.test.mjs": 1.42,
+        "apps/desktop/test/control-generations.test.mjs": 0.83,
+        "apps/desktop/test/queue-view.test.mjs": 0.79,
+        "apps/desktop/test/queue-order-key.test.mjs": 1.57,
+        "apps/desktop/test/workbench-layout.test.mjs": 1.02,
+        "apps/desktop/test/demo-bridge.test.mjs": 3.84,
+        "apps/desktop/test/walkthrough.test.mjs": 1.19,
+        "apps/desktop/test/mobile.test.mjs": 6.79,
+        "apps/desktop/test/status-feedback.test.mjs": 1.26,
+        "apps/desktop/test/payload-pty-host.test.mjs": 1.48,
+        "apps/desktop/test/bytes-out-of-react.test.mjs": 1,
+        "apps/desktop/test/markdown.test.mjs": 11.61,
+        "apps/desktop/test/launch-smoke.test.mjs": 5.44
+      }
+    },
+    {
+      "why": "kairosd daemon logic without restart races: state, task/agent update, identity, attention, launch contracts, KSP errors, and the files API (the newest high-churn surface). Excludes host-link, files-diff, cleanup, access, and lifecycle/singleton files (slow or timing-bound; ci:quick runs them).",
+      "files": {
+        "services/kairosd/test/state.test.mjs": 0.54,
+        "services/kairosd/test/task-update.test.mjs": 8.97,
+        "services/kairosd/test/schedule-service.test.mjs": 3.8,
+        "services/kairosd/test/task-update-cleanup.test.mjs": 4.03,
+        "services/kairosd/test/ksp-errors.test.mjs": 8.01,
+        "services/kairosd/test/context-close.test.mjs": 3.69,
+        "services/kairosd/test/agent-label-launch.test.mjs": 7.14,
+        "services/kairosd/test/identity-ids.test.mjs": 9.14,
+        "services/kairosd/test/identity-ownership.test.mjs": 2.96,
+        "services/kairosd/test/identity-stages.test.mjs": 3.29,
+        "services/kairosd/test/identity-worker.test.mjs": 2.33,
+        "services/kairosd/test/identity-generations.test.mjs": 4.64,
+        "services/kairosd/test/snapshots.test.mjs": 0.56,
+        "services/kairosd/test/lease.test.mjs": 0.35,
+        "services/kairosd/test/usage.test.mjs": 0.78,
+        "services/kairosd/test/usage-seam-contract.test.mjs": 1,
+        "services/kairosd/test/status-analytics-bridge-order.test.mjs": 0.59,
+        "services/kairosd/test/version.test.mjs": 0.95,
+        "services/kairosd/test/package.test.mjs": 0.72,
+        "services/kairosd/test/launch-context.test.mjs": 0.78,
+        "services/kairosd/test/launch-contract.test.mjs": 1.03,
+        "services/kairosd/test/launch-migration.test.mjs": 1.24,
+        "services/kairosd/test/launch-start-args.test.mjs": 3.63,
+        "services/kairosd/test/ksp-control-reserve.test.mjs": 1.03,
+        "services/kairosd/test/event-subscription-phase1.test.mjs": 1.55,
+        "services/kairosd/test/hook-user-prompt.test.mjs": 1.91,
+        "services/kairosd/test/hook-observations.test.mjs": 3.58,
+        "services/kairosd/test/analytics-control.test.mjs": 1.77,
+        "services/kairosd/test/attention-status-source.test.mjs": 5.4,
+        "services/kairosd/test/attention-snapshot.test.mjs": 5.86,
+        "services/kairosd/test/attention-completion.test.mjs": 5.17,
+        "services/kairosd/test/files-api.test.mjs": 36.17
+      }
+    },
+    {
+      "why": "Terminal conformance contracts and cheap seams (fixture-driven, no PTY flood): catch renderer/serializer drift. Excludes pty-conformance, launchd, kill-matrix, and payload builds.",
+      "files": {
+        "conformance/test/terminal/contract.test.mjs": 1.02,
+        "conformance/test/terminal/corpus.test.mjs": 1.69,
+        "conformance/test/terminal/declared-set.test.mjs": 0.79,
+        "conformance/test/terminal/tracked-state.test.mjs": 2.66,
+        "conformance/test/terminal/sgr-underline.test.mjs": 0.93,
+        "conformance/test/terminal/comparator-mutation.test.mjs": 1.09,
+        "conformance/test/terminal/tauri-harness.test.mjs": 0.55,
+        "conformance/test/terminal/api-types.test.mjs": 0.33,
+        "conformance/test/terminal/queries.test.mjs": 0.74,
+        "conformance/test/terminal/focus-report.test.mjs": 0.39,
+        "conformance/test/packaging/gates.test.mjs": 1.24,
+        "conformance/test/seam-phase1-daemon.test.mjs": 1.71,
+        "conformance/test/survival/coordinator-diagnostics.test.mjs": 1.57,
+        "conformance/test/survival/heartbeat.test.mjs": 1.09
+      }
+    },
+    {
+      "why": "Repo guards: module boundary rules, every test file reachable by a runner, exact pins, TAP parsing, CI selection logic, CLI install. Excludes ci-guard (one test runs ci:local at background priority and starves under load: 114 s at load 40 on 2026-11-30) and heavy, step-cap, ci-quick, ci-test-budget (13 to 70 s).",
+      "files": {
+        "scripts/test/boundaries.test.mjs": 9.25,
+        "scripts/test/test-coverage.test.mjs": 1.98,
+        "scripts/test/check-pins.test.mjs": 1.55,
+        "scripts/test/tap.test.mjs": 1.56,
+        "scripts/test/ci-selection.test.mjs": 7.59,
+        "scripts/test/install-cli.test.mjs": 1.15,
+        "scripts/test/kairos-services.test.mjs": 2.56
+      }
+    },
+    {
+      "why": "CLI command and output contracts, including the new agent.update and task.update workflows. Excludes receipts, cli-host, and lifecycle workflows (20 to 65 s each).",
+      "files": {
+        "apps/cli/test/status-resolved.test.mjs": 0.81,
+        "apps/cli/test/schedule-commands.test.mjs": 0.6,
+        "apps/cli/test/status-list.test.mjs": 0.97,
+        "apps/cli/test/status-read.test.mjs": 1.22,
+        "apps/cli/test/formatting-shared.test.mjs": 1.51,
+        "apps/cli/test/cleanup-commands.test.mjs": 1.63,
+        "apps/cli/test/workspace-commands.test.mjs": 1.71,
+        "apps/cli/test/status.test.mjs": 1.79,
+        "apps/cli/test/attach-output.test.mjs": 2.02,
+        "apps/cli/test/relaunch-label-workflow.test.mjs": 2.11,
+        "apps/cli/test/continuation.test.mjs": 2.21,
+        "apps/cli/test/placement-commands.test.mjs": 2.45,
+        "apps/cli/test/data-commands.test.mjs": 2.73,
+        "apps/cli/test/attach.test.mjs": 2.77,
+        "apps/cli/test/commands.test.mjs": 4.46,
+        "apps/cli/test/agent-update-workflow.test.mjs": 4.9,
+        "apps/cli/test/task-update-workflow.test.mjs": 6.4
+      }
+    },
+    {
+      "why": "Shared packages: domain state machines, KSP codec and frames, storage constraints and writer, context placement, git ops, provider adapters, analytics. Excludes ksp-schema, storage migrations and startup, git remote/inspect (15 to 68 s).",
+      "files": {
+        "packages/domain/test/placement.test.mjs": 0.49,
+        "packages/domain/test/schedule-rules.test.mjs": 0.5,
+        "packages/domain/test/schedule-fire-time.test.mjs": 0.5,
+        "packages/domain/test/schedule-timeline.test.mjs": 0.5,
+        "packages/domain/test/package.test.mjs": 0.57,
+        "packages/domain/test/state-machines.test.mjs": 0.7,
+        "packages/domain/test/status.test.mjs": 0.7,
+        "packages/domain/test/artifacts.test.mjs": 0.72,
+        "packages/domain/test/format-status.test.mjs": 0.92,
+        "packages/ksp/test/pty.test.mjs": 0.39,
+        "packages/ksp/test/package.test.mjs": 0.43,
+        "packages/ksp/test/ksp-client-events.test.mjs": 0.59,
+        "packages/ksp/test/setup-contract.test.mjs": 0.61,
+        "packages/ksp/test/channel-transport.test.mjs": 0.78,
+        "packages/ksp/test/browser-entry.test.mjs": 0.79,
+        "packages/ksp/test/codec.test.mjs": 3.8,
+        "packages/ksp/test/ksp-frame.test.mjs": 5.67,
+        "packages/storage/test/better-sqlite3.smoke.test.mjs": 0.36,
+        "packages/storage/test/package.test.mjs": 0.47,
+        "packages/storage/test/observations-migration.test.mjs": 0.59,
+        "packages/storage/test/constraints.test.mjs": 0.89,
+        "packages/storage/test/boundary.test.mjs": 1,
+        "packages/storage/test/writer.test.mjs": 1.74,
+        "packages/storage/test/lock.test.mjs": 7.24,
+        "packages/context/test/package.test.mjs": 0.42,
+        "packages/context/test/prompt.test.mjs": 0.66,
+        "packages/context/test/capture.test.mjs": 0.72,
+        "packages/context/test/selection.test.mjs": 0.72,
+        "packages/context/test/classify.test.mjs": 0.75,
+        "packages/context/test/files-layout.test.mjs": 1.73,
+        "packages/context/test/placement.test.mjs": 2.03,
+        "packages/context/test/files-rescan.test.mjs": 4.67,
+        "packages/git/test/package.test.mjs": 0.45,
+        "packages/git/test/version.test.mjs": 1.45,
+        "packages/git/test/names.test.mjs": 1.8,
+        "packages/git/test/ownership.test.mjs": 2.79,
+        "packages/git/test/porcelain.test.mjs": 4.56,
+        "packages/git/test/ops.test.mjs": 6.32,
+        "packages/providers/test/start-args.test.mjs": 0.52,
+        "packages/providers/test/package.test.mjs": 0.53,
+        "packages/providers/test/kimi.test.mjs": 0.61,
+        "packages/providers/test/codex.test.mjs": 0.62,
+        "packages/providers/test/manifest.test.mjs": 0.62,
+        "packages/providers/test/codex-hook-client-prompt.test.mjs": 1.77,
+        "packages/providers/test/codex-hooks.test.mjs": 2.77,
+        "packages/analytics/test/rules.test.mjs": 0.44,
+        "packages/analytics/test/package.test.mjs": 0.47,
+        "packages/analytics/test/recorder.test.mjs": 0.67,
+        "packages/analytics/test/seam-contract.test.mjs": 2.68,
+        "packages/library/test/package.test.mjs": 0.43,
+        "packages/remote/test/package.test.mjs": 0.42,
+        "packages/reports/test/package.test.mjs": 0.38,
+        "packages/terminal-state/test/package.test.mjs": 0.44
+      }
+    },
+    {
+      "why": "PTY host and terminal-model service entry points (Node side only). Excludes native-host, which needs the release Rust host from KAIROS_PTY_BIN; Rust stays in ci:quick.",
+      "files": {
+        "services/kairos-pty/test/package.test.mjs": 0.46,
+        "services/kairos-pty/test/version.test.mjs": 0.76,
+        "services/kairos-term/test/process.test.mjs": 6.95
+      }
+    },
+    {
+      "why": "Benchmark result schema that every ci:local result passes through, plus cheap scoring checks.",
+      "files": {
+        "benchmarks/test/result-schema.test.mjs": 2.56,
+        "benchmarks/test/budget/common.test.mjs": 0.55,
+        "benchmarks/test/scoped-data/canary.test.mjs": 0.47,
+        "benchmarks/test/scoped-data/scoring.test.mjs": 0.71
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "why": "Scheduled agent actions (KAI-128, M8 section 3.7): boots real kairosd instances on one support folder to prove startup catch-up fires a missed launch once and a remote device's scope. About 9 s alone, mostly two boots and a 5 s wait, so it runs only when the scheduler, the daemon, or a migration changes.",
+      "prefixes": [
+        "services/kairosd/src/schedule/",
+        "services/kairosd/src/daemon.ts",
+        "packages/domain/src/schedule/",
+        "migrations/"
+      ],
+      "files": {
+        "services/kairosd/test/schedule-daemon.test.mjs": 9.1,
+        "services/kairosd/test/schedule-delivery.test.mjs": 4.4,
+        "services/kairosd/test/schedule-deliver-daemon.test.mjs": 3.0
+      }
+    },
+    {
+      "why": "Unknown-field preservation (outline 2.3, KAI-059; M4 section 4.2): a new Mutation row fails until it is classified in WRITES, so a schema change runs the suite at merge instead of at the night run. It boots an in-process kairosd from services/kairosd/dist, which ci:fast's tsc -b builds before the pool starts, as for the core kairosd group. About 1.5 s alone.",
+      "prefixes": [
+        "packages/ksp/schema/"
+      ],
+      "files": {
+        "services/kairosd/test/unknown-field-preservation.test.mjs": 1.5
+      }
+    },
+    {
+      "why": "KSP v1 freeze (outline 2.3, KAI-059): every registry or schema change is checked against the frozen v1.0 copy (additive minors only, M4 section 5.3). Under a second alone.",
+      "prefixes": [
+        "packages/ksp/schema/",
+        "packages/ksp/scripts/freeze.mjs"
+      ],
+      "files": {
+        "packages/ksp/test/ksp-freeze.test.mjs": 0.3
+      }
+    },
+    {
+      "why": "Schema migrations: a migration change reaches storage, context, and kairosd; the migrations test replays every migration on a fresh database.",
+      "prefixes": [
+        "migrations/",
+        "packages/storage/src/"
+      ],
+      "files": {
+        "packages/storage/test/migrations.test.mjs": 41.21
+      }
+    },
+    {
+      "why": "KSP wire schema: generated types and schema documents drifted in 2 fix commits; ksp-schema checks every schema against the generated code.",
+      "prefixes": [
+        "packages/ksp/schema/",
+        "packages/ksp/src/"
+      ],
+      "files": {
+        "packages/ksp/test/ksp-schema.test.mjs": 68.14
+      }
+    },
+    {
+      "why": "F1 release gate (KAI-119, outline 3.3): the four-panel move test drives the real workbench, terminal view, and editor in headless Chrome; it runs when they change.",
+      "prefixes": [
+        "apps/desktop/src/renderer/workbench",
+        "apps/desktop/src/renderer/TerminalView.tsx",
+        "apps/desktop/src/renderer/terminal-renderer.ts",
+        "apps/desktop/src/renderer/AgentPane.tsx",
+        "apps/desktop/src/renderer/files/",
+        "apps/desktop/test/live/four-panel/",
+        "apps/desktop/test/live/demo/"
+      ],
+      "files": {
+        "apps/desktop/test/four-panel-move.test.mjs": 13.0
+      }
+    }
+  ],
+  "defer": [
+    "apps/cli/test/cli-host.test.mjs",
+    "apps/desktop/test/no-polling-30.test.mjs",
+    "apps/cli/test/provider-lifecycle-workflow.test.mjs",
+    "apps/cli/test/receipts.test.mjs",
+    "apps/cli/test/session-workflow.test.mjs",
+    "apps/cli/test/status-workflow.test.mjs",
+    "benchmarks/test/scoped-data/discrimination-mutants.test.mjs",
+    "benchmarks/test/scoped-data/discrimination-oracle.test.mjs",
+    "benchmarks/test/scoped-data/discrimination-scoring.test.mjs",
+    "conformance/test/fixtures.test.mjs",
+    "conformance/test/packaging/payload.test.mjs",
+    "conformance/test/packaging/real-payload.test.mjs",
+    "conformance/test/pty-conformance.test.mjs",
+    "conformance/test/survival/kill-matrix.test.mjs",
+    "conformance/test/survival/launchd.test.mjs",
+    "packages/context/test/files-drill.test.mjs",
+    "packages/context/test/files-storage.test.mjs",
+    "packages/git/test/cleanup-ops.test.mjs",
+    "packages/git/test/environment.test.mjs",
+    "packages/git/test/inspect.test.mjs",
+    "packages/git/test/remote.test.mjs",
+    "packages/ksp/test/ksp-schema.test.mjs",
+    "packages/storage/test/conformance-quick.test.mjs",
+    "packages/storage/test/migrations.test.mjs",
+    "packages/storage/test/startup.test.mjs",
+    "scripts/test/ci-guard.test.mjs",
+    "scripts/test/ci-history.test.mjs",
+    "scripts/test/ci-quick.test.mjs",
+    "scripts/test/ci-test-budget.test.mjs",
+    "scripts/test/step-cap.test.mjs",
+    "services/kairosd/test/access.test.mjs",
+    "services/kairosd/test/attention-records.test.mjs",
+    "services/kairosd/test/cleanup.test.mjs",
+    "services/kairosd/test/context-capture-feed.test.mjs",
+    "services/kairosd/test/context-files.test.mjs",
+    "services/kairosd/test/context-placement.test.mjs",
+    "services/kairosd/test/event-subscription-phase1-storage.test.mjs",
+    "services/kairosd/test/files-api-daemon.test.mjs",
+    "services/kairosd/test/files-api-review.test.mjs",
+    "services/kairosd/test/files-diff.test.mjs",
+    "services/kairosd/test/generic-relaunch-host.test.mjs",
+    "services/kairosd/test/host-link.test.mjs",
+    "services/kairosd/test/identity-walk.test.mjs",
+    "services/kairosd/test/ksp-host.test.mjs",
+    "services/kairosd/test/ksp-identity.test.mjs",
+    "services/kairosd/test/ksp-protocol.test.mjs",
+    "services/kairosd/test/launch-codex.test.mjs",
+    "services/kairosd/test/launch-gates.test.mjs",
+    "services/kairosd/test/launch-generic-relaunch.test.mjs",
+    "services/kairosd/test/launch-lifecycle.test.mjs",
+    "services/kairosd/test/launch-pipeline.test.mjs",
+    "services/kairosd/test/launch-usage-seam.test.mjs",
+    "services/kairosd/test/own-rollout-binding.test.mjs",
+    "services/kairosd/test/placement.test.mjs",
+    "services/kairosd/test/singleton.test.mjs",
+    "services/kairosd/test/startup.test.mjs",
+    "services/kairosd/test/workspace-remote.test.mjs",
+    "services/kairosd/test/sync-convergence.test.mjs",
+    "services/kairosd/test/sync-convergence-full.test.mjs"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "type": "prompt.record",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+    "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+    "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708192",
+    "prompt": "x",
+    "name_task": [
+      "status"
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/name_task/0",
+    "keyword": "enum"
+  }
+}

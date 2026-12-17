@@ -1,0 +1,10 @@
+{
+  "type": "terminal.snapshot",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/snapshot",
+    "keyword": "required"
+  }
+}

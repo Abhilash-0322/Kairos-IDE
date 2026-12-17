@@ -1,0 +1,10 @@
+{
+  "type": "sync.files.conflicts",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/conflicts",
+    "keyword": "required"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "file.read_bytes",
+  "direction": "request",
+  "body": {
+    "root": {
+      "kind": "workspace",
+      "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191"
+    },
+    "path": "docs/spec.pdf",
+    "offset": 147456,
+    "length": 147456
+  }
+}

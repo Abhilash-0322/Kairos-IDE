@@ -1,0 +1,21 @@
+{
+  "type": "canvas.list",
+  "direction": "response",
+  "body": {
+    "sessions": [
+      {
+        "key": "0123456789ab",
+        "file": "/tmp/mock/login.html",
+        "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+        "task_key": "KAI-116",
+        "title": "Login",
+        "status": "open",
+        "pending": 0,
+        "presence": "waiting",
+        "viewer": "hidden",
+        "revision": 3,
+        "updated_at": "2026-12-02T21:30:00.000Z"
+      }
+    ]
+  }
+}

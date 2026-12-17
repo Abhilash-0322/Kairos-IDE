@@ -1,0 +1,24 @@
+{
+  "type": "canvas.feedback",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a0",
+    "task": "KAI-116",
+    "key": "0123456789ab",
+    "items": [
+      {
+        "kind": "vote"
+      }
+    ],
+    "upload": {
+      "upload_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+      "sha256": "abababababababababababababababababababababababababababababababab",
+      "bytes": 2048
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/items/0/kind",
+    "keyword": "enum"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "hello",
+  "direction": "request",
+  "body": {
+    "protocol": {
+      "major": 2,
+      "minor": 7
+    },
+    "token": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "role": "remote-v2",
+    "capabilities": [
+      "x.unknown"
+    ],
+    "client": {
+      "name": "kairos-desktop",
+      "version": "0.0.0"
+    }
+  }
+}

@@ -1,0 +1,323 @@
+// An agent row inside a task card (M16 section 4.2): CLI glyph, title,
+// stage, the KAI-104 label line (CLI · model · effort), scope, and live
+// activity phrase (rules in agent-labels.ts), status pill with source and age from the shared formatter, open
+// attention as count plus newest kind, completion, and the M15 status marker
+// ("Status wrong?" / "Status is right", surface "sidebar"). Clicking opens the
+// agent through WorkbenchIntents; attention styles the row but never selects
+// or opens it (M16 section 6).
+import { useRef, useState } from "react";
+import type { AgentView, AttentionRecord, StatusView } from "@kairos/ksp/ksp";
+import { attentionCounts, attentionRecordWord, attentionTone, formatStateAge, formatStatus, joinDisplayParts, leadAttention, statusTone, type StatusTone } from "@kairos/domain/format-status";
+import type { KairosBridge } from "../bridge.js";
+import { completionLabel, completionTone } from "../completion.js";
+import { useNow } from "../hooks.js";
+import { sendFeedback, StatusMarkerPopover } from "../StatusMarker.js";
+import type { ListModel } from "../load.js";
+import { AGENT_DESCRIPTION_MAX, AGENT_TITLE_MAX, type QueueAgent } from "../api/tasks.js";
+import { MenuButton } from "./Menu.js";
+import { resumeRevision, runAgentUpdate } from "./task-commands.js";
+import { IconEllipsis, ProviderGlyph, RunIcon } from "./icons.js";
+import { RUN_WORD, runAgent, runControl, runFailure, useRunState } from "../agent-run.js"; // KAI-220
+import { RoleBadge, isOrchestrator, roleMenuItems, useRoleDropClass } from "../agent-role.js"; // KAI-236
+import { pausedCause, pausedText } from "../session-end-cause.js";
+import { HostBadge, hostStateText, hostTagOf } from "../peer-host.js"; // KAI-193 L5
+import { agentActivity, agentDisplayTitle, agentGlyphKey, agentLabel, agentLabelParts, agentScope, type AgentTaskContext } from "./agent-labels.js";
+
+/**
+ * KAI-127: the status colors come from the shared rule in @kairos/domain (statusTone), re-exported
+ * here so the compact queue and Supervise keep importing it beside the row.
+ */
+export { statusTone };
+
+export type AttentionSummary = { text: string; tone: StatusTone };
+
+/**
+ * The open-attention badge: how many records still call for the user, and the most urgent one's word
+ * in the status line's words (KAI-105/KAI-118's attentionWord), so the badge never reads
+ * "waiting_input" beside a pill that says "idle" — one agent, one status wording. KAI-127: a finished
+ * turn the user has viewed no longer counts, and the badge takes its lead record's color (error, then
+ * needs-you, then review).
+ */
+export function attentionSummary(records: readonly AttentionRecord[] | undefined): AttentionSummary | null {
+  const counted = (records ?? []).filter(attentionCounts);
+  const lead = leadAttention(counted);
+  if (lead === null) return null;
+  return { text: joinDisplayParts([String(counted.length), attentionRecordWord(lead)]), tone: attentionTone(lead) };
+}
+
+/**
+ * The agent's main label (KAI-104): its title (KAI-091 lane 10 agent.update), else the task's
+ * title when it is the task's only agent, else "<CLI> agent". A blank title counts as none.
+ */
+export const agentTitle = (agent: AgentView, task?: AgentTaskContext): string => agentDisplayTitle(agent, task);
+/** The agent's one-line description, or null (KAI-091 lane 10). */
+export const agentDescription = (agent: AgentView): string | null => {
+  const description = (agent as Record<string, unknown>)["description"];
+  return typeof description === "string" && description.trim() !== "" ? description : null;
+};
+
+type AgentEdit = { field: "title" | "description"; value: string; conflict: boolean };
+
+export function AgentRow(props: {
+  bridge: KairosBridge;
+  agent: AgentView;
+  selected: boolean;
+  onOpen: () => void;
+  stale?: boolean;
+  restoreTerminalFocus?: (() => void) | undefined;
+  /** With a model, the row offers Rename agent and Edit description (agent.update). */
+  model?: ListModel | undefined;
+  /** KAI-133: the condensed card's one-line row — glyph, title, model, one merged status pill. */
+  compact?: boolean | undefined;
+  /** The owning task's title, summary, and agent count, for the title and scope fallbacks (KAI-104). */
+  task?: AgentTaskContext | undefined;
+}) {
+  const { agent } = props;
+  const named = agent as QueueAgent;
+  const [edit, setEdit] = useState<AgentEdit | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editMessage, setEditMessage] = useState<string | null>(null);
+  // The revision the edit started from (Lane 10 AgentView.revision; 0 before it lands).
+  const editRevision = useRef(0);
+  const finished = useRef(false);
+  // KAI-193 L5: another Mac's agent (M21 section 8). Edits go to its owner as owner.agent_update,
+  // so they are off while it is offline (the badge says "<Mac> offline").
+  const host = hostTagOf(agent);
+  const canEdit = props.model !== undefined && (host === null || host.online);
+  const begin = (field: AgentEdit["field"]) => {
+    if (!canEdit) return;
+    finished.current = false;
+    editRevision.current = named.revision ?? 0;
+    setEditMessage(null);
+    setEdit({ field, value: field === "title" ? (named.title ?? "") : (named.description ?? ""), conflict: false });
+  };
+  const save = async () => {
+    if (edit === null || finished.current || props.model === undefined) return;
+    finished.current = true;
+    const value = edit.value.trim();
+    setEdit(null);
+    if (edit.field === "title" && value === "") return;
+    const changes = edit.field === "title" ? { title: value } : { description: value === "" ? null : value };
+    setEditBusy(true);
+    const outcome = await runAgentUpdate(props.bridge, props.model, named, changes, editRevision.current);
+    setEditBusy(false);
+    if (outcome.ok) return;
+    setEditMessage(outcome.message);
+    const resume = resumeRevision(outcome, named.revision ?? 0);
+    if (outcome.busy === true || resume !== null) {
+      if (resume !== null) editRevision.current = resume;
+      finished.current = false;
+      setEdit({ field: edit.field, value, conflict: resume !== null });
+    }
+  };
+  const cancel = () => { finished.current = true; setEdit(null); setEditMessage(null); };
+  const now = useNow();
+  const [marker, setMarker] = useState<null | { x: number; y: number; shown: StatusView }>(null);
+  const [menu, setMenu] = useState<null | { x: number; y: number; shown: StatusView }>(null);
+  const [markError, setMarkError] = useState(false);
+  const status = agent.status == null ? null : props.stale ? { ...agent.status, stale: true } : agent.status;
+  // KAI-127: the records decide ready for review (unread) or idle (viewed) for a finished turn.
+  const records = agent.attention;
+  const attention = attentionSummary(records);
+  const completion = completionLabel(status, agent.latest_completion, now);
+  const stage = (agent as Record<string, unknown>)["stage"] as string | undefined;
+  const title = agentTitle(agent, props.task);
+  const [cliName, ...labelRest] = agentLabelParts(agent);
+  const label = agentLabel(agent);
+  const scope = agentScope(agent, props.task);
+  const activity = agentActivity(agent, now, props.stale === true);
+  // KAI-220: Pause while the agent is live, Play while it sleeps; the row and both menus share one command.
+  const run = useRunState(props.bridge, agent.agent_id);
+  const control = runControl(agent, props.bridge, run);
+  const runError = runFailure(agent, props.bridge, run);
+  const toggleRun = () => {
+    if (control === null || control.busy || control.blocked !== null) return;
+    void runAgent(props.bridge, agent, control.action, () => props.model?.refreshTask(agent.task_id)); // end_cause and runtime as they are once it answered
+  };
+  // Another Mac's agent shows the state its owner last sent, with its age; never a live status.
+  const hostState = host === null ? null : hostStateText(host, now);
+  // KAI-220: a running command and a pause name themselves; kairosd's state for a pause is the plain "sleeping".
+  const paused = pausedCause(agent);
+  const statusText = control?.note != null ? control.note : paused !== null ? pausedText(paused, now) : status === null ? (host === null ? "status unknown" : hostState === null ? `last state unknown (${host.label})` : `${hostState} (${host.label})`) : formatStateAge(status, now, records);
+  // The source, activity, and markers stay in the tooltip (KAI-231).
+  const fullStatus = status === null ? statusText : formatStatus(status, now, undefined, records);
+  const tone = control?.note != null ? "idle" : statusTone(status, records);
+  const statusPill = (
+    <span
+      className={`status fq-status-pill tone-${tone}`}
+      title={`${fullStatus}\nStatus, source, and age. Click to mark it wrong.`}
+      onClick={(e) => {
+        if (status === null) return;
+        e.stopPropagation();
+        setMarker({ x: e.clientX, y: e.clientY, shown: structuredClone(status) });
+      }}
+    >
+      {statusText}
+    </span>
+  );
+
+  // KAI-231: the provider glyph is the Pause or Play button. It shows the glyph at rest and the action
+  // under the pointer, with keyboard focus, or while a command runs (queue.css), so the button takes no
+  // room of its own. The wrapper also takes clicks on the disabled button, so none of them opens the agent.
+  const glyph = <ProviderGlyph provider={agentGlyphKey(agent)} />;
+  const agentIcon = control === null ? <span className="fq-agent-glyph">{glyph}</span> : (
+    <span className="fq-agent-run-slot" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      <button type="button" className={`fq-agent-run${control.busy ? " busy" : ""}`} disabled={control.busy || control.blocked !== null} aria-busy={control.busy}
+        aria-label={control.busy ? `${control.label} ${title}` : `${RUN_WORD[control.action]} agent ${title}`} title={control.title}
+        onClick={toggleRun}>
+        <span className="fq-run-glyph">{glyph}</span>
+        <span className="fq-run-action"><RunIcon action={control.action} /></span>
+      </button>
+    </span>
+  );
+  const runErrorNote = runError === null ? null : <div className="fq-agent-run-error" role="alert">{runError}</div>;
+  // KAI-236: the orchestrator's icon in the row's bottom right corner, the row as a place to drop it, and the role in both menus.
+  const roleItems = canEdit ? roleMenuItems(props.bridge, props.model, named) : [];
+  const roleBadge = <RoleBadge bridge={props.bridge} model={canEdit ? props.model : undefined} agent={named} />;
+  const roleClass = `${isOrchestrator(named) ? " orchestrates" : ""}${useRoleDropClass(agent.agent_id)}`;
+  const hasMenu = status !== null || canEdit || control !== null;
+
+  const markRight = async () => {
+    setMenu(null);
+    if (status === null) return;
+    try {
+      await sendFeedback(props.bridge, { agent_id: agent.agent_id, verdict: "right", correct: null, note: null, surface: "sidebar", shown: menu?.shown ?? status });
+      setMarkError(false);
+    } catch {
+      setMarkError(true);
+    } finally { props.restoreTerminalFocus?.(); }
+  };
+
+  const popovers = (
+    <>
+      {menu !== null ? (
+        <div className="popover context-menu" style={{ left: menu.x, top: menu.y }} onClick={(event) => event.stopPropagation()}>
+          <ul>
+            {control !== null ? <li aria-disabled={control.busy || control.blocked !== null} title={control.title} onClick={() => { if (control.busy || control.blocked !== null) return; setMenu(null); toggleRun(); }}>{control.label}</li> : null}
+            {canEdit ? <li onClick={() => { setMenu(null); begin("title"); }}>Rename agent…</li> : null}
+            {roleItems.map((item) => "onSelect" in item ? <li key={item.label} onClick={() => { setMenu(null); item.onSelect(); }}>{item.label}</li> : null)}
+            {status !== null ? <li onClick={() => { setMenu(null); setMarker({ x: menu.x, y: menu.y, shown: menu.shown }); }}>Status wrong?</li> : null}
+            {status !== null ? <li onClick={() => void markRight()}>Status is right</li> : null}
+          </ul>
+        </div>
+      ) : null}
+      {marker !== null && status !== null ? (
+        <div className="context-menu" style={{ left: marker.x, top: marker.y, position: "fixed" }} onClick={(event) => event.stopPropagation()}>
+          <StatusMarkerPopover bridge={props.bridge} agentId={agent.agent_id} surface="sidebar" shown={marker.shown} onClose={() => { setMarker(null); props.restoreTerminalFocus?.(); }} />
+        </div>
+      ) : null}
+    </>
+  );
+
+  // KAI-133: the condensed card's one-line row. The provider name drops out (the
+  // glyph carries it), the meta is just the model, and one rounded component
+  // carries the state and its age (KAI-231). Description edits and error notes use the full row.
+  const compactRow = props.compact === true && editMessage === null && runError === null && (edit === null || (edit.field === "title" && !edit.conflict));
+  if (compactRow) {
+    const metaParts = agentLabelParts(agent);
+    const model = metaParts.length > 1 ? metaParts[1] : null;
+    return (
+      <div
+        data-agent-id={agent.agent_id}
+        className={`agent-row fq-agent compact${roleClass}${props.selected ? " selected" : ""}${attention !== null ? " needs-attention" : ""}`}
+        onClick={() => { if (edit === null) props.onOpen(); }}
+        onContextMenu={(e) => {
+          if (!hasMenu) return;
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY, shown: structuredClone(status ?? ({} as StatusView)) });
+        }}
+        title={host === null ? "Open this agent's terminal" : `Open this agent (runs on ${host.label})`}
+      >
+        {agentIcon}
+        <div className="fq-agent-body">
+          {edit !== null && edit.field === "title" ? (
+            <input className="fq-agent-input" aria-label="Agent name" value={edit.value} maxLength={AGENT_TITLE_MAX} autoFocus placeholder="Agent name"
+              onClick={(e) => e.stopPropagation()} onChange={(e) => setEdit({ ...edit, value: e.target.value })} onBlur={() => void save()}
+              onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") void save(); else if (e.key === "Escape") cancel(); }} />
+          ) : (
+            <span className="agent-title" title={canEdit ? `${title}\nDouble-click to rename` : title} onDoubleClick={(e) => { e.stopPropagation(); begin("title"); }}>{title}</span>
+          )}
+          {model !== null ? <span className="fq-agent-meta" title={label}>{model}</span> : null}
+          {host !== null ? <HostBadge tag={host} now={now} /> : null}
+          <span
+            className={`status fq-status-pill tone-${tone}`}
+            title={`${fullStatus}\nStatus, source, and age. Click to mark it wrong.`}
+            onClick={(e) => {
+              if (status === null) return;
+              e.stopPropagation();
+              setMarker({ x: e.clientX, y: e.clientY, shown: structuredClone(status) });
+            }}
+          >
+            {statusText}
+          </span>
+        </div>
+        {roleBadge}
+        {popovers}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-agent-id={agent.agent_id}
+      className={`agent-row fq-agent${roleClass}${props.selected ? " selected" : ""}${attention !== null ? " needs-attention" : ""}`}
+      onClick={() => { if (edit === null) props.onOpen(); }}
+      onContextMenu={(e) => {
+        if (!hasMenu) return;
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY, shown: structuredClone(status ?? ({} as StatusView)) });
+      }}
+      title={host === null ? "Open this agent's terminal" : `Open this agent (runs on ${host.label})`}
+    >
+      {agentIcon}
+      <div className="fq-agent-body">
+        <div className="fq-agent-line">
+          {edit !== null && edit.field === "title" ? (
+            <input className="fq-agent-input" aria-label="Agent name" value={edit.value} maxLength={AGENT_TITLE_MAX} autoFocus placeholder="Agent name"
+              onClick={(e) => e.stopPropagation()} onChange={(e) => setEdit({ ...edit, value: e.target.value })} onBlur={() => void save()}
+              onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") void save(); else if (e.key === "Escape") cancel(); }} />
+          ) : (
+            <span className="agent-title" title={canEdit ? `${title}\nDouble-click to rename` : title} onDoubleClick={(e) => { e.stopPropagation(); begin("title"); }}>{title}</span>
+          )}
+          {host !== null ? <HostBadge tag={host} now={now} /> : null}
+          {stage !== undefined ? <span className="fq-badge stage" title={`Stage: ${stage}`}>{stage}</span> : null}
+          {canEdit ? (
+            <span className="fq-agent-more" onClick={(e) => e.stopPropagation()}>
+              <MenuButton className="fq-more" align="end" ariaLabel={`More options for agent ${title}`} title={control === null ? "Rename or describe this agent, or change its role" : "Pause or play, rename or describe this agent, or change its role"} label={<IconEllipsis />} disabled={editBusy}
+                items={() => [...(control === null ? [] : [{ label: control.label, onSelect: toggleRun, disabled: control.busy || control.blocked !== null }, ...(control.blocked === null ? [] : [{ kind: "note" as const, label: control.blocked }])]), { label: "Rename agent…", onSelect: () => begin("title") }, { label: "Edit scope…", onSelect: () => begin("description") }, ...roleItems]} />
+            </span>
+          ) : null}
+        </div>
+        <div className="fq-agent-meta">
+          <span className="fq-agent-label" title={label}><span className="fq-agent-cli">{cliName}</span>{labelRest.map((part) => ` · ${part}`).join("")}</span>
+          {statusPill}
+          {completion !== null ? <span className={`fq-badge completion${completion.attentionStyling ? ` attention-styled tone-${completionTone(completion, records)}` : ""}`}>{completion.text}</span> : null}
+          {markError ? <span className="mark-error">Mark not saved</span> : null}
+        </div>
+        {runErrorNote}
+        {edit !== null && edit.field === "description" ? (
+          <input className="fq-agent-input" aria-label="Agent scope" value={edit.value} maxLength={AGENT_DESCRIPTION_MAX} autoFocus placeholder="This agent's scope in the task"
+            onClick={(e) => e.stopPropagation()} onChange={(e) => setEdit({ ...edit, value: e.target.value })} onBlur={() => void save()}
+            onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") void save(); else if (e.key === "Escape") cancel(); }} />
+        ) : scope !== null ? (
+          <div className={`fq-agent-desc${scope.wholeTask ? " whole-task" : ""}`} title={scope.wholeTask ? `Whole task: ${scope.text}` : scope.text}>
+            {scope.wholeTask ? <span className="fq-agent-scope-tag">Whole task: </span> : null}{scope.text}
+          </div>
+        ) : null}
+        {activity !== null ? (
+          <div className={`fq-agent-activity ${activity.live ? "live" : "idle"}`} title={activity.tooltip}>
+            <span className="fq-activity-dot" aria-hidden="true" />
+            <span className="fq-activity-text">{activity.text}</span>
+          </div>
+        ) : null}
+        {edit !== null && edit.conflict ? (
+          <div className="fq-conflict-note" role="status">
+            Changed elsewhere. Latest {edit.field === "title" ? "name" : "scope"}: “{(edit.field === "title" ? named.title : named.description) ?? "(none)"}”. Enter saves yours over it, Escape keeps the latest.
+          </div>
+        ) : editMessage !== null ? <div className="fq-card-message">{editMessage}</div> : null}
+      </div>
+      {roleBadge}
+      {popovers}
+    </div>
+  );
+}

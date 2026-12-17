@@ -1,0 +1,13 @@
+{
+  "type": "library.document",
+  "direction": "request",
+  "body": {
+    "relative_path": "a.md",
+    "text": "x"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/command_id",
+    "keyword": "required"
+  }
+}

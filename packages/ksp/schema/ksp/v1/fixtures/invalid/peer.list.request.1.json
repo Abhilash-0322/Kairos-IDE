@@ -1,0 +1,12 @@
+{
+  "type": "peer.list",
+  "direction": "request",
+  "body": {
+    "refresh": "yes"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/refresh",
+    "keyword": "type"
+  }
+}

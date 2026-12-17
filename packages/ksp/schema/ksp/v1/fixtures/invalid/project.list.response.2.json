@@ -1,0 +1,17 @@
+{
+  "type": "project.list",
+  "direction": "response",
+  "body": {
+    "projects": [
+      {
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708192",
+        "name": "Kairos"
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/next_cursor",
+    "keyword": "required"
+  }
+}

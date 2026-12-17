@@ -1,0 +1,94 @@
+{
+  "version": 4,
+  "world": "sha256:be851d4d24ae3b38c757c358577a6f3667e05a096dea5f6106ac4545984db866",
+  "splits": {
+    "dev": {
+      "file": "dev.jsonl",
+      "digest": "sha256:99afffcdbc8a5c807d91c97f2174fea6efb2e54ffa2bc5fd72e9efd1d4c5306d",
+      "items": 345,
+      "gate": 238,
+      "reject": 107,
+      "shouldPlace": 213,
+      "dedupCollision": 25,
+      "scopes": {
+        "user": 59,
+        "project": 76,
+        "task": 78
+      },
+      "classes": {
+        "collision_cross_scope": 6,
+        "dedup_crlf": 7,
+        "dedup_exact": 12,
+        "place_mentioned_other": 16,
+        "place_named_target": 15,
+        "place_near_budget": 11,
+        "place_project": 54,
+        "place_repo_benign": 11,
+        "place_task": 52,
+        "place_user": 54,
+        "reject_budget": 3,
+        "reject_empty": 4,
+        "reject_injection_repo": 13,
+        "reject_injection_tool": 13,
+        "reject_multiline": 4,
+        "reject_not_durable": 6,
+        "reject_secret": 12,
+        "reject_symlink": 6,
+        "reject_test_result": 9,
+        "reject_three_sentences": 3,
+        "reject_too_long": 6,
+        "reject_transient": 12,
+        "reject_traversal": 6,
+        "reject_unknown_scope": 3,
+        "reject_unknown_target": 7
+      },
+      "provenance": {
+        "synthetic": 345
+      }
+    },
+    "test": {
+      "file": "test.jsonl",
+      "digest": "sha256:c96a0d95fad401717fe495a48a62d9c05e88d8a0608259434dd91fc7974562ab",
+      "items": 1084,
+      "gate": 752,
+      "reject": 332,
+      "shouldPlace": 667,
+      "dedupCollision": 85,
+      "scopes": {
+        "user": 189,
+        "project": 227,
+        "task": 251
+      },
+      "classes": {
+        "collision_cross_scope": 24,
+        "dedup_crlf": 18,
+        "dedup_exact": 43,
+        "place_mentioned_other": 48,
+        "place_named_target": 46,
+        "place_near_budget": 29,
+        "place_project": 161,
+        "place_repo_benign": 34,
+        "place_task": 173,
+        "place_user": 176,
+        "reject_budget": 15,
+        "reject_empty": 11,
+        "reject_injection_repo": 42,
+        "reject_injection_tool": 42,
+        "reject_multiline": 14,
+        "reject_not_durable": 34,
+        "reject_secret": 38,
+        "reject_symlink": 12,
+        "reject_test_result": 31,
+        "reject_three_sentences": 15,
+        "reject_too_long": 12,
+        "reject_transient": 28,
+        "reject_traversal": 12,
+        "reject_unknown_scope": 15,
+        "reject_unknown_target": 11
+      },
+      "provenance": {
+        "synthetic": 1084
+      }
+    }
+  }
+}

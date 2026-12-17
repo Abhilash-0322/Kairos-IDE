@@ -1,0 +1,13 @@
+{
+  "type": "session.create",
+  "direction": "response",
+  "body": {
+    "runtime_epoch": 1,
+    "created": true
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/session_id",
+    "keyword": "required"
+  }
+}

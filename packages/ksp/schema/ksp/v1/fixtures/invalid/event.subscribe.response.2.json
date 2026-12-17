@@ -1,0 +1,13 @@
+{
+  "type": "event.subscribe",
+  "direction": "response",
+  "body": {
+    "subscription_id": "not-a-uuid",
+    "cursor": "ZTE6NDI"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/subscription_id",
+    "keyword": "pattern"
+  }
+}

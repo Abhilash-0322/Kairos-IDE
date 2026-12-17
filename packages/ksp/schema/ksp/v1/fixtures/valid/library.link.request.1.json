@@ -1,0 +1,12 @@
+{
+  "type": "library.link",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+    "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+    "target_kind": "url",
+    "target": "https://example.com/pr/7",
+    "label": "PR 7",
+    "link_type": "pull_request"
+  }
+}

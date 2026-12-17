@@ -1,0 +1,504 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "project-setup.schema.json",
+  "$comment": "KAI-110 lane 3: the project wizard, a port of Focus Queue's ProjectCreationWizard and ProjectSetupService (ProjectSetup.swift, ProjectSetupGitHub.swift). project.discover reads a folder's Git root, remotes and documents; project.github_check reads the gh account and a repository's availability; project.setup creates the folder, optionally a private GitHub repository, the project documents, and the project row with its task prefix and repository in one receipted command; project.choose_path (desktop only) opens the macOS folder or document chooser; project.validate runs the wizard's checks before a step continues (scope folder: the working folder, as Focus Queue's step 1; scope all: every check project.setup makes before writing). Refusals carry Focus Queue's user-facing text in `message`, the kind in details.code, and for project.setup the draft to retry with in details.draft. KAI-156 lane F: project.update changes a project's task prefix after creation, optionally renaming its tasks' keys (old keys stay aliases) and moving their task folders with a link left at the old name.",
+  "$defs": {
+    "AbsolutePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^/"
+    },
+    "GitRemote": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "required": [
+        "name",
+        "url"
+      ]
+    },
+    "GitHubRepositoryCheck": {
+      "type": "object",
+      "properties": {
+        "full_name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://github\\.com/"
+        },
+        "is_available": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "full_name",
+        "url",
+        "is_available"
+      ]
+    },
+    "ProjectSetupDraft": {
+      "$comment": "Focus Queue's ProjectSetupDraft in snake_case, plus enable_development_process (default true) and planning_guidelines (default false). project_id is Focus Queue's draft.id: minted once per wizard, so a retry reuses the project's folder. Absent optional fields take Focus Queue's defaults.",
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "task_prefix": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "folder_mode": {
+          "enum": [
+            "new",
+            "existing"
+          ]
+        },
+        "folder_path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "new_folder_name": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "repository_path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "remote": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "create_repository": {
+          "type": "boolean"
+        },
+        "repository_name": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "purpose": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "audience": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "success_criteria": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbsolutePath"
+          },
+          "maxItems": 200
+        },
+        "create_prd": {
+          "type": "boolean"
+        },
+        "enable_development_process": {
+          "type": "boolean"
+        },
+        "planning_guidelines": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id",
+        "name",
+        "task_prefix",
+        "folder_mode",
+        "folder_path",
+        "purpose"
+      ]
+    },
+    "project.discover.request": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/AbsolutePath"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "project.discover.response": {
+      "type": "object",
+      "properties": {
+        "repository_path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AbsolutePath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "remotes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GitRemote"
+          },
+          "maxItems": 100
+        },
+        "suggested_remote": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GitRemote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbsolutePath"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "remotes",
+        "documents"
+      ]
+    },
+    "project.github_check.request": {
+      "type": "object",
+      "properties": {
+        "directory": {
+          "$ref": "#/$defs/AbsolutePath"
+        },
+        "repository": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "create": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "directory",
+        "repository",
+        "create"
+      ]
+    },
+    "project.github_check.response": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"
+        },
+        "check": {
+          "$ref": "#/$defs/GitHubRepositoryCheck"
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "enum": [
+                "cli_missing",
+                "sign_in_required",
+                "check_failed"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ]
+        }
+      }
+    },
+    "project.setup.request": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "draft": {
+          "$ref": "#/$defs/ProjectSetupDraft"
+        }
+      },
+      "required": [
+        "command_id",
+        "draft"
+      ]
+    },
+    "project.setup.response": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_dir": {
+          "$ref": "#/$defs/AbsolutePath"
+        },
+        "repository_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "project_id",
+        "project_dir",
+        "receipt"
+      ]
+    },
+    "project.choose_path.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "folder",
+            "documents"
+          ]
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^-]"
+        }
+      },
+      "required": [
+        "kind",
+        "prompt"
+      ]
+    },
+    "project.choose_path.response": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbsolutePath"
+          },
+          "maxItems": 200
+        }
+      },
+      "required": [
+        "paths"
+      ]
+    },
+    "project.validate.request": {
+      "type": "object",
+      "properties": {
+        "draft": {
+          "$ref": "#/$defs/ProjectSetupDraft"
+        },
+        "scope": {
+          "enum": [
+            "folder",
+            "all"
+          ]
+        }
+      },
+      "required": [
+        "draft",
+        "scope"
+      ]
+    },
+    "project.validate.response": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "const": true
+        }
+      },
+      "required": [
+        "ok"
+      ]
+    },
+    "ProjectRekey": {
+      "$comment": "KAI-156 lane F: one task project.update renamed; `from` stays an alias of the task.",
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "task_id",
+        "from",
+        "to",
+        "revision"
+      ]
+    },
+    "ProjectFolderMove": {
+      "$comment": "KAI-156 lane F: what happened to tasks/<from>. moved (renamed and linked), already (done before), linked (link restored), none (no folder), conflict (both exist or not a folder; nothing moved), failed (see detail).",
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "outcome": {
+          "enum": [
+            "moved",
+            "already",
+            "linked",
+            "none",
+            "conflict",
+            "failed"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "outcome"
+      ]
+    },
+    "project.update.request": {
+      "$comment": "KAI-156 lane F: change a project's task prefix after creation. task_prefix: 2 to 5 letters (Focus Queue's rule; uppercased), not a prefix any project this host knows uses (peers' projects included), and no other project's current or former task key may start with it (so a former prefix stays reserved). retired_prefixes in the answer: the prefixes this project's keys and former keys used before task_prefix. rekey (default false) renames every task under a former prefix of this project (ECC-005 -> ECX-005) and keeps the old key as an alias that every key lookup accepts. A repeat with the same prefix is a no-op except that rekey finishes any task still under a former prefix.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "task_prefix": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "rekey": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command_id",
+        "project_id",
+        "task_prefix"
+      ]
+    },
+    "project.update.response": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "task_prefix": {
+          "type": "string",
+          "pattern": "^[A-Z]{2,5}$"
+        },
+        "previous_prefix": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Z]{2,5}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retired_prefixes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{2,5}$"
+          },
+          "maxItems": 500
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rekeyed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProjectRekey"
+          }
+        },
+        "folders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProjectFolderMove"
+          }
+        },
+        "next_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "project_id",
+        "name",
+        "task_prefix",
+        "previous_prefix",
+        "retired_prefixes",
+        "revision",
+        "rekeyed",
+        "folders",
+        "next_key",
+        "receipt"
+      ]
+    }
+  }
+}

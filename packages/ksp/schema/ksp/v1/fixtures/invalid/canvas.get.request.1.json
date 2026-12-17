@@ -1,0 +1,12 @@
+{
+  "type": "canvas.get",
+  "direction": "request",
+  "body": {
+    "task": "KAI-116"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/key",
+    "keyword": "required"
+  }
+}

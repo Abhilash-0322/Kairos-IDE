@@ -1,0 +1,10 @@
+{
+  "type": "canvas.get",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/session",
+    "keyword": "required"
+  }
+}

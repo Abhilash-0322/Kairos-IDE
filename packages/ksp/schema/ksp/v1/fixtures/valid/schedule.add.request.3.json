@@ -1,0 +1,26 @@
+{
+  "type": "schedule.add",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708102",
+    "schedule": {
+      "action": "launch",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708111",
+      "title": "PR gate",
+      "fire_at": "2026-12-07T07:25:00.000Z",
+      "repeat_every_ms": 86400000,
+      "window_end": "2026-12-07T07:55:00.000Z",
+      "on_late": "skip",
+      "provider": "generic",
+      "provider_options": {
+        "argv": [
+          "/usr/bin/env",
+          "node",
+          "gate.mjs",
+          "--dry-run"
+        ],
+        "cwd": "/Users/me/Documents/bot"
+      }
+    }
+  }
+}

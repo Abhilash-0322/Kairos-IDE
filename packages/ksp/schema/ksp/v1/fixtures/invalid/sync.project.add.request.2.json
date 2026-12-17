@@ -1,0 +1,18 @@
+{
+  "type": "sync.project.add",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101",
+    "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110",
+    "choices": [
+      {
+        "origin_url": "x"
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/choices/0/path",
+    "keyword": "required"
+  }
+}

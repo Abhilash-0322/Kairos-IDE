@@ -1,0 +1,12 @@
+{
+  "type": "file.outputs.list",
+  "direction": "request",
+  "body": {
+    "task_id": "FILES-1"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/task_id",
+    "keyword": "pattern"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "device.pair_begin",
+  "direction": "response",
+  "body": {
+    "offer_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a2",
+    "code": "7KQ2-M9XD",
+    "pair_url": "https://mac.example-tailnet.ts.net:8443/pair?c=7KQ2-M9XD",
+    "expires_at": "2026-11-27T05:00:00.000Z",
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708196",
+      "type": "device.pair_begin",
+      "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "committed_at": "2026-11-27T05:00:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/pair_url",
+    "keyword": "pattern"
+  }
+}

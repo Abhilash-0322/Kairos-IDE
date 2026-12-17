@@ -1,0 +1,27 @@
+{
+  "type": "task.update",
+  "direction": "response",
+  "body": {
+    "task": {
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+      "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+      "key": "SETUP-1",
+      "title": "First task",
+      "status": "resolved",
+      "order_key": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+      "revision": 4,
+      "summary": null,
+      "priority": "medium",
+      "pinned": false,
+      "created_at": "2026-11-26T18:00:00.000Z",
+      "updated_at": "2026-11-26T19:00:00.000Z"
+    },
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708197",
+      "type": "task.update",
+      "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "committed_at": "2026-11-26T19:00:00.000Z",
+      "replayed": true
+    }
+  }
+}

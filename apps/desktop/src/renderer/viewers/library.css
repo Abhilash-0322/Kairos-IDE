@@ -1,0 +1,29 @@
+/* KAI-115: the task library panel (M18 artifact viewer over the M7 library). */
+.lib-split { display: flex; flex: 1; min-height: 0; }
+.lib-left { flex: 0 0 42%; border-right: 1px solid var(--border); }
+.lib-right { flex: 1; min-width: 0; }
+.lib-list { list-style: none; margin: 0; padding: 6px 8px 24px; }
+.lib-row {
+  display: flex; flex-direction: column; width: 100%; gap: 2px; text-align: left; border: none;
+  background: transparent; border-radius: var(--fq-radius-sm); padding: 5px 8px; color: var(--fq-text);
+}
+.lib-row:hover { background: var(--fq-surface-hover); }
+.lib-row.selected { background: var(--fq-surface-hover); outline: 1px solid var(--border); }
+.lib-row.flagged { border-left: 3px solid var(--fq-danger); }
+.lib-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-meta { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-flag { font-size: 11px; color: var(--fq-danger); }
+.lib-chip { margin-left: 6px; padding: 0 6px; border: 1px solid var(--border); border-radius: 8px; font-size: 10px; color: var(--fq-text-muted); }
+.lib-chip.warn { border-color: var(--fq-warning); color: var(--fq-warning); }
+.lib-link { display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; }
+.lib-preview { padding: 8px 16px 24px; }
+.lib-facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 12px; font-size: 12px; }
+.lib-facts dt { color: var(--fq-text-muted); }
+.lib-facts dd { margin: 0; overflow-wrap: anywhere; }
+.lib-hash { font-family: var(--fq-font-mono, ui-monospace, monospace); font-size: 11px; overflow-wrap: anywhere; }
+.lib-bad { color: var(--fq-danger); }
+.lib-ok { border-color: var(--fq-success); color: var(--fq-success); }
+.lib-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; margin: 0; }
+.lib-image { max-width: 100%; height: auto; border: 1px solid var(--border); }
+.lib-views { display: inline-flex; gap: 2px; margin-left: 8px; }
+.lib-views button[aria-pressed="true"] { background: var(--fq-surface-hover); outline: 1px solid var(--border); }

@@ -1,0 +1,28 @@
+{
+  "type": "project.setup",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708198",
+    "draft": {
+      "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708190",
+      "name": "Example project",
+      "task_prefix": "EXP",
+      "folder_mode": "existing",
+      "folder_path": "/Users/you/code/example",
+      "new_folder_name": "",
+      "repository_path": "/Users/you/code/example",
+      "remote": "git@github.com:example/product.git",
+      "create_repository": false,
+      "repository_name": "",
+      "purpose": "Organize research and build a prototype.",
+      "audience": "Researchers",
+      "success_criteria": "Ship the prototype.",
+      "documents": [
+        "/Users/you/code/example/docs/PRD.md"
+      ],
+      "create_prd": true,
+      "enable_development_process": true,
+      "planning_guidelines": false
+    }
+  }
+}

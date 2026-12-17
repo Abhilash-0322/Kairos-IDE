@@ -1,0 +1,17 @@
+{
+  "type": "agent.report",
+  "direction": "response",
+  "body": {
+    "kind": "completion",
+    "completion_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e651",
+    "verified": true,
+    "failing_rules": [],
+    "state": "completed",
+    "attention_id": "01a1f5b2-c013-768e-b0ba-f7a46c27e652"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/receipt",
+    "keyword": "required"
+  }
+}

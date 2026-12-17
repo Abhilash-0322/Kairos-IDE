@@ -1,0 +1,7 @@
+{
+  "type": "project.discover",
+  "direction": "request",
+  "body": {
+    "path": "/Users/you/code/example"
+  }
+}

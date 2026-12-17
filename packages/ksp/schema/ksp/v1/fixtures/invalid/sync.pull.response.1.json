@@ -1,0 +1,14 @@
+{
+  "type": "sync.pull",
+  "direction": "response",
+  "body": {
+    "changes": [],
+    "next_after": 0,
+    "more": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/resnapshot",
+    "keyword": "required"
+  }
+}

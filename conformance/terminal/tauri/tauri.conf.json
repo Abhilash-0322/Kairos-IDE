@@ -1,0 +1,27 @@
+{
+  "productName": "KairosWKHarness",
+  "mainBinaryName": "kairos-wk-harness",
+  "version": "0.0.0",
+  "identifier": "io.github.haelyra.kairos.wkharness",
+  "build": {
+    "frontendDist": "./dist-web"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": null,
+      "freezePrototype": false,
+      "assetProtocol": {
+        "enable": false
+      }
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "../../../apps/desktop/src-tauri/icons/32x32.png",
+      "../../../apps/desktop/src-tauri/icons/icon.png"
+    ]
+  }
+}

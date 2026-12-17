@@ -1,0 +1,23 @@
+{
+  "type": "canvas.draft.get",
+  "direction": "response",
+  "body": {
+    "draft": {
+      "edits": [
+        {
+          "kind": "text",
+          "selector": "h1",
+          "before": "Hi",
+          "after": "Hello",
+          "id": "e1"
+        }
+      ],
+      "viewport": "mobile",
+      "note": "Bigger title",
+      "artifact_sha256": "abababababababababababababababababababababababababababababababab",
+      "revision": 1796246250000,
+      "updated_at": "2026-12-03T21:30:00.000Z",
+      "surface": "browser"
+    }
+  }
+}

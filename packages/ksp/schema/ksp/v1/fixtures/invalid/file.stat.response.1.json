@@ -1,0 +1,20 @@
+{
+  "type": "file.stat",
+  "direction": "response",
+  "body": {
+    "entries": [
+      {
+        "path": "a.md",
+        "exists": true,
+        "kind": "file",
+        "disk_revision": "sha256:abababababababababababababababababababababababababababababababab",
+        "size": 1
+      }
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/entries/0/mtime_ms",
+    "keyword": "required"
+  }
+}

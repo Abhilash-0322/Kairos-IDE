@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "suite": "ci-local",
+  "commit": "7ebe332dbe86e54e9e1b7b2524783f0f98327ddf",
+  "recordedAt": "2026-11-22T06:41:34.204Z",
+  "platform": {
+    "os": "darwin",
+    "osVersion": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 (25.6.0)",
+    "arch": "arm64",
+    "lane": "local",
+    "proxyFor": null,
+    "runtime": {
+      "node": "24.22.2",
+      "electron": null
+    }
+  },
+  "hardware": {
+    "model": "Mac16,8",
+    "cpu": "Apple M4 Pro",
+    "logicalCores": 12,
+    "memoryBytes": 25769803776,
+    "gpu": "Apple M4 Pro",
+    "displayRefreshHz": 144
+  },
+  "powerMode": {
+    "source": "ac",
+    "profile": "automatic"
+  },
+  "fixtureDigest": "sha256:83601b53abcdd52d9e949587662acffdb508dda1ff1e6d1a862d5757620fa4fa",
+  "variance": {
+    "method": "none",
+    "sampleCount": 1,
+    "value": null
+  },
+  "measurements": [
+    {
+      "name": "total",
+      "unit": "s",
+      "samples": [
+        873.09
+      ]
+    },
+    {
+      "name": "clone",
+      "unit": "s",
+      "samples": [
+        0.175
+      ]
+    },
+    {
+      "name": "checkout",
+      "unit": "s",
+      "samples": [
+        1.348
+      ]
+    },
+    {
+      "name": "rust-host",
+      "unit": "s",
+      "samples": [
+        36.753
+      ]
+    },
+    {
+      "name": "verify",
+      "unit": "s",
+      "samples": [
+        834.639
+      ]
+    }
+  ],
+  "labels": {
+    "result": "pass",
+    "failedStep": "none",
+    "log": "2026-11-22-local-7ebe332-062658.log",
+    "load1mStart": "3.1",
+    "load1mEnd": "6.9",
+    "maxLoad": "12",
+    "lockWaitSeconds": "0",
+    "loadWaitSeconds": "0",
+    "priority": "taskpolicy -b",
+    "skips": "[\"services/kairos-pty: Linux uses a node-pty binary compiled from source — true (/private/tmp/kf-243cf2/kairos-ci-wZgxx7/services/kairos-pty/test/node-pty.smoke.test.mjs)\",\"packages/git: M9-C7 LFS: not tested when git-lfs is absent, and the run says so — git-lfs not installed: LFS not tested (/private/tmp/kf-243cf2/kairos-ci-wZgxx7/packages/git/test/environment.test.mjs)\",\"electron-as-node: Linux uses a node-pty binary compiled from source — no reason given\"]",
+    "ptyHostBin": "~/Library/Caches/kairos/integration-ci/KAI-021-7ebe332-r1/kairos-pty-release/530e4457ea687cda881b89e758d183e83afb6d78/kairos-pty",
+    "historyRecorded": "true"
+  }
+}

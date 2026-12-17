@@ -1,0 +1,10 @@
+{
+  "type": "approval.list",
+  "direction": "request",
+  "body": {
+    "agent_ids": [
+      "01a278ad-dc60-7615-a09b-6ebda8577370"
+    ],
+    "task_id": "01a278a8-0000-7000-8000-000000000001"
+  }
+}

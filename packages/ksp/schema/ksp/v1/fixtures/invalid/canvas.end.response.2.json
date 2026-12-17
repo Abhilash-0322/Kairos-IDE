@@ -1,0 +1,46 @@
+{
+  "type": "canvas.end",
+  "direction": "response",
+  "body": {
+    "session": {
+      "key": "0123456789ab",
+      "file": "/tmp/mock/login.html",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708191",
+      "task_key": "KAI-116",
+      "title": "Login",
+      "viewport": "mobile",
+      "status": "open",
+      "ended_by": null,
+      "created_at": "2026-12-02T21:30:00.000Z",
+      "updated_at": "2026-12-02T21:30:00.000Z",
+      "revision": -1,
+      "chat": [
+        {
+          "role": "user",
+          "kind": "chat",
+          "text": "Make it blue",
+          "at": "2026-12-02T21:30:00.000Z"
+        }
+      ],
+      "pending": [],
+      "feedback_counter": 1,
+      "delivered_through": 1,
+      "agent_name": "Claude Code",
+      "activity": null,
+      "library": null,
+      "presence": "listening"
+    },
+    "receipt": {
+      "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f7081a0",
+      "type": "canvas.end",
+      "input_hash": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "committed_at": "2026-12-02T21:30:00.000Z",
+      "replayed": false
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/session/revision",
+    "keyword": "minimum"
+  }
+}

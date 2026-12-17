@@ -1,0 +1,10 @@
+{
+  "type": "workspace.purge",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/items",
+    "keyword": "required"
+  }
+}

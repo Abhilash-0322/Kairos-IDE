@@ -1,0 +1,10 @@
+{
+  "type": "project.choose_path",
+  "direction": "response",
+  "body": {},
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/paths",
+    "keyword": "required"
+  }
+}

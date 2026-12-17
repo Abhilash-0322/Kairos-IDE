@@ -1,0 +1,35 @@
+# KAI-120: the Linux VM for nightly install and functionality runs.
+# Ubuntu 24.04 LTS minimal cloud image, arm64 only: the host is Apple silicon
+# (Mac16,8) and x64 is not emulated, so x64 stays untested here.
+# Created by `node scripts/linux-vm/vm.mjs` (step provision); see README.md.
+vmType: vz
+arch: aarch64
+images:
+  # Pinned to the digest Lima 2.3.0's ubuntu-24.04 template carries. Change
+  # both together; a new image is a new baseline, so log it on the task.
+  - location: "https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261105/ubuntu-24.04-minimal-cloudimg-arm64.img"
+    arch: aarch64
+    digest: "sha256:3dc8370d923978d4b610fa7964d1b36ba040eefb43198809ca5bc8ac51777b18"
+cpus: 6
+memory: 8GiB
+# Sparse on the host volume: only written blocks use host disk. The harness's
+# host disk guard (plan.mjs HOST_RESERVE_BYTES) is the real limit.
+disk: 24GiB
+# No host mounts: the guest gets its source from a git bundle and returns
+# results through `limactl copy`, so it never sees host files or credentials.
+mounts: []
+containerd:
+  system: false
+  user: false
+ssh:
+  forwardAgent: false
+  loadDotSSHPubKeys: false
+# The guest user's systemd --user manager must outlive SSH sessions, as on a
+# desktop that stays logged in, so kairosd and kairos-pty units keep running
+# between harness steps.
+provision:
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -eux
+      loginctl enable-linger "{{.User}}"

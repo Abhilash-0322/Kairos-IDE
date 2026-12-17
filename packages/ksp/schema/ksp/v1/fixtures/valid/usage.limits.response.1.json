@@ -1,0 +1,32 @@
+{
+  "type": "usage.limits",
+  "direction": "response",
+  "body": {
+    "providers": [
+      {
+        "provider": "claude",
+        "windows": [
+          { "window": "five_hour", "used_percent": 24.6, "resets_at": "2026-12-08T04:20:00.000Z" },
+          { "window": "weekly", "used_percent": 16.7, "resets_at": "2026-12-14T17:00:00.000Z" }
+        ],
+        "observed_at": "2026-12-08T01:36:27.000Z",
+        "stale": false,
+        "note": null
+      },
+      {
+        "provider": "codex",
+        "windows": [{ "window": "weekly", "used_percent": 15, "resets_at": "2026-12-10T20:59:10.000Z" }],
+        "observed_at": "2026-12-07T21:48:02.926Z",
+        "stale": false,
+        "note": null
+      },
+      {
+        "provider": "kimi",
+        "windows": [],
+        "observed_at": null,
+        "stale": true,
+        "note": "Kimi sign-in expired; it renews when Kimi Code runs"
+      }
+    ]
+  }
+}

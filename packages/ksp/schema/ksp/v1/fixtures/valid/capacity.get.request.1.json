@@ -1,0 +1,5 @@
+{
+  "type": "capacity.get",
+  "direction": "request",
+  "body": {}
+}

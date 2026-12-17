@@ -1,0 +1,12 @@
+{
+  "type": "project.create",
+  "direction": "request",
+  "body": {
+    "command_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/command_id",
+    "keyword": "maxLength"
+  }
+}

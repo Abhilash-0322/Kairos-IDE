@@ -1,0 +1,7 @@
+{
+  "type": "session.terminate",
+  "direction": "response",
+  "body": {
+    "state": "terminating"
+  }
+}

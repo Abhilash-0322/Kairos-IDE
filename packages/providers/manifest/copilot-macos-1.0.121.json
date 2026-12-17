@@ -1,0 +1,348 @@
+{
+  "provider": "copilot",
+  "adapter": "full",
+  "version_range": ">=1.0.121 <1.0.122",
+  "os": "macos",
+  "version_probe": {
+    "value": [
+      "--no-auto-update",
+      "--version"
+    ],
+    "state": "verified-local",
+    "source": "copilot 1.0.121 --help and help hooks, 2026-12-07; KAI-148 managed probe 01a2527c-7446-7588-97a3-bbb167d0b724"
+  },
+  "launch": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "copilot 1.0.121 --help and help hooks, 2026-12-07; KAI-148 managed probe 01a2527c-7446-7588-97a3-bbb167d0b724"
+    },
+    "argv_template": {
+      "value": [
+        "<abs copilot path>",
+        "--no-auto-update",
+        "--session-id",
+        "<exact UUID>",
+        "<user argv>",
+        "-i",
+        "<first prompt>"
+      ],
+      "state": "verified-local",
+      "source": "copilot 1.0.121 --help and help hooks, 2026-12-07; KAI-148 managed probe 01a2527c-7446-7588-97a3-bbb167d0b724"
+    },
+    "forbidden_flags": {
+      "value": [
+        "--prompt",
+        "-p",
+        "--session-id",
+        "--resume",
+        "--continue",
+        "-C",
+        "--no-custom-instructions",
+        "--plugin-dir",
+        "--acp",
+        "--connect"
+      ],
+      "state": "verified-local",
+      "source": "copilot 1.0.121 --help and help hooks, 2026-12-07; KAI-148 managed probe 01a2527c-7446-7588-97a3-bbb167d0b724"
+    },
+    "prerequisites": {
+      "value": [
+        "provider-owned Copilot sign-in and entitlement"
+      ],
+      "state": "verified-local",
+      "source": "Managed synthetic session 01a2527c-7446-7588-97a3-bbb167d0b724 displayed /login; KAI-148 core no-auth JSONL probe"
+    },
+    "cwd_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable: the PTY spawn sets the working directory"
+    },
+    "config_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "owned --plugin-dir qualification"
+    },
+    "sandbox_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "--sandbox actual restrictions"
+    },
+    "sandbox_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "native sandbox actual restrictions"
+    },
+    "approval_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "native permission-mode behavior"
+    },
+    "approval_policy": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "native resumed permission state"
+    },
+    "no_alt_screen_flag": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "not applicable"
+    },
+    "home_env": {
+      "value": "COPILOT_HOME",
+      "state": "verified-local",
+      "source": "copilot 1.0.121 --help and help hooks, 2026-12-07; KAI-148 managed probe 01a2527c-7446-7588-97a3-bbb167d0b724"
+    },
+    "permission_modes": {
+      "value": {
+        "ask": [],
+        "bypass": [
+          "--allow-all"
+        ]
+      },
+      "state": "verified-local",
+      "source": "Managed 1.0.121 interactive probes: configured-default resume retains Allow All; --assisted-approval exits 1 (prompt/workflow only). Native supports ask/configured-default and bypass/--allow-all."
+    },
+    "context_config_key": {
+      "value": "COPILOT_CUSTOM_INSTRUCTIONS_DIRS",
+      "state": "verified-local",
+      "source": "Managed interactive synthetic session 01a2528a-0696-71a8-b548-aac067231eb3, CLI 1.0.121, 2026-12-07: owned extra-dir kairos.instructions.md marker KAIROS_CONTEXT_148_BLUE consumed. Extra-dir AGENTS.md failed preceding probe."
+    }
+  },
+  "identity": {
+    "conversation_id_sources": {
+      "value": [
+        "transcript:session.start.data.sessionId"
+      ],
+      "state": "verified-local",
+      "source": "Managed exact-UUID synthetic native session and bound source reader"
+    },
+    "id_in_child_env": {
+      "value": null,
+      "state": "verified-local",
+      "source": "copilot 1.0.121 --help and help hooks, 2026-12-07; KAI-148 managed probe 01a2527c-7446-7588-97a3-bbb167d0b724"
+    },
+    "transcript_path_pattern": {
+      "value": "$COPILOT_HOME/session-state/<exact UUID>/events.jsonl",
+      "state": "verified-local",
+      "source": "Managed synthetic native session fe8204ae-8089-4438-841e-353c7df4bc05"
+    },
+    "rollout_session_meta_is_thread_id": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "Copilot uses a different native transcript format; no Codex rollout claim"
+    }
+  },
+  "status_sources": [
+    {
+      "kind": "hook",
+      "rank": 4,
+      "available": {
+        "value": false,
+        "state": "verified-local",
+        "source": "KAI-148 runtime uses native journal, no hook credential in environment or files"
+      },
+      "maps_to_runtime_states": {
+        "value": {
+          "UserPromptSubmit": "running",
+          "PreToolUse": "running",
+          "PostToolUse": "running",
+          "Stop": "waiting_input",
+          "PermissionRequest": "waiting_approval",
+          "PreToolUse[tool_name=ask_user]": "waiting_input",
+          "PermissionRequest[tool_name=ask_user]": "waiting_input"
+        },
+        "state": "verified-local",
+        "source": "KAI-148 copilot adapter unit tests: explicit event-to-runtime map; transport gated pending authenticated live probe"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [
+          "owned per-runtime plugin",
+          "authenticated Copilot session",
+          "runtime hook token and epoch"
+        ],
+        "state": "verified-local",
+        "source": "copilot 1.0.121 --help and help hooks, 2026-12-07; KAI-148 managed probe 01a2527c-7446-7588-97a3-bbb167d0b724"
+      }
+    },
+    {
+      "kind": "transcript",
+      "rank": 3,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "Managed native session fe8204ae-8089-4438-841e-353c7df4bc05 events.jsonl, 2026-12-07: session.start, user.message, assistant.message/toolRequests, tool.execution_start/complete, assistant.turn_start/end"
+      },
+      "maps_to_runtime_states": {
+        "value": {
+          "user.message": "running",
+          "assistant.turn_start": "running",
+          "tool.execution_start": "running",
+          "tool.execution_complete": "running",
+          "assistant.turn_end": "waiting_input",
+          "abort": "waiting_input",
+          "permission.requested": "waiting_approval",
+          "permission.completed": "running",
+          "permission.requested:assisted": "running",
+          "user_input.requested": "waiting_input",
+          "user_input.completed": "running",
+          "session.error": "blocked",
+          "tool.execution_start:ask_user": "waiting_input"
+        },
+        "state": "verified-local",
+        "source": "Installed copilot-sdk/generated/session-events.d.ts in native 1.0.121; managed transcript and regression fixtures. turn_end after toolRequests is suppressed."
+      },
+      "expiry_seconds": {
+        "value": 300,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "not applicable"
+      },
+      "preconditions": {
+        "value": [
+          "exact UUID journal",
+          "session.start UUID/cwd binding",
+          "only fresh records, no checkpoint or subagent"
+        ],
+        "state": "verified-local",
+        "source": "KAI-148 copilot-transcript.ts reader"
+      }
+    },
+    {
+      "kind": "process",
+      "rank": 2,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 kairos-pty host events, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 4"
+      },
+      "expiry_seconds": {
+        "value": 5,
+        "state": "inferred",
+        "source": "M8 section 8.2 (M1 reconnect window)",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    },
+    {
+      "kind": "heuristic",
+      "rank": 1,
+      "available": {
+        "value": true,
+        "state": "verified-local",
+        "source": "M2 session.list head_seq, Kairos-owned"
+      },
+      "maps_to_runtime_states": {
+        "value": {},
+        "state": "verified-local",
+        "source": "M8 section 8.3 rule 5"
+      },
+      "expiry_seconds": {
+        "value": 120,
+        "state": "inferred",
+        "source": "M8 section 8.2",
+        "settle_by": "outline 4.3 re-baseline"
+      },
+      "preconditions": {
+        "value": [],
+        "state": "verified-local",
+        "source": "M2"
+      }
+    }
+  ],
+  "resume": {
+    "supported": {
+      "value": true,
+      "state": "verified-local",
+      "source": "Managed exact UUID resume session 01a2528c-162d-726b-8e35-77b612d3a224 restored two turns without replay, retained Allow All and respected current cwd via COPILOT_DISABLE_RESUME_AUTO_CD=1"
+    },
+    "by": {
+      "value": "conversation_id",
+      "state": "verified-local",
+      "source": "copilot 1.0.121 --help and help hooks, 2026-12-07; KAI-148 managed probe 01a2527c-7446-7588-97a3-bbb167d0b724"
+    },
+    "argv_template": {
+      "value": [
+        "--resume",
+        "<exact recorded UUID>"
+      ],
+      "state": "verified-local",
+      "source": "copilot 1.0.121 --help and help hooks, 2026-12-07; KAI-148 managed probe 01a2527c-7446-7588-97a3-bbb167d0b724"
+    }
+  },
+  "approvals": {
+    "waiting_observable_via": {
+      "value": [
+        "transcript:permission.requested",
+        "transcript:tool.execution_start:ask_user"
+      ],
+      "state": "verified-local",
+      "source": "Managed native 1.0.121 Manual Approval session dbfd71d7-c6af-4298-b291-a973dba7080e: structured ask_user question and mkdir approval shown in TUI, durable events verified, approval cancelled without running command."
+    },
+    "answer_in_terminal": {
+      "value": true,
+      "state": "verified-local",
+      "source": "copilot 1.0.121 --help and help hooks, 2026-12-07; KAI-148 managed probe 01a2527c-7446-7588-97a3-bbb167d0b724"
+    }
+  },
+  "sandbox": {
+    "available": {
+      "value": true,
+      "state": "documented",
+      "source": "copilot 1.0.121 --help: --sandbox"
+    },
+    "modes": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "native sandbox qualification"
+    },
+    "default_mode": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "provider user settings; no sandbox guarantee"
+    }
+  },
+  "hooks": {
+    "kairos_policy": {
+      "value": "none",
+      "state": "verified-local",
+      "source": "KAI-148 runtime: use read-only transcript fallback; owned plugin files cannot carry the runtime hook credential under M8 section 8.4"
+    },
+    "config_override_shape": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "no compliant per-launch token transport for native plugin files; use verified read-only transcript fallback"
+    },
+    "sandbox_reaches_sink": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "authenticated sandbox probe"
+    }
+  },
+  "structured_stream": {
+    "tui_thread_subscription": {
+      "value": "unknown",
+      "state": "unknown",
+      "settle_by": "no subscribed native TUI stream qualified"
+    }
+  },
+  "reviewed": {
+    "by_task": "KAI-148",
+    "at": "2026-12-07"
+  }
+}

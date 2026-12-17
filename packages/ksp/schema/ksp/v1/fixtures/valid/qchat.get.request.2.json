@@ -1,0 +1,9 @@
+{
+  "type": "qchat.get",
+  "direction": "request",
+  "body": {
+    "project_id": "01a2388d-95a7-773e-b8b4-18ca1e29aa47",
+    "revision": 1764970000000,
+    "wait_ms": 8000
+  }
+}

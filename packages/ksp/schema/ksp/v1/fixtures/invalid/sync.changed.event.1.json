@@ -1,0 +1,12 @@
+{
+  "type": "sync.changed",
+  "direction": "event",
+  "body": {
+    "head": 1
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/host_id",
+    "keyword": "required"
+  }
+}

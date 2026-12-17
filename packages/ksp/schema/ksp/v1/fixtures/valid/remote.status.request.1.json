@@ -1,0 +1,5 @@
+{
+  "type": "remote.status",
+  "direction": "request",
+  "body": {}
+}

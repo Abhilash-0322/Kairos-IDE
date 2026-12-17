@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Follow the system appearance, so default text stays legible on the
+         dark window background the webview shows in dark mode. -->
+    <meta name="color-scheme" content="light dark" />
+    <title>Kairos</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/renderer/main.tsx"></script>
+    <script type="module">
+      // Tauri opens the workbench window hidden; window_ready shows it once the
+      // renderer has committed its first content (M13-C12). React commits
+      // asynchronously, so wait for #root to fill instead of a fixed delay.
+      // Elsewhere (a plain browser, tests) there is no Tauri bridge and this is a no-op.
+      import { invoke, isTauri } from "@tauri-apps/api/core";
+      if (isTauri()) {
+        const root = document.getElementById("root");
+        const ready = () => invoke("window_ready").catch((error) => console.error("kairos: window_ready failed", error));
+        if (!root || root.childElementCount > 0) {
+          ready();
+        } else {
+          const observer = new MutationObserver(() => {
+            if (root.childElementCount > 0) {
+              observer.disconnect();
+              ready();
+            }
+          });
+          observer.observe(root, { childList: true });
+        }
+      }
+    </script>
+  </body>
+</html>

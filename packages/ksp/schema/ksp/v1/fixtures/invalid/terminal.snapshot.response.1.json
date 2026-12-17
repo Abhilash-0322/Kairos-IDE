@@ -1,0 +1,36 @@
+{
+  "type": "terminal.snapshot",
+  "direction": "response",
+  "body": {
+    "snapshot": {
+      "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195",
+      "runtime_epoch": 1,
+      "snapshot_id": "snap-1",
+      "format": 2,
+      "seq": 10,
+      "cols": 80,
+      "rows": 24,
+      "bytes": 100,
+      "chunks": 1,
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "fidelity": "declared",
+      "approximations": [],
+      "scrollback_rows": 0,
+      "scrollback_dropped_rows": 0,
+      "active_buffer": "normal",
+      "sync_active": false,
+      "carry_bytes": 0,
+      "engine": {
+        "name": "x",
+        "version": "1",
+        "adapter_version": "1"
+      },
+      "captured_at": "2026-11-16T05:00:00.000Z"
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/snapshot/format",
+    "keyword": "const"
+  }
+}

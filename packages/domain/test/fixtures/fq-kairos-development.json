@@ -1,0 +1,938 @@
+{
+  "artifactNames" : {
+    "technical-design.md" : "technical-design-master-plan.md"
+  },
+  "contracts" : {
+    "engineering" : {
+      "sha256" : "94b4c991ca48542962f6acdbd56395ea46074f8202a072ebfa2e484fa987a12b",
+      "signedAt" : 816034602.389723,
+      "signedBy" : "human",
+      "text" : "# Kairos engineering agent contract\n\nProject rules for every Kairos engineering agent. Your task plan carries any phase- or task-specific rules.\n\n## Essentials\n\n- **Follow the plan documents.** The [master plan](/Users/me/Documents/Github/Kairos/docs/technical-design-master-plan.md) wins design conflicts, [`plan.md`](/Users/me/Documents/Github/Kairos/plan.md) records the maintainer's decisions, and your task plan scopes your work. If your work must depart from them, stop and raise `attention`. Once a departure is approved, update the master plan in the same change.\n- **Done means verified.** Your task's success criteria define done. Show the command, its output, and the commit for each one.\n- **Never game a check.** Do not weaken, skip, or delete tests, fixtures, or thresholds to make them pass. If one looks wrong, report it with evidence.\n- **Keep secrets out.** Credentials never enter code, logs, fixtures, evidence, or commits.\n"
+    },
+    "orchestrator" : {
+      "sha256" : "4d8d134ea900d8e6e3db3f6c52a0a1e4457a2a4592dd06e32e11e543c741985f",
+      "signedAt" : 816034620.089425,
+      "signedBy" : "human",
+      "text" : "# Kairos orchestrator contract\n\nRules for agents that plan, assign, review, and close Kairos tasks. Engineering agents follow [agent-contract.md](agent-contract.md).\n\n## Essentials\n\n- **Sequence by dependency.** Assign work from the [development plan](/Users/me/Documents/Github/Kairos/docs/development-plan-outline.md) in dependency order. Start a phase only after the previous phase's exit gate passes.\n- **Brief completely.** Each task plan states its objective, success criteria, sources, dependencies, out-of-scope work, and any phase-specific rules. Put the criteria first.\n- **One owner per area.** Never give two running agents overlapping files.\n- **Verify before closing.** Close a task only on evidence that meets its criteria, checked by someone other than its author.\n- **The maintainer decides.** Gate acceptance, phase go/no-go, scope changes, and changes to ratified decisions are the maintainer's. Bring each with options and a recommendation.\n- **Keep the plan documents consistent.** When an outcome changes a decision, update the [master plan](/Users/me/Documents/Github/Kairos/docs/technical-design-master-plan.md) and [`plan.md`](/Users/me/Documents/Github/Kairos/plan.md) in the same change. No other document may contradict the master plan. If an agent’s work must depart from the master plan, they will update the plan with the maintainer’s input. Please review these updates and update dependencies in the technical design master plan and active dependent agents accordingly.\n- **Batch blockers.** Bring blockers to the maintainer together, each with evidence, options, and a recommendation.\n- **Scale agents to the work.** Use one agent per item, and fan out only for independent items, since each agent adds token cost. Use a smaller model for mechanical work.\n"
+    }
+  },
+  "currentPhase" : "planning",
+  "dependencies" : {
+    "KAI-025" : [
+      "KAI-009",
+      "KAI-035"
+    ],
+    "KAI-034" : [
+      "KAI-032"
+    ],
+    "KAI-035" : [
+      "KAI-032"
+    ],
+    "KAI-036" : [
+      "KAI-019",
+      "KAI-034"
+    ],
+    "KAI-038" : [
+      "KAI-032",
+      "KAI-033"
+    ],
+    "KAI-039" : [
+      "KAI-032",
+      "KAI-033",
+      "KAI-034",
+      "KAI-035",
+      "KAI-036"
+    ],
+    "KAI-040" : [
+      "KAI-036",
+      "KAI-051"
+    ],
+    "KAI-041" : [
+      "KAI-032",
+      "KAI-036"
+    ],
+    "KAI-042" : [
+      "KAI-034",
+      "KAI-036"
+    ],
+    "KAI-043" : [
+      "KAI-040"
+    ],
+    "KAI-051" : [
+      "KAI-009",
+      "KAI-035"
+    ],
+    "KAI-053" : [
+      "KAI-040",
+      "KAI-042",
+      "KAI-043"
+    ],
+    "KAI-056" : [
+      "KAI-040",
+      "KAI-042",
+      "KAI-043",
+      "KAI-078",
+      "KAI-079",
+      "KAI-080"
+    ],
+    "KAI-057" : [
+      "KAI-033",
+      "KAI-032",
+      "KAI-034",
+      "KAI-035",
+      "KAI-051",
+      "KAI-036",
+      "KAI-040",
+      "KAI-041",
+      "KAI-042",
+      "KAI-043",
+      "KAI-056"
+    ],
+    "KAI-058" : [
+      "KAI-038"
+    ],
+    "KAI-059" : [
+      "KAI-038",
+      "KAI-022"
+    ],
+    "KAI-060" : [
+      "KAI-058"
+    ],
+    "KAI-061" : [
+      "KAI-058"
+    ],
+    "KAI-062" : [
+      "KAI-007",
+      "KAI-040",
+      "KAI-056"
+    ],
+    "KAI-063" : [
+      "KAI-038",
+      "KAI-058",
+      "KAI-059",
+      "KAI-060",
+      "KAI-061",
+      "KAI-062"
+    ],
+    "KAI-079" : [
+      "KAI-077"
+    ],
+    "KAI-080" : [
+      "KAI-077"
+    ],
+    "KAI-081" : [
+      "KAI-079"
+    ],
+    "KAI-082" : [
+      "KAI-077",
+      "KAI-080",
+      "KAI-056"
+    ],
+    "KAI-083" : [
+      "KAI-077"
+    ],
+    "KAI-084" : [
+      "KAI-056",
+      "KAI-081",
+      "KAI-082"
+    ],
+    "KAI-085" : [
+      "KAI-077",
+      "KAI-078",
+      "KAI-079",
+      "KAI-080",
+      "KAI-056"
+    ]
+  },
+  "enabled" : true,
+  "links" : {
+    "KAI-001" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "prd",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-002" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "prd",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-003" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "scaffolding",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-004" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "scaffolding",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-005" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "modules",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-006" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "phase0-qa",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-007" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "phase0-qa",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-008" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "phase0-qa",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-009" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "phase0-qa",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-010" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "phase0-qa",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-011" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "phase0-qa",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-012" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "scaffolding",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-013" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "scaffolding",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-014" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "phase0-qa",
+      "updatedAt" : 815950845.752912
+    },
+    "KAI-015" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "contract",
+      "updatedAt" : 816029366.715971
+    },
+    "KAI-016" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "devplan",
+      "updatedAt" : 816034948.175788
+    },
+    "KAI-017" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "phase0-qa",
+      "updatedAt" : 816044399.46452
+    },
+    "KAI-018" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "updatedAt" : 816053398.027489
+    },
+    "KAI-019" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "phase0-qa",
+      "updatedAt" : 816117532.291562
+    },
+    "KAI-020" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "updatedAt" : 816120385.869899
+    },
+    "KAI-021" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816228720.460262
+    },
+    "KAI-022" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816228875.378929
+    },
+    "KAI-023" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816228875.378929
+    },
+    "KAI-024" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816228875.378929
+    },
+    "KAI-025" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816228875.378929
+    },
+    "KAI-026" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816228875.378929
+    },
+    "KAI-027" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "modules",
+      "updatedAt" : 816236893.503634
+    },
+    "KAI-028" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "devplan",
+      "updatedAt" : 816474381.492675
+    },
+    "KAI-029" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "devplan",
+      "updatedAt" : 816481021.087144
+    },
+    "KAI-030" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816483437.160533
+    },
+    "KAI-031" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816834452.194589
+    },
+    "KAI-032" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816496163.732344
+    },
+    "KAI-033" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816496163.732344
+    },
+    "KAI-034" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816545884.600897
+    },
+    "KAI-035" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816545884.600897
+    },
+    "KAI-036" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816570913.940678
+    },
+    "KAI-037" : {
+      "phase" : "release",
+      "source" : "steward",
+      "step" : "deployment",
+      "updatedAt" : 816724345.690324
+    },
+    "KAI-038" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816834452.208668
+    },
+    "KAI-039" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "module-qa",
+      "updatedAt" : 816724608.847793
+    },
+    "KAI-040" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816725332.230651
+    },
+    "KAI-041" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816725332.230651
+    },
+    "KAI-042" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816725332.230651
+    },
+    "KAI-043" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816725332.230651
+    },
+    "KAI-044" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "module-qa",
+      "updatedAt" : 816740160.792726
+    },
+    "KAI-045" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "module-qa",
+      "updatedAt" : 816745922.947027
+    },
+    "KAI-046" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "module-qa",
+      "updatedAt" : 816746131.425419
+    },
+    "KAI-047" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "prd",
+      "updatedAt" : 816754820.827266
+    },
+    "KAI-048" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 816754820.827266
+    },
+    "KAI-049" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "module-qa",
+      "updatedAt" : 816834452.224263
+    },
+    "KAI-050" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "module-qa",
+      "updatedAt" : 816760065.107821
+    },
+    "KAI-051" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816760473.843945
+    },
+    "KAI-052" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "module-qa",
+      "updatedAt" : 816760471.886937
+    },
+    "KAI-053" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816834452.151304
+    },
+    "KAI-054" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816834452.166
+    },
+    "KAI-055" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "module-qa",
+      "updatedAt" : 816834452.180281
+    },
+    "KAI-056" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816834451.545549
+    },
+    "KAI-057" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "module-qa",
+      "updatedAt" : 816834451.581165
+    },
+    "KAI-058" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816834451.614482
+    },
+    "KAI-059" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816834451.647371
+    },
+    "KAI-060" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816834451.680747
+    },
+    "KAI-061" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816834451.715642
+    },
+    "KAI-062" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "build",
+      "updatedAt" : 816834502.197859
+    },
+    "KAI-063" : {
+      "phase" : "implementation",
+      "source" : "human",
+      "step" : "module-qa",
+      "updatedAt" : 816834502.216894
+    },
+    "KAI-064" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "updatedAt" : 817152613.863206
+    },
+    "KAI-065" : {
+      "moduleID" : "m3",
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817152613.863206
+    },
+    "KAI-066" : {
+      "moduleID" : "m3",
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817152613.863206
+    },
+    "KAI-067" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817152613.863206
+    },
+    "KAI-068" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "module-qa",
+      "updatedAt" : 817152613.863206
+    },
+    "KAI-069" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817152613.863206
+    },
+    "KAI-070" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "updatedAt" : 817152613.863206
+    },
+    "KAI-071" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817152613.863206
+    },
+    "KAI-072" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "updatedAt" : 817152613.863206
+    },
+    "KAI-073" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "prd",
+      "updatedAt" : 817152613.863206
+    },
+    "KAI-074" : {
+      "moduleID" : "m4",
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817157941.574524
+    },
+    "KAI-075" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "devplan",
+      "updatedAt" : 817158603.09138
+    },
+    "KAI-076" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "updatedAt" : 817158603.09138
+    },
+    "KAI-077" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "scaffolding",
+      "updatedAt" : 817158603.09138
+    },
+    "KAI-078" : {
+      "moduleID" : "m4",
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817158603.09138
+    },
+    "KAI-079" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817158603.09138
+    },
+    "KAI-080" : {
+      "moduleID" : "m4",
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817158603.09138
+    },
+    "KAI-081" : {
+      "phase" : "phase0",
+      "source" : "human",
+      "step" : "phase0-qa",
+      "updatedAt" : 817164818.025511
+    },
+    "KAI-082" : {
+      "phase" : "phase0",
+      "source" : "steward",
+      "step" : "phase0-qa",
+      "updatedAt" : 817158603.09138
+    },
+    "KAI-083" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817158603.09138
+    },
+    "KAI-084" : {
+      "phase" : "phase0",
+      "source" : "human",
+      "step" : "scaffolding",
+      "updatedAt" : 817164818.036772
+    },
+    "KAI-085" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "module-qa",
+      "updatedAt" : 817158603.09138
+    },
+    "KAI-086" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "research",
+      "updatedAt" : 817171258.494
+    },
+    "KAI-087" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817241586.439627
+    },
+    "KAI-088" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "updatedAt" : 817246015.03946
+    },
+    "KAI-089" : {
+      "phase" : "release",
+      "source" : "steward",
+      "updatedAt" : 817258886.119956
+    },
+    "KAI-090" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "module-qa",
+      "updatedAt" : 817334819.587141
+    },
+    "KAI-091" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817413243.457711
+    },
+    "KAI-092" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817434277.951779
+    },
+    "KAI-093" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "module-qa",
+      "updatedAt" : 817438226.939881
+    },
+    "KAI-094" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "research",
+      "updatedAt" : 817498796.925559
+    },
+    "KAI-095" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "updatedAt" : 817499018.086357
+    },
+    "KAI-096" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817500141.789479
+    },
+    "KAI-097" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "step" : "build",
+      "updatedAt" : 817509852.227972
+    },
+    "KAI-098" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "updatedAt" : 817515447.798846
+    },
+    "KAI-099" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "updatedAt" : 817591591.241657
+    },
+    "KAI-100" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "updatedAt" : 817755803.687855
+    },
+    "KAI-101" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "updatedAt" : 817757367.63851
+    },
+    "KAI-102" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "updatedAt" : 817760714.644501
+    },
+    "KAI-103" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "updatedAt" : 817764081.001517
+    },
+    "KAI-104" : {
+      "phase" : "implementation",
+      "source" : "steward",
+      "updatedAt" : 817764909.953626
+    },
+    "KAI-105" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "step" : "research",
+      "updatedAt" : 817768143.541462
+    },
+    "KAI-106" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "updatedAt" : 817768919.213097
+    },
+    "KAI-107" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "updatedAt" : 817770997.451897
+    },
+    "KAI-108" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "updatedAt" : 817771294.722912
+    },
+    "KAI-109" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "updatedAt" : 817782784.428698
+    },
+    "KAI-110" : {
+      "phase" : "planning",
+      "source" : "steward",
+      "updatedAt" : 817925900.27246
+    }
+  },
+  "moduleReviewOrder" : "sequential",
+  "modules" : [
+    {
+      "criteriaAccepted" : true,
+      "file" : "modules/m1-coordinator.md",
+      "id" : "m1",
+      "implemented" : false,
+      "name" : "Coordinator daemon (`kairosd`)",
+      "qaAccepted" : false
+    },
+    {
+      "criteriaAccepted" : false,
+      "file" : "modules/m2-pty-host.md",
+      "id" : "m2",
+      "implemented" : false,
+      "name" : "PTY host (`kairos-pty`)",
+      "qaAccepted" : false
+    },
+    {
+      "criteriaAccepted" : false,
+      "file" : "modules/m3-terminal-state.md",
+      "id" : "m3",
+      "implemented" : false,
+      "name" : "Terminal state service",
+      "qaAccepted" : false
+    },
+    {
+      "criteriaAccepted" : false,
+      "file" : "modules/m4-ksp.md",
+      "id" : "m4",
+      "implemented" : false,
+      "name" : "Transport and protocol (KSP v1)",
+      "qaAccepted" : false
+    }
+  ],
+  "planningGuidelines" : true,
+  "schemaVersion" : 1,
+  "steps" : {
+    "build" : {
+      "checkedArtifacts" : [
+
+      ],
+      "note" : "Linked tasks open: KAI-021, KAI-022, KAI-023, KAI-024, KAI-025, KAI-026, KAI-030, KAI-032, KAI-033, KAI-034, KAI-035.",
+      "source" : "tasks",
+      "status" : "inProgress",
+      "updatedAt" : 816565680.372816
+    },
+    "concept" : {
+      "checkedArtifacts" : [
+
+      ],
+      "source" : "human",
+      "status" : "done",
+      "updatedAt" : 816044258.334429
+    },
+    "contract" : {
+      "checkedArtifacts" : [
+        "agent-contract.md",
+        "orchestration.md"
+      ],
+      "note" : "All documents reviewed.",
+      "source" : "human",
+      "status" : "done",
+      "updatedAt" : 816029366.715971
+    },
+    "deployment" : {
+      "checkedArtifacts" : [
+
+      ],
+      "note" : "Linked tasks open: KAI-037.",
+      "source" : "tasks",
+      "status" : "inProgress",
+      "updatedAt" : 817252387.340961
+    },
+    "devplan" : {
+      "checkedArtifacts" : [
+        "devplan.md"
+      ],
+      "note" : "All documents reviewed.",
+      "source" : "human",
+      "status" : "done",
+      "updatedAt" : 815950845.752912
+    },
+    "module-qa" : {
+      "checkedArtifacts" : [
+
+      ],
+      "note" : "Linked tasks open: KAI-039.",
+      "source" : "tasks",
+      "status" : "inProgress",
+      "updatedAt" : 816724608.847793
+    },
+    "modules" : {
+      "checkedArtifacts" : [
+
+      ],
+      "note" : "Linked tasks closed: KAI-005.",
+      "source" : "tasks",
+      "status" : "done",
+      "updatedAt" : 816042414.555878
+    },
+    "phase0-qa" : {
+      "checkedArtifacts" : [
+
+      ],
+      "note" : "Linked tasks open: KAI-006, KAI-007, KAI-008, KAI-009, KAI-010, KAI-011, KAI-014.",
+      "source" : "tasks",
+      "status" : "inProgress",
+      "updatedAt" : 816028177.550131
+    },
+    "prd" : {
+      "checkedArtifacts" : [
+        "prd.md"
+      ],
+      "note" : "prd.md marked finalized planning baseline; master plan ratified 2026-11-05 with linked docs.",
+      "source" : "steward",
+      "status" : "done",
+      "updatedAt" : 815950845.752912
+    },
+    "research" : {
+      "checkedArtifacts" : [
+
+      ],
+      "source" : "human",
+      "status" : "done",
+      "updatedAt" : 816044255.714763
+    },
+    "scaffolding" : {
+      "checkedArtifacts" : [
+
+      ],
+      "note" : "Linked tasks open: KAI-003, KAI-004, KAI-012, KAI-013.",
+      "source" : "tasks",
+      "status" : "inProgress",
+      "updatedAt" : 816028177.550131
+    }
+  },
+  "steward" : {
+    "model" : "claude/haiku",
+    "ranAt" : 817925900.272654,
+    "signature" : "af028535a84588c4a3ee247e",
+    "summary" : "1 outside the process."
+  },
+  "updatedAt" : 817925900.272655
+}

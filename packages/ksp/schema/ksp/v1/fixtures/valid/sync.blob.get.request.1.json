@@ -1,0 +1,9 @@
+{
+  "type": "sync.blob.get",
+  "direction": "request",
+  "body": {
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "offset": 0,
+    "length": 147456
+  }
+}

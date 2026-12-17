@@ -1,0 +1,14 @@
+{
+  "type": "task.list",
+  "direction": "request",
+  "body": {
+    "statuses": [
+      "invented-status"
+    ]
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/statuses/0",
+    "keyword": "enum"
+  }
+}

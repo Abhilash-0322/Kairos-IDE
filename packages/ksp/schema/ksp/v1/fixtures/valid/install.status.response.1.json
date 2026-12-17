@@ -1,0 +1,32 @@
+{
+  "type": "install.status",
+  "direction": "response",
+  "body": {
+    "available": true,
+    "note": null,
+    "repository": "/Users/me/Kairos",
+    "target": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "last_drain": {
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "finished": "2026-12-12T01:31:05.967Z"
+    },
+    "drain_owed": true,
+    "commits": [
+      {
+        "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "subject": "feat(sync): migration 0026 (KAI-193)",
+        "tasks": [
+          "KAI-193"
+        ],
+        "reasons": [
+          "migrations/kairos/0026-sync-files.sql"
+        ]
+      }
+    ],
+    "job": {
+      "running": false,
+      "log": null
+    },
+    "checked_at": "2026-12-14T19:30:00.000Z"
+  }
+}

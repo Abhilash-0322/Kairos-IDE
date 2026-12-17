@@ -1,0 +1,30 @@
+{
+  "type": "sync.pull",
+  "direction": "response",
+  "body": {
+    "changes": [
+      {
+        "origin_host_id": "01a26737-3563-70d6-a0c4-d8b3aed3621c",
+        "origin_seq": 4,
+        "hlc": "1765492000000-000003-01a26737-3563-70d6-a0c4-d8b3aed3621c",
+        "table": "tasks",
+        "row_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708120",
+        "op": "upsert",
+        "fields": {
+          "title": "Sync engine",
+          "status": "in_progress"
+        },
+        "project_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708110",
+        "schema_version": 24
+      }
+    ],
+    "next_after": -1,
+    "more": false,
+    "resnapshot": false
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/next_after",
+    "keyword": "minimum"
+  }
+}

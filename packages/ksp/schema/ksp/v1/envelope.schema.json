@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "envelope.schema.json",
+  "$comment": "M4 section 4.2: the same rules as pty/v1's envelope (M2 section 4.2). Unknown fields are ignored. The envelope-equivalence test runs both over one fixture set.",
+  "$defs": {
+    "Request": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "req"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "type": {
+          "type": "string"
+        },
+        "body": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "type",
+        "body"
+      ]
+    },
+    "Response": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "const": 1
+            },
+            "kind": {
+              "const": "res"
+            },
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            },
+            "ok": {
+              "const": true
+            },
+            "body": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "v",
+            "kind",
+            "id",
+            "type",
+            "ok",
+            "body"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "const": 1
+            },
+            "kind": {
+              "const": "res"
+            },
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            },
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "common.schema.json#/$defs/Err"
+            }
+          },
+          "required": [
+            "v",
+            "kind",
+            "id",
+            "type",
+            "ok",
+            "error"
+          ]
+        }
+      ]
+    },
+    "Event": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "evt"
+        },
+        "type": {
+          "type": "string"
+        },
+        "body": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "v",
+        "kind",
+        "type",
+        "body"
+      ]
+    },
+    "Envelope": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Request"
+        },
+        {
+          "$ref": "#/$defs/Response"
+        },
+        {
+          "$ref": "#/$defs/Event"
+        }
+      ]
+    }
+  }
+}

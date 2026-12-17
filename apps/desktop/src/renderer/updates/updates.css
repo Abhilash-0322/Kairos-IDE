@@ -1,0 +1,15 @@
+/* KAI-195: Settings › General › Updates (UpdatesCard.tsx). The pill reuses .sync-pill (devices-sync.css). */
+.updates-state { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; }
+.updates-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fq-text-muted); }
+.updates-state.none .updates-dot { background: var(--fq-success); }
+.updates-state.needed .updates-dot, .updates-state.unknown .updates-dot { background: var(--fq-warning); }
+.updates-state.running .updates-dot { background: var(--fq-accent); }
+.updates-sentence { flex-basis: 100%; color: var(--fq-text-muted); overflow-wrap: anywhere; }
+.updates-commits { list-style: none; margin: 0; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; background: var(--fq-warning-soft); border-radius: var(--fq-radius-sm); }
+.updates-commits li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.updates-commits code { color: var(--fq-text-muted); font-size: 11px; }
+.updates-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; font-size: 13px; background: var(--fq-danger-soft); border-radius: var(--fq-radius-sm); }
+.updates-confirm span { flex: 1; min-width: 220px; }
+/* By the card's id: settings.css's button rule (0,4,3) beats plain .primary and .danger. */
+#updates-settings button.updates-drain.primary { background: var(--fq-warning); border-color: transparent; color: var(--fq-on-accent); font-weight: 600; }
+#updates-settings .updates-confirm button.danger { background: var(--fq-danger); border-color: transparent; color: var(--fq-on-accent); font-weight: 600; }

@@ -1,0 +1,795 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "development.schema.json",
+  "$comment": "Development group (KAI-110 lane 1): Focus Queue's per-project development process, stored in <support>/projects/<project_id>/development.json and written only by kairosd. The development.updated semantic event (project aggregate, payload {project_id, enabled, phase}) follows every write that changed bytes. Lane 2 methods (steward, contracts, map, guidelines) live in their own schema file.",
+  "$defs": {
+    "DevelopmentPhase": {
+      "enum": [
+        "planning",
+        "phase0",
+        "implementation",
+        "prerelease",
+        "release"
+      ]
+    },
+    "DevelopmentStepStatus": {
+      "enum": [
+        "pending",
+        "inProgress",
+        "done",
+        "accepted"
+      ]
+    },
+    "DevelopmentUpdateSource": {
+      "enum": [
+        "human",
+        "tasks",
+        "steward"
+      ]
+    },
+    "DevelopmentModuleStatus": {
+      "enum": [
+        "planned",
+        "inProgress",
+        "implemented",
+        "qaVerified",
+        "criteriaAccepted"
+      ]
+    },
+    "DevelopmentStepState": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "development.schema.json#/$defs/DevelopmentStepStatus"
+        },
+        "note": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "$comment": "ISO 8601. Kairos writes the KSP Timestamp form; imported Focus Queue dates are converted to it."
+        },
+        "source": {
+          "$ref": "development.schema.json#/$defs/DevelopmentUpdateSource"
+        },
+        "checkedArtifacts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "status",
+        "updatedAt",
+        "checkedArtifacts"
+      ]
+    },
+    "DevelopmentTaskLink": {
+      "$comment": "A null step marks the task outside the process.",
+      "type": "object",
+      "properties": {
+        "phase": {
+          "$ref": "development.schema.json#/$defs/DevelopmentPhase"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "moduleID": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "development.schema.json#/$defs/DevelopmentUpdateSource"
+        },
+        "updatedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "$comment": "ISO 8601. Kairos writes the KSP Timestamp form; imported Focus Queue dates are converted to it."
+        }
+      },
+      "required": [
+        "phase",
+        "step",
+        "source",
+        "updatedAt"
+      ]
+    },
+    "DevelopmentModule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string"
+        },
+        "criteriaAccepted": {
+          "type": "boolean"
+        },
+        "implemented": {
+          "type": "boolean"
+        },
+        "qaAccepted": {
+          "type": "boolean"
+        },
+        "selectedStatus": {
+          "$ref": "development.schema.json#/$defs/DevelopmentModuleStatus"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "criteriaAccepted",
+        "implemented",
+        "qaAccepted"
+      ]
+    },
+    "DevelopmentStewardRun": {
+      "type": "object",
+      "properties": {
+        "signature": {
+          "type": "string"
+        },
+        "ranAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "$comment": "ISO 8601. Kairos writes the KSP Timestamp form; imported Focus Queue dates are converted to it."
+        },
+        "model": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "signature",
+        "ranAt"
+      ]
+    },
+    "AgentContractSignoff": {
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "type": "string"
+        },
+        "signedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "$comment": "ISO 8601. Kairos writes the KSP Timestamp form; imported Focus Queue dates are converted to it."
+        },
+        "signedBy": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha256",
+        "signedAt",
+        "signedBy",
+        "text"
+      ]
+    },
+    "DevelopmentProcess": {
+      "$comment": "KAI-110: Focus Queue's development.json, key for key (packages/domain/src/development/model.ts). Absent optionals are omitted, never null. links and dependencies are keyed by uppercase task key (KAI-001).",
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "currentPhase": {
+          "$ref": "development.schema.json#/$defs/DevelopmentPhase"
+        },
+        "steps": {
+          "type": "object",
+          "$comment": "Step id → DevelopmentStepState. A map: values are checked by kairosd's decoder (packages/domain/src/development/process.ts), not here, so unknown keys stay ignorable (M4-C12)."
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "$ref": "development.schema.json#/$defs/DevelopmentModule"
+          }
+        },
+        "links": {
+          "type": "object",
+          "$comment": "Task key (uppercase) → DevelopmentTaskLink. A map: values are checked by kairosd's decoder (packages/domain/src/development/process.ts), not here, so unknown keys stay ignorable (M4-C12)."
+        },
+        "dependencies": {
+          "type": "object",
+          "$comment": "Task key (uppercase) → the task keys it waits on. A map: values are checked by kairosd's decoder (packages/domain/src/development/process.ts), not here, so unknown keys stay ignorable (M4-C12)."
+        },
+        "steward": {
+          "$ref": "development.schema.json#/$defs/DevelopmentStewardRun"
+        },
+        "contracts": {
+          "type": "object",
+          "$comment": "Role (engineering, orchestrator) → AgentContractSignoff. A map: values are checked by kairosd's decoder (packages/domain/src/development/process.ts), not here, so unknown keys stay ignorable (M4-C12)."
+        },
+        "planningGuidelines": {
+          "type": "boolean"
+        },
+        "artifactNames": {
+          "type": "object",
+          "$comment": "Catalog document → the project's own file name. A map: values are checked by kairosd's decoder (packages/domain/src/development/process.ts), not here, so unknown keys stay ignorable (M4-C12)."
+        },
+        "moduleReviewOrder": {
+          "const": "sequential"
+        },
+        "updatedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "$comment": "ISO 8601. Kairos writes the KSP Timestamp form; imported Focus Queue dates are converted to it."
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "enabled",
+        "currentPhase",
+        "steps",
+        "modules",
+        "links",
+        "dependencies",
+        "contracts",
+        "updatedAt"
+      ]
+    },
+    "DevelopmentTicket": {
+      "$comment": "The task facts the process needs. id is the task key, uppercase; isOpen means status backlog, in-progress or qa.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "isOpen": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "summary",
+        "status",
+        "isOpen"
+      ]
+    },
+    "DevelopmentArtifact": {
+      "$comment": "One catalog document of any phase (guideline-only documents while planning guidelines are on). file is the project's own name for it (artifactNames), relative to project_dir.",
+      "type": "object",
+      "properties": {
+        "artifact": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "step_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "checked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "artifact",
+        "file",
+        "step_id",
+        "exists",
+        "checked"
+      ]
+    },
+    "DevelopmentModuleFile": {
+      "$comment": "A file in the repository's docs/modules/ or the project folder's modules/; the repository copy wins a name clash (has_other_copy). module_id is set for m<N> design files; tracked_as names the registered module that tracks it.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "enum": [
+            "repository",
+            "project"
+          ]
+        },
+        "module_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "one_line": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "has_other_copy": {
+          "type": "boolean"
+        },
+        "tracked_as": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "path",
+        "location",
+        "title",
+        "one_line",
+        "status",
+        "has_other_copy"
+      ]
+    },
+    "DevelopmentOp": {
+      "$comment": "Each variant is a 1:1 port of a Focus Queue DevelopmentProcessStore method (KAI-110 spec, lane 1).",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "set_enabled"
+            },
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "enabled"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "set_planning_guidelines"
+            },
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "enabled"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "set_phase"
+            },
+            "phase": {
+              "$ref": "development.schema.json#/$defs/DevelopmentPhase"
+            }
+          },
+          "required": [
+            "kind",
+            "phase"
+          ]
+        },
+        {
+          "$comment": "A human status change in the current phase. Accepting the last gating step advances the phase.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "set_step_status"
+            },
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "status": {
+              "$ref": "development.schema.json#/$defs/DevelopmentStepStatus"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "kind",
+            "step",
+            "status"
+          ]
+        },
+        {
+          "$comment": "Checking a document that does not exist is refused (missing_artifact).",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "set_artifact_checked"
+            },
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "artifact": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "checked": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "step",
+            "artifact",
+            "checked"
+          ]
+        },
+        {
+          "$comment": "A human link. The task must exist in the project (E_NOT_FOUND). A null step marks it outside the process; module matches a module ID or name.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "link"
+            },
+            "task_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "step": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "module": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "required": [
+            "kind",
+            "task_key",
+            "step"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "unlink"
+            },
+            "task_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "kind",
+            "task_key"
+          ]
+        },
+        {
+          "$comment": "Replaces the list; empty clears it. Self-references and cycles are refused (dependency_cycle).",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "set_dependencies"
+            },
+            "task_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "prerequisites": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "task_key",
+            "prerequisites"
+          ]
+        },
+        {
+          "$comment": "ID m<N>; default file modules/<id>-<slug>.md.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "add_module"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "file": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ]
+        },
+        {
+          "$comment": "A file name from development.get module_files; only m<N> design files can be tracked.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "track_module_file"
+            },
+            "file": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "required": [
+            "kind",
+            "file"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "set_module_status"
+            },
+            "module_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "$ref": "development.schema.json#/$defs/DevelopmentModuleStatus"
+            }
+          },
+          "required": [
+            "kind",
+            "module_id",
+            "status"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "accept_criteria"
+            },
+            "module_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "module_id"
+          ]
+        },
+        {
+          "$comment": "Parallel is stored as absent.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "set_module_review_order"
+            },
+            "order": {
+              "enum": [
+                "parallel",
+                "sequential"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "order"
+          ]
+        },
+        {
+          "$comment": "Maps a catalog Planning document to the project's own file; null restores the catalog name.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "set_artifact_name"
+            },
+            "artifact": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "file": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "artifact",
+            "file"
+          ]
+        }
+      ]
+    },
+    "development.get.request": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "project_id"
+      ]
+    },
+    "development.get.response": {
+      "$comment": "process is null when the project has no development.json. kairosd reconciles an enabled process against the project's tasks first, and writes the file when that changed it.",
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_name": {
+          "$comment": "KAI-110 lane 1 addition: the project's name, for Focus Queue's messages.",
+          "type": "string",
+          "minLength": 1
+        },
+        "process": {
+          "anyOf": [
+            {
+              "$ref": "development.schema.json#/$defs/DevelopmentProcess"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "module_folder": {
+          "$comment": "KAI-110 lane 1 addition: where a new module file goes (Focus Queue's DevelopmentModuleFiles.primaryFolder): the repository's docs/modules when it exists, else the project folder's modules.",
+          "type": "string",
+          "minLength": 1
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "development.schema.json#/$defs/DevelopmentArtifact"
+          }
+        },
+        "module_files": {
+          "type": "array",
+          "items": {
+            "$ref": "development.schema.json#/$defs/DevelopmentModuleFile"
+          }
+        },
+        "tickets": {
+          "type": "array",
+          "items": {
+            "$ref": "development.schema.json#/$defs/DevelopmentTicket"
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "process",
+        "project_dir",
+        "artifacts",
+        "module_files",
+        "tickets"
+      ]
+    },
+    "development.mutate.request": {
+      "$comment": "Refusals answer E_REFUSED with details.code a DevelopmentErrorCode and Focus Queue's message; bad input (a duplicate module name, a path outside the project folder) answers E_INVALID_ARGUMENT. A change that alters nothing writes nothing, unless the file did not exist.",
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "op": {
+          "$ref": "development.schema.json#/$defs/DevelopmentOp"
+        }
+      },
+      "required": [
+        "command_id",
+        "project_id",
+        "op"
+      ]
+    },
+    "development.mutate.response": {
+      "type": "object",
+      "properties": {
+        "process": {
+          "$ref": "development.schema.json#/$defs/DevelopmentProcess"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "process",
+        "receipt"
+      ]
+    }
+  }
+}

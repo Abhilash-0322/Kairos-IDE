@@ -1,0 +1,21 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/ksp" },
+    { "path": "packages/terminal-state" },
+    { "path": "packages/domain" },
+    { "path": "packages/storage" },
+    { "path": "packages/context" },
+    { "path": "packages/library" },
+    { "path": "packages/analytics" },
+    { "path": "packages/reports" },
+    { "path": "packages/git" },
+    { "path": "packages/providers" },
+    { "path": "packages/remote" },
+    { "path": "services/kairosd" },
+    { "path": "services/kairos-pty" },
+    { "path": "apps/cli" },
+    { "path": "apps/desktop" },
+    { "path": "apps/remote-web" }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "type": "install.status",
+  "direction": "request",
+  "body": {
+    "max_age_ms": 0
+  }
+}

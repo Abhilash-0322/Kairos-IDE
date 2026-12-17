@@ -1,0 +1,18 @@
+{
+  "type": "project.list",
+  "direction": "response",
+  "body": {
+    "projects": [
+      {
+        "project_id": "NOT-A-UUID",
+        "name": "Kairos"
+      }
+    ],
+    "next_cursor": null
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/projects/0/project_id",
+    "keyword": "pattern"
+  }
+}

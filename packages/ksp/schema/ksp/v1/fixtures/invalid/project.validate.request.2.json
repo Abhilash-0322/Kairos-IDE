@@ -1,0 +1,12 @@
+{
+  "type": "project.validate",
+  "direction": "request",
+  "body": {
+    "scope": "all"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/draft",
+    "keyword": "required"
+  }
+}

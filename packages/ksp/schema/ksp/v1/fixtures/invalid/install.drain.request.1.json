@@ -1,0 +1,12 @@
+{
+  "type": "install.drain",
+  "direction": "request",
+  "body": {
+    "command_id": "01a27600-0000-7000-8000-000000000001"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/expected",
+    "keyword": "required"
+  }
+}
