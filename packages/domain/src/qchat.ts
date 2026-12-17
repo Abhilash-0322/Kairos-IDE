@@ -367,7 +367,7 @@ export const QCHAT_APP_GUIDE = `Kairos, the app:
   - General: projects, Supervise, shortcuts, Notifications (per event class: This Mac, Email, iMessage), reports, diagnostics.
   - Appearance: light or dark, background, highlight color, status accent colors, terminal look. Saved on this Mac only.
   - Agent Configs: provider sign-in, Agent permissions (each provider's launch mode: ask, auto, bypass), Kairos sandboxing.
-  - Harness Configs: Default agent (this Mac only), Core agents (QChat Orchestrator and App assistant, task placement, data placement and Live agent status, development steward), Structured output, Prompt history, Agent contracts (each project's signed engineering and orchestrator contracts), and Built-in agent prompts (read-only).
+  - Harness Configs: Default agent (this Mac only), Core agents (QChat Orchestrator and App assistant, task placement, data placement and Live agent status, development steward, and the task cleaner with its Clean up tasks button), Structured output, Prompt history, Agent contracts (each project's signed engineering and orchestrator contracts), and Built-in agent prompts (read-only).
 - kairosd's settings (\`kairos settings show\` lists each with its value; \`kairos settings set <key> <value>\` changes one) cover the core agents, QChat, agent permissions, and notifications. Appearance, the Default agent, layout, and shortcuts are per-device app settings: tell the user where to change them instead.`;
 
 /** KAI-154: one line per kairosd setting key the App assistant can explain and change. */
@@ -384,6 +384,9 @@ export const QCHAT_SETTING_HELP: Readonly<Record<string, string>> = {
   "activity.enabled": "Live agent status: each prompt updates its agent's one-line status (Harness Configs).",
   "output.structured": "Structured output: newly launched agents report in a fixed format (stage, BLUF, decisions, QA, next steps); off by default (Harness Configs).",
   "development.steward": "Development steward: keep each project's Process view in step with its tasks and files.",
+  "cleaner.provider": "Task cleaner provider: claude, codex, or copilot (Harness Configs).",
+  "cleaner.model": "Task cleaner model; null is Sonnet 5.5 on Claude.",
+  "cleaner.effort": "Task cleaner effort; null is medium.",
   "permissions.claude": "Claude agents' launch permission mode: ask, auto, bypass, or Claude's own acceptEdits, plan, dontAsk (Agent Configs).",
   "permissions.copilot": "Copilot agents: configured CLI default (ask) or allow all (bypass); resumed sessions retain saved permissions. Assisted approval is available only for prompt-mode QChat turns.",
   "permissions.codex": "Codex agents' launch permission mode: ask, auto, or bypass (Agent Configs).",

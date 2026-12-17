@@ -104,6 +104,16 @@ function targetOf(type: string, body: Record<string, unknown>): Ref | null | "no
       if (str(filter["project_id"]) !== null) return { kind: "project", id: filter["project_id"] as string };
       return null;
     }
+    // KAI-161: host-wide reports span every project, so project-scoped devices cannot call them.
+    case "report.schedules":
+    case "report.list":
+    case "report.get":
+    case "report.generate":
+    case "report.cancel":
+    case "report.mark_read":
+    case "report.schedule_set":
+    case "report.schedule_delete":
+      return null;
     default:
       if (CANVAS_KEYED.has(type)) {
         // A key alone makes kairosd search every task's canvases, so a scoped device names the task.
