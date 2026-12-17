@@ -78,7 +78,7 @@ import { registerUsageLimits } from "./usage-limits.js";
 import { registerModelCatalog } from "./model-catalog.js";
 import { InstallMonitor, registerInstall } from "./install.js";
 import { registerLaunchDevices } from "./launch-devices.js";
-import { listScreens } from "@kairos/remote"; // KAI-191
+import { listJobs, listScreens, readNodeConfig } from "@kairos/remote"; // KAI-191
 import { NodeService, registerNodes } from "./nodes/service.js"; // KAI-191: cluster nodes over SSH
 import { registerNodeScreen } from "./nodes/screen.js"; // KAI-191
 import { installPeerAgents, NO_PEER_LINKS, PeerAgents, peerAwareResolver, PEER_AGENTS_QUERY_MODULE, type PeerLinksLike } from "./peer-agents/index.js"; // KAI-193 L5
@@ -2144,8 +2144,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerSyncFiles(handlers, () => syncFilesReady); // KAI-193 L3
   registerQChat(handlers, () => qchatReady); // KAI-130
   registerApprovals(handlers, () => (state === "ready" && storage !== null && host && hostLink === "attached" ? approvals : null)); // ECX-030
-  // KAI-191: cluster nodes over SSH. Lane 2's job list joins listScreens here as `listJobs: (runner, node) => ...`.
-  const nodes = registerNodes(handlers, options.testNodes ?? new NodeService({ listScreens }));
+  // KAI-191: cluster nodes over SSH. A job list that fails (node down, broken nodes.json) reads as no jobs.
+  const nodes = registerNodes(handlers, options.testNodes ?? new NodeService({
+    listScreens,
+    listJobs: (runner, node) => listJobs(runner, node, readNodeConfig(layout.support, node), { timeoutMs: 8_000 }),
+  }));
   const nodeScreens = registerNodeScreen(handlers);
   // KAI-129: the capacity panel. Live agents: those with a session runtimeFor would report.
   // KAI-166: plus the host's session slots, which the queue shows as "Agents N/64".
