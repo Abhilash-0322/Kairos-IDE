@@ -261,12 +261,12 @@ export function createProjectSetupKsp(options: ProjectSetupKspOptions): ProjectS
       const prompt = str(body, "prompt", 200);
       if (prompt.startsWith("-")) return invalid("prompt must not start with -", { field: "prompt" });
       const platform = options.platform ?? process.platform;
-      if (platform !== "darwin" && platform !== "win32") return invalid("Choosing from a dialog needs macOS or Windows. Type the path instead.");
+      if (platform !== "darwin" && platform !== "win32") return invalid("Choosing from a dialog needs macOS. Type the path instead.");
       const out = platform === "win32" && options.chooser === undefined
         ? await windowsChooser(kind, prompt)
         : await (options.chooser ?? osascriptChooser)([...CHOOSE_SCRIPTS[kind]], [prompt]);
       if (out === null) return { paths: [] };
-      const paths = out.split("\n").map((p) => p.trim()).filter((p) => isAbsolutePath(p))
+      const paths = out.split("\n").map((p) => p.trim()).filter((p) => (platform === "win32" ? isAbsolutePath(p) : p.startsWith("/")))
         // A folder's POSIX path ends with "/"; Focus Queue's url.path has none.
         .map((p) => (p.length > 1 && p.endsWith("/") ? p.slice(0, -1) : p));
       return { paths: kind === "folder" ? paths.slice(0, 1) : paths };
