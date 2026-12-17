@@ -6,7 +6,7 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { activateUnits, waitUnloaded, assertManagedLink, assertNoLiveHost, InUse, openTasks, openTerminals, parseArgs, placeOf, probeHostEndpoint, readinessArgs, rustArtifact, verifySource, writeAtomic, terminalsInUse } from "../install-cli.mjs";
+import { activateUnits, waitUnloaded, assertManagedLink, assertNoLiveHost, InUse, openTasks, openTerminals, parseArgs, placeOf, probeHostEndpoint, probeProblem, readinessArgs, rustArtifact, verifySource, writeAtomic, terminalsInUse } from "../install-cli.mjs";
 import { defaultSupportFor, LABELS } from "../service-units.mjs";
 
 const COMMIT = "a".repeat(40);
@@ -201,6 +201,13 @@ test("the larger of the two terminal counts decides, so an update never stops an
   const check = (processes, kairos) => assertNoLiveHost(support, { pid: 700, loaded: true }, undefined, undefined, (pid) => terminalsInUse(pid, kairos, () => processes));
   await assert.rejects(check(0, listing(2)), (error) => error instanceof InUse && /^2 terminals are still open/.test(error.message));
   await assert.doesNotReject(check(0, silent));
+});
+
+test("a service that never answers is reported with the reason, so slow and broken can be told apart (KAI-240)", () => {
+  const run = (script, timeout) => probeProblem(spawnSync(process.execPath, ["-e", script], { encoding: "utf8", timeout }));
+  assert.equal(run("setTimeout(() => {}, 60_000)", 300), "the kairos command did not answer in time");
+  assert.equal(run("console.error('cannot connect to kairosd (ENOENT)\\nmore'); process.exit(5)"), "the kairos command ended with 5, cannot connect to kairosd (ENOENT)");
+  assert.equal(probeProblem(spawnSync("/no/such/kairos")), "the kairos command ended with ENOENT");
 });
 
 test("a silent kairosd with a terminal open still refuses the update, with the number only (KAI-240)", async (t) => {

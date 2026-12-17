@@ -646,6 +646,43 @@ test("a re-driven Kimi launch: an earlier receipt means the prompt may be typed 
   assert.equal((await runOf(d.store, freshOne.id)).outcome, "completed");
 });
 
+test("a Kimi launch due at start is driven once, so its prompt is typed once (KAI-240)", async (t) => {
+  const d = await boot(t);
+  const { task } = await seed(d.store);
+  const due = (await d.add(kimiLaunch(task.task_id))).schedule;
+  const left = (await d.add(kimiLaunch(task.task_id, { title: "Left open", fire_at: iso(T0 + 60_000) }))).schedule;
+  d.clock.now = T0 + 120_000;
+  await d.store.apply("schedule.claim_due", { now: d.clock.now }); // kairosd stopped after it claimed this one.
+  d.clock.now = T0 + HOUR + 1_000;
+
+  const delivered = [], launches = [], agents = new Map();
+  const { storage } = d.store;
+  const restarted = createScheduleService({
+    // The slowest read of open launches: it answers from after the clock's claim whenever the two can overlap.
+    storage: { ...storage, apply: storage.apply.bind(storage), query: async (name, args) => {
+      if (name === "schedule.open_launches") await new Promise((resolve) => setTimeout(resolve, 100));
+      return storage.query(name, args);
+    } },
+    now: () => d.clock.now, timers: false, trace: () => {},
+    // As the launch pipeline answers two callers with one command_id: the same agent, neither marked replayed.
+    createSession: async (body) => {
+      launches.push(body.command_id);
+      if (!agents.has(body.command_id)) agents.set(body.command_id, liveAgent(d.store, body.task_id, "kimi"));
+      const { agent_id, session } = await agents.get(body.command_id);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return { agent_id, session_id: session.session_id, runtime_epoch: 1, created: true, receipt: { command_id: body.command_id, replayed: false } };
+    },
+    recordPrompt: async () => {},
+    deliver: async (req) => { delivered.push(req.schedule_id); return { outcome: "sent" }; },
+  });
+  t.after(async () => restarted.close());
+  await restarted.start();
+  await restarted.idle();
+  assert.deepEqual(delivered.toSorted(), [due.id, left.id].toSorted(), "each prompt once");
+  assert.equal(launches.length, 2);
+  for (const { id } of [due, left]) assert.equal((await runOf(d.store, id)).outcome, "completed");
+});
+
 test("add: resumes and Kimi launches are accepted; generic and every earlier refusal still hold", async (t) => {
   const d = await boot(t);
   const { task } = await seed(d.store);

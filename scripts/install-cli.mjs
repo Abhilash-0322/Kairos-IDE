@@ -109,6 +109,10 @@ export function rustArtifact(output, targetDirectory) {
 
 export const readinessArgs = (support, sockets = join(support, "run"), endpoint = join(sockets, "ksp.sock")) => ["session", "list", "--json", "--support", support, "--socket", endpoint];
 
+/** Why the last readiness check failed. A slow computer and a broken service need different help (KAI-240). */
+export const probeProblem = ({ error, status, stderr }) => (error?.code === "ETIMEDOUT" ? "the kairos command did not answer in time"
+  : `the kairos command ended with ${error?.code ?? status}${stderr ? `, ${stderr.trim().split("\n")[0].slice(0, 200)}` : ""}`);
+
 // Callbacks keep the failure boundary testable without touching real LaunchAgents.
 // Once new coordinator bootstrap begins, migrations may have run, so restoration
 // of an older coordinator is deliberately forbidden.
@@ -411,16 +415,17 @@ export async function install({ commit, fromCheckout = false, binDir }, repo = R
           remove: (unit) => manager.remove(unit, ctx),
         });
         const until = Date.now() + 20_000;
-        let ready = false;
+        let ready = false, last = "";
         while (Date.now() < until) {
           const args = readinessArgs(support, sockets, pipes()?.ksp);
           const probe = windows
             ? spawnSync(join(runtime, "node/bin/node.exe"), [join(runtime, "apps/cli/dist/main.js"), ...args], { encoding: "utf8", timeout: 5_000, windowsHide: true })
             : spawnSync(join(runtime, "bin/kairos"), args, { encoding: "utf8", timeout: 1500 });
           if (!probe.error && probe.status === 0) { JSON.parse(probe.stdout); ready = true; break; }
+          last = probeProblem(probe);
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
-        if (!ready) throw new Error(`Installed coordinator did not become ready; see ${join(support, "logs")}`);
+        if (!ready) throw new Error(`Installed coordinator did not become ready: ${last}. See ${join(support, "logs")}`);
         const service = state("coordinator");
         const running = platform !== "linux" ? service.output : readFileSync(`/proc/${service.pid ?? "none"}/cmdline`, "utf8");
         if (!service.pid || !running.includes(join(runtime, "kairosd/main.js"))) throw new Error("Coordinator process does not match the installed runtime");

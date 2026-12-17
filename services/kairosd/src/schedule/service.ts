@@ -632,8 +632,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
   }
 
   /** Launch runs recorded with a command_id and no outcome: the same launch again (the pipeline replays or joins it). */
-  async function redrive(): Promise<void> {
-    const open = await o.storage.query<OpenLaunch[]>("schedule.open_launches");
+  async function redrive(open: OpenLaunch[]): Promise<void> {
     for (const run of open) {
       if (closed) return;
       trace("schedule.launch_redrive", { schedule_id: run.schedule_id, run_id: run.run_id });
@@ -732,7 +731,9 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     async start() {
       try {
         await prune();
-        track(redrive());
+        // Read before the clock claims: a launch claimed by this process is already driven, and driving it
+        // twice would type its prompt twice (KAI-240).
+        track(redrive(await o.storage.query<OpenLaunch[]>("schedule.open_launches")));
         await runDue();
       } catch (e) {
         trace("schedule.start_failed", { message: message(e).slice(0, 300) });
