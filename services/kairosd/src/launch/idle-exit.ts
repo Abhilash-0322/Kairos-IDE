@@ -78,7 +78,8 @@ export interface IdleCandidate {
   recorded: boolean;
 }
 
-export type QuitOutcome = "sent" | "not_sent" | "unknown";
+/** `draft` (KAI-240): not sent, because a person's unsent text is in the input box. */
+export type QuitOutcome = "sent" | "not_sent" | "unknown" | "draft";
 
 export interface IdleExitPorts {
   /** launch.idle_candidates at `now`. */
@@ -223,7 +224,9 @@ export class IdleExitWatcher {
         // Not sent: either the agent got busy (a message, a new turn: nothing to do) or the input
         // path failed; only a session that still qualifies goes on to the terminate path.
         if (outcome === "not_sent" && (await this.#stillIdle(c)) !== null) return false;
-        typed = outcome !== "not_sent";
+        // KAI-240: an agent that holds a person's draft is not left idle; once its task is closed, it ends.
+        if (outcome === "draft" && c.source !== "task_closed") return false;
+        typed = outcome !== "not_sent" && outcome !== "draft";
       } else if ((await this.#stillIdle(c)) !== null) {
         return false;
       }

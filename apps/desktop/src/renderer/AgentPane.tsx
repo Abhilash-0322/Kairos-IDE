@@ -244,6 +244,7 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
 
   return (
     <div className="pane" ref={pane}>
+      {agent.messages_waiting !== undefined ? <div className="banner" role="status" data-messages-waiting={agent.messages_waiting.count}>{agent.messages_waiting.text}</div> : null}
       {error !== null ? <div className="banner bad">Header refresh failed: {error}</div> : null}
       <div className="header">
         <h2>

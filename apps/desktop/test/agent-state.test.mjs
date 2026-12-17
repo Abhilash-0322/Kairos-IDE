@@ -131,3 +131,16 @@ test("KAI-240: the pane says why messages do not reach an agent without hooks, w
   await header.refresh();
   assert.doesNotMatch(pane(), /data-hooks-off/);
 });
+
+test("KAI-240: the pane says that a message waits for a draft in the input box; gone once it is delivered", async (t) => {
+  const { bridge, loads, header } = fixture(t);
+  const text = "A message is waiting for this agent, because its input box holds text that was not sent. Send or clear that text, and Kairos delivers the message.";
+  let agent = agentView({ messages_waiting: { count: 1, text } });
+  bridge.on("agent.get", async () => ({ agent }));
+  const pane = () => renderToStaticMarkup(createElement(AgentPane, { bridge, loads, agentId: "a1", stateModel: header }));
+  await loads.load(); await turn();
+  assert.ok(pane().includes(`<div class="banner" role="status" data-messages-waiting="1">${text}</div>`), pane());
+  agent = agentView();
+  await header.refresh();
+  assert.doesNotMatch(pane(), /data-messages-waiting/);
+});

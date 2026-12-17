@@ -30,6 +30,10 @@ export const DELIVERY_ACK_TIMEOUT_MS = 15_000;
 export const DELIVERY_FRAME_BYTES = 65_536;
 /** Focus Queue's PauseError.inputNotReady, as the run's detail reads it after "Prompt was not sent: ". */
 export const NOT_READY_REASON = "the agent was not ready for input.";
+/** KAI-240: a person's unsent text is in the agent's input box (input-draft.ts); Enter would send it too. */
+export const DRAFT_REASON = "the agent's input box holds text that was not sent.";
+/** How often a box that holds a draft is read again: each read is a screen snapshot. */
+export const DRAFT_POLL_MS = 1_000;
 
 /**
  * Which Kairos signal says an agent is ready for typed input (logged per delivery):
@@ -268,6 +272,10 @@ export interface DeliveryPort {
   turn?(): Promise<DeliveryTurn>;
   /** The readiness signal (readinessFor) read once; false or a throw means not yet. */
   ready(): Promise<boolean>;
+  /** KAI-240: whether a person's unsent text is in the input box (a screen read). Absent: not checked. */
+  draft?(): Promise<boolean>;
+  /** When a person last typed into the session, or null: it changes between `draft` and the paste when they go on. */
+  typedAt?(): number | null;
   /** Focus Queue's authorizeFinalSubmission: a reason the target no longer holds, or null. */
   authorize(): Promise<string | null>;
   /** Takes the writer lease for `writer` with takeover, on the host, audited; answers its lease_gen. */
@@ -283,6 +291,8 @@ export interface DeliveryPort {
 
 export interface DeliveryTiming {
   readyTimeoutMs: number;
+  /** KAI-240: end at once when a draft is in the box, so the caller can say so; absent, wait for it as for readiness. */
+  stopAtDraft?: boolean;
   enterGapMs?: number;
   pollMs?: number;
   ackTimeoutMs?: number;
@@ -294,28 +304,36 @@ const reasonOf = (e: unknown): string => String((e as { error?: { message?: stri
  * The delivery (lane 1 addendum decision 4, steps 1 to 6). Never throws. The turn is taken only once
  * the agent is ready: a delivery waiting for readiness must not hold back the approval keys that
  * would make it ready. After waiting for a turn, readiness is read again, since the delivery before
- * may have started a turn or the agent may have opened a dialog.
+ * may have started a turn or the agent may have opened a dialog. A person's draft in the input box is
+ * waited for in the same way, and checked in the turn, since Enter would submit it with the message.
  */
 export async function deliverWith(port: DeliveryPort, writer: ScheduleWriter, text: string, timing: DeliveryTiming): Promise<DeliveryResult> {
   const pollMs = timing.pollMs ?? DELIVERY_POLL_MS;
   // 1. Readiness, polled until the deadline.
   const deadline = port.now() + timing.readyTimeoutMs;
   for (;;) {
+    let draft = false;
     if (await port.ready().catch(() => false)) {
       const turn = await port.turn?.();
       try {
-        if (turn?.waited !== true || (await port.ready().catch(() => false))) return await writePrompt(port, writer, text, timing);
+        if (turn?.waited !== true || (await port.ready().catch(() => false))) {
+          const typedAt = port.typedAt?.() ?? null;
+          draft = (await port.draft?.()) === true;
+          const result = draft ? null : await writePrompt(port, writer, text, timing, typedAt);
+          if (result?.outcome === "not_sent" && result.reason === DRAFT_REASON) draft = true;
+          else if (result !== null) return result;
+        }
       } finally {
         turn?.end();
       }
     }
-    if (port.now() >= deadline) return { outcome: "not_sent", reason: NOT_READY_REASON };
-    await port.sleep(Math.max(1, Math.min(pollMs, deadline - port.now())));
+    if (port.now() >= deadline || (draft && timing.stopAtDraft === true)) return { outcome: "not_sent", reason: draft ? DRAFT_REASON : NOT_READY_REASON };
+    await port.sleep(Math.max(1, Math.min(draft ? Math.max(pollMs, DRAFT_POLL_MS) : pollMs, deadline - port.now())));
   }
 }
 
 /** Steps 2 to 6 of one delivery, in its session's turn. Never throws. */
-async function writePrompt(port: DeliveryPort, writer: ScheduleWriter, text: string, timing: DeliveryTiming): Promise<DeliveryResult> {
+async function writePrompt(port: DeliveryPort, writer: ScheduleWriter, text: string, timing: DeliveryTiming, typedAt: number | null): Promise<DeliveryResult> {
   const ackTimeoutMs = timing.ackTimeoutMs ?? DELIVERY_ACK_TIMEOUT_MS;
   // 2. The target, before the lease is taken (a stale target never displaces a view).
   try {
@@ -346,6 +364,8 @@ async function writePrompt(port: DeliveryPort, writer: ScheduleWriter, text: str
     // 2 again, after the async lease: immediately before the first byte.
     const reason = await port.authorize();
     if (reason !== null) return { outcome: "not_sent", reason };
+    // A key typed since the box was read. From here on the lease refuses the person's keys.
+    if ((port.typedAt?.() ?? null) !== typedAt) return { outcome: "not_sent", reason: DRAFT_REASON };
     // 4. The paste, then Enter as a separate write.
     await write(Buffer.from(bracketedPaste(text), "utf8"));
     await port.sleep(timing.enterGapMs ?? DELIVERY_ENTER_GAP_MS);

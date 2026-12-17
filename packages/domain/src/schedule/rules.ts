@@ -189,6 +189,13 @@ export const SCHEDULE_TEXT = {
   waitingReady: "The agent was not ready for input yet; kairosd checks again until the latest delivery time.",
   /** KAI-159: the latest delivery time passed while the agent stayed busy. */
   expiredNotReady: "Prompt was not sent: the agent was not ready for input before the latest delivery time.",
+  /** KAI-240: a person's unsent text is in the agent's input box; Enter would send it with the prompt. */
+  waitingDraft: "The agent's input box holds text that was not sent; kairosd checks again until the latest delivery time.",
+  /** KAI-240: the latest delivery time passed while that text stayed there. */
+  expiredDraft: "Prompt was not sent: the agent's input box held text that was not sent until the latest delivery time.",
+  /** KAI-240: agent.get `messages_waiting`, shown on the agent. */
+  messagesWaiting: (count: number) =>
+    `${count === 1 ? "A message is" : `${count} messages are`} waiting for this agent, because its input box holds text that was not sent. Send or clear that text, and Kairos delivers ${count === 1 ? "the message" : "them"}.`,
   interrupted: "Delivery was claimed, but the final submission outcome is unknown. It will not retry.",
   noTask: (key: string) => `No task named ${key} exists in this Kairos.`,
   taskClosed: (key: string) => `Task ${key} is resolved; reopen it before scheduling.`,
