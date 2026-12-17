@@ -290,6 +290,17 @@ export function signMacPayload(out, identity, log) {
   return order;
 }
 
+/**
+ * The modes a .deb gives its files: 644, or 755 for programs. A clone made under umask 0002, which Ubuntu
+ * uses, has 664, and then the packaged files would not match the manifest (KAI-240).
+ */
+export function standardModes(out) {
+  for (const file of walk(out)) {
+    const full = join(out, file), mode = statSync(full).mode & 0o777, standard = mode & 0o111 ? 0o755 : 0o644;
+    if (mode !== standard) chmodSync(full, standard);
+  }
+}
+
 export async function buildManifest(out, version, ptyHost = DEFAULT_PTY_HOST) {
   const files = [];
   for (const file of walk(out).filter((name) => name !== "manifest.json").sort()) {
@@ -478,6 +489,7 @@ export async function assembleRealRuntime({ version, out, platform = process.pla
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+  standardModes(out);
   let signed = [];
   if (platform === "darwin" && identity !== "none") signed = signMacPayload(out, identity, log);
   const manifest = {

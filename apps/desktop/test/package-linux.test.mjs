@@ -1,6 +1,10 @@
 // The Linux package's settings (KAI-240). Building and unpacking a real .deb needs Linux.
 import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { buildManifest, standardModes } from "../scripts/assemble-daemon-payload.mjs";
 import { CLI_WRAPPER, DEB_DEPENDS, dependencyNames, linuxBuildConfig, packageLinux } from "../scripts/package-linux.mjs";
 
 test("the .deb carries the service payload, its dependencies and the CLI", () => {
@@ -20,4 +24,17 @@ test("dependency names read back without versions or alternatives", () => {
 
 test("packaging refuses another system", { skip: process.platform === "linux" }, async () => {
   await assert.rejects(packageLinux({ version: "1.2.3", out: "/nonexistent" }), /builds on Linux only/);
+});
+
+test("a checkout made under Ubuntu's umask gives the same manifest modes as any other (KAI-240)", async (t) => {
+  const out = mkdtempSync(join(tmpdir(), "kairos-modes-"));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  mkdirSync(join(out, "bin"));
+  for (const [name, mode] of [["a.js", 0o664], ["b.js", 0o600], ["bin/run", 0o775], ["bin/own", 0o744], ["c.js", 0o644]]) {
+    writeFileSync(join(out, name), name);
+    chmodSync(join(out, name), mode);
+  }
+  standardModes(out);
+  const modes = Object.fromEntries((await buildManifest(out, "1.2.3")).files.map((file) => [file.path, file.mode]));
+  assert.deepEqual(modes, { "a.js": "100644", "b.js": "100644", "bin/own": "100755", "bin/run": "100755", "c.js": "100644" });
 });
