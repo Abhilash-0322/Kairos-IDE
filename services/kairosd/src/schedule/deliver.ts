@@ -278,6 +278,8 @@ export interface DeliveryPort {
   typedAt?(): number | null;
   /** Focus Queue's authorizeFinalSubmission: a reason the target no longer holds, or null. */
   authorize(): Promise<string | null>;
+  /** KAI-240: saves that typing starts, before the first byte. A throw sends nothing. */
+  starting?(): Promise<void>;
   /** Takes the writer lease for `writer` with takeover, on the host, audited; answers its lease_gen. */
   acquire(writer: ScheduleWriter): Promise<number>;
   /** Queues one frame on the session's input stream. Throws only when nothing was queued. */
@@ -361,6 +363,7 @@ async function writePrompt(port: DeliveryPort, writer: ScheduleWriter, text: str
     await writer.wait(last, ackTimeoutMs, port.schedule);
   };
   try {
+    await port.starting?.();
     // 2 again, after the async lease: immediately before the first byte.
     const reason = await port.authorize();
     if (reason !== null) return { outcome: "not_sent", reason };

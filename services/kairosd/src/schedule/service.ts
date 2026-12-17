@@ -74,6 +74,8 @@ export interface DeliveryRequest {
   stop_at_draft?: boolean;
   /** Re-validates the whole target right before the first byte (Focus Queue authorizeFinalSubmission); a reason refuses. */
   authorize(): Promise<string | null>;
+  /** KAI-240: saves that typing starts, before the first byte; `schedule.recover` then never sends it again. */
+  starting?(): Promise<void>;
 }
 
 export interface ScheduleServiceOptions {
@@ -510,6 +512,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
         text: s.prompt,
         ...(s.outcome_detail === SCHEDULE_TEXT.waitingDraft ? {} : { stop_at_draft: true }),
         authorize: () => targetProblem(s),
+        starting: async () => { await o.storage.apply("schedule.typing", { id: s.id }); },
       });
       if (result.outcome === "sent") return await finish(ids, "completed", SCHEDULE_TEXT.sent(s.provider, s.agent_title ?? (s.agent_id as string)));
       // KAI-159: a busy agent is not a failure: the schedule goes back to pending (due again at most
@@ -526,6 +529,8 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
       if (result.outcome === "not_sent") return await finish(ids, "failed", SCHEDULE_TEXT.notSent(result.reason));
       // Bytes may have reached the session: it stays claimed (history: interrupted) and never retries.
       trace("schedule.resume_unknown", { ...ids, reason: result.reason.slice(0, 300) });
+      // `starting` has marked it already, unless the deliverer never called it. A failure here must not read as "not sent".
+      await o.storage.apply("schedule.typing", { id: s.id }).catch((e: unknown) => trace("schedule.mark_failed", { ...ids, message: message(e).slice(0, 300) }));
     } catch (e) {
       // A failure before delivery started is a clean `not sent`; the deliverer reports partial writes itself.
       trace("schedule.resume_failed", { ...ids, message: message(e).slice(0, 300) });
@@ -764,6 +769,9 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     async start() {
       try {
         await prune();
+        // A resume the last kairosd claimed but never began to type waits again (KAI-240).
+        const recovered = (await o.storage.apply("schedule.recover", { now: now() })) as { result: { resumes: number } };
+        if (recovered.result.resumes > 0) trace("schedule.recovered", { resumes: recovered.result.resumes });
         // Read before the clock claims: a launch claimed by this process is already driven, and driving it
         // twice would type its prompt twice (KAI-240).
         track(redrive(await o.storage.query<OpenLaunch[]>("schedule.open_launches")));

@@ -631,6 +631,79 @@ test("a message whose delivery ended unclear is not counted as waiting for the a
   assert.equal(await waiting(), 1, "only the second waits");
 });
 
+test("a person's text stays in the box for hours: each message expires at its own latest time, and none waits for ever (KAI-240)", async (t) => {
+  let draft = true;
+  const sent = [];
+  const d = await boot(t, { deliver: async (req) => (draft ? { outcome: "not_sent", reason: DRAFT_REASON } : (sent.push(req.text), { outcome: "sent" })) });
+  const { task } = await seed(d.store);
+  const { agent_id } = await liveAgent(d.store, task.task_id);
+  const minutes = (n) => iso(T0 + HOUR + n * 60_000);
+  await d.add(resumeInput(task.task_id, agent_id, { prompt: "until 30", expires_at: minutes(30) }));
+  await d.add(resumeInput(task.task_id, agent_id, { prompt: "until 10", fire_at: minutes(1), expires_at: minutes(10) }));
+  await d.add(resumeInput(task.task_id, agent_id, { prompt: "until 90", fire_at: minutes(2), expires_at: minutes(90) }));
+  const at = async (n) => { d.clock.now = T0 + HOUR + n * 60_000; await d.service.runDue(); await d.service.idle(); return Object.fromEntries((await d.service.list({})).schedules.map((s) => [s.prompt, s.state])); };
+  const waiting = () => d.store.query("schedule.waiting_for_draft", { agent_id, now: d.clock.now });
+  await at(0);
+  assert.deepEqual(await at(5), { "until 30": "pending", "until 10": "pending", "until 90": "pending" });
+  assert.equal(await waiting(), 3);
+  assert.deepEqual(await at(11), { "until 30": "pending", "until 10": "expired", "until 90": "pending" }, "one behind another still keeps its own time");
+  assert.deepEqual(await at(31), { "until 30": "expired", "until 10": "expired", "until 90": "pending" });
+  assert.equal((await d.service.list({})).schedules.find((s) => s.prompt === "until 10").outcome_detail, SCHEDULE_TEXT.expiredDraft, "it says why");
+  draft = false;
+  assert.deepEqual(await at(32), { "until 30": "expired", "until 10": "expired", "until 90": "completed" });
+  assert.deepEqual(sent, ["until 90"]);
+  assert.equal(await waiting(), 0);
+});
+
+test("kairosd stops while messages wait for their agent: the next start sends them once, in order; one being typed is never repeated (KAI-240)", async (t) => {
+  let stop; const stopped = new Promise((r) => { stop = r; });
+  t.after(() => stop());
+  const d = await boot(t, { deliver: async (req) => {
+    if (req.text === "typed") await req.starting(); // The first byte may be out.
+    await stopped;
+    return { outcome: "unknown", reason: "kairosd stopped" };
+  } });
+  const { task } = await seed(d.store);
+  const [a, b] = [await liveAgent(d.store, task.task_id), await liveAgent(d.store, task.task_id)];
+  const expires_at = iso(T0 + 3 * HOUR);
+  for (const [agent, prompt, after] of [[a, "one", 0], [a, "two", 1], [b, "typed", 0], [b, "behind it", 1]]) {
+    await d.add(resumeInput(task.task_id, agent.agent_id, { prompt, expires_at, fire_at: iso(T0 + HOUR + after) }));
+  }
+  d.clock.now = T0 + HOUR + 1000;
+  void d.service.runDue();
+  const states = async () => Object.fromEntries((await d.service.list({})).schedules.map((s) => [s.prompt, s.state]));
+  for (let i = 0; i < 200 && (await states())["typed"] !== "claimed"; i += 1) await new Promise((r) => setTimeout(r, 10));
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(await states(), { one: "claimed", two: "pending", typed: "claimed", "behind it": "pending" });
+
+  // The next kairosd, on the same database.
+  const sent = [];
+  const next = createScheduleService({
+    storage: d.store.storage, now: () => d.clock.now, timers: false, trace: () => {}, createSession: async () => ({}), recordPrompt: async () => {},
+    deliver: async (req) => { await req.starting(); sent.push(req.text); return { outcome: "sent" }; },
+  });
+  await next.start();
+  await next.idle();
+  assert.deepEqual(sent.filter((text) => ["one", "two"].includes(text)), ["one", "two"]);
+  assert.deepEqual([...sent].sort(), ["behind it", "one", "two"], "what may have been typed is not typed again");
+  assert.deepEqual(await states(), { one: "completed", two: "completed", typed: "claimed", "behind it": "completed" });
+  await next.start();
+  await next.idle();
+  assert.equal(sent.length, 3, "a further start sends nothing again");
+  await next.close();
+});
+
+test("a delivery says that it starts before its first byte, and sends nothing when that cannot be saved (KAI-240)", async () => {
+  for (const fails of [false, true]) {
+    const p = fakePort({ now: T0 });
+    const starting = async () => { p.log.push({ op: "starting" }); if (fails) throw new Error("the database is busy"); };
+    const result = await deliverWith({ ...p, starting }, new ScheduleWriter("s"), "hi", { readyTimeoutMs: 1000 });
+    const ops = p.log.map((e) => e.op).filter((op) => op !== "sleep");
+    assert.equal(result.outcome, fails ? "not_sent" : "sent");
+    assert.deepEqual(ops, fails ? ["acquire", "starting", "release"] : ["acquire", "starting", "send", "send", "release"]);
+  }
+});
+
 test("a resume whose latest delivery time passes while it waits is never sent", async (t) => {
   // Ready only 10 s after the fire; the latest delivery is 5 s after it.
   const d = await boot(t, { port: { ready: (now) => now >= T0 + HOUR + 10_000 } });

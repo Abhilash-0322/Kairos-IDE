@@ -273,7 +273,7 @@ export type DaemonOptions = {
 export type Daemon = { stopped: Promise<number>; stop(signal?: string): void };
 
 /** KAI-128 lane 5: types `text` into a live session under kairosd's own audited writer lease (schedule/deliver.ts). */
-export type DeliverPrompt = (key: LeaseKey, text: string, options: { scheduleId: string; ready: () => Promise<boolean>; authorize: () => Promise<string | null>; readyTimeoutMs: number; pollMs?: number; enterGapMs?: number; stopAtDraft?: boolean }) => Promise<DeliveryResult>;
+export type DeliverPrompt = (key: LeaseKey, text: string, options: { scheduleId: string; ready: () => Promise<boolean>; authorize: () => Promise<string | null>; starting?: () => Promise<void>; readyTimeoutMs: number; pollMs?: number; enterGapMs?: number; stopAtDraft?: boolean }) => Promise<DeliveryResult>;
 
 type Err = { code: string; message: string; retryable: boolean; details?: Record<string, unknown> };
 const err = (code: string, message: string, retryable: boolean, details?: Record<string, unknown>): Err => (details ? { code, message, retryable, details } : { code, message, retryable });
@@ -1860,7 +1860,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
    * own input stream (pacing and host input_seq order hold), and releases the lease after.
    */
   const deliverPrompt: DeliverPrompt = (key, text, o) =>
-    deliverWith(deliveryPort(key, o.ready, o.authorize), new ScheduleWriter(o.scheduleId), text, { readyTimeoutMs: o.readyTimeoutMs, ...(o.pollMs === undefined ? {} : { pollMs: o.pollMs }), ...(o.enterGapMs === undefined ? {} : { enterGapMs: o.enterGapMs }), ...(o.stopAtDraft === true ? { stopAtDraft: true } : {}) });
+    deliverWith({ ...deliveryPort(key, o.ready, o.authorize), ...(o.starting === undefined ? {} : { starting: o.starting }) }, new ScheduleWriter(o.scheduleId), text, { readyTimeoutMs: o.readyTimeoutMs, ...(o.pollMs === undefined ? {} : { pollMs: o.pollMs }), ...(o.enterGapMs === undefined ? {} : { enterGapMs: o.enterGapMs }), ...(o.stopAtDraft === true ? { stopAtDraft: true } : {}) });
 
   /** KAI-159 (D4): raw keys (an interrupt, a lone Enter) through the same writer path as deliverPrompt. */
   const deliverKeys = (key: LeaseKey, keys: string, writerId: string) =>
@@ -2677,6 +2677,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
             scheduleId: request.schedule_id,
             ready: deliveryReady(key, request.provider, request.mode),
             authorize: request.authorize,
+            ...(request.starting === undefined ? {} : { starting: request.starting }),
             readyTimeoutMs: request.mode === "launch" ? LAUNCH_READY_TIMEOUT_MS : DELIVERY_READY_TIMEOUT_MS,
             ...(readinessFor(request.provider, request.mode) === "kimi_input_box" ? { pollMs: LAUNCH_POLL_MS } : {}),
             ...(request.stop_at_draft === true ? { stopAtDraft: true } : {}),

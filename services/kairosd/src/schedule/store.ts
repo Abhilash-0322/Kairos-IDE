@@ -502,6 +502,27 @@ function requeue(tx: DomainTx, raw: unknown): { changed: boolean } {
   return { changed: true };
 }
 
+/** KAI-240: a claimed resume's first byte goes out next. From here on its outcome may be unknown, so `recover` leaves it. */
+function typing(tx: DomainTx, raw: unknown): { changed: boolean } {
+  return { changed: tx.run("UPDATE schedules SET outcome_detail = ? WHERE id = ? AND action = 'resume' AND state = 'claimed'", SCHEDULE_TEXT.interrupted, (raw as { id: string }).id).changes > 0 };
+}
+
+/**
+ * KAI-240: at start, every resume that the last kairosd claimed but never began to type goes back to
+ * pending, due when it was, so it keeps its place before later ones. Past its latest delivery time, the
+ * next claim expires it, which says so.
+ */
+function recover(tx: DomainTx, raw: unknown): { resumes: number } {
+  const { now } = raw as { now: number };
+  const rows = tx.all("SELECT * FROM schedules WHERE action = 'resume' AND state = 'claimed' AND outcome_detail IS NOT ?", SCHEDULE_TEXT.interrupted) as ScheduleRow[];
+  for (const row of rows) {
+    tx.run("DELETE FROM schedule_runs WHERE schedule_id = ? AND outcome = 'interrupted'", row.id);
+    tx.run("UPDATE schedules SET state = 'pending', claimed_at = NULL, outcome_detail = coalesce(outcome_detail, ?), updated_at = ?, revision = revision + 1 WHERE id = ?", SCHEDULE_TEXT.waitingReady, now, row.id);
+    emit(tx, tx.get("SELECT id, task_id, action, state, revision FROM schedules WHERE id = ?", row.id) as ScheduleRow);
+  }
+  return { resumes: rows.length };
+}
+
 /**
  * A fire's outcome. A resume goes claimed -> completed | failed (a row no longer claimed is left
  * alone). A one-shot launch, already completed at its claim, becomes failed on a failed launch; a
@@ -586,6 +607,8 @@ export const handlers: Record<string, (tx: DomainTx, args: unknown) => unknown> 
   "schedule.claim_due": claimDue,
   "schedule.finish": finish,
   "schedule.requeue": requeue,
+  "schedule.typing": typing,
+  "schedule.recover": recover,
   "schedule.command_exit": commandExit,
   "schedule.prune": prune,
   "schedule.builds_changed": (tx: DomainTx): null => {
