@@ -702,3 +702,17 @@ fn kai119_canvas_draft_browser_and_frame_pass_on_control_only() {
         assert!(control().check_batch(&evt(ty, json!({}))).is_err(), "{ty} as an event");
     }
 }
+
+// KAI-298: per-project encrypted Vault requests pass on the workbench control connection and stay
+// off terminal connections and the compact queue's read-only allowlist.
+#[test]
+fn kai298_vault_requests_pass_on_control_only() {
+    assert_eq!(KAI298_CONTROL_REQUESTS.len(), 13);
+    for ty in KAI298_CONTROL_REQUESTS {
+        assert!(CONTROL_REQUESTS.contains(ty), "{ty} is in CONTROL_REQUESTS");
+        assert!(control().check_batch(&req(ty, json!({}))).is_ok(), "{ty} on control");
+        assert!(Policy::new(ConnKind::Terminal).check_batch(&req(ty, json!({}))).is_err(), "{ty} on terminal");
+        assert!(Policy::read_only_control().check_batch(&req(ty, json!({}))).is_err(), "{ty} stays off the compact queue");
+        assert!(control().check_batch(&evt(ty, json!({}))).is_err(), "{ty} as an event");
+    }
+}
