@@ -11,6 +11,8 @@ import type { SshChildren } from "./children.js";
 export const IDLE_MS = 10_000;
 /** A stream silent for this long is dead, whether it has connected yet or not. */
 export const SILENT_MS = 10_000;
+/** A node that has not finished the SSH handshake by then is down; the real one takes about 1.4 s through its gateway. */
+export const CONNECT_TIMEOUT_S = 5;
 /** After a failed start the same answer is given for this long, so a polling panel does not knock every two seconds. */
 export const RETRY_MS = 10_000;
 /** How often the number of running jobs is read again while the stream runs. */
@@ -82,7 +84,7 @@ export class NodeLoad {
   }
 
   #start(node: string): Stream {
-    const child = this.#options.children.start(SSH, sshCommand(node, SAMPLE_COMMAND, { shared: false }), { stdio: ["ignore", "pipe", "pipe"] });
+    const child = this.#options.children.start(SSH, sshCommand(node, SAMPLE_COMMAND, { shared: false, connectTimeoutS: CONNECT_TIMEOUT_S }), { stdio: ["ignore", "pipe", "pipe"] });
     const reader = new SampleReader();
     const ticks: CpuTicks = { busy: 0, total: 0 };
     let memory: MemoryReading = { used: 0, total: 0, swapUsed: 0 };
