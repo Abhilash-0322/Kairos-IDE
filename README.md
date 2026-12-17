@@ -36,7 +36,7 @@ Automatic capture is still being tuned, so check what it saves.
 |---|---|
 | macOS 15 or later, Apple silicon | Works on the development Mac. A fresh install is untested |
 | macOS on Intel | Untested |
-| Linux | Untested. The services and command line run from source. No desktop app yet |
+| Linux | Untested. The services and command line run from source. The desktop app runs in development mode (experimental) |
 | Windows | Untested. It builds in part, but cannot run agents yet |
 | iPhone app | Works on the development iPhone. You build it with Xcode |
 | Android | No native app yet. The web app should work in Chrome, but is untested |
@@ -73,7 +73,7 @@ KAIROS_PTY_BIN="$PWD/target/release/kairos-pty" \
   node_modules/.bin/node services/kairosd/dist/main.js --support ~/.local/share/kairos
 ```
 
-Leave it running and use the `kairos` command from a second terminal. The [install guide](docs/install.md#linux-untested) shows how.
+Leave it running and use the `kairos` command from a second terminal. The [install guide](docs/install.md#linux-untested) shows how. To use the desktop app instead, follow [Desktop app on Linux](docs/install.md#desktop-app-on-linux-experimental).
 
 ### Windows 11 (untested)
 
