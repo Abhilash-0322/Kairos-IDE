@@ -245,6 +245,8 @@ Rules for any future lane stay the same. Every lane blocks, and `check:pins` rej
 
 ### Restore hosted CI
 
+One small workflow already runs on GitHub: `.github/workflows/contributor-terms.yml` checks each outside pull request for DCO sign-offs and CLA acceptance ([CONTRIBUTING.md](../CONTRIBUTING.md)). It builds and tests nothing.
+
 The workflow is parked at `.github/parked-workflows/ci.yml`, where GitHub does not run it. Tag `saved/hosted-ci-kai-004` also holds a copy. The return waits on the decision in the [master plan](technical-design-master-plan.md#8-decision-register-traceability) section 8 "Hosted CI timing" row.
 
 1. Confirm the GitHub Pro or visibility decision.
