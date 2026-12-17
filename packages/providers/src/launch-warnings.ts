@@ -6,7 +6,7 @@ import type { ProviderAdapter } from "./adapter.js";
 import { gatedValue, hookPolicy, type ManifestEntry } from "./manifest.js";
 import { permissionPlan, type PermissionMode, type PermissionProvider } from "./permissions.js";
 
-const PROVIDER_NAMES: Readonly<Record<PermissionProvider, string>> = { claude: "Claude Code", codex: "Codex", kimi: "Kimi Code", copilot: "Copilot CLI", gemini: "Gemini CLI", antigravity: "Antigravity CLI" };
+export const PROVIDER_NAMES: Readonly<Record<PermissionProvider, string>> = { claude: "Claude Code", codex: "Codex", kimi: "Kimi Code", copilot: "Copilot CLI", gemini: "Gemini CLI", antigravity: "Antigravity CLI" };
 
 export interface LaunchOptionInput {
   entry: ManifestEntry;

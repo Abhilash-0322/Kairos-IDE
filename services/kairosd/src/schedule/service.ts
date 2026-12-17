@@ -82,6 +82,8 @@ export interface ScheduleServiceOptions {
   createSession(body: Record<string, unknown>): Promise<Record<string, unknown>>;
   /** KAI-156 lane H: launch options the installed CLI cannot honor (pipeline optionWarnings). Absent: none are reported. */
   optionWarnings?(provider: string, options: Record<string, unknown>): Promise<string[]>;
+  /** KAI-240: why prompts do not reach this agent's live session (launch/hooks-off.ts). Absent: never checked. */
+  hooksOff?(agentId: string): Promise<{ messages: "none" | "after_turn"; text: string; command: string | null } | null>;
   /** Best effort, as `kairos session create --prompt` does: the first prompt names the new agent. */
   recordPrompt?(input: { task_id: string; agent_id: string; prompt: string }): Promise<void>;
   /** Types a prompt into a live session under kairosd's own lease (daemon.ts deliverPrompt). Absent: resumes and pasted-prompt launches are refused at add time. */
@@ -689,13 +691,22 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
       }
     },
     async add(raw, role) {
-      const added = await receipted("schedule.add", raw, ["schedule"], role, () => {
-        return { name: "schedule.add", args: parseAdd(raw) };
+      const added = await receipted("schedule.add", raw, ["schedule"], role, async () => {
+        const args = parseAdd(raw);
+        // KAI-240: say now that the prompt cannot arrive, instead of letting it wait until it expires.
+        const off = args["action"] === "resume" ? await o.hooksOff?.(args["agent_id"] as string) : null;
+        if (off?.messages === "none") return failWith(kspError("E_RESUME_NOT_AVAILABLE", off.text, { agent_id: args["agent_id"], hooks_off: off }));
+        return { name: "schedule.add", args };
       });
       // After the commit, and again on a replay: a warning describes the CLI installed now, never the receipt.
-      const { schedule } = added as { schedule?: { action?: string; provider?: string | null; provider_options?: Record<string, unknown> | null } };
-      if (o.optionWarnings === undefined || schedule?.action !== "launch" || typeof schedule.provider !== "string") return added;
-      const warnings = await o.optionWarnings(schedule.provider, schedule.provider_options ?? {});
+      const { schedule } = added as { schedule?: { action?: string; target?: { agent_id?: string } | null; provider?: string | null; provider_options?: Record<string, unknown> | null } };
+      let warnings: string[] = [];
+      if (schedule?.action === "resume" && typeof schedule.target?.agent_id === "string") {
+        const off = await o.hooksOff?.(schedule.target.agent_id).catch(() => null);
+        warnings = off == null ? [] : [off.text];
+      } else if (o.optionWarnings !== undefined && schedule?.action === "launch" && typeof schedule.provider === "string") {
+        warnings = await o.optionWarnings(schedule.provider, schedule.provider_options ?? {});
+      }
       return warnings.length === 0 ? added : { ...added, warnings };
     },
     cancel(raw, role) {

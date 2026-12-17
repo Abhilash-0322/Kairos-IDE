@@ -21,6 +21,7 @@ import { NO_RUNTIME_TOKENS, decodeCursor, encodeCursor, registerIdentity, storag
 import { HookObservationSink, registerObservations } from "./ksp/observations.js";
 import { HeuristicSampler, TranscriptDriver } from "./ksp/status-drivers.js";
 import { launchPromptText, antigravityAdapter, claudeAdapter, codexAdapter, copilotAdapter, geminiAdapter, kimiAdapter, type ManifestEntry } from "@kairos/providers";
+import { hooksOff, type HooksFacts, type HooksOff } from "./launch/hooks-off.js";
 import { StatusAnalyticsBridge } from "./ksp/status-analytics-bridge.js";
 import { ApprovalService, registerApprovals, type LiveAgent } from "./approvals/service.js";
 import { MAX_SNAPSHOT_BYTES, SnapshotBridge, SnapshotFailure } from "./snapshots.js";
@@ -1421,6 +1422,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     return launchRole({ agent_id: agentId, role: typeof options["role"] === "string" ? options["role"] : null, prompt }, (id) => coreAgents?.agentRole(id) ?? null, await roleContext(agentId));
   }
 
+  /** KAI-240: why messages do not reach this agent's live session, or null when they do. */
+  async function agentHooksOff(agentId: string): Promise<HooksOff | null> {
+    return storage === null ? null : hooksOff(await storage.query<HooksFacts | null>("launch.hooks_facts", { agent_id: agentId }));
+  }
+
   /** KAI-236: the agent row's recorded role and its task's other orchestrators. */
   async function roleContext(agentId: string): Promise<import("./development/tools/launch.js").RoleContext> {
     return storage!.query("agent.role_context", { agent_id: agentId });
@@ -2018,7 +2024,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerIdentity(handlers, () => identityReady, runtimeFor, agentLaunchRole, (key) => {
     const record = findRecord(key);
     return record === undefined || ["starting", "running", "terminating"].includes(record.state) ? null : record.end_cause ?? null;
-  });
+  }, agentHooksOff);
   registerSetup(handlers, () => setupReady, cleanupTaskTrigger(() => cleanupKsp, () => state === "ready"));
   // KAI-236: a moved orchestrator role is told at once to the agents already waiting for input.
   handlers.wrap("agent.update", (inner) => async (request, body) => {
@@ -2580,6 +2586,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         // The provider path of session.create, as `kairos session create --task` sends it (role cli).
         createSession: async (body) => (await sessionCreate(body, "cli")) as Record<string, unknown>,
         optionWarnings: async (provider, launchOptions) => (await launch?.pipeline.optionWarnings(provider, launchOptions)) ?? [],
+        hooksOff: agentHooksOff,
         recordPrompt: async ({ task_id, agent_id, prompt }) => {
           // Best effort, as the CLI does after a launch: the prompt reaches the task placement agent.
           // The schedule's title already names the agent, so only its description is asked for.

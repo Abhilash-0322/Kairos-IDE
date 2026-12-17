@@ -51,7 +51,7 @@ scripts/install.sh
 
 The desktop app needs glibc 2.39 or newer, and WebKitGTK 4.1 from your system's package manager. The script checks both before it builds anything. Without them, as on Debian 12, it installs the background services and the `kairos` command, and says in one sentence why the app was left out. Fedora, Rocky Linux and RHEL also get only those, because there is no app package for them yet.
 
-The script may ask to run `chmod go-w ~/.local ~/.local/share`. Ubuntu lets your group change those folders, and Kairos then does not connect to agents, so your messages would not reach them.
+The script may ask to run `chmod go-w ~/.local ~/.local/share`. Ubuntu lets your group change those folders, and Kairos then does not connect to agents, so your messages would not reach them. An agent started that way says so in the app and in `kairos agent get`, with the command that fixes it.
 
 So far Kairos has only run a stand-in agent on Linux, not a real one. Please report it if Kairos can't tell whether your agent is working or waiting for you.
 
