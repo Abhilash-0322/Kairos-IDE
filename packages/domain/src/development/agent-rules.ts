@@ -21,13 +21,12 @@ export const KAIROS_ORCHESTRATOR_RULES = [
 export const KAIROS_ORCHESTRATOR_RULES_LINES: readonly string[] = [KAIROS_ORCHESTRATOR_RULES_TITLE, KAIROS_ORCHESTRATOR_RULES];
 
 /**
- * The Kairos lines every launch carries: who the agent is, where its task files live, how to
- * start a sub-agent, and how to schedule a future run (KAI-128). `taskDir` is `<support>/tasks/<KEY>`.
+ * The `kairos` CLI usage one role's agents get. One source for both places it appears: the launch
+ * brief below, and the `## Kairos CLI` section of the role's contract file (KAI-255, contract.ts),
+ * where `taskKey` stays the placeholder `<KEY>`.
  */
-export function kairosBriefLines(input: { taskKey: string; agentId: string; taskDir: string }): string[] {
-  const { taskKey, agentId, taskDir } = input;
+export function kairosCliLines(role: AgentContractRole, taskKey = "<KEY>"): string[] {
   return [
-    `Kairos task ${taskKey}, agent ${agentId}. Task folder ${taskDir}: plan.md, agent-log.md, data.md, evidence/.`,
     "The `kairos` CLI drives Kairos from this shell; `kairos --help` lists every command.",
     `Sub-agents are Kairos agents: \`kairos session create --task ${taskKey} --provider claude --prompt "<brief>"\`, not your CLI's in-process subagents.`,
     "Scheduling: `kairos schedule add <TASK> <title> <prompt> --in <min>|--at \"<HH:mm|yyyy-MM-dd HH:mm>\" [--every <min>] [--provider <name>]` registers a future agent launch; add `--resume-agent <AGENT-ID> (--latest-at <time>|--grace-minutes <min>)` for one prompt to that exact live session, never a launch or reopen. `schedule list [<TASK>]`, `cancel <ID>`, `retime <ID> --in|--at`. They fire with the app closed. Register any future run you promise.",
@@ -38,8 +37,39 @@ export function kairosBriefLines(input: { taskKey: string; agentId: string; task
     "Notify text: `--title` is short and scannable (\"Antigravity signing is ready\"). `--body` is 1 to 3 short sentences, need-to-know only: the outcome, the time if it matters, and exact QA or action items (\"App installed at 11:32 PM, ready to QA. Check x, y, z.\"). Never put commit hashes, file paths, branch names, internal IDs, test counts, or implementation detail in it; a detailed report goes in a .md file via `--file <md>`.",
     // KAI-231: notice lifetime and viewing expectation.
     "Notify auto-clear: notices auto-clear 3d after viewed (clicking the task counts as viewed). Keeping the default is recommended so the user sees it; pass `--auto-clear <N[m|h|d]|off>` only when needed.",
+    // KAI-255: the commands an orchestrator follows its agents with.
+    ...(role === "orchestrator" ? [`Supervising: \`kairos session list --task ${taskKey}\` shows each agent's state, \`kairos agent get <id>\` its role, revision, and session, \`kairos workspace inspect --agent <id>\` its worktree and branch. \`kairos agent message <id> "<text>"\` types into a live agent once it waits for input. \`kairos agent update <id> --revision <N> --resolve completed\` closes out a finished one. \`kairos task create\` prints the new task's plan.md path.`] : []),
   ];
 }
+
+/**
+ * The Kairos lines every launch carries: who the agent is, where its task files live, how to
+ * start a sub-agent, and how to schedule a future run (KAI-128). `taskDir` is `<support>/tasks/<KEY>`.
+ * `cli` is the owner's signed edit of the contract's Kairos CLI section; it replaces the CLI lines.
+ */
+export function kairosBriefLines(input: { taskKey: string; agentId: string; taskDir: string; role?: AgentContractRole; cli?: string | null }): string[] {
+  const { taskKey, agentId, taskDir } = input;
+  return [
+    `Kairos task ${taskKey}, agent ${agentId}. Task folder ${taskDir}: plan.md, agent-log.md, data.md, evidence/.`,
+    ...(typeof input.cli === "string" && input.cli !== "" ? [input.cli] : kairosCliLines(input.role ?? "engineering", taskKey)),
+  ];
+}
+
+export const STRUCTURED_OUTPUT_TITLE = "Structured output (the user turned this on in Settings):";
+
+/** KAI-255: the report format agents follow while `output.structured` is on. Off by default. */
+export const STRUCTURED_OUTPUT_RULES = [
+  "Use this shape for completions, stage changes, and status answers, not for short replies. The reader runs several agents and reads your report cold. Keep this order, and write `N/A: <reason>` for a section that does not apply.",
+  "1. **Stage badge.** One line: `[Stage: <stage>] [Task: <KEY>] [Artifact: <what proves the stage>]`. Stages: idea, planning, implementation, testing, refinement, deployment, deployed-verification. Take the stage from artifacts that exist, never from intent.",
+  "2. **BLUF.** One or two sentences: the result, and the one thing the user must know or do.",
+  "3. **What, why, how.** At most 100 words: exact paths with line numbers and values, how the change answers the request, and the evidence (the command run and what it returned).",
+  "4. **Decision log.** One entry per real choice: what, why (with rejected alternatives), and how verified, or `not verified: planned in <stage>`.",
+  "5. **Big-picture fit.** Only for a change to the architecture, several subsystems, or the plan: why it integrates correctly.",
+  "6. **QA.** Exact commands or steps, what to look at, and the expected result.",
+  "7. **Next steps.** What remains, concerns, and the user's next decision.",
+  "Language: one idea per sentence, 25 words or fewer, active voice. State each fact once, without filler. Every correctness claim carries its evidence or says not verified. Explain a code or ID in a few words at first mention.",
+].join("\n");
+export const STRUCTURED_OUTPUT_LINES: readonly string[] = [STRUCTURED_OUTPUT_TITLE, STRUCTURED_OUTPUT_RULES];
 
 /**
  * A launch prompt that asks this agent to start or coordinate other agents (KAI-124). Kept narrow:

@@ -37,7 +37,17 @@ kairos session attach <session_id>     # Ctrl-b then d detaches; the session kee
 ### From inside a Kairos agent
 
 An agent's shell already has `kairos` and its launch context names its task key and agent
-ID. The commands an agent needs most:
+ID. The launch context also lists the main commands. Each generated project contract
+(`agent-contract.md`, `orchestration.md`) shows the same lines in its `## Kairos CLI` section.
+Left as written, that section follows the installed version. Edit it and sign the contract, and
+agents of that role get your lines instead; delete it to return to Kairos's. `kairos contract
+show <project_id> <role>` prints what agents get.
+
+`kairos settings set output.structured true` (Settings › Harness Configs › Structured output)
+makes agents report in one fixed format. It is off by default and applies to new launches;
+a resumed Codex agent keeps the instructions it launched with.
+
+The commands an agent needs most:
 
 | To | Run |
 |---|---|

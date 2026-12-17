@@ -33,6 +33,8 @@ export type CoreSettings = {
    * card. Absent from a kairosd without agent B's setting, which the sheets read as on.
    */
   "activity.enabled"?: boolean;
+  /** KAI-255: launches carry the structured report format. Absent from an older kairosd, read as off. */
+  "output.structured"?: boolean;
   /** Settings › Agent permissions: each provider's launch default. Absent from an older kairosd, read as "ask". */
   "permissions.claude"?: PermissionMode;
   "permissions.codex"?: PermissionMode;

@@ -9,6 +9,7 @@ import { test } from "node:test";
 import {
   absolutizeContractLinks,
   CONTRACT_INJECTION_LIMIT,
+  contractDigest,
   contractEssentials,
   contractGeneratorPrompt,
   contractInjection,
@@ -17,10 +18,13 @@ import {
   contractRoleForFile,
   contractRoleForLaunch,
   contractState,
+  kairosCliLines,
   lintContract,
   lintText,
   makeSignoff,
   parseContractGeneratorReply,
+  withCliSection,
+  withoutCliSection,
 } from "../dist/development/index.js";
 import { defaultDevelopmentProcess as defaultProcess } from "../dist/development/index.js";
 
@@ -163,4 +167,45 @@ test("contractGeneratorWritesDrafts (prompt and review): every input is filled",
   assert.ok(review.includes("## Lint") && review.includes("### [agent-contract.md](agent-contract.md)\n- No issues."));
   assert.ok(review.includes("### [orchestration.draft.md](orchestration.draft.md)\n- Line 3: uses emphasis (“MUST”)."));
   assert.ok(review.includes("Keeps agents on the ratified design"));
+});
+
+test("Kairos CLI section (KAI-255): as written it follows the build; edited and signed it replaces the CLI lines", () => {
+  const directory = "/p/demo";
+  const inject = (text, role = "engineering") => {
+    const process = defaultProcess();
+    process.contracts[role] = makeSignoff(text);
+    return contractInjection(role, directory, process, text);
+  };
+  const written = withCliSection(engineeringContract, "engineering");
+  assert.ok(written.startsWith(engineeringContract));
+  for (const line of kairosCliLines("engineering")) assert.ok(written.includes(`\n- ${line}\n`), line.slice(0, 40));
+  assert.deepEqual(lintContract(written, "engineering", directory, () => true), [], "commands in the section are not lint");
+  assert.equal(withCliSection(written, "engineering", written), written, "adding it again changes nothing");
+  assert.equal(withoutCliSection(written).trim(), engineeringContract.trim());
+  assert.equal(inject(written).cli, null, "as written, launches keep the running build's lines");
+  assert.deepEqual(inject(written).lines, inject(engineeringContract).lines, "and the section is not inlined twice");
+  // A Markdown editor may rewrite bullets and wrap lines; that is not an owner's edit.
+  assert.equal(inject(written.replace(/^- /gm, "* ").replaceAll("\n* ", "\n\n* ")).cli, null);
+  // A section an older build wrote, untouched, still follows this build.
+  const older = "- Old usage: `kairos old`.";
+  const mark = contractDigest(older);
+  assert.equal(inject(`# A\n\n## Essentials\n\n- **A.** B.\n\n## Kairos CLI\n\n<!-- kairos:cli ${mark} note -->\n\n${older}\n`).cli, null);
+
+  const edited = `${written.trimEnd()}\n- Always pass \`--exit-when-idle 30\`; see [plan](plan.md).\n`;
+  const own = inject(edited);
+  assert.ok(own.cli.endsWith("- Always pass `--exit-when-idle 30`; see [plan](/p/demo/plan.md)."));
+  assert.ok(!own.cli.includes("<!--") && !own.lines.join("\n").includes("--exit-when-idle 30"));
+  assert.equal(own.inlinedCharacters, inject(written).inlinedCharacters + [...own.cli].length);
+  assert.equal(contractInjection("engineering", directory, defaultProcess(), edited), null, "unsigned, it reaches nobody");
+  const regenerated = withCliSection("# New\n\n## Essentials\n\n- **N.** N.\n\n## Kairos CLI\n\n- model text\n", "engineering", edited);
+  assert.ok(regenerated.includes("--exit-when-idle 30") && !regenerated.includes("model text"), "a new draft keeps the owner's lines");
+  const stale = `# A\n\n## Essentials\n\n- **A.** B.\n\n## Recommended\n\n## Kairos CLI\n\n<!-- kairos:cli ${mark} note -->\n\n- Mine.\n`;
+  assert.match(lintContract(stale, "engineering", directory, () => true).map(lintText).join("\n"), /^Line 9: Kairos's own CLI lines changed/);
+
+  assert.equal(inject("# A\n\n- **A.** B.\n\n## Kairos CLI\n\n- Mine.\n").cli, "- Mine.", "an owner's own section needs no mark");
+  assert.equal(inject("# A\n\n- **A.** B.\n\n## Kairos CLI\n").cli, null, "an empty section falls back to Kairos's lines");
+  assert.ok(!contractEssentials("# A\n\n- **A.** B.\n\n## Kairos CLI\n\n- Mine.\n").includes("Mine"));
+  assert.ok(withCliSection("# O\n", "orchestrator").includes("- Supervising: `kairos session list --task <KEY>`"));
+  assert.ok(!written.includes("Supervising:"));
+  assert.ok(kairosCliLines("orchestrator").every((line) => Buffer.byteLength(line) <= 450), "each line stays within its byte budget");
 });

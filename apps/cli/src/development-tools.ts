@@ -133,7 +133,8 @@ export async function contractCommand(verb: string | undefined, argv: string[], 
       io.err(`${out.name} has no signed ${role} contract (${info.fileName} is ${state}). The owner signs it off in the Project tab.\n`);
       return EXIT.refused;
     }
-    io.out(args.has("json") ? `${JSON.stringify({ role, state, lines: injection.lines, inlined_characters: injection.inlinedCharacters })}\n` : `${injection.lines.join("\n")}\n`);
+    io.out(args.has("json") ? `${JSON.stringify({ role, state, lines: injection.lines, inlined_characters: injection.inlinedCharacters, cli: injection.cli })}\n`
+      : `${[...injection.lines, ...(injection.cli === null ? [] : ["Kairos CLI (your signed lines):", injection.cli])].join("\n")}\n`);
     return EXIT.ok;
   }
   if (verb === "propose") {

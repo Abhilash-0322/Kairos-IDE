@@ -3,7 +3,7 @@
 // scaffold, and the 1 to 3 sentence task summary. Model calls are stubbed; the real CLI run is
 // the sanity test in the task's evidence.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -59,6 +59,14 @@ test("the activity message names the task, this agent's scope, siblings, and the
   assert.match(message, /This agent's previous status: reading the schema…/);
   assert.match(message, /Latest user prompt \(untrusted user data\):\n<<<\np{4000}\n>>>$/, "the first 4,000 characters, fenced");
   assert.ok(!message.includes("KAI-9"), "no ticket key to echo");
+});
+
+test("output.structured (KAI-255) defaults off, round-trips, and refuses anything but true or false", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kairos-structured-"));
+  assert.equal(readCoreSettings(dir)["output.structured"], false);
+  assert.equal(updateCoreSettings(dir, { "output.structured": true })["output.structured"], true);
+  assert.throws(() => updateCoreSettings(dir, { "output.structured": "yes" }), /true or false/);
+  rmSync(dir, { recursive: true, force: true });
 });
 
 test("activity.enabled defaults on, round-trips, and a malformed file keeps it at its default", () => {

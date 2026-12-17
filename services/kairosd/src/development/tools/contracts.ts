@@ -29,6 +29,8 @@ import {
   PHASE_BRIEFS,
   PHASE_TITLES,
   stepsIn,
+  withCliSection,
+  withoutCliSection,
   type AgentContractRole,
   type AgentContractSignoff,
   type ContractGeneratorInputs,
@@ -140,11 +142,11 @@ export function discardContractDraft(projectDir: string, role: AgentContractRole
  * signed Essentials capped at the role's limit, plus a path line for the other role's contract.
  * Null when nothing is signed. A missing or unreadable process never blocks a launch.
  */
-export function contractLines(projectDir: string, process: DevelopmentProcess | null, role: AgentContractRole): { lines: string[]; inlinedCharacters: number } | null {
+export function contractLines(projectDir: string, process: DevelopmentProcess | null, role: AgentContractRole): { lines: string[]; inlinedCharacters: number; cli: string | null } | null {
   if (process === null) return null;
   const live = readText(join(projectDir, CONTRACT_ROLE_INFO[role].fileName));
   const injection = contractInjection(role, projectDir, process, live);
-  return injection === null || injection.lines.length === 0 ? null : { lines: injection.lines, inlinedCharacters: injection.inlinedCharacters };
+  return injection === null ? null : { lines: injection.lines, inlinedCharacters: injection.inlinedCharacters, cli: injection.cli };
 }
 
 // ---- Generator ----
@@ -208,7 +210,7 @@ export function generatorInputs(projectName: string, projectDir: string, reposit
   const existing = CONTRACT_ROLES_ORDER.flatMap((role) => {
     const text = readText(join(projectDir, CONTRACT_ROLE_INFO[role].fileName));
     if (text === null) return [];
-    return [`=== ${CONTRACT_ROLE_INFO[role].fileName} (current, ${process?.contracts[role] === undefined ? "not signed off" : `signed off by ${owner}`}) ===\n${text}`];
+    return [`=== ${CONTRACT_ROLE_INFO[role].fileName} (current, ${process?.contracts[role] === undefined ? "not signed off" : `signed off by ${owner}`}) ===\n${withoutCliSection(text)}`];
   }).join("\n\n");
   return { project: projectName, owner, authorityDocs: labelled.slice(0, 12), alreadyInjected: injected, enforced: "", existing };
 }
@@ -372,8 +374,9 @@ export async function generateContracts(input: {
   const lint: GenerateResult["lint"] = {};
   for (const role of CONTRACT_ROLES_ORDER) {
     const info = CONTRACT_ROLE_INFO[role];
-    const text = role === "engineering" ? output.engineering : output.orchestrator;
     const live = regularFile(projectDir, info.fileName);
+    // KAI-255: Kairos writes the CLI section itself, and an owner's edited one carries over.
+    const text = withCliSection(role === "engineering" ? output.engineering : output.orchestrator, role, readText(live));
     const target = existsSync(live) ? regularFile(projectDir, info.draftFileName) : live;
     writeAtomic(target, text);
     files.push(target);

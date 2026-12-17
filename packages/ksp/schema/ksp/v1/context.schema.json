@@ -334,6 +334,10 @@
           "type": "boolean",
           "$comment": "KAI-110 lane 2: the background development steward, one placement-model pass per project when its tasks or planning files change (at most every 120 s; a failure retries after 30 min). Default on. Optional so older daemons' answers stay valid."
         },
+        "output.structured": {
+          "type": "boolean",
+          "$comment": "KAI-255: launches carry the structured report format. Default off. Optional so older daemons' answers stay valid."
+        },
         "placement.provider": {
           "enum": [
             "claude",
@@ -728,6 +732,9 @@
               "type": "boolean"
             },
             "development.steward": {
+              "type": "boolean"
+            },
+            "output.structured": {
               "type": "boolean"
             },
             "placement.provider": {

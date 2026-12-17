@@ -4,6 +4,7 @@
 // plan. Only text the owner signed off reaches agents.
 //
 // Pure: file reads and existence checks come in as arguments; kairosd owns every write.
+import { kairosCliLines } from "./agent-rules.js";
 import { CONTRACT_GENERATOR_TEMPLATE } from "./guideline-files.js";
 import type { AgentContractRole, AgentContractSignoff, DevelopmentProcess } from "./model.js";
 import { sha256Hex } from "./sha256.js";
@@ -78,8 +79,60 @@ export function contractSection(name: string, text: string): string | null {
   return trimWS(all.slice(start + 1, end).join("\n"));
 }
 
+// ---- The Kairos CLI section (KAI-255) ----
+
+/**
+ * Both contract files end with the role's `kairos` CLI usage. Kairos writes it, not the generator's
+ * model, and marks it with a digest of what it wrote. While the lines still match the mark, launches
+ * use the running build's own lines, so an old contract never teaches old commands. Once the owner
+ * edits the lines and signs, agents get the owner's version instead.
+ */
+export const CONTRACT_CLI_HEADING = "Kairos CLI";
+/** An edited section is inlined up to here, with a pointer to the file. The built-in lines are about 3,000. */
+export const CONTRACT_CLI_LIMIT = 6_000;
+const CLI_MARK = /<!--\s*kairos:cli\s+([0-9a-f]{64})\b[\s\S]*?-->/;
+
+/** Bullet style and spacing do not count as an edit: a Markdown editor may rewrite both on save. */
+const cliDigest = (body: string): string => sha256Hex(body.replace(/^[ \t]*[-*+][ \t]+/gm, "- ").replace(/\s+/g, " ").trim());
+const builtInCli = (role: AgentContractRole): string => kairosCliLines(role).map((line) => `- ${line}`).join("\n");
+
+function cliRange(all: readonly string[]): [start: number, end: number] | null {
+  const start = all.findIndex((line) => headingOf(line) === CONTRACT_CLI_HEADING.toLowerCase());
+  if (start < 0) return null;
+  const next = all.findIndex((line, i) => i > start && (line.startsWith("# ") || line.startsWith("## ")));
+  return [start, next < 0 ? all.length : next];
+}
+
+/** The contract without its Kairos CLI section. */
+export function withoutCliSection(text: string): string {
+  const all = lines(text);
+  const range = cliRange(all);
+  if (range === null) return text;
+  const kept = [all.slice(0, range[0]).join("\n").trimEnd(), all.slice(range[1]).join("\n").trim()].filter((part) => part !== "").join("\n\n");
+  return kept === "" ? "" : `${kept}\n`;
+}
+
+/** `edited` is null while the section is absent, empty, or as Kairos wrote it. */
+function readCliSection(text: string): { edited: string | null; mark: string | null } {
+  const section = contractSection(CONTRACT_CLI_HEADING.toLowerCase(), text) ?? "";
+  const mark = CLI_MARK.exec(section)?.[1] ?? null;
+  const body = trimWS(section.replace(CLI_MARK, ""));
+  return { mark, edited: body === "" || cliDigest(body) === mark ? null : body };
+}
+
+/** `text` ending with the role's Kairos CLI section: the owner's edited one from `previous`, else this build's. */
+export function withCliSection(text: string, role: AgentContractRole, previous: string | null = null): string {
+  const before = previous === null ? { edited: null, mark: null } : readCliSection(previous);
+  const builtIn = builtInCli(role);
+  const body = before.edited ?? builtIn;
+  const mark = before.edited === null ? cliDigest(builtIn) : before.mark;
+  const note = mark === null ? "" : `<!-- kairos:cli ${mark} Kairos keeps these lines current. Edit them and sign to give agents your version. -->\n\n`;
+  return `${withoutCliSection(text).trimEnd()}\n\n## ${CONTRACT_CLI_HEADING}\n\n${note}${body}\n`;
+}
+
 /** The `## Essentials` section, or the whole body after the title when the file has no sections. */
-export function contractEssentials(text: string): string {
+export function contractEssentials(source: string): string {
+  const text = withoutCliSection(source);
   const section = contractSection("essentials", text);
   if (section !== null) return section;
   const all = lines(text);
@@ -137,6 +190,8 @@ export interface ContractInjection {
   lines: string[];
   /** Characters of contract text inlined, for prompt-usage analytics. */
   inlinedCharacters: number;
+  /** KAI-255: the owner's signed edit of the Kairos CLI section, which replaces the launch's CLI lines; null for Kairos's own. */
+  cli: string | null;
 }
 
 /**
@@ -151,6 +206,8 @@ export function contractInjection(role: AgentContractRole, directory: string, pr
   let characters = 0;
   const path = `${directory}/${info.fileName}`;
   const signoff = process.contracts[role];
+  const edited = signoff === undefined ? null : readCliSection(signoff.text).edited;
+  const cli = edited === null ? null : capContract(absolutizeContractLinks(edited, directory), CONTRACT_CLI_LIMIT, path);
   if (signoff !== undefined) {
     const essentials = absolutizeContractLinks(contractEssentials(signoff.text), directory);
     if (essentials !== "") {
@@ -166,7 +223,7 @@ export function contractInjection(role: AgentContractRole, directory: string, pr
   }
   const other = CONTRACT_ROLE_INFO[info.other];
   if (process.contracts[info.other] !== undefined) out.push(`${other.title} contract: ${directory}/${other.fileName}`);
-  return out.length === 0 ? null : { role, lines: out, inlinedCharacters: characters };
+  return out.length === 0 && cli === null ? null : { role, lines: out, inlinedCharacters: characters + (cli === null ? 0 : Array.from(cli).length), cli };
 }
 
 // ---- Lint ----
@@ -209,7 +266,10 @@ export function lintContract(text: string, role: AgentContractRole, directory: s
   const info = CONTRACT_ROLE_INFO[role];
   const issues: ContractLintIssue[] = [];
   const all = lines(text);
-  const names = all.map(headingOf).filter((h): h is string => h !== null);
+  // The Kairos CLI section is command reference, so the rules' checks skip it.
+  const cli = cliRange(all);
+  const inCli = (index: number): boolean => cli !== null && index >= cli[0] && index < cli[1];
+  const names = all.filter((_, index) => !inCli(index)).map(headingOf).filter((h): h is string => h !== null);
   if (!(names.length === 2 && names[0]!.startsWith("essentials") && names[1]!.startsWith("recommended"))) {
     issues.push({ line: null, message: names.length === 0
       ? "No sections; expected Essentials, then Recommended."
@@ -228,8 +288,12 @@ export function lintContract(text: string, role: AgentContractRole, directory: s
   if (recommended !== null && rulesIn(recommended).length > RECOMMENDED_RULE_LIMIT) {
     issues.push({ line: null, message: `Recommended has ${rulesIn(recommended).length} rules; the limit is ${RECOMMENDED_RULE_LIMIT}.` });
   }
+  const section = readCliSection(text);
+  if (cli !== null && section.edited !== null && section.mark !== null && section.mark !== cliDigest(builtInCli(role))) {
+    issues.push({ line: cli[0] + 1, message: "Kairos's own CLI lines changed since you edited this section. Compare it with Settings › Harness Configs › Kairos launch instructions." });
+  }
   all.forEach((line, index) => {
-    if (!isRule(line)) return;
+    if (!isRule(line) || inCli(index)) return;
     const number = index + 1;
     const plain = plainText(line);
     for (const sentence of sentences(plain)) {

@@ -11,7 +11,7 @@ import { useListState } from "../hooks.js";
 import type { SettingsContext } from "./model.js";
 import { SettingCaption, SettingRow, SettingsSection } from "./primitives.js";
 
-export const CONTRACTS_DETAIL = "The rules Kairos gives agents by role: engineering launches get the project's engineering contract (agent-contract.md), and orchestrators get its orchestration contract (orchestration.md). Only a signed-off contract reaches agents.";
+export const CONTRACTS_DETAIL = "The rules Kairos gives agents by role: engineering launches get the project's engineering contract (agent-contract.md), and orchestrators get its orchestration contract (orchestration.md). Only a signed-off contract reaches agents. Each generated contract ends with a Kairos CLI section: left as written it follows your installed version, and edited and signed it replaces the CLI instructions agents get.";
 
 export function AgentContractsSection(props: { ctx: SettingsContext }) {
   const { ctx } = props;

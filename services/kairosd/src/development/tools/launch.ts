@@ -10,9 +10,12 @@
 // `provider_options.role`, else the role the task placement model recorded for this agent, else what
 // the launch prompt asks for, else the role its last launch recorded, else engineering. An
 // engineering agent on a task with an orchestrator is also told who that is.
+//
+// KAI-255: the contract's Kairos CLI section, edited and signed by the owner, replaces the brief's
+// CLI lines; `output.structured` ends the block with the structured report format.
 import { join } from "node:path";
 import { characters, estimateTokens } from "@kairos/context";
-import { KAIROS_ORCHESTRATOR_RULES_LINES, contractRoleForLaunch, kairosBriefLines, launchRoleFromPrompt, orchestratorBriefLine, type AgentContractRole, type RoleMessageAgent } from "@kairos/domain/development";
+import { KAIROS_ORCHESTRATOR_RULES_LINES, contractRoleForLaunch, kairosBriefLines, launchRoleFromPrompt, orchestratorBriefLine, STRUCTURED_OUTPUT_LINES, type AgentContractRole, type RoleMessageAgent } from "@kairos/domain/development";
 import type { ContextSource, LaunchContextBlock } from "../../launch/pipeline.js";
 import type { DevelopmentTools } from "./service.js";
 
@@ -23,6 +26,8 @@ export interface LaunchRoleOptions {
   recordedRole?: (agentId: string) => string | null;
   /** KAI-236: the agent row's own role and the task's other orchestrators (`agent.role_context`). */
   roleContext?: (agentId: string) => Promise<RoleContext>;
+  /** KAI-255: `output.structured`, read at each launch: adds the structured report format. */
+  structuredOutput?: () => boolean;
   now?: () => number;
   trace?: (event: string, fields: object) => void;
 }
@@ -60,10 +65,11 @@ export function withDevelopmentContract(source: ContextSource, tools: () => Deve
     options?.trace?.("launch.role", { agent_id: input.agent_id, task_id: input.task_key, role, source: roleSource });
     const contract = await tools()?.launchContract(input.project_id, role);
     const tail = [
-      ...(contract === null || contract === undefined ? [] : [contract.text]),
+      ...(contract === null || contract === undefined || contract.text === "" ? [] : [contract.text]),
       ...(role === "orchestrator" ? KAIROS_ORCHESTRATOR_RULES_LINES : [orchestratorBriefLine(stored.orchestrators)].filter((line) => line !== null)),
+      ...(options?.structuredOutput?.() === true ? STRUCTURED_OUTPUT_LINES : []),
     ].join("\n");
-    const head = options === undefined ? "" : kairosBriefLines({ taskKey: input.task_key, agentId: input.agent_id, taskDir: join(options.support, "tasks", input.task_key) }).join("\n");
+    const head = options === undefined ? "" : kairosBriefLines({ taskKey: input.task_key, agentId: input.agent_id, taskDir: join(options.support, "tasks", input.task_key), role, cli: contract?.cli ?? null }).join("\n");
     if (head === "" && tail === "") return { ...block, launch_role: launched };
     const text = [head, block.text.replace(/\n+$/, ""), tail].filter((part) => part !== "").join("\n\n");
     const chars = characters(text);

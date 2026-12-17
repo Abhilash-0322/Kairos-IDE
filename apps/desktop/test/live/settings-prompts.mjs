@@ -1,5 +1,6 @@
 // KAI-142 sanity: the real Settings UI against the isolated in-memory daemon, in Chrome.
 // node apps/desktop/test/live/settings-prompts.mjs [screenshot.png]
+import { BUILT_IN_PROMPTS } from "@kairos/domain/builtin-prompts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -30,7 +31,7 @@ try {
   await tab.evaluate('document.getElementById("settings-tab-harness").click()');
   await until('!!document.querySelector("section[aria-label=\\"Built-in agent prompts\\"]")');
   const section = 'document.querySelector("section[aria-label=\\"Built-in agent prompts\\"]")';
-  assert.equal(await tab.evaluate(`${section}.querySelectorAll("button[aria-expanded]").length`), 24);
+  assert.equal(await tab.evaluate(`${section}.querySelectorAll("button[aria-expanded]").length`), BUILT_IN_PROMPTS.length);
   const open = async (label) => {
     await tab.evaluate(`document.querySelector('button[aria-label=${JSON.stringify(label)}]').click()`);
     await until(`${section}.querySelectorAll('[role=region]').length === 1`);
@@ -43,8 +44,12 @@ try {
   assert.ok(await tab.evaluate(`${section}.innerText.includes('no concept-generation model call')`));
   await tab.evaluate(`${section}.querySelector('summary').click()`);
   assert.ok(await tab.evaluate(`${section}.innerText.includes('Extract, never process.')`));
-  await open("Open queue agent prompt");
+  await open("Open document editor prompt");
   assert.ok(await tab.evaluate(`${section}.querySelector('[role=region]').innerText.includes('Not available in Kairos')`));
+  // KAI-255: the optional report format reads here, and its switch starts off.
+  await open("Open structured output format");
+  assert.ok(await tab.evaluate(`${section}.querySelector('[role=region]').innerText.includes('Stage badge')`));
+  assert.equal(await tab.evaluate('document.querySelector("input[aria-label=\\"Structured output\\"]").checked'), false);
   await open("Open module design generator prompt");
   await tab.evaluate(`${section}.querySelector('summary').click()`);
   assert.ok(await tab.evaluate(`${section}.querySelector('[role=region]').innerText.includes('kairos development')`));
@@ -59,7 +64,7 @@ try {
   }
   assert.deepEqual(tab.exceptions, []);
   assert.deepEqual(tab.errors, []);
-  console.log("PASS: 24 entries; open, switch, close, placeholders, unavailable mapping, full Kairos guideline, read-only reader; no browser errors.");
+  console.log(`PASS: ${BUILT_IN_PROMPTS.length} entries; open, switch, close, placeholders, unavailable mapping, full Kairos guideline, read-only reader; no browser errors.`);
 } finally {
   await chrome?.close();
   await server.close();

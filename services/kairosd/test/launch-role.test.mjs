@@ -4,7 +4,7 @@
 // sub-agent command); an orchestrator also gets Kairos's built-in orchestrator rules.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { KAIROS_ORCHESTRATOR_RULES, launchRoleFromPrompt } from "@kairos/domain/development";
+import { KAIROS_ORCHESTRATOR_RULES, STRUCTURED_OUTPUT_RULES, kairosCliLines, launchRoleFromPrompt } from "@kairos/domain/development";
 import { launchRole, withDevelopmentContract } from "../dist/development/tools/launch.js";
 
 const input = { task_id: "t", task_key: "KAI-7", agent_id: "01a2", project_id: null };
@@ -89,4 +89,25 @@ test("every launch leads with the Kairos brief; an orchestrator ends with the bu
   assert.ok([...KAIROS_ORCHESTRATOR_RULES].length <= 1_600, `${[...KAIROS_ORCHESTRATOR_RULES].length} characters`);
   // Without daemon options (the contract-only path), no brief is added.
   assert.equal((await withDevelopmentContract(base, () => null)({ ...input })).text, (await base()).text);
+});
+
+test("KAI-255: an owner's signed CLI lines replace Kairos's; structured output follows its setting at each launch", async () => {
+  let cli = null;
+  let text = "";
+  let on = false;
+  const tools = () => ({ launchContract: async (_project, role) => ({ text, inlinedCharacters: 0, role, cli }) });
+  const source = withDevelopmentContract(base, tools, { support: "/S", structuredOutput: () => on });
+  const plain = (await source({ ...input })).text;
+  assert.deepEqual(plain.split("\n").slice(1, 8), kairosCliLines("engineering", "KAI-7"));
+  assert.ok(!plain.includes("Supervising:") && !plain.includes("Structured output"));
+  assert.ok((await source({ ...input, role: "orchestrator" })).text.includes("\nSupervising: `kairos session list --task KAI-7`"));
+  on = true;
+  assert.equal((await source({ ...input })).text, `${plain}\n\nStructured output (the user turned this on in Settings):\n${STRUCTURED_OUTPUT_RULES}`);
+  on = false;
+  assert.equal((await source({ ...input })).text, plain, "off again, the next launch carries none of it");
+  cli = "- Mine.";
+  text = "Engineering contract: x";
+  const own = (await source({ ...input })).text;
+  assert.ok(own.startsWith("Kairos task KAI-7, agent 01a2. Task folder /S/tasks/KAI-7: plan.md, agent-log.md, data.md, evidence/.\n- Mine.\n\n"));
+  assert.ok(!own.includes("kairos schedule add") && own.endsWith("Engineering contract: x"));
 });

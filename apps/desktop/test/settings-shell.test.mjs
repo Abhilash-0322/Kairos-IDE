@@ -104,7 +104,7 @@ test("Harness Configs keeps Focus Queue's order, has no Default agent, and shows
   // KAI-154: QChat's two modes, the Orchestrator first.
   // KAI-184: no Default agent section; Core agents heads the tab.
   // KAI-152 (the maintainer, 2026-12-16): the fallback order comes first; it serves every section below.
-  assert.deepEqual(titles, ["Provider order", "QChat Orchestrator", "QChat App assistant", "Task placement agent", "Data placement agent", "Development steward", "Prompt history", "Agent contracts", "Built-in agent prompts"]);
+  assert.deepEqual(titles, ["Provider order", "QChat Orchestrator", "QChat App assistant", "Task placement agent", "Data placement agent", "Development steward", "Structured output", "Prompt history", "Agent contracts", "Built-in agent prompts"]);
   assert.ok(html.indexOf("Core agents") < html.indexOf("QChat Orchestrator"), "the group heading comes first");
   assert.doesNotMatch(html, /Default agent|Default ·|Provider default|model"[^>]*><option value="">|effort"[^>]*><option value="">/, "no blank Default model or effort choice anywhere");
   assert.match(html, /aria-label="Claude placement model"[^>]*><option value="haiku" selected="">Haiku \(latest\)<\/option>/);
@@ -112,6 +112,11 @@ test("Harness Configs keeps Focus Queue's order, has no Default agent, and shows
   assert.match(html, /aria-label="Claude data placement effort"[^>]*>(?:(?!<\/select>).)*<option value="high" selected="">high<\/option>/s, "data placement falls back to the placement effort");
   assert.match(html, /Until you pick its own, it runs on the task placement model and effort\./);
   assert.match(html, /aria-label="Development steward" checked=""/, "an absent development.steward reads as on");
+  // KAI-255: the report format is opt-in, so an absent setting reads as off.
+  assert.match(html, /<input[^>]*aria-label="Structured output"[^>]*>/);
+  assert.doesNotMatch(html, /aria-label="Structured output" checked=""/);
+  const structured = renderToStaticMarkup(createElement(HarnessTab, { ctx: ctxFor({ settings: { "output.structured": true }, disabled: false }) }));
+  assert.match(structured, /aria-label="Structured output" checked=""/);
   assert.match(html, /Select a project in the queue to see its contracts\./);
   assert.match(html, /Build-owned Kairos instructions/);
   assert.match(html, /Not available in Kairos/);

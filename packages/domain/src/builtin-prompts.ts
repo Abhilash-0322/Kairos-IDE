@@ -9,7 +9,7 @@ import { CONTRACT_GENERATOR_TEMPLATE } from "./development/guideline-files.js";
 import { guidelinePrompt, guidelineText } from "./development/guidelines.js";
 import { DEVELOPMENT_SYSTEM_PROMPT, stewardMessage } from "./development/steward.js";
 import { defaultDevelopmentProcess } from "./development/process.js";
-import { kairosBriefLines, KAIROS_ORCHESTRATOR_RULES_LINES, orchestratorBriefLine, roleMessage, type RoleMessageAgent } from "./development/agent-rules.js";
+import { kairosBriefLines, kairosCliLines, KAIROS_ORCHESTRATOR_RULES_LINES, orchestratorBriefLine, roleMessage, STRUCTURED_OUTPUT_LINES, type RoleMessageAgent } from "./development/agent-rules.js";
 import { qchatTurnPrompt, qchatWatchEvent, type QChatTurnScope } from "./qchat.js";
 
 export * from "./builtin-agent-instructions.js";
@@ -147,15 +147,17 @@ export const BUILT_IN_PROMPTS: readonly BuiltInPrompt[] = [
   planning("devplan-generator", "Development plan generator prompt", "devplan-guideline.md"),
   active("live-status", "Live agent status prompt", "A background call on the data placement model writes the agent's current activity after a user prompt. Live agent status in Harness Configs controls it.",
     `## System prompt\n\n${ACTIVITY_SYSTEM_PROMPT}\n\n## User message\n\n${activityMessage({ task: { key: "{{TASK_KEY}}", title: "{{TASK_TITLE}}", summary: "{{TASK_SUMMARY}}" }, agent: { title: "{{AGENT_TITLE}}", description: "{{AGENT_DESCRIPTION}}", activity: "{{PREVIOUS_STATUS}}" }, siblings: [exampleAgent], prompt: "{{USER_PROMPT}}" })}`),
-  active("kairos-launch", "Kairos launch instructions", "Every managed launch receives Kairos's task and CLI context. Orchestrators also receive the built-in orchestration rules, and other agents the name of their task's orchestrator. When you move the role, Kairos types the messages below into the task's agents. Signed project contracts are added separately for the agent's role.",
+  active("kairos-launch", "Kairos launch instructions", "Every managed launch receives Kairos's task and CLI context. Orchestrators also receive the built-in orchestration rules, and other agents the name of their task's orchestrator. When you move the role, Kairos types the messages below into the task's agents. Signed project contracts are added separately for the agent's role; each contract file shows these CLI lines in its Kairos CLI section, and an edited, signed section replaces them.",
     [
       kairosBriefLines({ taskKey: "{{TASK_KEY}}", agentId: "{{AGENT_ID}}", taskDir: "{{TASK_FOLDER}}" }).join("\n"),
-      "## Orchestrator launches", KAIROS_ORCHESTRATOR_RULES_LINES.join("\n"),
+      "## Orchestrator launches", kairosCliLines("orchestrator", "{{TASK_KEY}}").at(-1)!, KAIROS_ORCHESTRATOR_RULES_LINES.join("\n"),
       "## Other launches on a task with an orchestrator", orchestratorBriefLine([exampleOrchestrator])!,
       "## To an agent you make the orchestrator", roleMessage({ ...exampleRole, notice: "appointed" }),
       "## To the agent that gave the role up", roleMessage({ ...exampleRole, notice: "stepped_down" }),
       "## To the task's other agents", roleMessage({ ...exampleRole, notice: "follow" }),
     ].join("\n\n")),
+  active("structured-output", "Structured output format", "Off by default. Settings › Harness Configs › Structured output adds this report format to every agent launch after you turn it on. A resumed Codex agent keeps the instructions it launched with.",
+    STRUCTURED_OUTPUT_LINES.join("\n")),
 ];
 
 /** Read-only display document: no user data, credentials, or runtime paths are interpolated. */

@@ -2602,7 +2602,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         support: layout.support,
         storage: opened,
         identity: storageIdentity(opened),
-        contract: async (projectId) => (await tools?.launchContract(projectId, "orchestrator"))?.text ?? null,
+        contract: async (projectId) => (await tools?.launchContract(projectId, "orchestrator"))?.text || null,
         settings: () => {
           const current = readCoreSettings(layout.support);
           const model = qchatModel(current);
@@ -2688,6 +2688,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       },
       maxSessions: maxSessionsFrom(connection.welcome),
     });
+    const coreSettings = await import("./core-agents/settings.js");
     launch = new LaunchRuntime({
       storage: opened,
       installId,
@@ -2701,7 +2702,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       context: (await import("./development/tools/launch.js")).withDevelopmentContract(
         developmentApi.withDevelopmentBrief(createLaunchContextSource(context.files), (projectId) => development.load(projectId), layout.support, trace, (projectId) => development.keyAliases(projectId)),
         () => developmentTools,
-        { support: layout.support, recordedRole: (agentId) => coreAgents?.agentRole(agentId) ?? null, roleContext, trace }),
+        { support: layout.support, recordedRole: (agentId) => coreAgents?.agentRole(agentId) ?? null, roleContext, trace,
+          structuredOutput: () => coreSettings.readCoreSettings(layout.support)["output.structured"] }),
       recordRole: async (launched) => { await opened.apply("agent.launch_role", launched); eventHub?.notify(); },
       usage: usageAdapter,
       ...(statusBridge === null ? {} : { statusObserver: observationSink }),
@@ -2991,7 +2993,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       const store = opened;
       roleNotices = new RoleNoticeTeller({
         owed: () => store.query("agent.role_notices"),
-        contract: async (projectId) => (await developmentTools?.launchContract(projectId, "orchestrator"))?.text ?? null,
+        contract: async (projectId) => (await developmentTools?.launchContract(projectId, "orchestrator"))?.text || null,
         type: (n, text, authorize) => {
           const key = { session_id: n.session_id, runtime_epoch: n.runtime_epoch };
           return deliverPrompt(key, text, { scheduleId: `role-${n.agent_id}`, ready: deliveryReady(key, n.provider, "resume"), authorize, readyTimeoutMs: 0 });

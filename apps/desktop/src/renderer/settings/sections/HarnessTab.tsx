@@ -9,6 +9,7 @@
 //   Data placement agent     capture.enabled, then Live agent status (activity.enabled, which runs on
 //                            this agent's model), "Run extraction on", model, effort.
 //   Development steward      development.steward (api/development-tools.ts).
+//   Structured output        output.structured, the optional report format (KAI-255).
 //   Prompt history           capture.store_user_prompts.
 //   Agent contracts          the selected project's role contracts (harness-contracts.tsx).
 //   Built-in agent prompts   shared Kairos runtime instructions, read-only (harness-prompts.tsx).
@@ -29,6 +30,7 @@ export const CORE_AGENTS_INTRO = "Kairos runs agents of its own through your sub
 export const TASK_PLACEMENT_DETAIL = "Kairos names each new task (title, summary, priority) and each new agent (title, description) with one small model call through your own subscription CLI. Fields you type are kept. A task key in the New Task prompt, such as “Continue KAI-012”, adds the agent to that task; Task matching can also add it to an open task the prompt belongs to.";
 export const DATA_PLACEMENT_DETAIL = "After each agent prompt, a background model call saves lasting preferences and deferred requirements to user, project, or task data. New Task and New Agent can turn it off for one launch under Advanced features.";
 export const STEWARD_DETAIL = "When a project's tasks or files change, one pass on the task placement model links tasks to its Process view's steps and records their evidence. It runs only while the task placement agent is on.";
+export const STRUCTURED_OUTPUT_DETAIL = "Agents report completions and status in one fixed order: stage, bottom line, what changed and why, decisions, how to check it, and next steps. Off, each agent picks its own format. A change applies to new agents; running agents keep the format they started with.";
 export const PROMPT_HISTORY_DETAIL = "A numbered list of your prompts per agent, next to the task's plan.md and data.md.";
 
 export function HarnessTab(props: { ctx: SettingsContext }) {
@@ -79,6 +81,12 @@ export function HarnessTab(props: { ctx: SettingsContext }) {
         <SettingToggle label="Run the development steward in the background" ariaLabel="Development steward" checked={stewardEnabled(raw)} disabled={disabled}
           detail={placementOn ? "Sync in the Process view runs a pass at once." : "Off while the task placement agent is off."}
           onChange={(next) => ctx.change({ [STEWARD_SETTING]: next } as Partial<CoreSettings>)} />
+      </SettingsSection>
+
+      <SettingsSection title="Structured output" detail={STRUCTURED_OUTPUT_DETAIL}>
+        <SettingToggle label="Ask agents for structured reports" ariaLabel="Structured output" checked={s?.["output.structured"] ?? false} disabled={disabled}
+          detail="Read the format in Built-in agent prompts below."
+          onChange={(next) => ctx.change({ "output.structured": next })} />
       </SettingsSection>
 
       <SettingsSection title="Prompt history" detail={PROMPT_HISTORY_DETAIL}>

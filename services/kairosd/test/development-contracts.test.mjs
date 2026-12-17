@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { appendConceptPrompts, CONTRACT_INJECTION_LIMIT } from "@kairos/domain/development";
+import { appendConceptPrompts, CONTRACT_INJECTION_LIMIT, kairosCliLines } from "@kairos/domain/development";
 import { createDevelopmentStore } from "../dist/development/index.js";
 import { ContractError, discardContractDraft, generateContracts, generatorInputs, listContracts, revokeContract, runGeneratorTurn, signContract } from "../dist/development/tools/contracts.js";
 import { RedirectedPathError } from "../dist/development/tools/files.js";
@@ -155,6 +155,12 @@ test("contractGeneratorWritesDrafts: in place with no file, .draft.md beside an 
   assert.equal(readFileSync(join(dir, "orchestration.md"), "utf8"), "# Old orchestration\n", "the live file changes only on sign-off");
   assert.ok(readFileSync(join(dir, "agent-contract.md"), "utf8").startsWith("# Demo engineering agent contract\n"));
   assert.equal(listContracts(dir, await store.load(PROJECT)).contracts[0].state, "unsigned", "written in place, unsigned, so never injected");
+  // KAI-255: Kairos, not the model, ends both files with the role's CLI usage.
+  for (const [file, role] of [["agent-contract.md", "engineering"], ["orchestration.draft.md", "orchestrator"]]) {
+    const written = readFileSync(join(dir, file), "utf8");
+    assert.ok(written.trimEnd().endsWith(kairosCliLines(role).map((line) => `- ${line}`).join("\n")), file);
+    assert.equal(written.split("## Kairos CLI").length, 2);
+  }
   const review = readFileSync(result.review_file, "utf8");
   assert.ok(review.startsWith("# Agent contract review\n\nGenerated "));
   assert.ok(review.includes(" by claude/default. Lint warns and never blocks."));

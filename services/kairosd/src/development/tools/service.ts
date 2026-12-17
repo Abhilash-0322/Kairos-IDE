@@ -64,7 +64,7 @@ export interface DevelopmentTools {
   contractGenerate(body: Record<string, unknown>, role: Role): Promise<object>;
   map(body: Record<string, unknown>, role: Role): Promise<object>;
   /** The signed contract lines a launch carries for its role; null when nothing is signed. Never throws. */
-  launchContract(projectId: string | null, launchRole: string | null | undefined): Promise<{ text: string; inlinedCharacters: number; role: AgentContractRole } | null>;
+  launchContract(projectId: string | null, launchRole: string | null | undefined): Promise<{ text: string; inlinedCharacters: number; role: AgentContractRole; cli: string | null } | null>;
   readonly steward: StewardScheduler;
   start(): void;
   stop(): void;
@@ -218,7 +218,7 @@ export function createDevelopmentTools(host: DevelopmentToolsHost): DevelopmentT
         const role = contractRoleForLaunch(launchRole);
         const projectDir = host.store.projectDir(projectId);
         const lines = contractLines(projectDir, await host.store.load(projectId), role);
-        return lines === null ? null : { text: lines.lines.join("\n"), inlinedCharacters: lines.inlinedCharacters, role };
+        return lines === null ? null : { text: lines.lines.join("\n"), inlinedCharacters: lines.inlinedCharacters, role, cli: lines.cli };
       } catch (error) {
         trace("development.contract_injection_failed", { project_id: projectId, error: (error as Error).message });
         return null;
