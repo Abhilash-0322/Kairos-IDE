@@ -199,10 +199,10 @@ async function command(verb: string | undefined, argv: string[], io: Io, deps: N
       if (args.has("detach")) {
         if (args.has("json")) io.out(`${JSON.stringify({ node, job: name, dir })}\n`);
         else io.out(`${name}\n`);
-        io.err(`started on ${node}. Follow it: kairos node log ${name} --node ${node} --follow\n`);
+        io.err(`${settings.queue === undefined ? "started on" : "queued in"} ${node}${settings.queue === undefined ? "" : `:${settings.queue}`}. Follow it: kairos node log ${name} --node ${node} --follow\n`);
         return EXIT.ok;
       }
-      io.err(`job ${name} on ${node}, in work folder ${dir}, at most ${timeoutS} s\n`);
+      io.err(`job ${name} on ${node}, ${settings.queue === undefined ? `from ~/.kairos-node, in work folder ${dir}` : `through the queue in ${settings.queue}, in work folder ${dir}`}, at most ${timeoutS} s\n`);
       return follow({ node, config: settings, job: name, follow: true, json: args.has("json") }, io, deps);
     }
     case "jobs": {

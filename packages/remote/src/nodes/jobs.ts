@@ -294,6 +294,15 @@ export function spawnOnNode(node: string, line: string, streams: NodeStreams & {
   return (streams.spawn ?? nodeSpawn)(SSH, sshCommand(node, line, options), { stdio: ["pipe", "pipe", "pipe"], detached: true });
 }
 
+/** Ends a detached child and whatever it started: ssh's ProxyJump child outlives a signal to ssh alone. */
+export function killGroup(child: ChildProcess, signal: NodeJS.Signals = "SIGTERM"): void {
+  try {
+    if (child.pid !== undefined) process.kill(-child.pid, signal);
+  } catch {
+    child.kill(signal);
+  }
+}
+
 /** A child's end: its exit code, or null when it could not start or a signal ended it. */
 export const ended = (child: ChildProcess): Promise<number | null> => new Promise((resolve) => {
   child.on("error", () => resolve(null));
@@ -358,7 +367,7 @@ export type Followed = { outcome: "finished" | "read" | "none" | "lost" | "stopp
 export async function followJob(node: string, config: NodeConfig, name: string, o: NodeStreams & { follow: boolean; onOutput(chunk: Buffer): void; onState?(state: JobState): void; signal?: AbortSignal }): Promise<Followed> {
   checkExistingName(name);
   const child = spawnOnNode(node, shLine(FOLLOW, [config.queue ?? "", name, o.follow ? "1" : "0"]), o);
-  const stop = () => child.kill("SIGTERM");
+  const stop = () => killGroup(child);
   if (o.signal?.aborted === true) stop();
   o.signal?.addEventListener("abort", stop, { once: true });
   let state: JobState | null = null;

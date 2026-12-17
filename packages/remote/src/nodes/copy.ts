@@ -7,7 +7,7 @@ import { basename, dirname } from "node:path";
 import { Transform, Writable, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
-import { NodeError, ROOT, ended, isJobName, lastLine, shLine, spawnOnNode, unreachable, type NodeConfig, type NodeStreams } from "./jobs.js";
+import { NodeError, ROOT, ended, killGroup, isJobName, lastLine, shLine, spawnOnNode, unreachable, type NodeConfig, type NodeStreams } from "./jobs.js";
 
 const TAR = "/usr/bin/tar";
 
@@ -31,26 +31,27 @@ function pack(paths: readonly string[], exclude: readonly string[], o: CopyOptio
   return { child, end: ended(child), err: textOf(child.stderr!) };
 }
 
-/** $2 work folder, then what `to` names. Sets $w, the work folder, and cds to it. */
+/** $2 work folder, then what `to` names. Sets $w, the work folder; a push creates it, a pull leaves nothing behind. */
 const WORK = `${ROOT}
 w=$b/work/$2
-mkdir -p "$w" && cd "$w" || exit 74
 place() { case $1 in /*) p=$1;; '~') p=$HOME;; '~/'*) p=$HOME/\${1#??};; *) p=$w/$1;; esac; }
 `;
 const UNPACK = `${WORK}
+mkdir -p "$w" || exit 74
 place "$3"
 mkdir -p "$p" && cd "$p" || exit 74
 tar -xzf - || exit 74
 echo "kairos-in $PWD"
 `;
 const PACK = `${WORK}
+[ -d "$w" ] && cd "$w"
 shift 2; n=$#; total=0
 while [ $n -gt 0 ]; do
   place "$1"; shift; n=$((n-1))
   while [ "$p" != "\${p%/}" ] && [ "$p" != / ]; do p=\${p%/}; done
-  [ -e "$p" ] || [ -L "$p" ] || { echo "there is no $p on the node" >&2; exit 66; }
   f=\${p##*/}; h=\${p%/*}
   case $f in ''|..) echo "cannot copy $p" >&2; exit 66;; esac
+  [ -e "$p" ] || [ -L "$p" ] || { echo "there is no $p on the node" >&2; exit 66; }
   k=$(du -sk "$p" 2>/dev/null | cut -f1); total=$((total+\${k:-0}))
   set -- "$@" -C "\${h:-/}" "./$f"
 done
@@ -84,7 +85,7 @@ export async function pushToNode(node: string, config: NodeConfig, paths: readon
   let broken = false;
   // If tar here fails, the stream is cut off without its end, so the node reports an error as well.
   const tail = counter((n) => { done += n; o.onProgress?.({ done: Math.min(done, total), total }); });
-  await pipeline(local.child.stdout!, createGzip(), tail, remote.stdin!, o.signal === undefined ? {} : { signal: o.signal }).catch(() => { broken = true; local.child.kill(); if (o.signal?.aborted === true) remote.kill(); });
+  await pipeline(local.child.stdout!, createGzip(), tail, remote.stdin!, o.signal === undefined ? {} : { signal: o.signal }).catch(() => { broken = true; local.child.kill(); if (o.signal?.aborted === true) killGroup(remote); });
   const [code, localCode] = await Promise.all([remoteEnd, local.end]);
   if (o.signal?.aborted === true) throw new NodeError("refused", "stopped; the node may hold a part of the files");
   if (code === 255 || code === null) throw unreachable(node, err());
@@ -110,7 +111,7 @@ export async function pullFromNode(node: string, config: NodeConfig, paths: read
   let broken = false;
   const size = (): number | null => { const kib = /^kairos-size (\d+)$/m.exec(err())?.[1]; return kib === undefined ? null : Number(kib) * 1024; };
   await pipeline(remote.stdout!, createGunzip(), counter((n) => { done += n; o.onProgress?.({ done, total: size() }); }), local.stdin!, o.signal === undefined ? {} : { signal: o.signal })
-    .catch(() => { broken = true; remote.kill(); local.kill(); });
+    .catch(() => { broken = true; killGroup(remote); local.kill(); });
   const [code, localCode] = await Promise.all([remoteEnd, localEnd]);
   if (o.signal?.aborted === true) throw new NodeError("refused", `stopped; ${to} may hold a part of the files`);
   const said = err().split("\n").filter((line) => !line.startsWith("kairos-size ")).join("\n");

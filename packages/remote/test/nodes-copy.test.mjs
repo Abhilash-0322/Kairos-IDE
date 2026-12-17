@@ -1,7 +1,7 @@
 // KAI-191 (M12 section 13): files to and from a node as one compressed tar stream, with a local shell
 // standing in for ssh: names no shell may misread, the work folder, excludes, progress, and failures.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -57,6 +57,7 @@ test("copy failures: a missing path there, a missing file here, a node that does
   const { dir } = localTree(t);
   const at = { spawn: node.spawn, home: node.home, dir: "w1" };
   await assert.rejects(pullFromNode(node.node, {}, ["nothing here"], join(dir, "back"), at), /there is no .*nothing here on the node/);
+  assert.equal(existsSync(join(node.home, ".kairos-node")), false, "a pull leaves nothing behind on the node");
   await assert.rejects(pullFromNode(node.node, {}, [".."], join(dir, "back"), at), /cannot copy/);
   await assert.rejects(pushToNode(node.node, {}, [join(dir, "absent")], at), /could not be packed/);
   await assert.rejects(pushToNode(node.node, {}, [join(dir, "-top")], { ...at, dir: "../up" }), TypeError);
