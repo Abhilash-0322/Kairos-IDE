@@ -457,7 +457,7 @@ export function TerminalView(props: {
         case "lease": {
           setLease(msg["lease_gen"] as number);
           setTakeoverOffered(false);
-          if (noticeRef.current?.kind === "lease") raiseNotice(null);
+          if (noticeRef.current?.kind === "lease" || noticeRef.current?.kind === "input-dropped") raiseNotice(null);
           sendTakeoverTried = false;
           pump();
           fitFont();
@@ -767,7 +767,7 @@ export function TerminalView(props: {
       },
       release: () => {
         wantLease = false; pendingText = [];
-        if (leaseGen !== null) send({ kind: "release" });
+        send({ kind: "release" }); // Always: the bridge may still be asking after the view was told it is lost.
         keyboard = false;
         setLease(null);
         relayout();

@@ -4,6 +4,7 @@
 // OpenConnection stands in for the Rust relay's ksp_open.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { LEASE_KEEP_TRIES, LEASE_RETRY_MS, LEASE_SETTLE_MS } from "@kairos/ksp/browser";
 import { TerminalViews } from "../dist/renderer/bridge/terminal.js";
 
 const key = { session_id: "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195", runtime_epoch: 1 };
@@ -163,7 +164,7 @@ test("closeAll during hello closes the late connection and cannot resurrect its 
   assert.equal(f.views.openCount, 0);
 });
 
-test("foreign runtime acknowledgements do not release queued input, and fencing ends input locally", async (t) => {
+test("foreign runtime acknowledgements do not release queued input, and fencing by another client ends input", async (t) => {
   const f = fixture(t); const port = await f.open(); const w = watch(port); await attach(port, w);
   const leased = w.next(); port.post({ kind: "lease", takeover: false }); await leased;
   port.post({ kind: "input", bytes: new TextEncoder().encode("one").buffer });
@@ -172,10 +173,14 @@ test("foreign runtime acknowledgements do not release queued input, and fencing 
   assert.equal(f.clients[0].inputs.length, 1);
   f.connections[0].onEvent({ type: "terminal.input_ack", body: { ...key, through_input_seq: 1 } });
   assert.equal(f.clients[0].inputs.length, 2);
+  const asked = [];
+  f.clients[0].request = async (type, body) => { asked.push({ type, takeover: body.takeover }); return { ok: false, error: { code: "E_LEASE_HELD", message: "held", retryable: true } }; };
   f.connections[0].onEvent({ type: "terminal.input_ack", body: { ...key, through_input_seq: 1, error: "E_LEASE_FENCED" } });
   port.post({ kind: "input", bytes: new TextEncoder().encode("must drop").buffer }); await turn();
+  port.post({ kind: "input", bytes: new TextEncoder().encode("must drop too").buffer }); await turn();
   assert.equal(f.clients[0].inputs.length, 2);
-  assert.equal(f.clients[0].requests.filter((request) => request.type === "lease.acquire").length, 1);
+  assert.deepEqual(asked, [{ type: "lease.acquire", takeover: false }], "asked once, never with takeover");
+  assert.deepEqual(w.messages.at(-1), { kind: "input_ack", through_input_seq: 1, error: "E_LEASE_FENCED" });
 });
 
 test("unleased input is dropped and a full input window rejects further bytes without unbounded queuing", async (t) => {
@@ -220,4 +225,124 @@ test("a lease request waits for a SUCCESSFUL attach: a refused attach then a ret
   await turn(); await turn();
   assert.deepEqual(f.clients[0].requests.map((r) => r.type), ["session.attach", "session.attach", "lease.acquire"]);
   assert.deepEqual(w.messages.filter((m) => m.kind === "lease"), [{ kind: "lease", lease_gen: 7 }]);
+});
+
+// KAI-240: kairosd takes the lease to type a message and gives it back after the Enter.
+const DELIVERING = { ok: false, error: { code: "E_LEASE_HELD", message: "Kairos is typing", retryable: true, details: { holder: "kairosd" } } };
+async function leased(t, answers) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { clients, connections, open } = fixture(t);
+  const port = await open();
+  const w = watch(port);
+  await attach(port, w);
+  const lease = w.next();
+  port.post({ kind: "lease", takeover: false });
+  assert.equal((await lease).kind, "lease");
+  const client = clients[0];
+  const asked = [];
+  const before = client.request;
+  client.request = async (type, body) => {
+    if (type !== "lease.acquire") return before.call(client, type, body);
+    asked.push(body.takeover);
+    return answers.length > 1 ? answers.shift() : answers[0];
+  };
+  return {
+    client, port, w, asked,
+    type: async (text) => { port.post({ kind: "input", bytes: new TextEncoder().encode(text).buffer }); await turn(); },
+    ack: async (through, error) => { connections[0].onEvent({ type: "terminal.input_ack", body: { ...key, through_input_seq: through, ...(error ? { error } : {}) } }); await turn(); },
+    sent: () => client.inputs.map(([, seq, gen, payload]) => [seq, gen, new TextDecoder().decode(payload)]),
+    later: async (ms) => { t.mock.timers.tick(ms); await turn(); },
+  };
+}
+const lost = (w) => w.messages.filter((m) => m.error === "E_LEASE_FENCED" || m.kind === "lease_error" || m.kind === "error");
+
+test("a delivery in progress: the keys wait for it, go out in order and once, and the view hears of nothing", async (t) => {
+  const v = await leased(t, [DELIVERING, DELIVERING, { ok: true, body: { lease_gen: 3 } }]);
+  await v.type("a"); await v.type("b");
+  await v.ack(0, "E_LEASE_FENCED");
+  await v.type("c");
+  await v.later(LEASE_RETRY_MS);
+  await v.type("d");
+  assert.equal(v.sent().length, 1, "nothing is typed while kairosd types");
+  await v.later(LEASE_RETRY_MS);
+  assert.equal(v.sent().length, 1, "not in the same breath as the delivery's Enter");
+  await v.type("e");
+  await v.later(LEASE_SETTLE_MS);
+  for (const through of [2, 3, 4, 5, 6]) await v.ack(through);
+  assert.deepEqual(v.sent(), [[1, 1, "a"], [2, 3, "a"], [3, 3, "b"], [4, 3, "c"], [5, 3, "d"], [6, 3, "e"]]);
+  assert.deepEqual(v.asked, [false, false, false]);
+  assert.deepEqual(lost(v.w), []);
+});
+
+test("a resize refused during a delivery keeps the keys typed behind it, and the view fits again", async (t) => {
+  const v = await leased(t, [{ ok: true, body: { lease_gen: 3 } }]);
+  const before = v.client.request;
+  v.client.request = async (type, body) => (type === "terminal.resize" ? { ok: false, error: { code: "E_LEASE_FENCED", message: "fenced", retryable: false } } : before(type, body));
+  v.port.post({ kind: "resize", cols: 90, rows: 30 });
+  await v.type("x");
+  await v.ack(1, "E_LEASE_FENCED");
+  await turn();
+  await v.later(LEASE_SETTLE_MS);
+  assert.deepEqual(v.sent().at(-1).slice(1), [3, "x"]);
+  assert.ok(v.w.messages.filter((m) => m.kind === "lease").length >= 2, "the lease message makes the view fit again");
+  assert.deepEqual(lost(v.w), []);
+});
+
+test("someone takes the input during a delivery: they keep it, and the kept keys are dropped", async (t) => {
+  const v = await leased(t, [DELIVERING, { ok: false, error: { code: "E_LEASE_HELD", message: "held", retryable: true } }]);
+  await v.type("y");
+  await v.ack(0, "E_LEASE_FENCED");
+  await v.later(LEASE_RETRY_MS);
+  assert.deepEqual(lost(v.w), [{ kind: "input_ack", through_input_seq: 0, error: "E_LEASE_FENCED" }]);
+  await v.later(60_000);
+  assert.deepEqual(v.asked, [false, false], "it stops asking");
+  assert.deepEqual(v.sent(), [[1, 1, "y"]]);
+});
+
+test("a delivery that hangs: the view is told once, the old keys are never typed, and it recovers by itself", async (t) => {
+  const answers = [DELIVERING];
+  const v = await leased(t, answers);
+  await v.type("y");
+  await v.ack(0, "E_LEASE_FENCED");
+  for (let i = 0; i < LEASE_KEEP_TRIES + 5; i += 1) await v.later(LEASE_RETRY_MS);
+  assert.equal(lost(v.w).length, 1);
+  answers[0] = { ok: true, body: { lease_gen: 5 } };
+  await v.later(LEASE_RETRY_MS);
+  assert.deepEqual(v.w.messages.at(-1), { kind: "lease", lease_gen: 5 });
+  await v.later(LEASE_SETTLE_MS);
+  await v.type("z");
+  assert.deepEqual(v.sent(), [[1, 1, "y"], [2, 5, "z"]]);
+});
+
+test("giving control back closes the connection, which is the release, whatever the bridge was doing (KAI-240)", async (t) => {
+  // Holding it; refused and asking; told it is lost and still asking; a grant that arrives afterwards.
+  const cases = { holding: [[{ ok: true, body: { lease_gen: 5 } }], 0], asking: [[DELIVERING], 1], told: [[DELIVERING], LEASE_KEEP_TRIES + 2], late: [[], 0] };
+  for (const [name, [answers, tries]] of Object.entries(cases)) {
+    await t.test(name, async (t) => {
+      let grant = () => {};
+      if (name === "late") answers.push(new Promise((resolve) => { grant = resolve; }));
+      const v = await leased(t, answers);
+      if (name !== "holding") { await v.type("y"); await v.ack(0, "E_LEASE_FENCED"); }
+      for (let i = 0; i < tries; i += 1) await v.later(LEASE_RETRY_MS);
+      v.port.post({ kind: "release" });
+      await turn();
+      const asked = v.asked.length, sent = v.sent().length, leases = v.w.messages.filter((m) => m.kind === "lease").length;
+      grant({ ok: true, body: { lease_gen: 9 } });
+      await v.later(60_000);
+      assert.equal(v.client.closes, 1, "the input went back");
+      assert.deepEqual(v.w.messages.at(-1), { kind: "closed", reason: "released", input_dropped: false });
+      assert.deepEqual([v.asked.length, v.sent().length], [asked, sent], "nothing is asked or typed afterwards");
+      if (name === "late") assert.deepEqual([asked, leases], [1, 1], "asked, and the answer came too late");
+    });
+  }
+});
+
+test("a view that only watches has nothing to give back, so its terminal does not reload", async (t) => {
+  const { clients, open } = fixture(t);
+  const port = await open();
+  const w = watch(port);
+  await attach(port, w);
+  port.post({ kind: "release" });
+  await turn();
+  assert.equal(clients[0].closes, 0);
 });

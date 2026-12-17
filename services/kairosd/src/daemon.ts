@@ -1792,7 +1792,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const previous = leases.holder(key);
     const before = leases.generation(key);
     const got = leases.acquire(key, holder, viewId, takeover, startGen);
-    if (!got.ok) failWith(err("E_LEASE_HELD", "another view holds the lease; send takeover: true to take it", true));
+    if (!got.ok) {
+      // KAI-240: kairosd's own hold ends by itself after the Enter, so a view waits for it instead of taking over.
+      if (previous?.connection instanceof ScheduleWriter) failWith(err("E_LEASE_HELD", "Kairos is typing a message or prompt into this session; try again in a moment", true, { holder: previous.connection.role }));
+      failWith(err("E_LEASE_HELD", "another view holds the lease; send takeover: true to take it", true));
+    }
     const leaseGen = (got as { lease_gen: number }).lease_gen;
     const set = await connection.request("lease.set", { ...key, lease_gen: leaseGen });
     if (!set.ok) {
