@@ -245,9 +245,12 @@ Rules for any future lane stay the same. Every lane blocks, and `check:pins` rej
 
 ### Restore hosted CI
 
-One small workflow already runs on GitHub: `.github/workflows/contributor-terms.yml` checks each outside pull request for DCO sign-offs and CLA acceptance ([CONTRIBUTING.md](../CONTRIBUTING.md)). It builds and tests nothing.
+Two small workflows already run on GitHub:
 
-The workflow is parked at `.github/parked-workflows/ci.yml`, where GitHub does not run it. Tag `saved/hosted-ci-kai-004` also holds a copy. The return waits on the decision in the [master plan](technical-design-master-plan.md#8-decision-register-traceability) section 8 "Hosted CI timing" row.
+- `.github/workflows/pull-request.yml` runs `pnpm run ci:fast` on every pull request to `main`, on Linux and macOS. Its time limit is 15 minutes instead of two, because hosted runners are slower. It runs no Rust, no desktop app build and no full suites. It reports a result but does not block a merge.
+- `.github/workflows/contributor-terms.yml` checks each outside pull request for DCO sign-offs and CLA acceptance ([CONTRIBUTING.md](../CONTRIBUTING.md)). It builds and tests nothing.
+
+The full workflow is parked at `.github/parked-workflows/ci.yml`, where GitHub does not run it. Tag `saved/hosted-ci-kai-004` also holds a copy. The return waits on the decision in the [master plan](technical-design-master-plan.md#8-decision-register-traceability) section 8 "Hosted CI timing" row.
 
 1. Confirm the GitHub Pro or visibility decision.
 2. Run `mkdir -p .github/workflows && git mv .github/parked-workflows/ci.yml .github/workflows/ci.yml`.
