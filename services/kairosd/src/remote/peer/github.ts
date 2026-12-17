@@ -2,6 +2,7 @@
 // packages/git/src/gh.ts. The numeric ID is the peer set's account key; Kairos never reads,
 // prints, passes, or stores a token (gh keeps its own credentials). A reading is reused for 10
 // minutes, so .well-known and peer.list never run gh on every request.
+import { delimiter } from "node:path";
 import { findGh, Gh, GitError, gitChildEnvironment } from "@kairos/git";
 import { candidateDirs, SYSTEM_DIRS } from "../../launch/resolve-binary.js";
 
@@ -35,7 +36,7 @@ export function ghGithubSource(env: NodeJS.ProcessEnv = process.env, cwd: string
       const raw = env as Record<string, string | undefined>;
       const childEnv = gitChildEnvironment(raw, {}, env["SSH_AUTH_SOCK"] ?? null);
       const explicit = raw["KAIROS_GH"];
-      const ghPath = explicit !== undefined && explicit !== "" ? explicit : findGh({ ...raw, PATH: candidateDirs("gh", raw, systemDirs).join(":") }, null);
+      const ghPath = explicit !== undefined && explicit !== "" ? explicit : findGh({ ...raw, PATH: candidateDirs("gh", raw, systemDirs).join(delimiter) }, null);
       return Gh.detect(childEnv, ghPath).apiUser(cwd);
     },
   };

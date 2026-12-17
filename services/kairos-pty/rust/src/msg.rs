@@ -1,10 +1,11 @@
 // Messages from worker threads to the core loop. The core thread owns every
 // piece of host state; other threads only block on I/O and report back here.
 use crate::frame::RawFrame;
-use crate::pty::PtyChunk;
+use crate::net::Stream;
+use crate::pty_shared::PtyChunk;
 
 pub enum Msg {
-    Accept(std::os::unix::net::UnixStream),
+    Accept(Stream),
     ConnFrames(u64, Vec<RawFrame>),
     ConnFrameError(u64, String),
     ConnClosed(u64),
@@ -15,6 +16,7 @@ pub enum Msg {
     /// Drain wait and tree walk finished; stream.exit can be appended.
     ExitReady { sid: u64, survivors: Vec<i32>, output_complete: Option<bool>, walk_failed: bool },
     TerminateForced(u64),
+    #[cfg_attr(windows, allow(dead_code))]
     TreeWalkFailed(u64),
     InputWriteFailed(u64),
     ModelFrames(u64, Vec<RawFrame>),

@@ -14,6 +14,8 @@ export type Verification = "ok" | "mismatch" | "missing";
 export const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 async function fsyncDir(dir: string): Promise<void> {
+  // Windows refuses to flush a folder (EPERM); NTFS journals the rename itself.
+  if (process.platform === "win32") return;
   const handle = await open(dir, constants.O_RDONLY);
   try {
     await handle.sync();

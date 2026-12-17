@@ -130,6 +130,16 @@ pub fn coordinator_plist() -> PathBuf {
     home_dir().join("Library").join("LaunchAgents").join(format!("{COORDINATOR_LABEL}.plist"))
 }
 
+/// Where `scripts/service-manager/` keeps the coordinator's definition on this OS:
+/// the systemd user unit, then the plain-process definition used without a user session.
+pub fn coordinator_definitions(support: &Path) -> Vec<PathBuf> {
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home_dir().join(".config"));
+    vec![config.join("systemd").join("user").join("kairosd.service"), support.join("run").join("kairosd.service.json")]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

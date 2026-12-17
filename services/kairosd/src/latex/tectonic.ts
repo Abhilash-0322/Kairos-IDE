@@ -17,6 +17,7 @@ import { spawn } from "node:child_process";
 import { access, constants, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { signalTree } from "../process-tree.js";
 
 /** Bytes of stdout plus stderr kept per run (the tail); TeX transcripts can be long. */
 export const OUTPUT_CAPTURE_BYTES = 1024 * 1024;
@@ -26,6 +27,7 @@ export const TECTONIC_FALLBACK_DIRS = ["/opt/homebrew/bin", "/usr/local/bin", jo
 
 export function defaultTectonicCacheDir(platform: NodeJS.Platform = process.platform): string {
   if (platform === "darwin") return join(homedir(), "Library", "Caches", "TectonicProject.Tectonic");
+  if (platform === "win32") return join(process.env["LOCALAPPDATA"] ?? join(homedir(), "AppData", "Local"), "TectonicProject", "Tectonic");
   return join(process.env["XDG_CACHE_HOME"] || join(homedir(), ".cache"), "Tectonic");
 }
 
@@ -46,7 +48,7 @@ export async function findTectonic({ explicit = process.env["KAIROS_TECTONIC"], 
   if (explicit !== undefined && explicit !== "") return isAbsolute(explicit) && (await executable(explicit)) ? explicit : null;
   const dirs = [...path.split(delimiter).filter((dir) => dir !== "" && isAbsolute(dir)), ...fallback];
   for (const dir of dirs) {
-    const candidate = join(dir, "tectonic");
+    const candidate = join(dir, process.platform === "win32" ? "tectonic.exe" : "tectonic");
     if (await executable(candidate)) return candidate;
   }
   return null;
@@ -118,7 +120,7 @@ export function runBounded(options: RunOptions): Promise<RunResult> {
     const kill = (): void => {
       if (child.pid === undefined) return;
       try {
-        process.kill(-child.pid, "SIGKILL");
+        signalTree(child.pid, "SIGKILL");
       } catch {
         try {
           child.kill("SIGKILL");

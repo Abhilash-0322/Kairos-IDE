@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-failure-reports"
+description = "Enables the failure_reports command without any pre-configured scope."
+commands.allow = ["failure_reports"]
+
+[[permission]]
+identifier = "deny-failure-reports"
+description = "Denies the failure_reports command without any pre-configured scope."
+commands.deny = ["failure_reports"]

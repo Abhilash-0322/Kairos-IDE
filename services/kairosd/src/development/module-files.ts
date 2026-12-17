@@ -22,7 +22,7 @@ export type ModuleFolder = { path: string; location: "repository" | "project" };
 
 function repositoryRoot(path: string | null | undefined): string | null {
   const trimmed = path?.trim() ?? "";
-  return trimmed.startsWith("/") ? trimmed : null;
+  return isAbsolute(trimmed) ? trimmed : null;
 }
 
 /** The module folders, repository first, whether or not they exist yet. */

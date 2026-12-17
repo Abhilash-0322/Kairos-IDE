@@ -3,6 +3,7 @@ name = "kairos-wk-harness"
 version = "0.0.0"
 edition = "2024"
 publish = false
+license = "AGPL-3.0-only"
 
 # Test-only WKWebView harness for the real-xterm fidelity jobs (KAI-082,
 # KAI-073 WP10). It is its own Cargo workspace with its own Cargo.lock, so

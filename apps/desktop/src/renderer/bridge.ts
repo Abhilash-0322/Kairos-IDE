@@ -72,8 +72,13 @@ export interface KairosBridge {
     setGlass?(on: boolean): Promise<void>;
   };
   accounts?: {
-    status(provider: "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity"): Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }>;
-    signIn(provider: "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity"): Promise<void>;
+    status(provider: "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity" | "github"): Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }>;
+    signIn(provider: "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity" | "github"): Promise<void>;
+    /**
+     * KAI-240: whether a failed install or sign-in is filed as a GitHub issue without asking
+     * ("auto"), after asking ("ask", the default), or never ("off"). A mode given is saved.
+     */
+    failureReports?(mode?: FailureReportMode): Promise<FailureReportMode>;
   };
   /**
    * KAI-118 M20 native OS notifications, shown by the Rust core (M13 section 9.6). Optional: the
@@ -92,6 +97,9 @@ export interface KairosBridge {
    */
   drops?: FileDropHost;
 }
+
+/** KAI-240: `MODES` in scripts/report-failure.mjs. */
+export type FailureReportMode = "auto" | "ask" | "off";
 
 /** KAI-174: one dropped file (Rust `drops::DroppedFile`); `size` is null for a folder or a missing file. */
 export type DroppedFile = { path: string; name: string; kind: "file" | "dir" | "other"; size: number | null };

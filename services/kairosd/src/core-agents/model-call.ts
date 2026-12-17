@@ -11,6 +11,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { resolveBinary } from "../launch/resolve-binary.js";
+import { signalTree } from "../process-tree.js";
+import { directCommand } from "../windows-command.js";
 import { COPILOT_TOOL_FREE_ARGS, copilotEnvironment, copilotPrompt, copilotText } from "./copilot.js";
 import type { ModelSettings } from "./settings.js";
 
@@ -84,7 +86,8 @@ export function modelCommand(settings: ModelSettings, executable: string, workdi
 /** Runs one CLI call in its own process group, so a timeout ends every child. */
 export const runModel: ModelRun = (argv, stdin, options) =>
   new Promise((resolve, reject) => {
-    const child = spawn(argv[0]!, argv.slice(1), { cwd: options.cwd, env: options.env, detached: true, stdio: [stdin === null ? "ignore" : "pipe", "pipe", "pipe"] });
+    const [program, ...args] = directCommand(argv);
+    const child = spawn(program!, args, { cwd: options.cwd, env: options.env, detached: true, windowsHide: true, stdio: [stdin === null ? "ignore" : "pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     let settled = false;
@@ -96,7 +99,7 @@ export const runModel: ModelRun = (argv, stdin, options) =>
       else resolve(stdout);
     };
     const timer = setTimeout(() => {
-      try { process.kill(-child.pid!, "SIGKILL"); } catch { /* already gone */ }
+      try { signalTree(child.pid!, "SIGKILL"); } catch { /* already gone */ }
       finish(new ModelCallError(`timed out after ${Math.round(options.timeoutMs / 1000)}s`, true));
     }, options.timeoutMs);
     child.stdout!.on("data", (d: Buffer) => { if (stdout.length < OUTPUT_CAP) stdout += d.toString("utf8"); });

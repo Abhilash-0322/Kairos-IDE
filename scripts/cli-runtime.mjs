@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { applyReleaseFlags } from "../services/kairosd/scripts/release-flags.mjs";
 import { LABELS, servicePlist, STABLE_EXEC, stableExecDir, stableProgram } from "./service-units.mjs";
 
@@ -43,7 +44,9 @@ export function fileManifest(root) {
     for (const entry of readdirSync(at).sort()) {
       const path = join(at, entry), stat = lstatSync(path), name = relative(root, path);
       if (stat.isSymbolicLink()) {
-        const target = readlinkSync(path);
+        const read = readlinkSync(path);
+        // A Windows junction always reads as an absolute path; the manifest keeps it relative, as elsewhere.
+        const target = process.platform === "win32" && isAbsolute(read) ? relative(dirname(path), read) : read;
         if (isAbsolute(target) || !inside(root, resolve(dirname(path), target)) || !inside(root, realpathSync(path))) throw new Error(`Runtime link escapes payload: ${name}`);
         files.push({ path: name, link: target });
       } else if (stat.isDirectory()) walk(path);
@@ -62,7 +65,9 @@ export function verifyManifest(root, manifest) {
 
 // `relocatable` writes a bin/kairos that finds its runtime from its own path, for
 // a payload copied into <support>/runtime/<version>/ after assembly (the app).
-export function stageRuntime({ repo, out, runtime = out, commit, node = process.execPath, host, modelEntry, relocatable = false }) {
+// Windows makes a folder symlink only for administrators or in Developer Mode, so a
+// Windows runtime links with junctions. Those hold absolute paths: stage it where it stays.
+export function stageRuntime({ repo, out, runtime = out, commit, node = process.execPath, host, modelEntry, relocatable = false, platform = process.platform }) {
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error("A full source commit is required");
   repo = realpathSync(repo);
   out = resolve(out);
@@ -81,7 +86,7 @@ export function stageRuntime({ repo, out, runtime = out, commit, node = process.
   if (!inside(join(repo, "services", "kairos-term"), realpathSync(model))) throw new Error("Terminal model must belong to services/kairos-term");
   const modelPackage = workspaces.get("@kairos/kairos-term");
   if (!modelPackage) throw new Error("Missing @kairos/kairos-term production package");
-  const rustHost = host ?? join(repo, "target", "release", "kairos-pty");
+  const rustHost = host ?? join(repo, "target", "release", executableName("kairos-pty", platform));
   if (!lstatSync(rustHost).isFile()) throw new Error("Rust host must be a regular file");
   mkdirSync(out, { recursive: true, mode: 0o700 });
   writeFileSync(join(out, "package.json"), '{"private":true,"type":"module"}\n');
@@ -99,7 +104,8 @@ export function stageRuntime({ repo, out, runtime = out, commit, node = process.
       const target = materialize(dependency);
       const link = join(destination, "node_modules", name);
       mkdirSync(dirname(link), { recursive: true });
-      symlinkSync(relative(dirname(link), target), link, "dir");
+      if (process.platform === "win32") symlinkSync(target, link, "junction");
+      else symlinkSync(relative(dirname(link), target), link, "dir");
     }
     return destination;
   }
@@ -116,7 +122,7 @@ export function stageRuntime({ repo, out, runtime = out, commit, node = process.
   if (!existsSync(join(web, "index.html"))) throw new Error("The phone app is not built (apps/remote-web/dist); run its build first");
   cpSync(web, join(out, "services", "kairosd", "remote-web"), { recursive: true });
   applyReleaseFlags(join(out, "services", "kairosd", "dist"));
-  for (const [source, target] of [[node, "node/bin/node"], [rustHost, "kairos-pty/kairos-pty"]]) {
+  for (const [source, target] of [[node, executableName("node/bin/node", platform)], [rustHost, executableName("kairos-pty/kairos-pty", platform)]]) {
     mkdirSync(dirname(join(out, target)), { recursive: true });
     copyFileSync(source, join(out, target));
     chmodSync(join(out, target), 0o755);
@@ -124,15 +130,71 @@ export function stageRuntime({ repo, out, runtime = out, commit, node = process.
   for (const [directory, entry] of [["kairosd", "services/kairosd/dist/main.js"], ["kairos-term", relative(repo, model)]]) {
     if (!existsSync(join(out, entry))) throw new Error(`Missing compiled runtime entry ${entry}`);
     mkdirSync(join(out, directory), { recursive: true });
-    writeFileSync(join(out, directory, "main.js"), `import ${JSON.stringify(`../${entry}`)};\n`);
+    writeFileSync(join(out, directory, "main.js"), `import ${JSON.stringify(`../${entry.split(sep).join("/")}`)};\n`);
   }
   if (!existsSync(join(out, "apps/cli/dist/main.js"))) throw new Error("CLI is not built");
   mkdirSync(join(out, "bin"), { recursive: true });
-  const wrapper = relocatable
-    ? '#!/bin/sh\nrt="$(cd "$(dirname "$0")/.." && pwd)"\nexec "$rt/node/bin/node" "$rt/apps/cli/dist/main.js" "$@"\n'
-    : `#!/bin/sh\nexec ${shellQuote(join(runtime, "node/bin/node"))} ${shellQuote(join(runtime, "apps/cli/dist/main.js"))} "$@"\n`;
+  const prelude = runtimeDirPrelude(process.platform);
+  // On Windows this sh wrapper is for Git Bash, the shell some agents use; cmd and PowerShell take kairos.cmd.
+  const wrapper = relocatable || platform === "win32"
+    ? runtimeWrapper("apps/cli/dist/main.js", prelude)
+    : `#!/bin/sh\n${prelude}exec ${shellQuote(join(runtime, "node/bin/node"))} ${shellQuote(join(runtime, "apps/cli/dist/main.js"))} "$@"\n`;
   writeFileSync(join(out, "bin", "kairos"), wrapper, { mode: 0o755 });
+  if (platform === "win32") writeFileSync(join(out, "bin", "kairos.cmd"), '@"%~dp0..\\node\\bin\\node.exe" "%~dp0..\\apps\\cli\\dist\\main.js" %*\r\n');
   return { version: `cli-${commit}`, source_commit: commit, node_version: NODE_VERSION, host_impl: "portable-pty", ksp_major: 1, pty_ipc_major: 1 };
+}
+
+/** A program's file name on an OS. */
+export const executableName = (path, platform = process.platform) => (platform === "win32" ? `${path}.exe` : path);
+
+/**
+ * Lines for the `kairos` wrapper on Linux. The services listen in the user's
+ * runtime directory, but an agent, a cron job or a `su` shell has no
+ * XDG_RUNTIME_DIR, so the CLI would look elsewhere. Empty on other systems.
+ */
+export const runtimeDirPrelude = (platform = process.platform) =>
+  platform === "linux" ? 'if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$(id -u)" ]; then export XDG_RUNTIME_DIR="/run/user/$(id -u)"; fi\n' : "";
+
+/**
+ * An sh command in <runtime>/bin that runs `script` on the runtime's own Node, wherever the runtime is.
+ * It may be started through a symlink, so it follows links first; `readlink -f` is missing on older
+ * macOS. After a link, `cd -P`: a relative link's ".." means the real parent folder.
+ */
+export const runtimeWrapper = (script, prelude = "") => `#!/bin/sh
+${prelude}self="$0"; physical=
+while [ -L "$self" ]; do
+  physical=-P; link="$(readlink "$self")"
+  case "$link" in /*) self="$link" ;; *) self="$(dirname "$self")/$link" ;; esac
+done
+rt="$(cd $physical "$(dirname "$self")/.." && pwd)"
+exec "$rt/node/bin/node" "$rt/${script}" "$@"
+`;
+export const SERVICES_WRAPPER = runtimeWrapper("bin/kairos-services.js", "# Runs kairos-services on this runtime's own Node.\n");
+
+/** Puts kairos-services, with the files it imports, into <root>/bin. */
+export function placeKairosServices(root) {
+  const scripts = dirname(fileURLToPath(import.meta.url));
+  const bin = join(root, "bin");
+  mkdirSync(join(bin, "service-manager"), { recursive: true });
+  copyFileSync(join(scripts, "kairos-services.mjs"), join(bin, "kairos-services.js"));
+  chmodSync(join(bin, "kairos-services.js"), 0o755);
+  for (const name of ["service-units.mjs", ...readdirSync(join(scripts, "service-manager")).filter((name) => name.endsWith(".mjs")).map((name) => `service-manager/${name}`)]) {
+    copyFileSync(join(scripts, name), join(bin, name));
+    chmodSync(join(bin, name), 0o644);
+  }
+  const wrapper = join(bin, "kairos-services");
+  writeFileSync(wrapper, SERVICES_WRAPPER);
+  chmodSync(wrapper, 0o755);
+}
+
+/** Ships the failure reporter (scripts/report-failure.mjs) as bin/report-failure.mjs. False when this source has none. */
+export function placeReportFailure(root, repo) {
+  const source = join(repo, "scripts", "report-failure.mjs");
+  if (!existsSync(source)) return false;
+  mkdirSync(join(root, "bin"), { recursive: true });
+  copyFileSync(source, join(root, "bin", "report-failure.mjs"));
+  chmodSync(join(root, "bin", "report-failure.mjs"), 0o755);
+  return true;
 }
 
 /**

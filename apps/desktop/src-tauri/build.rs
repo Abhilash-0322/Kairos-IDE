@@ -14,6 +14,8 @@ const COMMANDS: &[&str] = &[
     // KAI-102 (decision D1 option A): walkthrough provider sign-in, fixed scripts only.
     "provider_status",
     "provider_sign_in",
+    // KAI-240: whether a failed install or sign-in is filed as a GitHub issue without asking.
+    "failure_reports",
     // KAI-118: M20 native notifications, shown from Rust (the webview has no plugin permission).
     "notification_show",
     "notification_clicks",

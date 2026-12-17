@@ -238,3 +238,22 @@ export function kickstartHost(label: string): Promise<{ ok: true } | { ok: false
     });
   });
 }
+
+/**
+ * The same start on an OS without launchd (KAI-240). The coordinator's service unit names the
+ * command in `KAIROS_PTY_START_COMMAND` as a JSON argv array (Linux: `systemctl --user start
+ * kairos-pty.service`). It must leave a running host alone, as `kickstart` does.
+ */
+export function startHostCommand(command: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  let argv: unknown;
+  try { argv = JSON.parse(command); } catch { argv = null; }
+  if (!Array.isArray(argv) || argv.length === 0 || !argv.every((part) => typeof part === "string")) {
+    return Promise.resolve({ ok: false, message: "KAIROS_PTY_START_COMMAND is not a JSON array of strings" });
+  }
+  const [program, ...args] = argv as string[];
+  return new Promise((resolve) => {
+    execFile(program as string, args, { timeout: 5_000 }, (error, _stdout, stderr) => {
+      resolve(error ? { ok: false, message: `${[program, ...args].join(" ")} failed: ${String(stderr).trim() || error.message}` } : { ok: true });
+    });
+  });
+}

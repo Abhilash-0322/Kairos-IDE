@@ -10,8 +10,11 @@ import { startDaemon } from "./daemon.js";
 import { EXIT, StartupError } from "./files.js";
 import { seedRuntimeTokens } from "./ksp/test-identity.js";
 import { defaultSupport } from "./paths.js";
+import { normalizeWindowsEnvironment } from "./windows-env.js";
 
 const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+
+if (process.platform === "win32") normalizeWindowsEnvironment(process.env);
 
 type Parsed = { version: boolean; support: string | null; holdRecoveringMs: number; hostTimeoutMs: number | undefined; requestDelayMs: number | undefined; adoptDelayMs: number | undefined; identitySeed: string | null; noContextWatch: boolean; noDialogs: boolean; hintOverflow: number | undefined; migrationsDir: string | undefined; ignoredTestHooks: string[] };
 

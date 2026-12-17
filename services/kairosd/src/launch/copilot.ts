@@ -1,6 +1,6 @@
 // Native Copilot binding. Uses the real provider home; never copies credentials or user hooks.
 import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { copilotAdapter } from "@kairos/providers";
 import { probeRun } from "./codex.js";
@@ -42,7 +42,7 @@ export function copilotFolderTrusted(providerHome: string, cwd: string): boolean
  * finds no `gh` and answers "Not authenticated"; the binary's folder and the install folders come first.
  */
 export function providerPath(binary: string, env: Record<string, string | undefined>): string {
-  return [...new Set([dirname(binary), "/opt/homebrew/bin", "/usr/local/bin", ...(env["HOME"] ? [join(env["HOME"], ".local", "bin")] : []), "/usr/bin", "/bin", "/usr/sbin", "/sbin", ...(env["PATH"] ?? "").split(":").filter(p => p.startsWith("/"))])].join(":");
+  return [...new Set([dirname(binary), "/opt/homebrew/bin", "/usr/local/bin", ...(env["HOME"] ? [join(env["HOME"], ".local", "bin")] : []), "/usr/bin", "/bin", "/usr/sbin", "/sbin", ...(env["PATH"] ?? "").split(delimiter).filter(p => isAbsolute(p))])].join(delimiter);
 }
 
 export interface CopilotBindingOptions {

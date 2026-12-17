@@ -1,0 +1,154 @@
+{
+  "_comment": [
+    "The one list of what Kairos needs, per system. scripts/doctor.mjs checks it, scripts/install.sh and",
+    "scripts/install.ps1 install from it, and docs/install.md summarises it. Found by removing packages from a bare",
+    "Ubuntu 24.04 container and adding back only what a step failed without (KAI-240, 2026-12-16).",
+    "need: build (to compile), run (while Kairos runs), optional. part: services (the CLI and the two background",
+    "services) or app (the desktop window). A Linux system's app entry is what the desktop package needs of the",
+    "system itself, or none where there is no package; where it is not met, only the services are installed. Keep every bootstrap and sha256 entry on its own line: install.sh",
+    "reads those before Node exists."
+  ],
+  "schema": 1,
+  "pins": {
+    "node": "24.22.2",
+    "pnpm": "11.28.9",
+    "rust": "1.99.1"
+  },
+  "nodeSha256": {
+    "darwin-arm64.tar.gz": "aa9549349e47dffaa42dcf95d6e06ade8c4bdafc980979883b88767670df385a",
+    "darwin-x64.tar.gz": "d5e336d588c45be0c37dbd52cc29895593009ca4997a77a1fd02815131ed0e52",
+    "linux-arm64.tar.gz": "95c264150aceb7f3437a29fd6984924f5f8d1511ea3cbd6c508b83f6c555dae2",
+    "linux-x64.tar.gz": "361718c444e49af2ca5a110c83ba6a8901143f23ab285ebbef0341f391f482a9",
+    "win-arm64.zip": "f47968c213105077f64c6510f007632c0ca2574802a0b5067c327c49abe1c468",
+    "win-x64.zip": "ca1bff5d8ead13c9f2ea404a176db46bd430704d5b5113734049fa365e7799e2"
+  },
+  "bootstrap": {
+    "apt": "curl ca-certificates",
+    "dnf": "curl ca-certificates"
+  },
+  "systems": {
+    "macos": { "name": "macOS", "manager": "manual" },
+    "debian": { "name": "Ubuntu or Debian", "manager": "apt", "osRelease": ["ubuntu", "debian"], "app": { "glibc": "2.39", "package": "libwebkit2gtk-4.1-dev" } },
+    "fedora": { "name": "Fedora", "manager": "dnf", "osRelease": ["fedora", "rhel"], "app": { "none": true } },
+    "windows": { "name": "Windows 11", "manager": "winget" }
+  },
+  "dependencies": [
+    {
+      "id": "xcode-clt", "name": "Xcode command line tools", "need": "build", "part": "services",
+      "reason": "the C linker that Rust calls, and Git, which Kairos also runs to manage worktrees",
+      "probe": { "succeeds": ["/usr/bin/xcode-select", "-p"] },
+      "install": { "macos": "xcode-select --install" }
+    },
+    {
+      "id": "curl", "name": "curl", "need": "build", "part": "services",
+      "reason": "downloads the pinned Node and rustup",
+      "probe": { "command": "curl" },
+      "packages": { "debian": ["curl"], "fedora": ["curl"] }
+    },
+    {
+      "id": "ca-certificates", "name": "CA certificates", "need": "build", "part": "services",
+      "reason": "every download is over HTTPS; a bare Ubuntu fails with curl error 77 without them",
+      "probe": { "anyFile": ["/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"] },
+      "packages": { "debian": ["ca-certificates"], "fedora": ["ca-certificates"] }
+    },
+    {
+      "id": "c-toolchain", "name": "C compiler and C library headers", "need": "build", "part": "services",
+      "reason": "Rust links through cc; gcc without the library headers cannot link",
+      "probe": { "compiles": "cc" },
+      "packages": { "debian": ["gcc", "libc6-dev"], "fedora": ["gcc", "glibc-devel"] }
+    },
+    {
+      "id": "vs-build-tools", "name": "Visual Studio Build Tools 2022 with the C++ workload", "need": "build", "part": "services",
+      "reason": "Rust links through MSVC's link.exe and needs the Windows SDK",
+      "probe": { "vswhere": { "x64": "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "arm64": "Microsoft.VisualStudio.Component.VC.Tools.ARM64" } },
+      "install": { "windows": "winget install --exact --id Microsoft.VisualStudio.2022.BuildTools --override \"--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended\"" }
+    },
+    {
+      "id": "git", "name": "Git", "need": "run", "part": "services",
+      "reason": "Kairos runs it to create agent worktrees and read changes; the installer reads the commit with it",
+      "probe": { "command": "git" },
+      "packages": { "debian": ["git"], "fedora": ["git"] },
+      "install": { "windows": "winget install --exact --id Git.Git" }
+    },
+    {
+      "id": "procps", "name": "ps", "need": "run", "part": "services",
+      "reason": "Kairos reads process lists to stop what an agent left running and to clean up old versions",
+      "probe": { "command": "ps" },
+      "packages": { "debian": ["procps"], "fedora": ["procps-ng"] }
+    },
+    {
+      "id": "node", "name": "Node.js", "need": "build", "part": "services", "pin": "node",
+      "reason": "runs the build and the installer, which copies this exact program into the installed services",
+      "systems": ["macos", "debian", "fedora", "windows"]
+    },
+    {
+      "id": "pnpm", "name": "pnpm", "need": "build", "part": "services", "pin": "pnpm",
+      "reason": "installs the JavaScript packages from the lockfile",
+      "systems": ["macos", "debian", "fedora", "windows"]
+    },
+    {
+      "id": "rust", "name": "Rust", "need": "build", "part": "services", "pin": "rust",
+      "reason": "compiles the terminal host and the desktop app",
+      "systems": ["macos", "debian", "fedora", "windows"]
+    },
+    {
+      "id": "systemd-user", "name": "systemd user session", "need": "optional", "part": "services",
+      "reason": "starts the two background services at login; without one, such as in a container, you start them by hand",
+      "probe": { "succeeds": ["systemctl", "--user", "show-environment"] },
+      "systems": ["debian", "fedora"],
+      "hint": "Log in as a normal user (not through sudo or su). On WSL, set systemd=true under [boot] in /etc/wsl.conf and restart WSL."
+    },
+    {
+      "id": "pkg-config", "name": "pkg-config", "need": "build", "part": "app",
+      "reason": "how the desktop app's crates find WebKitGTK",
+      "probe": { "command": "pkg-config" },
+      "packages": { "debian": ["pkg-config"], "fedora": ["pkgconf-pkg-config"] }
+    },
+    {
+      "id": "webkitgtk", "name": "WebKitGTK 4.1 headers", "need": "build", "part": "app",
+      "reason": "the web view the desktop app draws in; brings GTK 3, libsoup 3 and JavaScriptCore with it",
+      "probe": { "pkgConfig": "webkit2gtk-4.1" },
+      "packages": { "debian": ["libwebkit2gtk-4.1-dev"], "fedora": ["webkit2gtk4.1-devel"] }
+    },
+    {
+      "id": "webview2", "name": "WebView2 runtime", "need": "run", "part": "app",
+      "reason": "the web view the desktop app draws in; Windows 11 includes it",
+      "probe": { "webview2": true },
+      "install": { "windows": "winget install --exact --id Microsoft.EdgeWebView2Runtime" }
+    },
+    {
+      "id": "gh", "name": "GitHub CLI", "need": "optional", "part": "services",
+      "reason": "optional GitHub sign-in, creating repositories, and filing failure reports",
+      "probe": { "command": "gh" },
+      "packages": { "debian": ["gh"], "fedora": ["gh"] },
+      "install": { "macos": "brew install gh", "windows": "winget install --exact --id GitHub.cli" }
+    },
+    {
+      "id": "agent-clis", "name": "An agent CLI (claude, codex, copilot, gemini, agy or kimi)", "need": "optional", "part": "services",
+      "reason": "Kairos runs agents you already have; without one it still runs plain terminals",
+      "probe": { "anyCommand": ["claude", "codex", "copilot", "gemini", "agy", "kimi"] },
+      "systems": ["macos", "debian", "fedora", "windows"],
+      "hint": "Install the ones you use from their makers, then sign in to each once."
+    },
+    {
+      "id": "zsh", "name": "zsh", "need": "optional", "part": "services",
+      "reason": "only some of the repository's own tests use it; terminals use your login shell",
+      "probe": { "command": "zsh" },
+      "packages": { "debian": ["zsh"], "fedora": ["zsh"] }
+    },
+    {
+      "id": "python3", "name": "Python 3", "need": "optional", "part": "services",
+      "reason": "only the terminal conformance tests use it; installing Kairos does not",
+      "probe": { "command": "python3" },
+      "packages": { "debian": ["python3"], "fedora": ["python3"] },
+      "install": { "macos": "xcode-select --install", "windows": "winget install --exact --id Python.Python.3.13" }
+    },
+    {
+      "id": "tailscale", "name": "Tailscale", "need": "optional", "part": "services",
+      "reason": "only for opening Kairos from your phone or another computer",
+      "probe": { "command": "tailscale" },
+      "systems": ["macos", "debian", "fedora", "windows"],
+      "hint": "Install it from https://tailscale.com/download."
+    }
+  ]
+}

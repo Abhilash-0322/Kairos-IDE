@@ -5,6 +5,7 @@
 // The table is read natively, never by running `ps`: under the suite's
 // concurrent exits a `ps -A` took 10 to 13 s on Mac16,8, which stalled every
 // exit behind it. Terminals are matched by device number, not by name.
+#![cfg_attr(not(unix), allow(dead_code))]
 
 pub struct ProcRow {
     pub pid: i32,
@@ -79,7 +80,7 @@ pub fn process_table() -> Option<Vec<ProcRow>> {
     Some(rows)
 }
 
-/// Phase P: P.2 replaces this with a job object or a descendant walk.
+/// Windows sessions use a job object (win32.rs), so nothing reads a table there.
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn process_table() -> Option<Vec<ProcRow>> {
     None
@@ -97,11 +98,6 @@ pub fn tty_key(path: &std::path::Path) -> Option<u64> {
     } else {
         Some(rdev & 0xffff_ffff)
     }
-}
-
-#[cfg(not(unix))]
-pub fn tty_key(_path: &std::path::Path) -> Option<u64> {
-    None
 }
 
 /// Live (non-zombie) members of a session tree, sorted, without the `exclude` PIDs.
@@ -163,11 +159,13 @@ pub fn signal_group(pgid: i32, signal: i32) {
     }
 }
 
-#[cfg(not(unix))]
-pub fn signal_all(_pids: &[i32], _signal: i32) {}
-
-#[cfg(not(unix))]
-pub fn signal_group(_pgid: i32, _signal: i32) {}
+/// Ends one process at once (kairos-term).
+pub fn kill_process(pid: i32) {
+    #[cfg(unix)]
+    signal_all(&[pid], libc::SIGKILL);
+    #[cfg(windows)]
+    crate::win32::kill(pid);
+}
 
 /// Unix signal names, as Node reports them in `os.constants.signals`.
 pub fn signal_name(signal: i32) -> String {
@@ -186,6 +184,11 @@ pub fn signal_name(signal: i32) -> String {
         if let Some((_, name)) = names.iter().find(|(n, _)| *n == signal) {
             return (*name).to_string();
         }
+    }
+    // The two endings win_command::decode_exit reports as signals.
+    #[cfg(windows)]
+    if let Some(name) = [(2, "SIGINT"), (9, "SIGKILL")].iter().find(|(n, _)| *n == signal).map(|(_, name)| *name) {
+        return name.to_string();
     }
     format!("SIG{signal}")
 }

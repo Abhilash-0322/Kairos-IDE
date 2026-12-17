@@ -11,7 +11,7 @@
 // choice; it stays registered for the worktrees already made from it.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { uuidv7 } from "@kairos/storage";
 
 export const SCRATCH_DIR = "scratch-workspaces";
@@ -107,7 +107,7 @@ export async function usableRepository(deps: ProjectWorkspaceDeps, target: { pro
  */
 export function ensureClaudeTrusted(directory: string, env: Record<string, string | undefined>): boolean {
   const configDir = env["CLAUDE_CONFIG_DIR"];
-  const config = configDir !== undefined && configDir.startsWith("/") ? join(configDir, ".claude.json") : join(env["HOME"] ?? "", ".claude.json");
+  const config = configDir !== undefined && isAbsolute(configDir) ? join(configDir, ".claude.json") : join(env["HOME"] ?? "", ".claude.json");
   let root: Record<string, unknown>;
   try { root = JSON.parse(readFileSync(config, "utf8")) as Record<string, unknown>; } catch { return false; }
   if (typeof root !== "object" || root === null) return false;

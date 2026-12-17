@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { GitError, redactStderr } from "./errors.js";
 import { parseStatusV2, parseWorktreeList, type StatusSummary, type WorktreeEntry } from "./porcelain.js";
 
@@ -107,7 +107,7 @@ export function assertNotOption(value: string, field: string): void {
 
 function assertAbsolute(path: string, field: string): void {
   assertNotOption(path, field);
-  if (!path.startsWith("/")) throw new GitError("E_INVALID_ARGUMENT", `${field} must be absolute`, { field });
+  if (!isAbsolute(path)) throw new GitError("E_INVALID_ARGUMENT", `${field} must be absolute`, { field });
 }
 
 const OID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;

@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::atomic::AtomicBool;
 
 fn shared() -> Arc<PtyShared> {
     Arc::new(PtyShared {

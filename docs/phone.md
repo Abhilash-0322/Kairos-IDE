@@ -35,7 +35,7 @@ You build the app on your Mac and install it on your own phone, which needs iOS 
 **Prepare the Mac once**
 
 1. Install Xcode from the App Store, in a version that supports your phone's iOS. Open it, accept the licence, and add your Apple Account under **Settings › Accounts**. A free account works.
-2. Get the code and its packages, as in the [install guide](install.md#install-on-a-mac).
+2. Get the code and its packages, as in the [install guide](install.md#install).
 3. Install the iPhone build tools. These commands need [Homebrew](https://brew.sh), and the iOS platform is about 8 GB:
    ```sh
    xcodebuild -downloadPlatform iOS

@@ -10,137 +10,22 @@
 // so the host decides when the terminal closes (see settle_and_drain).
 use crate::msg::{Msg, Tx};
 use crate::procs;
+use crate::pty_shared::*;
 use crate::queue::OutQueue;
 use crate::ring::Dims;
 use portable_pty::{MasterPty, PtySize, native_pty_system};
 use std::io::{self, BufRead, Write};
 use std::os::unix::net::UnixStream;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+#[cfg(test)]
+use std::sync::Condvar;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const READ_CHUNK: usize = 65_536;
-/// Bytes a reader may have sent that the core has not yet appended. Without this
-/// bound, readers outrun the core under floods: the channel grows without limit
-/// and every request waits behind it.
-const INFLIGHT_CAP: usize = 2 * READ_CHUNK;
 const STOP_POLL_MS: i32 = 500;
-const TREE_POLL: Duration = Duration::from_millis(50);
-const FORCE_DEADLINE: Duration = Duration::from_millis(1_000);
-/// After the command exits, how long session processes get to finish (most die
-/// of the hangup) before the host stops the rest with SIGSTOP.
-const EXIT_SETTLE: Duration = Duration::from_millis(100);
-const DRAIN_POLL: Duration = Duration::from_millis(10);
 /// The keeper exits promptly once released; past this the host stops trusting
 /// its own verification (settle_and_drain): a later EOF is null, not true.
 const KEEPER_EXIT_WAIT: Duration = Duration::from_millis(2_000);
-
-/// Reads stop while `paused` (rule F2) or while `inflight` is at the cap. Both
-/// count as held time, which the drain timer does not charge (M2 section 7.6).
-struct PauseState {
-    paused: bool,
-    inflight: usize,
-    since: Option<Instant>,
-    total: Duration,
-}
-
-impl PauseState {
-    fn held(&self) -> bool {
-        self.paused || self.inflight >= INFLIGHT_CAP
-    }
-
-    /// Opens or closes the held interval after `paused` or `inflight` changed.
-    fn account(&mut self) {
-        match (self.held(), self.since) {
-            (true, None) => self.since = Some(Instant::now()),
-            (false, Some(since)) => {
-                self.total += since.elapsed();
-                self.since = None;
-            }
-            _ => {}
-        }
-    }
-}
-
-/// PTY output on its way to the core. Dropping it, handled or not, returns its
-/// bytes to the reader's in-flight budget.
-pub struct PtyChunk {
-    pub data: Vec<u8>,
-    shared: Arc<PtyShared>,
-}
-
-impl Drop for PtyChunk {
-    fn drop(&mut self) {
-        if let Ok(mut p) = self.shared.pause.lock() {
-            p.inflight = p.inflight.saturating_sub(self.data.len());
-            p.account();
-            if !p.held() {
-                self.shared.pause_cv.notify_all();
-            }
-        }
-    }
-}
-
-pub struct PtyShared {
-    pause: Mutex<PauseState>,
-    pause_cv: Condvar,
-    eof: Mutex<bool>,
-    eof_cv: Condvar,
-    stop: AtomicBool,
-    exiting: AtomicBool,
-    exited: AtomicBool,
-    /// When `pty.terminate` asked, and its grace.
-    term: Mutex<Option<(Instant, Duration)>>,
-}
-
-impl PtyShared {
-    fn paused_total(&self) -> Duration {
-        self.pause.lock().map(|p| p.total + p.since.map_or(Duration::ZERO, |s| s.elapsed())).unwrap_or_default()
-    }
-
-    fn eof(&self) -> bool {
-        self.eof.lock().map(|e| *e).unwrap_or(true)
-    }
-
-    /// Reads were never held, by F2 or by the in-flight cap: rule 4 "never paused".
-    /// The cap counts too, because it stops reads exactly as a pause does.
-    fn never_held(&self) -> bool {
-        self.pause.lock().map(|p| p.total.is_zero() && p.since.is_none()).unwrap_or(false)
-    }
-}
-
-/// The exit_drain_ms timer of M2 section 7.6 step 2: one budget from the
-/// command's exit to EOF, shared by the settle and the wait after the release.
-/// Time with reads held is not charged.
-struct DrainTimer {
-    start: Instant,
-    held_at_start: Duration,
-    budget: Duration,
-}
-
-impl DrainTimer {
-    fn start(shared: &PtyShared) -> Self {
-        DrainTimer { start: Instant::now(), held_at_start: shared.paused_total(), budget: Duration::from_millis(crate::limits::EXIT_DRAIN_MS) }
-    }
-
-    fn remaining(&self, shared: &PtyShared) -> Duration {
-        let held = shared.paused_total().saturating_sub(self.held_at_start);
-        self.budget.saturating_sub(self.start.elapsed().saturating_sub(held))
-    }
-}
-
-/// M2 section 7.6 rule 4. `false`: exit_drain_ms expired before EOF. `true`:
-/// EOF, and either the verified check passed and the keeper's release took
-/// effect, or reads were never held. `null`: EOF without either.
-fn exit_verdict(verified: Option<bool>, reaped: bool, eof_in_time: bool, never_held: bool) -> Option<bool> {
-    if verified == Some(false) || !eof_in_time {
-        Some(false)
-    } else if (verified == Some(true) && reaped) || never_held {
-        Some(true)
-    } else {
-        None
-    }
-}
 
 /// The master, shared by the core and the I/O threads; the PTY closes when the last holder drops it.
 struct MasterHold {
@@ -217,17 +102,7 @@ impl io::Write for PtyWriter {
     }
 }
 
-pub struct SpawnSpec<'a> {
-    pub sid: u64,
-    pub exe: &'a std::path::Path,
-    pub argv: &'a [String],
-    pub cwd: &'a str,
-    pub env: &'a [(String, String)],
-    pub dims: Dims,
-}
-
 impl PtyProc {
-    #[cfg(unix)]
     pub fn spawn(spec: SpawnSpec, tx: &Tx) -> Result<PtyProc, String> {
         use std::os::unix::fs::OpenOptionsExt;
         use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -322,16 +197,7 @@ impl PtyProc {
         };
         let _ = ctl.get_ref().set_read_timeout(None);
         let master = Arc::new(MasterHold { master: Mutex::new(pair.master), fd });
-        let shared = Arc::new(PtyShared {
-            pause: Mutex::new(PauseState { paused: false, inflight: 0, since: None, total: Duration::ZERO }),
-            pause_cv: Condvar::new(),
-            eof: Mutex::new(false),
-            eof_cv: Condvar::new(),
-            stop: AtomicBool::new(false),
-            exiting: AtomicBool::new(false),
-            exited: AtomicBool::new(false),
-            term: Mutex::new(None),
-        });
+        let shared = Arc::new(PtyShared::new());
         let tty = procs::tty_key(&tty_path);
         let sid = spec.sid;
 
@@ -387,11 +253,6 @@ impl PtyProc {
             drop(wm);
         })?;
         Ok(PtyProc { master, pid, keeper: keeper_pid, tty, shared, input })
-    }
-
-    #[cfg(not(unix))]
-    pub fn spawn(_spec: SpawnSpec, _tx: &Tx) -> Result<PtyProc, String> {
-        Err("Phase P: P.2 ConPTY spawn".into())
     }
 
     pub fn resize(&self, dims: Dims) {
@@ -651,22 +512,6 @@ fn settle_and_drain(shared: &PtyShared, timer: &DrainTimer, fd: i32, pid: i32, t
             return (None, frozen);
         }
         let _ = shared.eof_cv.wait_timeout(eof, DRAIN_POLL);
-    }
-}
-
-/// After the release: waits for the reader to see PTY EOF before the exit_drain_ms
-/// timer, started at the command's exit, expires. True when EOF came in time.
-fn wait_eof(shared: &PtyShared, timer: &DrainTimer) -> bool {
-    loop {
-        let Ok(eof) = shared.eof.lock() else { return false };
-        if *eof {
-            return true;
-        }
-        let remaining = timer.remaining(shared);
-        if remaining.is_zero() {
-            return false;
-        }
-        let _ = shared.eof_cv.wait_timeout(eof, remaining.min(DRAIN_POLL));
     }
 }
 

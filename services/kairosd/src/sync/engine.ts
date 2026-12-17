@@ -120,9 +120,9 @@ interface LinkState {
 /** Normalizes a Git remote URL so one repository matches across Macs (section 4 origin_url). */
 // repositories.origin_url uses L2's normalizer, so the installer and the catalog match one key.
 export { normalizeOriginUrl } from "@kairos/git";
-import { normalizeOriginUrl } from "@kairos/git";
+import { locateGit, normalizeOriginUrl } from "@kairos/git";
 
-export function gitOriginUrl(gitPath = "/usr/bin/git"): (path: string) => Promise<string | null> {
+export function gitOriginUrl(gitPath = locateGit()): (path: string) => Promise<string | null> {
   return (path) =>
     new Promise((resolve) => {
       execFile(gitPath, ["-C", path, "config", "--get", "remote.origin.url"], { timeout: 5_000 }, (error, stdout) => resolve(error ? null : stdout.trim() || null));

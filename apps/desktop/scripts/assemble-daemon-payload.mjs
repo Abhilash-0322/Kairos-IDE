@@ -20,7 +20,8 @@
 //     kairos-term/main.js      imports the real terminal model entry
 //     kairos-pty/kairos-pty    the Rust PTY host
 //     bin/kairos               the CLI, relative to its own runtime folder
-//     bin/kairos-services      unit installer (sh wrapper), bin/kairos-services.js, bin/service-units.mjs
+//     bin/kairos-services      unit installer (sh wrapper), bin/kairos-services.js, bin/service-units.mjs, bin/service-manager/
+//     bin/report-failure.mjs   files a GitHub issue for a failed step, when the user agreed to it
 //
 // --payload stub (the CLI default; the payload tests use it):
 // the KAI-008 stub daemons from conformance/packaging/stubs. The app's Rust
@@ -58,7 +59,9 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { stageRuntime } from "../../../scripts/cli-runtime.mjs";
+import { placeKairosServices, placeReportFailure, runtimeDirPrelude, runtimeWrapper, SERVICES_WRAPPER, stageRuntime } from "../../../scripts/cli-runtime.mjs";
+
+export { placeKairosServices };
 
 const desktopDir = fileURLToPath(new URL("..", import.meta.url));
 const repoRoot = join(desktopDir, "..", "..");
@@ -242,7 +245,7 @@ export function copyStubs(out, { ptyHost = DEFAULT_PTY_HOST } = {}) {
     chmodSync(join(out, to), mode);
   }
   const wrapper = join(out, "bin", "kairos-services");
-  writeFileSync(wrapper, '#!/bin/sh\n# Runs kairos-services on this runtime\'s own Node.\nrt="$(cd "$(dirname "$0")/.." && pwd)"\nexec "$rt/node/bin/node" "$rt/bin/kairos-services.js" "$@"\n');
+  writeFileSync(wrapper, SERVICES_WRAPPER);
   chmodSync(wrapper, 0o755);
 }
 
@@ -419,7 +422,7 @@ export function rewriteEntries(rt, moved) {
     writeFileSync(file, `import ${JSON.stringify(`../${relocate(entry)}`)};\n`);
   }
   const cli = relocate("apps/cli/dist/main.js");
-  writeFileSync(join(rt, "bin", "kairos"), `#!/bin/sh\nrt="$(cd "$(dirname "$0")/.." && pwd)"\nexec "$rt/node/bin/node" "$rt/${cli}" "$@"\n`, { mode: 0o755 });
+  writeFileSync(join(rt, "bin", "kairos"), runtimeWrapper(cli, runtimeDirPrelude()), { mode: 0o755 });
 }
 
 // better-sqlite3 ships every platform's prebuild and its C sources; the
@@ -443,16 +446,6 @@ export function pruneForeignPrebuilds(rt, platform = process.platform, arch = pr
   return removed;
 }
 
-export function placeKairosServices(rt) {
-  copyFileSync(join(repoRoot, "scripts", "kairos-services.mjs"), join(rt, "bin", "kairos-services.js"));
-  copyFileSync(join(repoRoot, "scripts", "service-units.mjs"), join(rt, "bin", "service-units.mjs"));
-  chmodSync(join(rt, "bin", "kairos-services.js"), 0o755);
-  chmodSync(join(rt, "bin", "service-units.mjs"), 0o644);
-  const wrapper = join(rt, "bin", "kairos-services");
-  writeFileSync(wrapper, '#!/bin/sh\n# Runs kairos-services on this runtime\'s own Node.\nrt="$(cd "$(dirname "$0")/.." && pwd)"\nexec "$rt/node/bin/node" "$rt/bin/kairos-services.js" "$@"\n');
-  chmodSync(wrapper, 0o755);
-}
-
 /** The full commit and whether the working tree differs from it. */
 export function sourceRevision(repo = repoRoot) {
   const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
@@ -463,7 +456,7 @@ export function sourceRevision(repo = repoRoot) {
 export const runtimeVersion = (version, commit) => `${version}+${commit.slice(0, 12)}`;
 
 export async function assembleRealRuntime({ version, out, platform = process.platform, arch = process.arch, identity = process.env.KAIROS_MAC_IDENTITY ?? "-", host, source = sourceRevision(), repo = repoRoot, log = console.error }) {
-  if (platform !== "darwin") throw new Error("the real runtime payload is macOS-only in Phase 0");
+  if (platform !== process.platform || !["darwin", "linux"].includes(platform)) throw new Error(`the real runtime payload is built on macOS or Linux, for the same system; not for ${platform} on ${process.platform}`);
   const scratch = `${out}.assemble-${process.pid}`;
   rmSync(scratch, { recursive: true, force: true });
   mkdirSync(scratch, { recursive: true });
@@ -478,6 +471,7 @@ export async function assembleRealRuntime({ version, out, platform = process.pla
     rewriteEntries(rt, moved);
     pruneForeignPrebuilds(rt, platform, arch);
     placeKairosServices(rt);
+    placeReportFailure(rt, repo);
     rmSync(out, { recursive: true, force: true });
     mkdirSync(dirname(out), { recursive: true });
     renameSync(rt, out);
@@ -485,7 +479,7 @@ export async function assembleRealRuntime({ version, out, platform = process.pla
     rmSync(scratch, { recursive: true, force: true });
   }
   let signed = [];
-  if (identity !== "none") signed = signMacPayload(out, identity, log);
+  if (platform === "darwin" && identity !== "none") signed = signMacPayload(out, identity, log);
   const manifest = {
     ...(await buildManifest(out, runtimeVersion(version, source.commit), "rust")),
     source_commit: source.commit,

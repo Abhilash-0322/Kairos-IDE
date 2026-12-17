@@ -2,6 +2,7 @@
   "name": "@kairos/benchmarks",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
     "./result-schema": "./result-schema/validate.mjs",

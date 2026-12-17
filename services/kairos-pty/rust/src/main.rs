@@ -7,15 +7,26 @@ mod host;
 mod keeper;
 mod limits;
 mod log;
+#[cfg(windows)]
+mod listen_windows;
 mod model;
 mod msg;
+mod net;
+#[cfg(windows)]
+mod pipe_windows;
 mod procs;
+#[cfg_attr(windows, path = "pty_windows.rs")]
 mod pty;
+mod pty_shared;
 mod queue;
 mod record;
 mod ring;
 mod schema;
 mod util;
+#[cfg(windows)]
+mod win32;
+#[cfg(any(windows, test))]
+mod win_command;
 
 use config::{EXIT_INTERNAL, EXIT_INVALID_CONFIG, EXIT_TOKEN_UNREADABLE};
 use serde_json::json;
@@ -110,6 +121,8 @@ fn main() {
     }
     #[cfg(unix)]
     wait_stop_signals(stop_set, tx);
+    #[cfg(windows)]
+    win32::wait_stop_events(tx);
     host.run(rx);
 }
 

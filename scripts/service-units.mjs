@@ -1,8 +1,11 @@
-// The two macOS LaunchAgents (M13 section 6.1), shared by the CLI installer
-// (scripts/install-cli.mjs) and the app payload's kairos-services
-// (scripts/kairos-services.mjs). It imports only node: modules, so the payload
-// can ship it beside kairos-services as one file.
-import { join } from "node:path";
+// What the two services run, on every OS, and the two macOS LaunchAgents (M13
+// section 6.1). Shared by the CLI installer (scripts/install-cli.mjs), the app
+// payload's kairos-services (scripts/kairos-services.mjs) and the per-OS
+// managers in scripts/service-manager/. It imports only node: modules, so the
+// payload can ship it beside kairos-services as one file.
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 
 export const LABELS = { coordinator: "io.github.haelyra.kairos.kairosd", host: "io.github.haelyra.kairos.kairos-pty" };
 
@@ -25,12 +28,58 @@ export function labelsFor(prefix) {
   return { coordinator: `${prefix}.kairosd`, host: `${prefix}.kairos-pty` };
 }
 
+/** The per-user support folder, as services/kairosd/src/paths.ts defaultSupport picks it. */
+export function defaultSupportFor(platform = process.platform, env = process.env, home = homedir()) {
+  if (platform === "darwin") return join(home, "Library", "Application Support", "Kairos");
+  if (platform === "win32") return join(env.LOCALAPPDATA ?? join(home, "AppData", "Local"), "Kairos");
+  return join(env.XDG_DATA_HOME || join(home, ".local", "share"), "kairos");
+}
+export const isDefaultSupport = (support, platform = process.platform, env = process.env, home = homedir()) => resolve(support) === resolve(defaultSupportFor(platform, env, home));
+
+/**
+ * The Linux user's runtime directory. A cron job, `su` shell or agent has no
+ * XDG_RUNTIME_DIR, yet the services listen there, so fall back to logind's fixed path.
+ */
+export function runtimeDirectory(env = process.env, uid = process.getuid?.()) {
+  if (env.XDG_RUNTIME_DIR) return env.XDG_RUNTIME_DIR;
+  const standard = `/run/user/${uid}`;
+  return existsSync(standard) ? standard : null;
+}
+
+/** The folder of both sockets on Linux, as kairosd picks it (kspEndpoint in services/kairosd/src/paths.ts). */
+export function socketDirectory(support, env = process.env, home = homedir()) {
+  const runtime = runtimeDirectory(env);
+  return runtime && isDefaultSupport(support, "linux", env, home) ? join(runtime, "kairos") : join(support, "run");
+}
+
+/** One service's program and arguments. */
+export function serviceArguments(unit, runtime, support, { program, endpoint = join(support, "run/pty.sock") } = {}) {
+  if (!Object.hasOwn(LABELS, unit)) throw new Error(`Unknown service ${unit}`);
+  const node = join(runtime, "node/bin/node");
+  if (unit === "coordinator") return [program ?? node, join(runtime, "kairosd/main.js"), "--support", support];
+  return [program ?? join(runtime, "kairos-pty/kairos-pty"), "--endpoint", endpoint, "--token-file", join(support, "run/pty.token"), "--model", "process", "--model-entry", join(runtime, "kairos-term/main.js"), "--node-path", node, "--log-file", join(support, "logs/kairos-pty.log")];
+}
+
+/**
+ * The runtime folder a service's arguments name. The program may be
+ * <rt>/node/bin/node, <rt>/kairos-pty/kairos-pty, or a stable copy outside any
+ * runtime (KAI-113), so the runtime's own entry decides first:
+ * <rt>/kairosd/main.js for the coordinator, --model-entry
+ * <rt>/kairos-term/main.js for the host.
+ */
+export function rtNamedByArguments(args) {
+  if (!args.length) return null;
+  const model = args[args.indexOf("--model-entry") + 1];
+  const entry = args.find((arg) => arg.endsWith("/kairosd/main.js")) ?? (args.includes("--model-entry") && model?.endsWith("/kairos-term/main.js") ? model : null);
+  if (entry) return dirname(dirname(entry));
+  const path = args[0];
+  return path.endsWith("/kairos-pty/kairos-pty") ? dirname(dirname(path)) : dirname(dirname(dirname(path)));
+}
+
 export function servicePlist(unit, runtime, support, labels = LABELS, { stable = false } = {}) {
   if (!Object.hasOwn(LABELS, unit)) throw new Error(`Unknown service ${unit}`);
   const coordinator = unit === "coordinator";
-  const node = join(runtime, "node/bin/node");
-  const program = stable ? stableProgram(unit, support) : coordinator ? node : join(runtime, "kairos-pty/kairos-pty");
-  const args = coordinator ? [program, join(runtime, "kairosd/main.js"), "--support", support] : [program, "--endpoint", join(support, "run/pty.sock"), "--token-file", join(support, "run/pty.token"), "--model", "process", "--model-entry", join(runtime, "kairos-term/main.js"), "--node-path", node, "--log-file", join(support, "logs/kairos-pty.log")];
+  const args = serviceArguments(unit, runtime, support, stable ? { program: stableProgram(unit, support) } : {});
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>

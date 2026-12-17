@@ -117,6 +117,8 @@ export interface SweepReport extends Omit<RetentionPlan, "keep" | "remove"> {
 }
 
 function fsyncDir(dir: string): void {
+  // Windows refuses to flush a folder (EPERM); NTFS journals the rename itself.
+  if (process.platform === "win32") return;
   const fd = openSync(dir, "r");
   try {
     fsyncSync(fd);

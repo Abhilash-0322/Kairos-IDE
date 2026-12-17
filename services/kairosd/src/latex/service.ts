@@ -367,6 +367,7 @@ export function createLatexService(options: LatexOptions): LatexService {
       args = ["-c", `ulimit -f ${FILE_SIZE_LIMIT_BLOCKS}; exec /usr/bin/sandbox-exec -f "$0" "$@"`, profile, binary, ...tectonicArgs];
     }
     const env: NodeJS.ProcessEnv = { HOME: process.env["HOME"] ?? "", PATH: "/usr/bin:/bin", TMPDIR: tmp, TECTONIC_CACHE_DIR: engineCache, LANG: "en_US.UTF-8" };
+    if (process.platform === "win32") Object.assign(env, { PATH: "", TEMP: tmp, TMP: tmp, SystemRoot: process.env["SystemRoot"], USERPROFILE: process.env["USERPROFILE"] });
     const mainBefore = await hashInputs(root, [main]);
     const started = now();
     try {

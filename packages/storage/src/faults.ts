@@ -34,6 +34,9 @@ export function faultPoint(point: FaultPoint): void {
   hits += 1;
   if (hits === armed.nth) {
     process.kill(process.pid, "SIGKILL");
+    // From a worker thread the call returns before the process ends, and the next statement could
+    // commit (388 of 400 tries ran on, KAI-240). Nothing after the fault point may run.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
   }
 }
 

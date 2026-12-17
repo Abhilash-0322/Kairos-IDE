@@ -362,6 +362,11 @@ export class RemoteService {
   /** `caffeinate -i -w <kairosd pid>`: it ends by itself if kairosd dies. */
   #keepAwake(on: boolean): void {
     if (on && this.#caffeinate === null) {
+      // Only macOS has caffeinate; elsewhere the machine sleeps on its own power plan.
+      if (this.#o.spawn === undefined && process.platform !== "darwin") {
+        this.#o.trace("remote.keep_awake", { on: false, reason: `not available on ${process.platform}` });
+        return;
+      }
       const child = (this.#o.spawn ?? nodeSpawn)("/usr/bin/caffeinate", ["-i", "-w", String(this.#o.pid ?? process.pid)], { stdio: "ignore" });
       child.on("error", () => {});
       child.on("exit", () => {

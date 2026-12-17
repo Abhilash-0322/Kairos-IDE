@@ -2,9 +2,10 @@
 // in the turn's folder (Focus Queue's QueueChatSessions keeps a turn in its own tmux session for the
 // same reason): a turn survives a kairosd restart, and the next kairosd collects its reply from the
 // files. A turn has no deadline; Stop, Clear, and closing its tab end the group.
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
-import { basename } from "node:path";
+import { runsExecutable, signalTree } from "../process-tree.js";
+import { directCommand } from "../windows-command.js";
 
 export interface QChatTurnSpec {
   argv: string[];
@@ -33,7 +34,7 @@ export interface QChatRunner {
 const KILL_GRACE_MS = 3_000;
 
 const signalGroup = (pid: number, signal: NodeJS.Signals): void => {
-  try { process.kill(-pid, signal); } catch { /* already gone */ }
+  try { signalTree(pid, signal); } catch { /* already gone */ }
 };
 
 export const processRunner: QChatRunner = {
@@ -42,7 +43,8 @@ export const processRunner: QChatRunner = {
     const close = () => { for (const fd of fds) { try { closeSync(fd); } catch { /* closed */ } } };
     let child;
     try {
-      child = spawn(spec.argv[0]!, spec.argv.slice(1), { cwd: spec.cwd, env: spec.env, detached: true, stdio: fds });
+      const [program, ...args] = directCommand(spec.argv);
+      child = spawn(program!, args, { cwd: spec.cwd, env: spec.env, detached: true, windowsHide: true, stdio: fds });
     } catch (error) {
       close();
       reject(error as Error);
@@ -59,9 +61,7 @@ export const processRunner: QChatRunner = {
   alive(pid, executable) {
     // EPERM is another user's process: never this kairosd's turn.
     try { process.kill(pid, 0); } catch { return false; }
-    const ps = spawnSync("/bin/ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 5_000 });
-    if (ps.status !== 0) return false;
-    return ps.stdout.includes(basename(executable));
+    try { return runsExecutable(pid, directCommand([executable])[0]!); } catch { return false; } // Its .cmd file is gone.
   },
   kill(pid) {
     signalGroup(pid, "SIGTERM");

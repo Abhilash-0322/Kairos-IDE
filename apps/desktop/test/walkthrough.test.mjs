@@ -10,8 +10,8 @@ import {
   saveAppearance, shouldAutoStart, snapshotOf, startProgress, stepOf, storedAppearance, visibleHole,
   SHEET_SELECTOR, spotlightSelectors,
 } from "../dist/renderer/walkthrough/steps.js";
-import { AgentsContent, PaletteCommands, SignInRows, Walkthrough } from "../dist/renderer/walkthrough/Walkthrough.js";
-import { ACCOUNT_PROVIDERS, accountRow, accountState, shouldPoll } from "../dist/renderer/walkthrough/accounts.js";
+import { AgentsContent, GitHubContent, PaletteCommands, SignInRows, Walkthrough } from "../dist/renderer/walkthrough/Walkthrough.js";
+import { ACCOUNT_PROVIDERS, accountRow, accountState, githubInstall, installPlatform, shouldPoll } from "../dist/renderer/walkthrough/accounts.js";
 import { FakeBridge } from "./fake-bridge.mjs";
 
 const memory = (seed = {}) => {
@@ -23,9 +23,9 @@ const listState = (projects = [], tasks = []) => ({ phase: "ready", projects, ta
 const at = (step) => ({ index: STEPS.indexOf(step), baseline: snapshotOf(listState()) });
 
 test("setup cards come first, then spotlights, ending on help", () => {
-  assert.deepEqual(STEPS.slice(0, 3), ["welcome", "coordinator", "agents"]);
-  for (const step of STEPS.slice(0, 3)) assert.equal(STEP_SPECS[step].target, undefined, step);
-  for (const step of STEPS.slice(3)) assert.equal(typeof STEP_SPECS[step].target, "string", step);
+  assert.deepEqual(STEPS.slice(0, 4), ["welcome", "coordinator", "agents", "github"]);
+  for (const step of STEPS.slice(0, 4)) assert.equal(STEP_SPECS[step].target, undefined, step);
+  for (const step of STEPS.slice(4)) assert.equal(typeof STEP_SPECS[step].target, "string", step);
   assert.equal(STEPS.at(-1), "help");
   assert.equal(STEP_SPECS.help.target, "button[aria-label=\"Walkthrough\"]");
   assert.equal(new Set(STEPS).size, STEPS.length);
@@ -117,7 +117,7 @@ test("the first card renders as a modal dialog with Start tour and Skip", () => 
   assert.match(html, /Welcome to Kairos/);
   assert.match(html, />Start tour</);
   assert.match(html, />Skip</);
-  assert.match(html, /aria-label="Step 1 of 12"/);
+  assert.match(html, /aria-label="Step 1 of 13"/);
   assert.match(html, /role="radiogroup" aria-label="Appearance"/);
   assert.doesNotMatch(html, />Back</, "no Back on the first step");
 });
@@ -310,4 +310,48 @@ test("the Agents step heads the provider choice with First agent and its descrip
   assert.ok(header > 0 && header < hint && hint < choices, `order: header ${header}, hint ${hint}, choices ${choices}`);
   assert.ok(html.indexOf("Sign in to each CLI") < header, "sign-in comes before the first agent section");
   assert.doesNotMatch(html, /Default agent/);
+});
+
+// KAI-240: GitHub is an optional step of its own, not one of the agents.
+test("GitHub's status marker maps to signed in, signed out, expired, or not checked", () => {
+  const marker = (auth) => run(0, `Welcome from a synthetic shell profile\nkairos-github-auth=${auth}\n`);
+  assert.deepEqual(accountState("github", marker("login")), { kind: "signed-in" });
+  assert.deepEqual(accountState("github", marker("none")), { kind: "signed-out" });
+  assert.deepEqual(accountState("github", marker("offline")), { kind: "unverified" });
+  assert.equal(accountState("github", marker("expired")).kind, "failed");
+  assert.deepEqual(accountState("github", run(0, "Logged in to github.com account synthetic\n")), { kind: "unverified" }, "no other output counts");
+  assert.deepEqual(accountState("github", run(127)), { kind: "not-installed" });
+  assert.deepEqual(accountRow("github", { kind: "signed-in" }, false), { mark: "ok", detail: "Signed in with the GitHub CLI", action: null });
+  assert.equal(accountRow("github", { kind: "signed-out" }, false).action, "sign-in");
+  assert.equal(accountRow("github", { kind: "signed-out" }, true).action, "waiting");
+  const expired = accountRow("github", accountState("github", marker("expired")), false);
+  assert.deepEqual([expired.mark, expired.action], ["bad", "sign-in"]);
+  const offline = accountRow("github", { kind: "unverified" }, false);
+  assert.deepEqual([offline.mark, offline.action, offline.label], ["unverified", null, "Not checked"]);
+});
+
+test("a missing GitHub CLI names the one command that installs it on this computer", () => {
+  assert.equal(installPlatform({ platform: "MacIntel", userAgent: "" }), "mac");
+  assert.equal(installPlatform({ platform: "Win32", userAgent: "" }), "windows");
+  assert.equal(installPlatform({ platform: "Linux x86_64", userAgent: "" }), "linux");
+  assert.match(githubInstall("mac"), /brew install gh$/);
+  assert.match(githubInstall("windows"), /winget install --id GitHub\.cli$/);
+  assert.match(githubInstall("linux"), /sudo apt install gh$/);
+  assert.deepEqual([accountRow("github", { kind: "not-installed" }, false).mark, accountRow("github", { kind: "not-installed" }, false).action], ["absent", null]);
+});
+
+test("the GitHub step is optional, separate from the agents, and never blocks the tour", () => {
+  assert.ok(!ACCOUNT_PROVIDERS.includes("github"));
+  assert.match(STEP_SPECS.github.kicker, /Optional/);
+  assert.match(STEP_SPECS.github.message, /press Next to skip/);
+  assert.equal(STEP_SPECS.github.goal, undefined, "no goal to wait for");
+  assert.equal(stepOf(next(at("agents"), snapshotOf(listState()))), "github");
+  assert.equal(stepOf(next(at("github"), snapshotOf(listState()))), "project");
+  assert.equal(shouldPoll({ github: { kind: "signed-in" } }, new Set()), true, "a GitHub sign-in is no agent sign-in");
+  const withHost = { ...new FakeBridge(), accounts: { status: async () => run(0, ""), signIn: async () => {}, failureReports: async () => "ask" } };
+  const html = renderToStaticMarkup(createElement(GitHubContent, { bridge: withHost }));
+  assert.match(html, /<b>GitHub<\/b>/);
+  assert.match(html, /aria-label="Checking"/);
+  assert.doesNotMatch(html, /type="checkbox"/, "the report choice waits for a sign-in");
+  assert.match(renderToStaticMarkup(createElement(GitHubContent, { bridge: new FakeBridge() })), /gh auth login/);
 });

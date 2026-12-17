@@ -57,6 +57,8 @@ export function layoutFor(support: string): Layout {
 /**
  * M1 section 4.1. Linux prefers $XDG_RUNTIME_DIR/kairos when it is set, and an
  * explicit support override (tests, drills) always keeps the endpoint under it.
+ * Naming the default folder is not an override: the service unit passes it as
+ * `--support`, and a CLI without flags must look in the same place (KAI-240).
  */
 export function kspEndpoint(
   layout: Layout,
@@ -66,7 +68,8 @@ export function kspEndpoint(
   if (platform === "win32") {
     return { path: `\\\\.\\pipe\\kairos-ksp-${installId}`, dir: null };
   }
-  if (platform === "linux" && env["XDG_RUNTIME_DIR"] && !supportOverridden) {
+  const elsewhere = supportOverridden && layout.support !== defaultSupport(platform, env);
+  if (platform === "linux" && env["XDG_RUNTIME_DIR"] && !elsewhere) {
     const dir = join(env["XDG_RUNTIME_DIR"], "kairos");
     return { path: join(dir, "ksp.sock"), dir };
   }

@@ -6,7 +6,7 @@ export const packageName = "@kairos/domain";
 export const DOMAIN_HANDLER_MODULE = new URL("./module.js", import.meta.url).href;
 
 export { DOMAIN_CODES, DomainError, refuse, type DomainCode } from "./errors.js";
-export { TASK_KEY_PATTERN, UUID_V7_PATTERN, isId, mintTaskKey } from "./ids.js";
+export { TASK_KEY_PATTERN, UUID_V7_PATTERN, isAbsolutePath, isId, mintTaskKey } from "./ids.js";
 export { HASH_CHUNK_BYTES, resolveArtifact, type ArtifactRef, type ArtifactRoots, type RefusedArtifact, type ResolveArtifactHooks, type ResolvedArtifact } from "./artifacts.js";
 export * from "./states.js";
 export { APP_PROJECT_ID, APP_PROJECT_NAME, GITHUB_LOGIN, githubRepositoryName, githubSignInCommand, isAppProject, TASK_PREFIX_INPUT } from "./project-rules.js"; // KAI-110 lane 3, KAI-187

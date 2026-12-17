@@ -74,6 +74,7 @@ test("command options: argv and an absolute cwd only; shown as a shell line; wra
   assert.match(commandProblem({ argv: ["/bin/true"], role: "engineering" }), /only provider_options.argv and provider_options.cwd, not role/);
   assert.match(commandProblem({ argv: ["x".repeat(70_000)] }), /at most 65536/);
   assert.match(commandProblem(null), /object/);
+  assert.match(commandProblem({ argv: ["node", "gate.mjs"] }, "win32"), /not available on Windows/);
 
   assert.equal(commandLine({ argv: ["/bin/echo", "it's", "a b", "--flag=1"] }), `/bin/echo 'it'\\''s' 'a b' --flag=1`);
   assert.equal(commandLine({ argv: ["./gate.sh"], cwd: "/Users/me/My Bot" }), "cd '/Users/me/My Bot' && ./gate.sh");

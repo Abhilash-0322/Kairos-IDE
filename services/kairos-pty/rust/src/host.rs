@@ -9,8 +9,10 @@ use crate::limits::*;
 use crate::log::Log;
 use crate::model::ModelSup;
 use crate::msg::{Msg, Tx};
+use crate::net::Stream;
 use crate::procs;
-use crate::pty::{PtyProc, SpawnSpec};
+use crate::pty::PtyProc;
+use crate::pty_shared::SpawnSpec;
 use crate::queue::OutQueue;
 use crate::record::{Id, Recorder};
 use crate::ring::{Dims, EventKind, Ring};
@@ -20,7 +22,8 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
-use std::os::unix::net::{UnixListener, UnixStream};
+#[cfg(unix)]
+use std::os::unix::net::UnixListener;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -173,7 +176,7 @@ pub struct Conn {
     rr: [usize; 2],
     hello_timer: Option<TimerKey>,
     pub out: OutQueue,
-    stream: UnixStream,
+    stream: Stream,
 }
 
 pub type TimerKey = (Instant, u64);
@@ -301,8 +304,19 @@ impl Host {
 
     /// Binds the endpoint (M2 section 3, singleton). Err carries the exit code on refusal.
     pub fn listen(&mut self) -> Result<(), i32> {
+        self.serve_endpoint()?;
+        self.log.write("serving", json!({ "host_instance_id": self.instance_id, "pid": std::process::id(), "model": if self.config.model_process { "process" } else { "none" } }));
+        if self.model.enabled {
+            self.model_start();
+        }
+        Ok(())
+    }
+
+    /// The Unix socket: one live host per path, 0600 from the start.
+    #[cfg(unix)]
+    fn serve_endpoint(&self) -> Result<(), i32> {
         let endpoint = self.config.endpoint.clone();
-        match UnixStream::connect(&endpoint) {
+        match Stream::connect(&endpoint) {
             Ok(_) => {
                 self.log.write("endpoint_served", json!({}));
                 return Err(crate::config::EXIT_ENDPOINT_SERVED);
@@ -337,10 +351,40 @@ impl Host {
                 }
             })
             .map_err(|_| 70)?;
-        self.log.write("serving", json!({ "host_instance_id": self.instance_id, "pid": std::process::id(), "model": if self.config.model_process { "process" } else { "none" } }));
-        if self.model.enabled {
-            self.model_start();
-        }
+        Ok(())
+    }
+
+    /// The named pipe: Windows refuses a second first instance, so one live host per
+    /// name, and its access list admits only this user (listen_windows.rs).
+    #[cfg(windows)]
+    fn serve_endpoint(&self) -> Result<(), i32> {
+        let mut listener = match crate::listen_windows::Listener::bind(&self.config.endpoint) {
+            Ok(l) => l,
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+                self.log.write("endpoint_served", json!({}));
+                return Err(crate::config::EXIT_ENDPOINT_SERVED);
+            }
+            Err(e) => {
+                self.log.write("endpoint_bind_failed", json!({ "code": format!("{:?}", e.kind()), "os_error": e.raw_os_error() }));
+                return Err(12);
+            }
+        };
+        let tx = self.tx.clone();
+        std::thread::Builder::new()
+            .name("kpty-accept".into())
+            .spawn(move || {
+                loop {
+                    match listener.accept() {
+                        Ok(stream) => {
+                            if tx.send(Msg::Accept(stream)).is_err() {
+                                return;
+                            }
+                        }
+                        Err(_) => std::thread::sleep(Duration::from_millis(50)),
+                    }
+                }
+            })
+            .map_err(|_| 70)?;
         Ok(())
     }
 
@@ -475,7 +519,7 @@ impl Host {
 
     // ------------------------------------------------------------ connections
 
-    fn accept(&mut self, stream: UnixStream) {
+    fn accept(&mut self, stream: Stream) {
         let cid = self.next_conn;
         self.next_conn += 1;
         let (Ok(reader), Ok(writer), Ok(closer)) = (stream.try_clone(), stream.try_clone(), stream.try_clone()) else {
@@ -1013,9 +1057,9 @@ impl Host {
         let started = match std::fs::metadata(&cwd) {
             Ok(m) if !m.is_dir() => Err("ENOTDIR".to_string()),
             Err(e) => Err(errno_code(&e)),
-            Ok(_) => resolve_executable(&argv[0], &cwd, env_map.get("PATH").and_then(Value::as_str)),
+            Ok(_) => resolve_executable(&argv[0], &cwd, &env),
         }
-        .and_then(|exe| PtyProc::spawn(SpawnSpec { sid, exe: &exe, argv: &argv, cwd: &cwd, env: &env, dims }, &self.tx));
+        .and_then(|exe| PtyProc::spawn(SpawnSpec { sid, exe: &exe, argv: &argv, cwd: &cwd, env: &env, dims, #[cfg(windows)] history: self.sessions[&sid].history_through > 0 }, &self.tx));
         let proc = match started {
             Ok(p) => p,
             Err(os_error) => {
@@ -1475,8 +1519,15 @@ impl Host {
         let (session_id, epoch, pid) = (s.session_id.clone(), s.epoch, s.pid);
         if let (Some(pid), Some(pty)) = (pid, &s.pty) {
             // Step 1: SIGHUP then SIGTERM to the process group.
-            procs::signal_group(pid, libc::SIGHUP);
-            procs::signal_group(pid, libc::SIGTERM);
+            #[cfg(unix)]
+            {
+                procs::signal_group(pid, libc::SIGHUP);
+                procs::signal_group(pid, libc::SIGTERM);
+            }
+            // Windows has no signals: watch_terminate closes the console, which tells
+            // every attached program to end.
+            #[cfg(windows)]
+            let _ = pid;
             pty.watch_terminate(sid, Duration::from_millis(grace_ms), &self.tx);
         }
         if publish {
@@ -1599,6 +1650,8 @@ impl Host {
         while Instant::now() < until && self.conns.values().any(|c| c.out.queued() > 0) {
             std::thread::sleep(Duration::from_millis(5));
         }
+        // A named pipe ends with the process; only a socket leaves a file.
+        #[cfg(unix)]
         let _ = std::fs::remove_file(&self.config.endpoint);
         std::process::exit(0);
     }
@@ -1691,7 +1744,7 @@ impl Host {
     }
 }
 
-fn conn_reader(cid: u64, mut stream: UnixStream, tx: Tx) {
+fn conn_reader(cid: u64, mut stream: Stream, tx: Tx) {
     let mut decoder = FrameDecoder::default();
     let mut buf = vec![0u8; 65_536];
     loop {
@@ -1714,6 +1767,22 @@ fn conn_reader(cid: u64, mut stream: UnixStream, tx: Tx) {
     let _ = tx.send(Msg::ConnClosed(cid));
 }
 
+#[cfg(windows)]
+fn errno_code(error: &std::io::Error) -> String {
+    match error.kind() {
+        std::io::ErrorKind::PermissionDenied => "EACCES".into(),
+        std::io::ErrorKind::NotADirectory => "ENOTDIR".into(),
+        _ => "ENOENT".into(),
+    }
+}
+
+#[cfg(windows)]
+fn resolve_executable(name: &str, cwd: &str, env: &[(String, String)]) -> Result<std::path::PathBuf, String> {
+    use crate::win_command::env_get;
+    crate::pty::resolve_executable(name, cwd, env_get(env, "PATH"), env_get(env, "PATHEXT"))
+}
+
+#[cfg(unix)]
 fn errno_code(error: &std::io::Error) -> String {
     match error.raw_os_error() {
         Some(libc::ENOENT) => "ENOENT".into(),
@@ -1725,7 +1794,9 @@ fn errno_code(error: &std::io::Error) -> String {
 }
 
 /// Rule 5: argv[0] resolves through env.PATH, or relative to cwd when it holds a separator.
-fn resolve_executable(name: &str, cwd: &str, path: Option<&str>) -> Result<std::path::PathBuf, String> {
+#[cfg(unix)]
+fn resolve_executable(name: &str, cwd: &str, env: &[(String, String)]) -> Result<std::path::PathBuf, String> {
+    let path = env.iter().find(|(k, _)| k == "PATH").map(|(_, v)| v.as_str());
     let base = std::path::Path::new(cwd);
     let candidates: Vec<std::path::PathBuf> = if name.contains('/') {
         vec![base.join(name)]

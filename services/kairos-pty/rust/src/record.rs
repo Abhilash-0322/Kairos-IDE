@@ -290,6 +290,10 @@ pub fn local_time(ms: u64, now: u64) -> String {
 }
 
 /// (year, month 0-11, day, hour, minute) in the local time zone.
+#[cfg(windows)]
+use crate::win32::local_parts;
+
+#[cfg(unix)]
 fn local_parts(ms: u64) -> Option<(i32, i32, i32, i32, i32)> {
     let secs = (ms / 1000) as libc::time_t;
     // SAFETY: tm is plain data that localtime_r fills; both pointers are valid.
@@ -302,7 +306,7 @@ fn local_parts(ms: u64) -> Option<(i32, i32, i32, i32, i32)> {
     }
 }
 
-/// When the machine booted (macOS kern.boottime).
+/// When the machine booted (macOS kern.boottime; Windows's uptime counter).
 pub fn boot_ms() -> Option<u64> {
     #[cfg(target_os = "macos")]
     {
@@ -316,12 +320,22 @@ pub fn boot_ms() -> Option<u64> {
         }
         None
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    return Some(now_ms().saturating_sub(crate::win32::uptime_ms()));
+    #[cfg(not(any(target_os = "macos", windows)))]
     None
 }
 
 /// Free bytes for an unprivileged writer on the volume holding `dir`.
 pub fn free_bytes(dir: &Path) -> Option<u64> {
+    #[cfg(windows)]
+    return crate::win32::free_bytes(dir);
+    #[cfg(unix)]
+    unix_free_bytes(dir)
+}
+
+#[cfg(unix)]
+fn unix_free_bytes(dir: &Path) -> Option<u64> {
     let c = std::ffi::CString::new(dir.as_os_str().as_encoded_bytes()).ok()?;
     // SAFETY: statvfs is plain data that statvfs(3) fills; c is NUL-terminated.
     unsafe {

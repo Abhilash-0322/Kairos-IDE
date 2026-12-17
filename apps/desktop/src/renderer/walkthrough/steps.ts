@@ -7,7 +7,7 @@
 import type { ListState } from "../load.js";
 
 export type WalkthroughStep =
-  | "welcome" | "coordinator" | "agents"
+  | "welcome" | "coordinator" | "agents" | "github"
   | "project" | "newTask" | "launchAgent" | "planAndContext" | "workModes"
   | "complete" | "moreOptions" | "search" | "help";
 
@@ -42,7 +42,7 @@ export function spotlightSelectors(spec: StepSpec): string[] {
 }
 
 export const STEPS: readonly WalkthroughStep[] = [
-  "welcome", "coordinator", "agents",
+  "welcome", "coordinator", "agents", "github",
   "project", "newTask", "launchAgent", "planAndContext", "workModes",
   "complete", "moreOptions", "search", "help",
 ];
@@ -64,6 +64,11 @@ export const STEP_SPECS: Readonly<Record<WalkthroughStep, StepSpec>> = {
     kicker: "Agents",
     title: "Agents run in built-in terminals",
     message: "Kairos starts each provider's own command-line tool, so agents use the subscription you already have. Sign in to at least one below.",
+  },
+  github: {
+    kicker: "GitHub · Optional",
+    title: "Connect your GitHub account",
+    message: "Kairos uses it to create and clone your repositories and to open pull requests. Everything else works without it: press Next to skip.",
   },
   project: {
     kicker: "Projects",

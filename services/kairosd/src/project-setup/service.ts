@@ -10,7 +10,7 @@
 import { execFile } from "node:child_process";
 import { constants as FS, lstatSync, realpathSync } from "node:fs";
 import { access, lstat, mkdir, open, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { GITHUB_LOGIN as LOGIN, githubRepositoryName, githubSignInCommand, normalizeRemote, PROJECT_SETUP_MESSAGES, TASK_PREFIX_INPUT } from "@kairos/domain";
 import { Gh, gitChildEnvironment } from "@kairos/git";
 
@@ -219,7 +219,7 @@ export class ProjectSetupService {
   /** Focus Queue's `validateFolder`: an existing absolute directory. */
   static async validateFolder(path: string): Promise<void> {
     let ok = false;
-    try { ok = path.startsWith("/") && (await stat(path)).isDirectory(); } catch { ok = false; }
+    try { ok = isAbsolute(path) && (await stat(path)).isDirectory(); } catch { ok = false; }
     if (!ok) fail(SETUP_TEXT.invalidWorkspace);
   }
 
@@ -381,7 +381,7 @@ export class ProjectSetupService {
         const entry = lstatSync(path);
         if (entry.isFile()) size = entry.size;
       } catch { size = -1; }
-      if (!path.startsWith("/") || size < 0 || !DOCUMENT_EXTENSIONS.has(extension) || size > 10_000_000) fail(SETUP_TEXT.document(file));
+      if (!isAbsolute(path) || size < 0 || !DOCUMENT_EXTENSIONS.has(extension) || size > 10_000_000) fail(SETUP_TEXT.document(file));
       total += size;
       if (total > 40_000_000) fail(SETUP_TEXT.documentsTotal);
       const base = basename(path, extname(path)).toLowerCase();

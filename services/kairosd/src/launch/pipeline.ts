@@ -11,7 +11,7 @@ import { launchPromptText } from "@kairos/providers";
 // host that does not report the key fails the session with remediation (M1 section 7 rows 13
 // and 14). The plaintext tokens live only in this process, between minting and pty.spawn.
 import { chmodSync, lstatSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { GitError, RepoMutex, type Git } from "@kairos/git";
 import { kspError, type KspErr } from "@kairos/ksp/ksp";
 import { gatedValue, isProviderPermissionMode, isRefusal, launchOptionWarnings, permissionModes, startArgsProblem, RELAUNCH_LABEL, resolveLaunch, storedArgv, type EnvValue, type HookHealthState, type LaunchSpec, type ManifestEntry, type PermissionMode, type ProviderAdapter } from "@kairos/providers";
@@ -95,11 +95,11 @@ export interface LaunchLifecycle {
  * found". The folder goes first, once; the rest of kairosd's PATH keeps its order.
  */
 export function agentPath(base: Record<string, string | undefined>): string {
-  const parts = (base["PATH"] ?? "").split(":").filter((part) => part !== "");
+  const parts = (base["PATH"] ?? "").split(delimiter).filter((part) => part !== "");
   const home = base["HOME"] ?? "";
-  if (home === "") return parts.join(":");
+  if (home === "") return parts.join(delimiter);
   const bin = join(home, ".local", "bin");
-  return [bin, ...parts.filter((part) => part !== bin)].join(":");
+  return [bin, ...parts.filter((part) => part !== bin)].join(delimiter);
 }
 
 export function effectiveLaunchEntry(entry: ManifestEntry, runtime: LaunchSpec["runtime"]): ManifestEntry {

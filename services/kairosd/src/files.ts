@@ -3,6 +3,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { makeFolderPrivate } from "./windows-acl.js";
 
 export class StartupError extends Error {
   readonly exitCode: number;
@@ -53,6 +54,7 @@ export function verifyPrivateDir(path: string): void {
     throw new StartupError(EXIT.endpointUnsafe, `${path} is not a directory`);
   }
   if (!POSIX) {
+    // Modes mean nothing here; the support folder's access list protects it.
     return;
   }
   if (stat.uid !== process.getuid?.()) {
@@ -98,6 +100,15 @@ export function readOrCreateSecret(path: string, bytes: number): string {
     throw new StartupError(EXIT.dataError, `${path} does not hold ${bytes * 2} lowercase hex characters`);
   }
   return value;
+}
+
+/** Windows only: private by access list, which every file inside inherits (windows-acl.ts). */
+export function protectSupportFolder(path: string): void {
+  try {
+    makeFolderPrivate(path);
+  } catch (error) {
+    throw new StartupError(EXIT.endpointUnsafe, (error as Error).message);
+  }
 }
 
 /** Constant-time comparison (M1 section 4.4). Length differences also fail. */

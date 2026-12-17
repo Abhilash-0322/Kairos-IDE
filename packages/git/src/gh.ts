@@ -4,7 +4,7 @@
 // parsed only from `--json`, and stderr is redacted before it can reach a log or an error.
 import { execFile } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { delimiter, isAbsolute, join } from "node:path";
 import { GitError, redactStderr, STDERR_KEEP_BYTES } from "./errors.js";
 
 export const GH_TIMEOUT_MS = 60_000;
@@ -60,9 +60,9 @@ function executable(path: string): boolean {
  */
 export function findGh(env: Record<string, string | undefined>, explicit?: string | null): string | null {
   if (explicit !== undefined && explicit !== null && explicit !== "") return isAbsolute(explicit) && executable(explicit) ? explicit : null;
-  for (const dir of (env["PATH"] ?? "").split(":")) {
+  for (const dir of (env["PATH"] ?? "").split(delimiter)) {
     if (dir === "" || !isAbsolute(dir)) continue;
-    const candidate = join(dir, "gh");
+    const candidate = join(dir, process.platform === "win32" ? "gh.exe" : "gh");
     if (executable(candidate)) return candidate;
   }
   return null;

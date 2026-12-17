@@ -68,8 +68,12 @@ const CD_THEN_EXEC = 'cd -- "$1" || { echo "kairos: cannot enter $1" >&2; exit 1
 
 export type CommandOptions = { argv: string[]; cwd?: string };
 
+/** Command schedules run through script(1) and /bin/sh, which Windows does not have. */
+export const COMMAND_SCHEDULE_NO_WINDOWS = "command schedules are not available on Windows; schedule an agent instead";
+
 /** Why a command schedule's options cannot run, or null. */
-export function commandProblem(raw: unknown): string | null {
+export function commandProblem(raw: unknown, platform?: string): string | null {
+  if (platform === "win32") return COMMAND_SCHEDULE_NO_WINDOWS;
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return "provider_options must be an object with argv";
   const o = raw as Record<string, unknown>;
   const extra = Object.keys(o).filter((k) => k !== "argv" && k !== "cwd");

@@ -2,9 +2,11 @@
 // The real kairos-services (M13 sections 6, 6.4, 7, 8). The app payload ships it
 // as <rt>/bin/kairos-services.js beside service-units.mjs; the app runs
 // `<rt>/node/bin/node <rt>/bin/kairos-services.js ensure` after staging. It
-// installs, activates, inspects, and removes the two LaunchAgents that
-// scripts/install-cli.mjs writes (same plists, from service-units.mjs), and
-// garbage-collects old app runtimes (U6). macOS only in Phase 0.
+// installs, activates, inspects, and removes the two services that
+// scripts/install-cli.mjs sets up, and garbage-collects old app runtimes (U6).
+// service-manager/ holds the part that differs per OS: LaunchAgents on macOS,
+// systemd user units on Linux (plain processes where there is no user session),
+// logon tasks on Windows.
 //
 // "This runtime" is always the folder the script runs from:
 // <support>/runtime/<version>/bin/kairos-services.js. It refuses to run anywhere else.
@@ -14,14 +16,17 @@
 // with the default labels is refused, so a drill can never replace the user's
 // kairosd unit (KAI-079 decision A, KAI-081).
 //
-// Usage: kairos-services ensure|activate|status|remove [--drain]|gc
+// Usage: kairos-services ensure|activate|status|remove [--drain]|gc|start-host
+//        (start-host is for kairosd, where no service manager can start the host)
 // Output: one JSON object on stdout. Exit 0 on success, 3 on a refusal, 1 on error.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { LABELS, labelsFor, servicePlist } from "./service-units.mjs";
+import { selectManager } from "./service-manager/index.mjs";
+import * as launchd from "./service-manager/launchd.mjs";
+import { defaultSupportFor, LABELS, labelsFor, stableProgram } from "./service-units.mjs";
 
 export const LABEL_PREFIX_ENV = "KAIROS_SERVICE_LABEL_PREFIX";
 const UNITS = ["host", "coordinator"];
@@ -43,7 +48,7 @@ export function layoutOf(scriptPath) {
   return { rt, version, runtimeDir, support, run: join(support, "run"), logs: join(support, "logs") };
 }
 
-export const defaultSupport = (home = homedir()) => join(home, "Library", "Application Support", "Kairos");
+export const defaultSupport = (home = homedir()) => defaultSupportFor(process.platform, process.env, home);
 
 /** The labels to use, refusing the user's real labels for any other support folder. */
 export function labelsForLayout(layout, env = process.env, home = homedir()) {
@@ -60,23 +65,8 @@ export function labelsForLayout(layout, env = process.env, home = homedir()) {
   return LABELS;
 }
 
-/**
- * The runtime folder a plist names. The program may be <rt>/node/bin/node,
- * <rt>/kairos-pty/kairos-pty, or a stable copy outside any runtime (KAI-113),
- * so the runtime's own entry decides first: <rt>/kairosd/main.js for the
- * coordinator, --model-entry <rt>/kairos-term/main.js for the host.
- */
-export function rtNamedBy(plistText) {
-  const array = /<key>ProgramArguments<\/key><array>(.*?)<\/array>/s.exec(plistText)?.[1];
-  if (!array) return null;
-  const args = [...array.matchAll(/<string>([^<]*)<\/string>/g)].map((m) => m[1].replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
-  if (!args.length) return null;
-  const model = args[args.indexOf("--model-entry") + 1];
-  const entry = args.find((arg) => arg.endsWith("/kairosd/main.js")) ?? (args.includes("--model-entry") && model?.endsWith("/kairos-term/main.js") ? model : null);
-  if (entry) return dirname(dirname(entry));
-  const path = args[0];
-  return path.endsWith("/kairos-pty/kairos-pty") ? dirname(dirname(path)) : dirname(dirname(dirname(path)));
-}
+/** The runtime folder a plist names (see rtNamedByArguments in service-units.mjs). */
+export const rtNamedBy = launchd.runtimeOf;
 
 export function compareVersions(a, b) {
   const pa = a.split(/[.+-]/).map((part) => (/^\d+$/.test(part) ? Number(part) : part));
@@ -94,46 +84,24 @@ export function compareVersions(a, b) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * The commands over injectable system seams, so tests never touch launchd.
- * system: { launchctl(args) -> {code,out}, lint(file) -> {code,out}, uid, kairos(args) -> {code,out}, processes() -> string }
+ * The commands over injectable system seams, so tests never touch the OS's service manager.
+ * system: { kairos(args) -> {code,out}, processes() -> string } plus the manager's own seams
+ * (launchd: launchctl(args), lint(file), uid; systemd: systemctl(args)).
  */
-export function services({ layout, labels, agentsDir, system, waitMs = DRAIN_WAIT_MS, pollMs = 200 }) {
-  const plistPath = (unit) => join(agentsDir, `${labels[unit]}.plist`);
-  const target = (unit) => `gui/${system.uid}/${labels[unit]}`;
+export function services({ layout, labels, agentsDir, system, manager = launchd, stable = false, waitMs = DRAIN_WAIT_MS, pollMs = 200 }) {
+  const ctx = { support: layout.support, runtime: layout.rt, labels, agentsDir, stable, system };
+  const unitFile = (unit) => manager.file(unit, ctx);
+  const state = (unit) => {
+    const { loaded, pid } = manager.status(unit, ctx);
+    return { loaded, pid };
+  };
 
-  function state(unit) {
-    const printed = system.launchctl(["print", target(unit)]);
-    if (printed.code !== 0) return { loaded: false, pid: null };
-    const pid = /^\s*pid = (\d+)$/m.exec(printed.out);
-    return { loaded: true, pid: pid ? Number(pid[1]) : null };
-  }
-
-  function writePlist(unit) {
-    mkdirSync(agentsDir, { recursive: true });
+  function writeUnit(unit) {
     for (const dir of [layout.run, layout.logs]) mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const file = plistPath(unit);
-    const temporary = `${file}.tmp-${process.pid}`;
-    writeFileSync(temporary, servicePlist(unit, layout.rt, layout.support, labels), { mode: 0o644 });
-    const lint = system.lint(temporary);
-    if (lint.code !== 0) {
-      rmSync(temporary, { force: true });
-      throw new Error(`plutil rejected the ${unit} plist: ${lint.out}`);
-    }
-    renameSync(temporary, file);
+    manager.install(unit, ctx);
   }
 
-  function bootstrap(unit) {
-    const result = system.launchctl(["bootstrap", `gui/${system.uid}`, plistPath(unit)]);
-    if (result.code !== 0) throw new Error(`launchctl bootstrap ${labels[unit]} failed (${result.code}): ${result.out}`);
-  }
-
-  function bootout(unit) {
-    if (!state(unit).loaded) return;
-    const result = system.launchctl(["bootout", target(unit)]);
-    if (result.code !== 0 && state(unit).loaded) throw new Error(`launchctl bootout ${labels[unit]} failed (${result.code}): ${result.out}`);
-  }
-
-  const namedRuntime = (unit) => (existsSync(plistPath(unit)) ? rtNamedBy(readFileSync(plistPath(unit), "utf8")) : null);
+  const namedRuntime = (unit) => (existsSync(unitFile(unit)) ? manager.runtimeOf(readFileSync(unitFile(unit), "utf8")) : null);
 
   /** Live sessions through this runtime's CLI, or null when kairosd does not answer. */
   function liveSessions() {
@@ -150,17 +118,17 @@ export function services({ layout, labels, agentsDir, system, waitMs = DRAIN_WAI
       const actions = {};
       for (const unit of UNITS) {
         const done = [];
-        if (!existsSync(plistPath(unit))) {
-          writePlist(unit);
-          done.push("wrote plist");
+        if (!existsSync(unitFile(unit))) {
+          writeUnit(unit);
+          done.push(manager.file === launchd.file ? "wrote plist" : "wrote unit");
         }
         const now = state(unit);
         if (!now.loaded) {
-          bootstrap(unit);
+          manager.start(unit, ctx);
           done.push("bootstrapped");
-        } else if (unit === "coordinator" && !now.pid) {
-          const kick = system.launchctl(["kickstart", target(unit)]);
-          if (kick.code !== 0) throw new Error(`launchctl kickstart ${labels[unit]} failed (${kick.code}): ${kick.out}`);
+        }
+        if (unit === "coordinator" && now.loaded && !now.pid) {
+          manager.kick(unit, ctx);
           done.push("kickstarted");
         }
         actions[unit] = done.join(", ") || "unchanged";
@@ -176,21 +144,21 @@ export function services({ layout, labels, agentsDir, system, waitMs = DRAIN_WAI
       if (host.pid) {
         hostAction = `deferred: host pid ${host.pid} still runs ${namedRuntime("host")}`;
       } else {
-        bootout("host");
-        writePlist("host");
-        bootstrap("host");
+        manager.stop("host", ctx);
+        writeUnit("host");
+        manager.start("host", ctx);
         hostAction = "rewritten";
       }
-      bootout("coordinator");
-      writePlist("coordinator");
-      bootstrap("coordinator");
+      manager.stop("coordinator", ctx);
+      writeUnit("coordinator");
+      manager.start("coordinator", ctx);
       return { labels, coordinator: "rewritten and restarted", host: hostAction };
     },
 
     status() {
       const units = {};
       for (const unit of UNITS) {
-        units[unit] = { label: labels[unit], plist: existsSync(plistPath(unit)) ? plistPath(unit) : null, rt: namedRuntime(unit), ...state(unit) };
+        units[unit] = { label: labels[unit], plist: existsSync(unitFile(unit)) ? unitFile(unit) : null, rt: namedRuntime(unit), ...state(unit) };
       }
       return { units };
     },
@@ -218,9 +186,9 @@ export function services({ layout, labels, agentsDir, system, waitMs = DRAIN_WAI
         live = liveSessions() ?? [];
       }
       if (live.length > 0) throw new Error(`${live.length} session(s) still live ${waitMs} ms after terminate; no unit was removed`);
-      bootout("coordinator");
-      bootout("host");
-      for (const unit of UNITS) rmSync(plistPath(unit), { force: true });
+      manager.stop("coordinator", ctx);
+      manager.stop("host", ctx);
+      for (const unit of UNITS) manager.remove(unit, ctx);
       return { refused: false, drained, removed: UNITS.map((unit) => labels[unit]), kept: layout.support };
     },
 
@@ -261,17 +229,22 @@ function run(command, args, timeout = 10_000) {
 }
 
 export async function main(argv, scriptPath = fileURLToPath(import.meta.url), env = process.env) {
-  if (process.platform !== "darwin") throw new Error("kairos-services is macOS-only in Phase 0; other units are Phase P: P.5");
   const layout = layoutOf(scriptPath);
   const labels = labelsForLayout(layout, env);
   const system = {
-    uid: process.getuid(),
-    launchctl: (args) => run("/bin/launchctl", args),
-    lint: (file) => run("/usr/bin/plutil", ["-lint", file]),
     kairos: (args) => run(join(layout.rt, "bin", "kairos"), args, 30_000),
-    processes: () => run("/bin/ps", ["-axww", "-o", "command="]).out,
+    processes: () => {
+      const listed = run("/bin/ps", ["-axww", "-o", "command="]);
+      if (listed.code !== 0) throw new Error(`cannot list processes, so no runtime was deleted: ${listed.out}`);
+      return listed.out;
+    },
   };
-  const commands = services({ layout, labels, agentsDir: join(homedir(), "Library", "LaunchAgents"), system });
+  const ctx = { support: layout.support, runtime: layout.rt, labels };
+  const { manager, reason } = await selectManager(ctx);
+  if (reason) process.stderr.write(`kairos-services: no systemd user session (${reason}); the services run as plain processes and do not restart by themselves.\n`);
+  // A CLI runtime on macOS keeps its programs at their fixed paths (KAI-113).
+  const stable = process.platform === "darwin" && layout.version.startsWith("cli-") && existsSync(stableProgram("host", layout.support));
+  const commands = services({ layout, labels, system, manager, stable });
   const [command, ...flags] = argv;
   switch (command) {
     case "ensure": return commands.ensure();
@@ -279,6 +252,7 @@ export async function main(argv, scriptPath = fileURLToPath(import.meta.url), en
     case "status": return commands.status();
     case "remove": return commands.remove({ drain: flags.includes("--drain") });
     case "gc": return commands.gc();
+    case "start-host": manager.kick("host", ctx); return { started: "host" };
     default: throw new Error("usage: kairos-services ensure|activate|status|remove [--drain]|gc");
   }
 }

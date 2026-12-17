@@ -13,3 +13,6 @@ export const mintTaskKey = (): string => `task-${randomBytes(6).toString("hex")}
 
 /** Keys are labels a person reads and M6 names a folder after, so they stay path-safe. */
 export const TASK_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/** An absolute path of any OS: /x, a drive path, or a network share. No node:path here, so a row reads the same on every machine. */
+export const isAbsolutePath = (path: string): boolean => /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(path);

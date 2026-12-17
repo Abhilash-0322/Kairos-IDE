@@ -6,7 +6,7 @@
 // turn), exec form (no shell), exit 0, empty stdout (trust review M4). Resume continues the agent's
 // latest conversation with `--resume <id>` where the manifest verifies it (KAI-159), else a labeled
 // relaunch. Every Kairos flag comes from its own verified manifest fact.
-import { makeObservation, type Observation, type StatusSource } from "@kairos/domain";
+import { isAbsolutePath, makeObservation, type Observation, type StatusSource } from "@kairos/domain";
 import {
   PROBE_TIMEOUT_MS,
   reportEnvironment,
@@ -178,7 +178,7 @@ export function claudeHookPlan(m: ManifestEntry, req: LaunchRequest, userArgs: r
 }
 
 function check(req: LaunchRequest, m: ManifestEntry, fresh: boolean): { binary: string; extra: string[]; start: string[] } | Refusal {
-  if (typeof req.binary !== "string" || !req.binary.startsWith("/")) return refuse("E_INVALID_ARGUMENT", "Claude launches from a resolved absolute binary path, never a shell function");
+  if (typeof req.binary !== "string" || !isAbsolutePath(req.binary)) return refuse("E_INVALID_ARGUMENT", "Claude launches from a resolved absolute binary path, never a shell function");
   const problem = fresh ? startArgsProblem(req.start_args) : null;
   if (problem !== null) return refuse("E_INVALID_ARGUMENT", problem);
   const extra = req.argv ?? [];

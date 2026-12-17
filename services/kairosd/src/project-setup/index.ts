@@ -1,4 +1,5 @@
 // KAI-110 lane 3: the project wizard (Focus Queue's ProjectCreationWizard backend), loaded at step 4.
+import { delimiter } from "node:path";
 import { findGh } from "@kairos/git";
 import { candidateDirs, SYSTEM_DIRS } from "../launch/resolve-binary.js";
 import type { StorageCodeMap } from "../ksp/identity.js";
@@ -17,7 +18,7 @@ export type { ProjectSetupKsp } from "./ksp.js";
  */
 export function locateGh(env: Record<string, string | undefined>, systemDirs: readonly string[] = SYSTEM_DIRS): string | null {
   const explicit = env["KAIROS_GH"];
-  return findGh({ ...env, PATH: candidateDirs("gh", env, systemDirs).join(":") }, explicit === undefined || explicit === "" ? null : explicit);
+  return findGh({ ...env, PATH: candidateDirs("gh", env, systemDirs).join(delimiter) }, explicit === undefined || explicit === "" ? null : explicit);
 }
 
 export function createProjectSetup(options: {

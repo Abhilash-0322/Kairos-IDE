@@ -3,6 +3,7 @@ name = "kairos-pty"
 version = "0.0.0"
 edition = "2024"
 publish = false
+license = "AGPL-3.0-only"
 
 # The portable-pty candidate host (KAI-019). Every dependency is pinned with `=`
 # and approved in the KAI-019 launch brief; any other crate needs approval first.

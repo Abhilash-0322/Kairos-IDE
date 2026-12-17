@@ -7,6 +7,7 @@
 // project.setup follows the files API's order (files-api/service.ts `mutation`): replay first, then
 // the effect (folder, GitHub repository, documents, development.json), then one receipted storage
 // command that writes the project row, its task prefix and its repository membership.
+import { isAbsolute } from "node:path";
 import { execFile } from "node:child_process";
 import { realpath } from "node:fs/promises";
 import { isId } from "@kairos/domain";
@@ -166,7 +167,7 @@ export function createProjectSetupKsp(options: ProjectSetupKspOptions): ProjectS
       const directory = str(body, "directory", 4096);
       const repository = str(body, "repository", 2048);
       if (typeof body["create"] !== "boolean") return invalid("create must be a boolean", { field: "create" });
-      if (!directory.startsWith("/")) return invalid("directory must be absolute", { field: "directory" });
+      if (!isAbsolute(directory)) return invalid("directory must be absolute", { field: "directory" });
       return service.githubCheck({ directory, repository, create: body["create"] });
     },
 

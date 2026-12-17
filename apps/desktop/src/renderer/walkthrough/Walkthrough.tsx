@@ -5,11 +5,11 @@
 // clicks through, so the user does the step for real and goal steps advance
 // on their own. Styling lives in walkthrough.css (CSP style-src 'self').
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { DaemonStatus, KairosBridge } from "../bridge.js";
+import type { DaemonStatus, FailureReportMode, KairosBridge } from "../bridge.js";
 import type { ListState } from "../load.js";
 import { LAUNCH_PROFILE_ORDER, LAUNCH_PROFILES, rememberProfile, rememberedProfile, type LaunchProfile } from "../launch-options.js";
 import { appCommands } from "../commands/app-commands.js";
-import { ACCOUNT_LABEL, ACCOUNT_PROVIDERS, FAILED_RETRIES, MARK_GLYPH, MARK_LABEL, POLL_MS, accountRow, accountState, shouldPoll, type AccountProvider, type AccountState } from "./accounts.js";
+import { ACCOUNT_LABEL, ACCOUNT_PROVIDERS, FAILED_RETRIES, GITHUB_ONLY, MARK_GLYPH, MARK_LABEL, POLL_MS, accountRow, accountState, shouldPoll, type AccountProvider, type AccountState } from "./accounts.js";
 import { detectPlatform, formatShortcut } from "../commands/keyboard.js";
 import { appearancePrefs } from "../theme/appearance-prefs.js";
 import {
@@ -114,6 +114,7 @@ export function Walkthrough(props: { bridge: KairosBridge; state: ListState; sto
           {step === "welcome" ? <WelcomeContent storage={props.storage} /> : null}
           {step === "coordinator" ? <CoordinatorContent bridge={props.bridge} state={state} /> : null}
           {step === "agents" ? <AgentsContent bridge={props.bridge} /> : null}
+          {step === "github" ? <GitHubContent bridge={props.bridge} /> : null}
           {controls}
         </div>
       </div>
@@ -301,14 +302,12 @@ const SIGN_IN_WAIT_MS = 120_000;
 const SIGN_IN_EXPIRED = "Sign-in did not finish. Click Sign in to try again.";
 
 /**
- * KAI-102: one row per provider with its sign-in status (✓ signed in, ✗ failed, ○ not signed in)
- * and a Sign in button, like Focus Queue's WalkthroughSignInContent. One check runs at a time;
- * the next starts 4 s after the last one ends, while a sign-in window is open or nothing is
- * signed in, so a login done anywhere shows up here. A failed sign-in stays shown until the
- * user clicks Sign in again or the provider reads signed in.
+ * KAI-102: the status checks behind the sign-in rows. One check runs at a time; the next starts 4 s
+ * after the last one ends, for as long as `keepPolling` says, so a login done anywhere shows up here.
+ * A failed sign-in stays shown until the user clicks Sign in again or the provider reads signed in.
+ * `providers` and `keepPolling` must be module constants: the check is rebuilt when they change.
  */
-export function SignInRows(props: { bridge: KairosBridge }) {
-  const accounts = props.bridge.accounts;
+function useSignIns(accounts: KairosBridge["accounts"], providers: readonly AccountProvider[], keepPolling: typeof shouldPoll) {
   const [states, setStates] = useState<Partial<Record<AccountProvider, AccountState>>>({});
   const [waiting, setWaiting] = useState<ReadonlyMap<AccountProvider, number>>(new Map());
   const [checking, setChecking] = useState(false);
@@ -326,7 +325,7 @@ export function SignInRows(props: { bridge: KairosBridge }) {
     inFlight.current = true;
     setChecking(true);
     const open = waitingNow.current;
-    const list = open.size > 0 ? [...open.keys()] : ACCOUNT_PROVIDERS;
+    const list = open.size > 0 ? [...open.keys()] : providers;
     const results = await Promise.all(list.map(async (p): Promise<readonly [AccountProvider, AccountState]> => {
       try { return [p, accountState(p, await accounts.status(p))]; }
       catch (error) { return [p, { kind: "failed", reason: (error as Error).message }]; }
@@ -356,10 +355,10 @@ export function SignInRows(props: { bridge: KairosBridge }) {
     inFlight.current = false;
     setChecking(false);
     setRounds((r) => r + 1);
-  }, [accounts]);
+  }, [accounts, providers]);
 
   // The first check runs at once; each later one starts POLL_MS after the last one ended.
-  const poll = accounts !== undefined && (rounds === 0 || shouldPoll(states, new Set(waiting.keys()), failedRounds - 1));
+  const poll = accounts !== undefined && (rounds === 0 || keepPolling(states, new Set(waiting.keys()), failedRounds - 1));
   useEffect(() => {
     if (!poll) return;
     const timer = setTimeout(() => { void check(); }, rounds === 0 ? 0 : POLL_MS);
@@ -378,24 +377,79 @@ export function SignInRows(props: { bridge: KairosBridge }) {
       setStates((s) => ({ ...s, [p]: { kind: "failed", reason } }));
     });
   };
+  return { states, waiting, checking, signIn, checkAgain: () => { setFailedRounds(0); void check(); } };
+}
+
+/** One account's mark, name, detail and button. */
+function AccountLine(props: { provider: AccountProvider; state: AccountState | null; waiting: boolean; onSignIn: () => void }) {
+  const row = accountRow(props.provider, props.state, props.waiting);
+  return (
+    <div className={`tour-account ${row.mark}`}>
+      <span className="tour-account-mark" role="img" aria-label={row.label ?? MARK_LABEL[row.mark]} title={row.label ?? MARK_LABEL[row.mark]}>{MARK_GLYPH[row.mark]}</span>
+      <div className="tour-account-text"><b>{ACCOUNT_LABEL[props.provider]}</b><span>{row.detail}</span>{row.docs === undefined ? null : <span className="tour-account-docs">Paid or API-key access: {row.docs}</span>}</div>
+      {row.action === "sign-in" ? <button type="button" className="tour-button primary" onClick={props.onSignIn}>{row.button ?? "Sign in"}</button> : null}
+      {row.action === "waiting" ? <button type="button" className="tour-button" disabled>Waiting…</button> : null}
+    </div>
+  );
+}
+
+/**
+ * KAI-102: one row per provider with its sign-in status (✓ signed in, ✗ failed, ○ not signed in)
+ * and a Sign in button, like Focus Queue's WalkthroughSignInContent.
+ */
+export function SignInRows(props: { bridge: KairosBridge }) {
+  const accounts = props.bridge.accounts;
+  const { states, waiting, checking, signIn, checkAgain } = useSignIns(accounts, ACCOUNT_PROVIDERS, shouldPoll);
   if (accounts === undefined) return <p className="tour-hint">Sign in to each CLI in a terminal: codex login, claude auth login, kimi login, copilot login, agy login (Antigravity).</p>;
   return (
     <div className="tour-accounts" aria-label="Provider sign-in">
-      {ACCOUNT_PROVIDERS.map((p) => {
-        const row = accountRow(p, states[p] ?? null, waiting.has(p));
-        return (
-          <div key={p} className={`tour-account ${row.mark}`}>
-            <span className="tour-account-mark" role="img" aria-label={row.label ?? MARK_LABEL[row.mark]} title={row.label ?? MARK_LABEL[row.mark]}>{MARK_GLYPH[row.mark]}</span>
-            <div className="tour-account-text"><b>{ACCOUNT_LABEL[p]}</b><span>{row.detail}</span>{row.docs === undefined ? null : <span className="tour-account-docs">Paid or API-key access: {row.docs}</span>}</div>
-            {row.action === "sign-in" ? <button type="button" className="tour-button primary" onClick={() => signIn(p)}>{row.button ?? "Sign in"}</button> : null}
-            {row.action === "waiting" ? <button type="button" className="tour-button" disabled>Waiting…</button> : null}
-          </div>
-        );
-      })}
+      {ACCOUNT_PROVIDERS.map((p) => <AccountLine key={p} provider={p} state={states[p] ?? null} waiting={waiting.has(p)} onSignIn={() => signIn(p)} />)}
       <div className="tour-accounts-foot">
-        <button type="button" className="tour-skip" onClick={() => { setFailedRounds(0); void check(); }} disabled={checking}>{checking ? "Checking…" : "↻ Check again"}</button>
+        <button type="button" className="tour-skip" onClick={checkAgain} disabled={checking}>{checking ? "Checking…" : "↻ Check again"}</button>
         <span>Sign in to at least one. Skip any you don't use.</span>
       </div>
+    </div>
+  );
+}
+
+/** GitHub is optional, so being signed out is no reason to keep asking: only an open sign-in window is. */
+const pollWhileWaiting: typeof shouldPoll = (_states, waiting) => waiting.size > 0;
+
+/** KAI-240: the optional GitHub step: its sign-in, and whether failures are filed as issues by themselves. */
+export function GitHubContent(props: { bridge: KairosBridge }) {
+  const accounts = props.bridge.accounts;
+  const { states, waiting, checking, signIn, checkAgain } = useSignIns(accounts, GITHUB_ONLY, pollWhileWaiting);
+  const [mode, setMode] = useState<FailureReportMode | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void accounts?.failureReports?.().then((m) => { if (!cancelled) setMode(m); }).catch(() => { /* the choice stays hidden */ });
+    return () => { cancelled = true; };
+  }, [accounts]);
+  const choose = (next: FailureReportMode) => {
+    const before = mode;
+    setMode(next);
+    setSaveError(null);
+    accounts?.failureReports?.(next).then(setMode).catch((error: unknown) => { setMode(before); setSaveError((error as Error).message); });
+  };
+  if (accounts === undefined) return <p className="tour-hint">Sign in from a terminal with the GitHub CLI: gh auth login</p>;
+  const signedIn = states.github?.kind === "signed-in";
+  return (
+    <div className="tour-body">
+      <div className="tour-accounts" aria-label="GitHub sign-in">
+        <AccountLine provider="github" state={states.github ?? null} waiting={waiting.has("github")} onSignIn={() => signIn("github")} />
+        <div className="tour-accounts-foot">
+          <button type="button" className="tour-skip" onClick={checkAgain} disabled={checking}>{checking ? "Checking…" : "↻ Check again"}</button>
+          {signedIn ? null : <span>Sign in opens github.com in your browser.</span>}
+        </div>
+      </div>
+      {signedIn && mode !== null ? (
+        <label className="tour-consent">
+          <input type="checkbox" checked={mode === "auto"} onChange={(e) => choose(e.target.checked ? "auto" : "ask")} />
+          <span><b>Report failures automatically</b>If an install or an agent sign-in fails, file it as a public issue on the Kairos repository from your account. Tokens, emails, names and home folders are removed first. Otherwise Kairos asks each time.</span>
+        </label>
+      ) : null}
+      {saveError === null ? null : <p className="tour-note" role="alert">Could not save that choice: {saveError}</p>}
     </div>
   );
 }

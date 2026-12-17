@@ -190,9 +190,10 @@ StartLimitBurst=5
 [Service]
 ExecStart=<rt>/node/bin/node <rt>/kairosd/main.js
 Restart=on-failure
-RestartSec=1
+RestartSec=5
 RestartPreventExitStatus=20 21 22
-KillMode=control-group
+KillMode=process
+OOMPolicy=continue
 [Install]
 WantedBy=default.target
 ```
@@ -206,10 +207,11 @@ ExecStart=<rt>/kairos-pty/kairos-pty <flags>
 # Node host alternative: ExecStart=<rt>/node/bin/node <rt>/kairos-pty/main.js <flags>
 Restart=no
 KillMode=control-group
+OOMPolicy=continue
 TimeoutStopSec=35
 ```
 
-`systemctl --user enable kairosd.service` runs at setup. `kairos-pty.service` has no `[Install]` section and is never enabled. `KillMode=control-group` is correct for the host: when the host dies, its cgroup cleanup removes orphans.
+`systemctl --user enable kairosd.service` runs at setup. `kairos-pty.service` has no `[Install]` section and is never enabled. `KillMode=control-group` is correct for the host: when the host dies, its cgroup cleanup removes orphans. `kairosd.service` uses `KillMode=process`, because QChat turns outlive a kairosd restart. Both set `OOMPolicy=continue` (KAI-240): by default, when the kernel kills one process for memory, systemd stops the whole unit, which would end every agent. After five starts in a minute, or at once on exit `20`, `21` or `22`, systemd leaves kairosd stopped; `kairos-services ensure`, the app or the next login starts it again. `RestartSec=5` matches launchd's `ThrottleInterval`.
 
 **Linger.** systemd stops user units at logout unless linger is on. Kairos offers `loginctl enable-linger`, and it never enables it silently. P.5 records behavior both ways.
 
@@ -375,8 +377,9 @@ The Rust core is the only owner of KSP sockets. It speaks the [M1](m1-coordinato
 | `ksp_close` | `conn_id` | Nothing | Closes the connection |
 | `window_ready` | None | Nothing | Shows the window at first paint and records the cold-start mark (M13-C12) |
 | `security_report` | None | The Rust-side fields of `SecurityReport` | Section 9.1 read-back (M13-C10) |
-| `provider_status` | `provider: "claude" \| "codex" \| "kimi" \| "copilot" \| "gemini" \| "antigravity"` | `{ exitCode, stdout, stderr, timedOut }` | Runs that CLI's fixed status command (`claude auth status`, `codex login status`, `kimi provider list`; for Copilot, Gemini CLI and Antigravity a fixed script that prints one marker, the last from `agy login --status`, KAI-148 and KAI-218) through the account's login shell (`-lic`, absolute zsh or bash only), 20 s deadline, stdin closed, 16 KiB per stream. Exit 127 means the CLI is not installed. The walkthrough decides what the output means (KAI-102, decision D1 option A) |
-| `provider_sign_in` | Same | Nothing | Writes a 0700 `.command` file running that CLI's own login (`claude auth login`, `codex login`, `kimi login`, `copilot login`, `agy login`; Gemini CLI opens its own first-run dialog) and opens it with `open -a Terminal` (KAI-102) |
+| `provider_status` | `provider: "claude" \| "codex" \| "kimi" \| "copilot" \| "gemini" \| "antigravity" \| "github"` | `{ exitCode, stdout, stderr, timedOut }` | Runs that CLI's fixed status command (`claude auth status`, `codex login status`, `kimi provider list`; for Copilot, Gemini CLI and Antigravity a fixed script that prints one marker, the last from `agy login --status`, KAI-148 and KAI-218) through the account's login shell (`-lic`, absolute zsh or bash only), 20 s deadline, stdin closed, 16 KiB per stream. Exit 127 means the CLI is not installed. The walkthrough decides what the output means (KAI-102, decision D1 option A) GitHub (KAI-240) is the walkthrough's own optional step, not an agent: its script prints one marker, signed in, expired, offline or none, from one live `gh api user` request, without GH_TOKEN or GITHUB_TOKEN. Windows has no login shell, so `accounts_windows.rs` runs the same fixed commands through `cmd.exe` |
+| `provider_sign_in` | Same | Nothing | Writes a 0700 `.command` file running that CLI's own login (`claude auth login`, `codex login`, `kimi login`, `copilot login`, `agy login`; Gemini CLI opens its own first-run dialog) and opens it with `open -a Terminal` (KAI-102). GitHub runs `gh auth login --web` (KAI-240). Linux opens the first terminal program it finds, and Windows a console window. After a failed agent sign-in the same window runs the payload's `bin/report-failure.mjs`, which offers to file a GitHub issue; the CLI's screen is never captured |
+| `failure_reports` | `mode: "auto" \| "ask" \| "off"`, or null to read | The saved mode | Whether a failed install or sign-in is filed as a GitHub issue without asking. Saved in `<support>/reports/mode`, which `scripts/report-failure.mjs` reads; "ask" until the user chooses. Workbench only (KAI-240) |
 | `open_compact_queue` | None | Nothing | Opens the compact queue window (label `queue`, 340 by 560, always on top, the same bundle), or brings it forward when it is open. Workbench only (outline 3.4, KAI-119) |
 | `focus_workbench` | None | Nothing | Unminimizes, shows, and focuses the workbench window. Compact queue only (KAI-119) |
 | `window_glass` | `on: boolean` | Nothing | Settings › Appearance › Background › Liquid Glass. On: makes the caller's own window see-through: the NSWindow is not opaque, with a clear background (the title bar stays the system's), and the WKWebView has `drawsBackground` NO and a clear `underPageBackgroundColor`. No native material goes behind it, because a full-window `NSGlassEffectView` draws nearly solid and hid the apps behind, and a blur re-renders with whatever moves there. Off: restores the AppKit and WebKit defaults (opaque window, `drawsBackground` YES, `underPageBackgroundColor` nil). It does not use wry's `set_background_color(None)`, which paints the under-page color white and left a white title bar in dark mode. Fails off macOS, and the renderer then stays opaque. Workbench and compact queue (KAI-223) |
@@ -401,10 +404,11 @@ interface KairosBridge {
     openTerminal(key: Key): Promise<TerminalPort>
   }
   security: { report(): Promise<SecurityReport> }
-  accounts?: {                  // KAI-102: provider_status, provider_sign_in
-    status(provider: "claude"|"codex"|"kimi"|"copilot"|"gemini"|"antigravity"): Promise<{ exitCode: number | null,
+  accounts?: {                  // KAI-102: provider_status, provider_sign_in; KAI-240: failure_reports
+    status(provider: "claude"|"codex"|"kimi"|"copilot"|"gemini"|"antigravity"|"github"): Promise<{ exitCode: number | null,
       stdout: string, stderr: string, timedOut: boolean }>
-    signIn(provider: "claude"|"codex"|"kimi"|"copilot"|"gemini"|"antigravity"): Promise<void>
+    signIn(provider: "claude"|"codex"|"kimi"|"copilot"|"gemini"|"antigravity"|"github"): Promise<void>
+    failureReports?(mode?: "auto"|"ask"|"off"): Promise<"auto"|"ask"|"off">
   }
   windows?: {                   // KAI-119: open_compact_queue, focus_workbench; KAI-223: window_glass
     openCompactQueue(): Promise<void>

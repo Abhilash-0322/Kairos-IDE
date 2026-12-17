@@ -25,7 +25,8 @@
 //                   EOF (the host is gone) also exits, leaving the foreground
 //                   group in place, so the kernel hangs up the session as a
 //                   host crash did before.
-// The keeper never writes to the terminal.
+// The keeper never writes to the terminal. Windows has no keeper (pty_windows.rs).
+#![cfg_attr(not(unix), allow(dead_code))]
 
 #[cfg(unix)]
 use std::io::{BufRead, Write};

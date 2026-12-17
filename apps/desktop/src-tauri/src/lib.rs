@@ -22,6 +22,8 @@ mod commands;
 mod external; // KAI-094: open_external for the Remote access panel's fix buttons.
 #[cfg(desktop)]
 mod accounts; // KAI-102: walkthrough provider sign-in (M13 section 9.3).
+#[cfg(windows)]
+mod accounts_windows; // KAI-240: the same sign-in through cmd.exe.
 #[cfg(desktop)]
 mod front; // KAI-174: brings the workbench window forward, canvas preview open or not.
 #[cfg(desktop)]
@@ -364,6 +366,7 @@ pub fn run() {
             external::open_external,
             accounts::provider_status,
             accounts::provider_sign_in,
+            accounts::failure_reports,
             notify::notification_show,
             notify::notification_clicks,
             open_compact_queue,
@@ -426,6 +429,7 @@ mod tests {
                 "allow-open-external",
                 "allow-provider-status",
                 "allow-provider-sign-in",
+                "allow-failure-reports",
                 "allow-notification-show",
                 "allow-notification-clicks",
                 "allow-open-compact-queue",

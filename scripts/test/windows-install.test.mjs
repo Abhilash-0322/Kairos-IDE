@@ -1,0 +1,53 @@
+// KAI-240 lane 3: the Windows parts of the installer that run on any OS. A real
+// Windows install (junctions, schtasks, cmd.exe) has not been run.
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { stageRuntime } from "../cli-runtime.mjs";
+import { assertManagedCommands, onPath, windowsCommands } from "../install-cli.mjs";
+
+function temp(t) {
+  const root = mkdtempSync(join(tmpdir(), "kairos-win-install-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+const put = (path, body) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, body); };
+
+test("a Windows runtime has .exe programs and a command for cmd and for Git Bash", (t) => {
+  const root = temp(t), repo = join(root, "repo"), out = join(root, "runtime");
+  mkdirSync(join(repo, "packages"), { recursive: true });
+  for (const [path, name] of [["apps/cli", "@kairos/cli"], ["services/kairosd", "@kairos/kairosd"], ["services/kairos-term", "@kairos/kairos-term"]]) {
+    put(join(repo, path, "package.json"), JSON.stringify({ name }));
+    put(join(repo, path, "dist/main.js"), "");
+  }
+  put(join(repo, "services/kairosd/dist/build-flags.js"), "export const BUILD_FLAGS = { testHooks: true };\n");
+  put(join(repo, "migrations/kairos/1.sql"), "");
+  put(join(repo, "apps/remote-web/dist/index.html"), "");
+  put(join(repo, "target/release/kairos-pty.exe"), "host");
+  stageRuntime({ repo, out, commit: "a".repeat(40), platform: "win32" });
+  for (const file of ["node/bin/node.exe", "kairos-pty/kairos-pty.exe", "bin/kairos"]) assert.ok(existsSync(join(out, file)), file);
+  assert.equal(existsSync(join(out, "node/bin/node")), false);
+  assert.equal(readFileSync(join(out, "bin/kairos.cmd"), "utf8"), '@"%~dp0..\\node\\bin\\node.exe" "%~dp0..\\apps\\cli\\dist\\main.js" %*\r\n');
+});
+
+test("the installed command points at one runtime, and only our own files are replaced", (t) => {
+  const bin = temp(t), files = windowsCommands("cli-1");
+  assert.match(files["kairos.cmd"], /^@rem .*\r\n@"%LOCALAPPDATA%\\Kairos\\runtime\\cli-1\\bin\\kairos\.cmd" %\*\r\n$/);
+  assert.doesNotThrow(() => assertManagedCommands(bin));
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(bin, name), text);
+  assert.doesNotThrow(() => assertManagedCommands(bin));
+  writeFileSync(join(bin, "kairos"), "#!/bin/sh\necho mine\n");
+  assert.throws(() => assertManagedCommands(bin), /unmanaged command/);
+  rmSync(join(bin, "kairos"));
+  symlinkSync(join(bin, "kairos.cmd"), join(bin, "kairos"));
+  assert.throws(() => assertManagedCommands(bin), /unmanaged command/);
+});
+
+test("PATH is read as each OS writes it", () => {
+  assert.equal(onPath("/a/b", "/x:/a/b", "darwin"), true);
+  assert.equal(onPath("/a/B", "/x:/a/b", "linux"), false);
+  assert.equal(onPath("C:\\Users\\U\\.local\\bin", "C:\\x;c:/users/u/.local/bin\\", "win32"), true);
+  assert.equal(onPath("C:\\b", "C:\\x;C:\\bb", "win32"), false);
+});

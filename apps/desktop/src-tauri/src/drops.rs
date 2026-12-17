@@ -583,6 +583,7 @@ mod tests {
         assert!(lib.contains(".on_webview_event(") && lib.contains("drops::forward_webview(webview, drop)"));
     }
 
+    #[cfg(unix)] // file modes and symlinks
     #[test]
     fn a_save_replaces_the_text_and_keeps_the_file_itself() {
         use std::os::unix::fs::PermissionsExt;
@@ -623,6 +624,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    #[cfg(unix)] // file modes and symlinks
     #[test]
     fn a_locked_folder_still_saves_and_a_locked_file_is_read_only() {
         use std::os::unix::fs::PermissionsExt;

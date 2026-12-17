@@ -5,6 +5,7 @@
 // version. A launch the adapter refuses fails; anything wrong with the hook client only turns
 // hooks off for that launch (the spec's runtime.hook_problems says why).
 import { providerBinary } from "./resolve-binary.js";
+import { directCommand } from "../windows-command.js";
 import { spawn } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,7 +45,8 @@ export function installHookClient(supportDir: string): string {
 /** Runs one probe argv with a timeout; shared by the provider bindings (Codex, Kimi). */
 export function probeRun(argv: string[], options: { timeoutMs: number; env: Record<string, string> }): Promise<ProbeRun> {
   return new Promise((resolve) => {
-    const child = spawn(argv[0]!, argv.slice(1), { env: options.env, stdio: ["ignore", "pipe", "pipe"] });
+    const [program, ...args] = directCommand(argv);
+    const child = spawn(program!, args, { env: options.env, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     let settled = false;

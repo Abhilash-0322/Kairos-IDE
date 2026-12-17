@@ -15,6 +15,7 @@ fn rejects_malformed_lines() {
     assert_eq!(parse_line("hello 1"), None);
 }
 
+#[cfg(unix)]
 #[test]
 fn command_round_trips_through_the_socket() {
     let (a, b) = std::os::unix::net::UnixStream::pair().expect("pair");
@@ -24,6 +25,7 @@ fn command_round_trips_through_the_socket() {
     assert_eq!(got, parts.iter().map(|p| p.to_vec()).collect::<Vec<_>>());
 }
 
+#[cfg(unix)]
 #[test]
 fn oversized_counts_are_refused() {
     let (a, b) = std::os::unix::net::UnixStream::pair().expect("pair");

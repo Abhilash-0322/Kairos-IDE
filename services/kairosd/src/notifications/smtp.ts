@@ -26,6 +26,7 @@ export interface SmtpOptions {
 
 /** `security find-generic-password` for KEYCHAIN_SMTP_SERVICE under the login. */
 export function keychainPassword(user: string): Promise<string> {
+  if (process.platform !== "darwin") return Promise.reject(new Error(`Email with a password reads it from the macOS Keychain and is not available on ${process.platform === "win32" ? "Windows" : process.platform}`));
   return new Promise((resolve, reject) => {
     execFile("/usr/bin/security", ["find-generic-password", "-s", KEYCHAIN_SMTP_SERVICE, "-a", user, "-w"], { timeout: 10_000 }, (error, stdout) => {
       if (error !== null) {

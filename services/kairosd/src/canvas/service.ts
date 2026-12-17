@@ -13,7 +13,6 @@
 // - KAI-119: each canvas may have a draft (<key>.draft.json, the unsent edits, viewport, and
 //   note), written under the session's lock; a feedback of kind edits or finish deletes it. Frame
 //   and browser tokens (tokens.ts) open the sandboxed mockup page and the loopback editor.
-import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
@@ -39,6 +38,7 @@ import {
   viewportSpec,
 } from "@kairos/domain/canvas";
 import { failWith, type RequestContext } from "../ksp/handlers.js";
+import { openExternal } from "../open-external.js";
 import { CANVAS_TASK_QUERY, type CanvasTaskRow } from "./store.js";
 import { CanvasTokens, type CanvasTokenRecord } from "./tokens.js";
 import { frameHeaders, frameHtml, notFoundAnswer, type HttpAnswer } from "./frame.js";
@@ -70,15 +70,13 @@ export type CanvasServiceOptions = {
   tokens?: CanvasTokens;
   /** KAI-119: starts the loopback browser server if needed and answers its origin, http://127.0.0.1:<port>. */
   browser?: () => Promise<string>;
-  /** KAI-119: opens a URL in the user's browser (default: execFile /usr/bin/open, no shell). */
+  /** KAI-119: opens a URL in the user's browser (default: the OS's opener, no shell). */
   openUrl?: (url: string) => Promise<void>;
 };
 
-/** `/usr/bin/open <url>` with no shell; resolves when open exits. */
+/** The OS's own opener with no shell (open-external.ts); resolves when it exits. */
 export function openWithSystem(url: string): Promise<void> {
-  return new Promise((done, fail) => {
-    execFile("/usr/bin/open", [url], { timeout: 15_000 }, (error) => (error === null ? done() : fail(error)));
-  });
+  return openExternal({ action: "open", target: url });
 }
 
 type Caller = Pick<RequestContext, "role" | "binding">;

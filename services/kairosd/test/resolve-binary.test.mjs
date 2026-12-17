@@ -54,3 +54,21 @@ test("resolveGenericArgv: a bare first word gets its absolute path; paths and th
     assert.throws(() => resolveGenericArgv(["nothere"], env, noShell, []), /nothere is not installed on this Mac/);
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
+
+test("Windows: name.exe, then npm's name.cmd, never the sh shim; Path and APPDATA in any case (KAI-240)", () => {
+  const home = mkdtempSync(join(tmpdir(), "kres-win-"));
+  try {
+    const env = { USERPROFILE: home, Path: join(home, "p"), AppData: join(home, "roaming") };
+    const find = (name) => resolveBinary(name, env, noShell, [], "win32");
+    tool(join(home, "p"), "codex");
+    assert.equal(find("codex"), null, "the file without an extension is for sh");
+    const onPath = tool(join(home, "p"), "codex.cmd");
+    assert.equal(find("codex"), onPath);
+    assert.equal(find("codex.cmd"), onPath);
+    const npm = tool(join(home, "roaming", "npm"), "codex.cmd");
+    assert.equal(find("codex"), npm);
+    const native = tool(join(home, "roaming", "npm"), "codex.exe");
+    assert.equal(find("codex"), native);
+    assert.equal(resolveBinary("codex", env, noShell, [], "linux"), null, "another system does not read Path");
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});

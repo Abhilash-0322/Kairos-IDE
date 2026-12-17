@@ -789,7 +789,7 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
   let binary = args.value("binary");
   if (env["KAIROS_QCHAT_CHILD"] === "1" && provider === "codex") {
     binary = onPath("codex", env) ?? undefined;
-    if (binary === undefined) throw new UsageError("Codex is not installed on this Mac (no codex on PATH); hand the work to Claude, or ask the user to install Codex");
+    if (binary === undefined) throw new UsageError(`Codex is not installed on ${process.platform === "darwin" ? "this Mac" : "this computer"} (no codex on PATH); hand the work to Claude, or ask the user to install Codex`);
   }
   const tty = ctx.stdout as { columns?: number; rows?: number } | undefined;
   const dims = {

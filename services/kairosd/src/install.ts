@@ -14,6 +14,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { locateGit } from "@kairos/git";
 import { kspError } from "@kairos/ksp/ksp";
 import { failWith, type HandlerRegistry } from "./ksp/handlers.js";
 import type { Build } from "./schedule/builds.js";
@@ -91,6 +92,7 @@ export function newestDrainLog(home: string): string | null {
 }
 
 const launchdJobRunning = async (): Promise<boolean> => {
+  if (process.platform !== "darwin") return false;
   const uid = process.getuid?.() ?? 0;
   const result = await run("/bin/launchctl", ["print", `gui/${uid}/${DRAIN_LABEL}`]);
   return result.code === 0 && /\bstate = running\b/.test(result.stdout);
@@ -149,6 +151,7 @@ export class InstallMonitor {
   }
 
   async #compute(): Promise<Owed> {
+    if (process.platform === "win32") return this.#unavailable("Installing from Kairos is not available on Windows. Run the installer again instead.", null);
     const repository = canonicalRepository(this.#o.support);
     if (repository === null) return this.#unavailable("No installed install-cli receipt names the canonical checkout.", null);
     const script = join(repository, "scripts", "install-tier.mjs");
@@ -201,7 +204,7 @@ export class InstallMonitor {
     if (status.job.running) return refuse("running", "A drain job is already running.", status.job.log);
     if (!status.drain_owed) return refuse("not_owed", "Nothing since the last drain needs one.");
     const repository = status.repository;
-    const ancestor = await run("/usr/bin/git", ["-C", repository, "merge-base", "--is-ancestor", expected, status.target ?? "refs/remotes/origin/main"]);
+    const ancestor = await run(locateGit(), ["-C", repository, "merge-base", "--is-ancestor", expected, status.target ?? "refs/remotes/origin/main"]);
     if (ancestor.code !== 0) failWith(kspError("E_INVALID_ARGUMENT", `expected ${expected.slice(0, 8)} is not on origin/main`));
     const script = join(repository, "scripts", "drain-launch.mjs");
     if (!existsSync(script)) return refuse("unavailable", `${script} is missing; the canonical checkout is older than KAI-195.`);

@@ -118,3 +118,13 @@ test("KAI-102: provider_status and provider_sign_in send only the provider name"
   await assert.rejects(host.accounts.signIn("kimi"), (error) => error.code === "E_SIGN_IN_FAILED" && /Terminal/.test(error.message));
   assert.deepEqual(seen, [{ cmd: "provider_status", args: { provider: "claude" } }, { cmd: "provider_sign_in", args: { provider: "kimi" } }]);
 });
+
+test("KAI-240: failure_reports reads the saved choice, or sends one to save", async () => {
+  const seen = [];
+  const f = fakes();
+  f.core.invoke = async (cmd, args) => { seen.push({ cmd, args }); return args.mode ?? "ask"; };
+  const host = tauriHost(f.core, f.web);
+  assert.equal(await host.accounts.failureReports(), "ask");
+  assert.equal(await host.accounts.failureReports("auto"), "auto");
+  assert.deepEqual(seen, [{ cmd: "failure_reports", args: { mode: null } }, { cmd: "failure_reports", args: { mode: "auto" } }]);
+});

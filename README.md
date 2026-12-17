@@ -36,56 +36,52 @@ Automatic capture is still being tuned, so check what it saves.
 |---|---|
 | macOS 15 or later, Apple silicon | Works on the development Mac. A fresh install is untested |
 | macOS on Intel | Untested |
-| Linux | Untested. The services and command line run from source. The desktop app runs in development mode (experimental) |
-| Windows | Untested. It builds in part, but cannot run agents yet |
+| Linux | Untested. An install script exists; it has only run in test containers. The desktop app has opened on one Ubuntu 24.04 computer, in development mode |
+| Windows | Untested. An install script exists; nothing has run on a Windows computer. No desktop app package yet |
 | iPhone app | Works on the development iPhone. You build it with Xcode |
 | Android | No native app yet. The web app should work in Chrome, but is untested |
 
 ## Install
 
-Every system needs Git, [pnpm](https://pnpm.io/installation) 10 or later, [Rust](https://rustup.rs), and at least one agent CLI, already signed in. Start by getting the code:
+Every system needs Git and at least one agent CLI, already signed in. Start by getting the code:
 
 ```sh
 git clone https://github.com/haelyra/Kairos-IDE.git
 cd Kairos-IDE
-pnpm install --frozen-lockfile
 ```
+
+Then run the script for your system. It checks what you have, shows each tool it wants to install, and asks before it does. If it stops, it names the step and the log, and you can run it again.
 
 ### macOS
 
-Install the Xcode command line tools with `xcode-select --install`, then build the app:
-
 ```sh
-pnpm --filter @kairos/desktop run package:mac --version 0.1.0
-open apps/desktop/release/0.1.0
+scripts/install.sh
+open ~/Applications/Kairos.app
 ```
 
-Drag `Kairos.app` into Applications and open it. A short walkthrough helps you connect an agent, create a project and start your first task.
+A short walkthrough helps you connect an agent, create a project and start your first task.
 
 ### Linux (untested)
 
-These steps are for Ubuntu 24.04. Install a compiler with `sudo apt install build-essential`, then build and start the Kairos service:
+For Ubuntu 24.04 and Debian 13 or newer. On older ones such as Debian 12, and on Fedora, Rocky Linux and RHEL, the same script installs the background services and the `kairos` command, without the desktop app.
 
 ```sh
-pnpm run build
-cargo build --release --locked -p kairos-pty
-KAIROS_PTY_BIN="$PWD/target/release/kairos-pty" \
-  node_modules/.bin/node services/kairosd/dist/main.js --support ~/.local/share/kairos
+scripts/install.sh
 ```
 
-Leave it running and use the `kairos` command from a second terminal. The [install guide](docs/install.md#linux-untested) shows how. To use the desktop app instead, follow [Desktop app on Linux](docs/install.md#desktop-app-on-linux-experimental).
+Then open Kairos from your applications menu. To install only the background services and the `kairos` command, add `--skip-app`. To run the app from source, follow [Desktop app on Linux](docs/install.md#desktop-app-on-linux-experimental).
 
 ### Windows 11 (untested)
 
-Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the C++ workload, then run this in PowerShell:
+In PowerShell:
 
 ```powershell
-pnpm run build
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
-This builds the interface and the service. The part that runs agent terminals does not work on Windows yet, so you can't start agents there. The port is being written now.
+This is written to install the background services and the `kairos` command. Nobody has run it on a Windows computer, and there is no desktop app package yet.
 
-The [install guide](docs/install.md) covers each system in more detail, plus updating, uninstalling and common problems. A single install script for all three systems is in progress.
+The [install guide](docs/install.md) has the requirements for each system, updating, uninstalling and common problems.
 
 ## Use it on your phone
 
@@ -111,7 +107,9 @@ Kairos is written in TypeScript (the background service, command line and interf
 
 ## Feedback
 
-Please [open an issue](https://github.com/haelyra/Kairos-IDE/issues) with your system version, the step that failed and its output. Remove any tokens or private paths first.
+If an install step fails, Kairos can file a public GitHub issue for you. The first time, it shows you the text and asks; see [failure reports](docs/install.md#failure-reports).
+
+For anything else, please [open an issue](https://github.com/haelyra/Kairos-IDE/issues) with your system version, the step that failed and its output. Remove any tokens or private paths first.
 
 ## Contributing
 

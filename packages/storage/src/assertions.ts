@@ -126,8 +126,18 @@ export function assertLocation(dataDir: string, platform: NodeJS.Platform = proc
   return { id: "A1", name, ok, expected: { fsType: [...LOCAL_FS_TYPES], flag: "local" }, actual };
 }
 
+/** A2 on Windows, which has no owner ids or modes: the support folder's access list keeps both private (kairosd windows-acl.ts). */
+function assertPlainFiles(dataDir: string, dbPath: string): AssertionResult {
+  const dir = lstatSync(dataDir);
+  const file = lstatSync(dbPath, { throwIfNoEntry: false });
+  const ok = !dir.isSymbolicLink() && dir.isDirectory() && (file === undefined || (!file.isSymbolicLink() && file.isFile()));
+  const actual = { dirSymlink: dir.isSymbolicLink(), file: file === undefined ? "absent" : file.isSymbolicLink() ? "symlink" : "present" };
+  return { id: "A2", name: "ownership and mode", ok, expected: { symlink: false }, actual, note: "access follows the support folder's access list on win32" };
+}
+
 /** A2. The data directory is the user's, 0700, not a symlink; the database file is 0600. */
-export function assertOwnership(dataDir: string, dbPath: string): AssertionResult {
+export function assertOwnership(dataDir: string, dbPath: string, platform: NodeJS.Platform = process.platform): AssertionResult {
+  if (platform === "win32") return assertPlainFiles(dataDir, dbPath);
   const uid = process.getuid?.() ?? -1;
   const dir = lstatSync(dataDir);
   const actual: Record<string, unknown> = {

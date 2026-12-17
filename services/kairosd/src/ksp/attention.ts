@@ -4,7 +4,7 @@
 // anything else is E_INVALID_ARGUMENT, not E_SCHEMA (state.schema.json).
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { NOTICE_FILE_MAX_BYTES, type AttentionCursor, type AttentionRecord, type CapturedStatusInputs } from "@kairos/domain";
 import { SENT_LIMITS, kspError } from "@kairos/ksp/ksp";
 import { KspFailure, failWith, type HandlerRegistry } from "./handlers.js";
@@ -84,7 +84,7 @@ function noticeFileIn(raw: unknown): NoticeFileIn | null {
   const f = raw as Record<string, unknown>;
   const name = f["name"];
   if (typeof name !== "string" || name.length > 120 || !NOTICE_NAME.test(name) || name.startsWith(".")) return invalid("file.name must be a .md file name", { field: "file.name" });
-  if (typeof f["source_path"] !== "string" || !(f["source_path"] as string).startsWith("/")) return invalid("file.source_path must be an absolute path", { field: "file.source_path" });
+  if (typeof f["source_path"] !== "string" || !isAbsolute(f["source_path"] as string)) return invalid("file.source_path must be an absolute path", { field: "file.source_path" });
   if (typeof f["text"] !== "string") return invalid("file.text must be the file's text", { field: "file.text" });
   return { name, source_path: f["source_path"] as string, text: f["text"] as string };
 }

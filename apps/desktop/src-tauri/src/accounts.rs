@@ -6,24 +6,35 @@
 //   output. The renderer decides what the output means (walkthrough/accounts.ts).
 // - `provider_sign_in { provider }` opens Terminal running the CLI's own login.
 //
+// KAI-240 adds GitHub (the `gh` CLI) to both, as its own optional walkthrough step, and
+// `failure_reports { mode }`, which reads or saves whether a failed install or sign-in is filed as
+// a GitHub issue without asking (scripts/report-failure.mjs, which the sign-in window runs).
+//
 // The webview names only a provider from a closed set; no text it sends reaches a shell.
 // `command X` bypasses aliases and shell functions (a `kimi --yolo` alias never runs).
-use std::io::Read;
+// Windows has no login shell to ask: accounts_windows.rs runs the same CLIs through cmd.exe.
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
+#[cfg(unix)]
+use std::{
+    io::Read,
+    process::{Command, Stdio},
+    time::{Instant, SystemTime, UNIX_EPOCH},
+};
 
 use serde::Serialize;
-use tauri::Webview;
+use tauri::{Manager, Webview};
 
 use crate::security::IpcError;
 
 /// Focus Queue's status-check timeout: a slow shell profile reads as a failed check, never a hang.
 const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
 /// Output kept per stream; the status commands print a few lines.
+#[cfg(unix)]
 const OUTPUT_CAP: usize = 16 * 1024;
 const E_INVALID_PROVIDER: &str = "E_INVALID_ARGUMENT";
 const E_SIGN_IN: &str = "E_SIGN_IN_FAILED";
+const E_REPORTS: &str = "E_FAILURE_REPORTS";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
@@ -33,6 +44,8 @@ pub enum Provider {
     Copilot,
     Gemini,
     Antigravity,
+    /// KAI-240: not an agent. The GitHub CLI, for repositories, pull requests and failure reports.
+    Github,
 }
 
 impl Provider {
@@ -44,10 +57,23 @@ impl Provider {
             "copilot" => Some(Self::Copilot),
             "gemini" => Some(Self::Gemini),
             "antigravity" => Some(Self::Antigravity),
+            "github" => Some(Self::Github),
             _ => None,
         }
     }
-    fn executable(self) -> &'static str {
+    /// The name the webview and the failure reporter's stages use.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+            Self::Kimi => "kimi",
+            Self::Copilot => "copilot",
+            Self::Gemini => "gemini",
+            Self::Antigravity => "antigravity",
+            Self::Github => "github",
+        }
+    }
+    pub fn executable(self) -> &'static str {
         match self {
             Self::Claude => "claude",
             Self::Codex => "codex",
@@ -55,9 +81,10 @@ impl Provider {
             Self::Copilot => "copilot",
             Self::Gemini => "gemini",
             Self::Antigravity => "agy",
+            Self::Github => "gh",
         }
     }
-    fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             Self::Claude => "Claude Code",
             Self::Codex => "Codex",
@@ -65,23 +92,26 @@ impl Provider {
             Self::Copilot => "GitHub Copilot",
             Self::Gemini => "Gemini CLI",
             Self::Antigravity => "Antigravity",
+            Self::Github => "GitHub",
         }
     }
-    fn status_args(self) -> &'static str {
+    pub fn status_args(self) -> &'static str {
         match self {
             Self::Claude => "auth status",
             Self::Codex => "login status",
             Self::Kimi => "provider list",
             Self::Copilot | Self::Gemini => "--version",
             Self::Antigravity => "login --status",
+            Self::Github => "api user --hostname github.com --silent",
         }
     }
-    fn login_args(self) -> &'static str {
+    pub fn login_args(self) -> &'static str {
         match self {
             Self::Claude => "auth login",
             Self::Codex | Self::Kimi | Self::Copilot | Self::Antigravity => "login",
             // Gemini CLI 0.73.0 has no login command: its first interactive run asks how to sign in.
             Self::Gemini => "",
+            Self::Github => "auth login --hostname github.com --git-protocol https --web",
         }
     }
 }
@@ -155,7 +185,35 @@ printf '\\n%s\\n' 'Signed in. Antigravity opens once more for its first-run setu
 d=$(/usr/bin/mktemp -d) && d=$(cd \"$d\" && pwd -P) && (cd \"$d\" && agy_run --settings \"{\\\"trustedWorkspaces\\\":[\\\"$d\\\"]}\"); rmdir \"$d\" 2>/dev/null; \
 agy_ready || { printf '\\n%s\\n' 'The first-run setup is not finished, so agents cannot start yet. Click Finish setup in Kairos to try again. Press Return to close.'; read _; exit 1; }; fi; \
 if [ \"$rc\" -eq 0 ]; then printf '\\n%s\\n' 'Signed in to Antigravity. Kairos updates by itself; you can close this window.'; \
-else printf '\\n%s\\n' \"Sign-in to Antigravity did not finish (exit $rc). Press Return to close.\"; read _; fi; exit $rc";
+else printf '\\n%s\\n' \"Sign-in to Antigravity did not finish (exit $rc).\"; @REPORT@printf 'Press Return to close.'; read _; fi; exit $rc";
+
+/// KAI-240: whether the GitHub CLI can act for the user, asked with one small live request. gh exits 4
+/// before any request when nobody is signed in; an expired or revoked sign-in answers HTTP 401; any
+/// other failure means GitHub could not be reached. `gh auth token` is no test: it finds a keychain
+/// token gh itself no longer uses. `gh auth status` prints the account, and its `--active` flag is
+/// missing from Ubuntu 24.04's gh 2.45. Kairos's own gh runs have no GH_TOKEN or GITHUB_TOKEN, so the
+/// check runs without them. Output goes nowhere; the script prints one marker.
+pub const GITHUB_STATUS: &str = "command -v gh >/dev/null 2>&1 || exit 127; \
+command gh --version >/dev/null 2>&1 || exit 1; \
+out=$(command env -u GH_TOKEN -u GITHUB_TOKEN GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 gh api user --hostname github.com --silent 2>&1 </dev/null); rc=$?; \
+case \"$rc $out\" in '0 '*) auth=login ;; '4 '*) auth=none ;; *'HTTP 401'*) auth=expired ;; *) auth=offline ;; esac; \
+printf 'kairos-github-auth=%s\\n' \"$auth\"";
+
+/// KAI-240: after a failed agent sign-in, the same window offers to file it as a GitHub issue. The
+/// reporter shows its text and asks, unless the user chose automatic reports. `command_file` sets the
+/// two variables when the app has the reporter; without them nothing runs. A code of 128 or more is the
+/// user's own Ctrl-C or a closed window, not a failure. The CLI's screen is never captured, because it
+/// can show sign-in codes, so the report has the CLI's version and exit code only.
+fn report_step(provider: Provider) -> String {
+    if provider == Provider::Github {
+        return String::new();
+    }
+    format!(
+        "if [ \"$rc\" -lt 128 ] && [ -x \"${{KAIROS_REPORT_NODE:-}}\" ] && [ -f \"${{KAIROS_REPORT_SCRIPT:-}}\" ]; then \
+         \"$KAIROS_REPORT_NODE\" \"$KAIROS_REPORT_SCRIPT\" --stage sign-in-{} --exit-code \"$rc\"; fi; ",
+        provider.id()
+    )
+}
 
 /// Exit 127 when the CLI is not on the login PATH, so the renderer shows "not installed".
 pub fn status_script(provider: Provider) -> String {
@@ -168,6 +226,9 @@ pub fn status_script(provider: Provider) -> String {
     }
     if provider == Provider::Antigravity {
         return ANTIGRAVITY_STATUS.to_string();
+    }
+    if provider == Provider::Github {
+        return GITHUB_STATUS.to_string();
     }
     format!("command -v {exe} >/dev/null 2>&1 || exit 127; command {exe} {}", provider.status_args())
 }
@@ -182,7 +243,7 @@ pub fn login_script(provider: Provider) -> String {
          printf 'Press Return to close.'; read _; exit 127; fi; "
     );
     if provider == Provider::Antigravity {
-        return missing + ANTIGRAVITY_LOGIN;
+        return missing + &ANTIGRAVITY_LOGIN.replace("@REPORT@", &report_step(provider));
     }
     // KAI-218: Gemini CLI signs in from its own first-run dialog, so the window says what to pick and
     // that quitting Gemini ends the sign-in; quitting is no proof of a sign-in, so it never claims one.
@@ -191,19 +252,25 @@ pub fn login_script(provider: Provider) -> String {
             "printf '%s\\n' 'Gemini CLI opens next. Personal Google accounts (free, Google AI Pro or Ultra) can no longer sign in to Gemini CLI; Google moved them to Antigravity, which has its own Sign in button in Kairos. Choose a paid Gemini API key, Vertex AI, or Sign in with Google for a Code Assist Standard or Enterprise licence, then type /quit.'; ",
             "Gemini CLI closed. Kairos checks its credentials by itself; you can close this window.".to_string(),
         )
+    } else if provider == Provider::Github {
+        // gh refuses to save a sign-in while either token variable is set.
+        ("unset GH_TOKEN GITHUB_TOKEN; ", "Signed in to GitHub. Kairos updates by itself; you can close this window.".to_string())
     } else {
         ("", format!("Signed in to {label}. Kairos updates by itself; you can close this window."))
     };
     format!(
         "{missing}{intro}command {exe} {login}; rc=$?; \
          if [ \"$rc\" -eq 0 ]; then printf '\\n%s\\n' '{success}'; \
-         else printf '\\n%s\\n' \"Sign-in to {label} did not finish (exit $rc). Press Return to close.\"; read _; fi; exit $rc",
+         else printf '\\n%s\\n' \"Sign-in to {label} did not finish (exit $rc).\"; {report}printf 'Press Return to close.'; read _; fi; exit $rc",
         login = provider.login_args(),
+        report = report_step(provider),
     )
 }
 
-/// Focus Queue's InteractiveAgentShell: the account's login shell, then $SHELL, then zsh.
-/// Only an absolute zsh or bash is used, since the scripts are POSIX sh run with -lic.
+/// Focus Queue's InteractiveAgentShell: the account's login shell, then $SHELL, then zsh, or the first
+/// shell present where there is no zsh (Ubuntu ships none). Only an absolute zsh or bash is taken from
+/// the account, since the scripts are POSIX sh run with -lic.
+#[cfg(unix)]
 pub fn login_shell(account_shell: Option<String>, env_shell: Option<String>) -> PathBuf {
     for candidate in [account_shell, env_shell].into_iter().flatten() {
         let path = Path::new(&candidate);
@@ -212,9 +279,11 @@ pub fn login_shell(account_shell: Option<String>, env_shell: Option<String>) -> 
             return path.to_path_buf();
         }
     }
-    PathBuf::from("/bin/zsh")
+    let present = ["/bin/zsh", "/bin/bash", "/bin/sh"].into_iter().map(PathBuf::from).find(|path| path.is_file());
+    present.unwrap_or_else(|| PathBuf::from("/bin/zsh"))
 }
 
+#[cfg(unix)]
 fn account_shell() -> Option<String> {
     let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
     let mut found: *mut libc::passwd = std::ptr::null_mut();
@@ -230,6 +299,7 @@ fn account_shell() -> Option<String> {
     }
 }
 
+#[cfg(unix)]
 fn shell() -> PathBuf {
     login_shell(account_shell(), std::env::var("SHELL").ok())
 }
@@ -245,6 +315,7 @@ pub struct StatusResult {
 
 /// Reads a pipe on its own thread. The result arrives on a channel, so a caller can stop
 /// waiting when a stray process (a profile daemon, a CLI's native child) keeps the pipe open.
+#[cfg(unix)]
 fn drain(mut pipe: impl Read + Send + 'static) -> std::sync::mpsc::Receiver<String> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -263,10 +334,12 @@ fn drain(mut pipe: impl Read + Send + 'static) -> std::sync::mpsc::Receiver<Stri
 }
 
 /// How long to wait for a pipe's last bytes after the shell ended.
+#[cfg(unix)]
 const PIPE_GRACE: Duration = Duration::from_secs(2);
 
 /// Runs `<shell> -lic <script>` with a deadline. Stdin is closed, so a CLI that prompts ends.
 /// The shell leads its own process group, so a timeout kills the CLI and anything it started.
+#[cfg(unix)]
 pub fn run_script(shell: &Path, script: &str, timeout: Duration) -> std::io::Result<StatusResult> {
     use std::os::unix::process::CommandExt;
     let mut child = Command::new(shell)
@@ -297,16 +370,37 @@ pub fn run_script(shell: &Path, script: &str, timeout: Duration) -> std::io::Res
     Ok(StatusResult { exit_code, stdout: collect(out), stderr: collect(err), timed_out })
 }
 
+/// KAI-240: the Node and the failure reporter inside the app's own runtime payload.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reporter {
+    pub node: PathBuf,
+    pub script: PathBuf,
+}
+
+impl Reporter {
+    /// `None` in a dev run or a bundle without the payload: sign-in then works without reports.
+    pub fn in_payload(payload: &Path) -> Option<Self> {
+        let node = if cfg!(windows) { payload.join("node").join("bin").join("node.exe") } else { payload.join("node").join("bin").join("node") };
+        let script = payload.join("bin").join("report-failure.mjs");
+        (node.is_file() && script.is_file()).then_some(Self { node, script })
+    }
+}
+
 /// Writes the Terminal command file in a fresh 0700 directory: `open -a Terminal <file>` runs it.
-fn command_file(shell: &Path, provider: Provider) -> std::io::Result<PathBuf> {
+#[cfg(unix)]
+fn command_file(shell: &Path, provider: Provider, reporter: Option<&Reporter>) -> std::io::Result<PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let dir = std::env::temp_dir().join(format!("kairos-sign-in-{}-{nanos}", std::process::id()));
     std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
     let path = dir.join(format!("{}-sign-in.command", provider.executable()));
     // The file removes itself and its directory before the login starts, so no click leaves a trace.
+    let report = reporter.map(|r| {
+        format!("export KAIROS_REPORT_NODE={} KAIROS_REPORT_SCRIPT={}\n", sh_quote(&r.node.to_string_lossy()), sh_quote(&r.script.to_string_lossy()))
+    });
     let body = format!(
-        "#!/bin/sh\nrm -f \"$0\"; rmdir \"$(dirname \"$0\")\" 2>/dev/null\nexec {} -lic {}\n",
+        "#!/bin/sh\nrm -f \"$0\"; rmdir \"$(dirname \"$0\")\" 2>/dev/null\n{}exec {} -lic {}\n",
+        report.unwrap_or_default(),
         sh_quote(&shell.to_string_lossy()),
         sh_quote(&login_script(provider)),
     );
@@ -316,6 +410,7 @@ fn command_file(shell: &Path, provider: Provider) -> std::io::Result<PathBuf> {
 }
 
 /// Single-quotes a word for sh.
+#[cfg(unix)]
 pub fn sh_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
@@ -324,32 +419,134 @@ fn parse(provider: &str) -> Result<Provider, IpcError> {
     Provider::parse(provider).ok_or_else(|| IpcError { code: E_INVALID_PROVIDER, message: format!("unknown provider {provider:?}") })
 }
 
+#[cfg(unix)]
+fn status_now(provider: Provider) -> std::io::Result<StatusResult> {
+    run_script(&shell(), &status_script(provider), STATUS_TIMEOUT)
+}
+
+#[cfg(windows)]
+fn status_now(provider: Provider) -> std::io::Result<StatusResult> {
+    crate::accounts_windows::status(provider, STATUS_TIMEOUT)
+}
+
+#[cfg(target_os = "macos")]
+fn open_sign_in(provider: Provider, reporter: Option<&Reporter>) -> Result<(), String> {
+    let file = command_file(&shell(), provider, reporter).map_err(|e| format!("could not write the sign-in script: {e}"))?;
+    let opened = run_with_deadline(Command::new("/usr/bin/open").args(["-a", "Terminal"]).arg(&file), Duration::from_secs(15))?;
+    if opened { Ok(()) } else { Err("Terminal did not open.".to_string()) }
+}
+
+/// Terminal programs to try on Linux, in order, with the words that make each run a command. Debian and
+/// Ubuntu point `x-terminal-emulator` at the desktop's own choice.
+#[cfg(all(unix, not(target_os = "macos")))]
+const TERMINALS: &[(&str, &[&str])] = &[
+    ("x-terminal-emulator", &["-e"]),
+    ("gnome-terminal", &["--"]),
+    ("ptyxis", &["--"]),
+    ("kgx", &["--"]),
+    ("konsole", &["-e"]),
+    ("xfce4-terminal", &["-x"]),
+    ("alacritty", &["-e"]),
+    ("kitty", &[]),
+    ("foot", &[]),
+    ("xterm", &["-e"]),
+];
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn open_sign_in(provider: Provider, reporter: Option<&Reporter>) -> Result<(), String> {
+    let file = command_file(&shell(), provider, reporter).map_err(|e| format!("could not write the sign-in script: {e}"))?;
+    for (program, words) in TERMINALS {
+        if opens(Command::new(program).args(*words).arg(&file)) {
+            return Ok(());
+        }
+    }
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    let by_hand = if provider == Provider::Gemini { "gemini".to_string() } else { format!("{} {}", provider.executable(), provider.login_args()) };
+    Err(format!("No terminal program was found. Run this in a terminal: {by_hand}"))
+}
+
+/// True once the terminal is up: some stay until their window closes, others hand over and exit 0. One
+/// that is missing or fails at once is not up. A thread collects a running one, so none is left a zombie.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn opens(command: &mut Command) -> bool {
+    let Ok(mut child) = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() else { return false };
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(1_500) {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Err(_) => return false,
+        }
+    }
+    std::thread::spawn(move || child.wait());
+    true
+}
+
+#[cfg(windows)]
+fn open_sign_in(provider: Provider, reporter: Option<&Reporter>) -> Result<(), String> {
+    crate::accounts_windows::open_sign_in(provider, reporter)
+}
+
+/// The failure reporter's choices; `MODES` in scripts/report-failure.mjs. "ask" is its default.
+const REPORT_MODES: [&str; 3] = ["auto", "ask", "off"];
+
+/// Reads the reporter's saved choice, or saves `mode` first. The file is `reportsDir()/mode`.
+pub fn failure_reports_in(support: &Path, mode: Option<&str>) -> Result<String, IpcError> {
+    let dir = support.join("reports");
+    let file = dir.join("mode");
+    if let Some(mode) = mode {
+        if !REPORT_MODES.contains(&mode) {
+            return Err(IpcError { code: E_INVALID_PROVIDER, message: format!("unknown failure report mode {mode:?}") });
+        }
+        let failed = |e: std::io::Error| IpcError { code: E_REPORTS, message: format!("could not save the choice: {e}") };
+        make_private_dir(&dir).map_err(failed)?;
+        std::fs::write(&file, format!("{mode}\n")).map_err(failed)?;
+    }
+    let saved = std::fs::read_to_string(&file).unwrap_or_default();
+    Ok(REPORT_MODES.into_iter().find(|mode| *mode == saved.trim()).unwrap_or("ask").to_string())
+}
+
+fn make_private_dir(dir: &Path) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(dir)
+}
+
+/// KAI-240: whether failed installs and sign-ins are filed without asking; `mode` saves a new choice.
+#[tauri::command]
+pub async fn failure_reports(webview: Webview, mode: Option<String>) -> Result<String, IpcError> {
+    crate::lifecycle::check_caller(&webview)?;
+    failure_reports_in(&crate::lifecycle::support::endpoint().layout.support, mode.as_deref())
+}
+
 /// The CLI's status command, run through the login shell (KAI-102).
 #[tauri::command]
 pub async fn provider_status(webview: Webview, provider: String) -> Result<StatusResult, IpcError> {
     crate::lifecycle::check_caller(&webview)?;
     let provider = parse(&provider)?;
-    tauri::async_runtime::spawn_blocking(move || run_script(&shell(), &status_script(provider), STATUS_TIMEOUT))
+    tauri::async_runtime::spawn_blocking(move || status_now(provider))
         .await
         .map_err(|e| IpcError { code: E_SIGN_IN, message: format!("status task failed: {e}") })?
         .map_err(|e| IpcError { code: E_SIGN_IN, message: format!("could not run the login shell: {e}") })
 }
 
-/// Opens Terminal running the CLI's own login (KAI-102). Resolves once `open` handed it over.
+/// Opens a terminal running the CLI's own login (KAI-102). Resolves once the terminal has it.
 #[tauri::command]
 pub async fn provider_sign_in(webview: Webview, provider: String) -> Result<(), IpcError> {
     crate::lifecycle::check_caller(&webview)?;
     let provider = parse(&provider)?;
-    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
-        let file = command_file(&shell(), provider).map_err(|e| format!("could not write the sign-in script: {e}"))?;
-        let opened = run_with_deadline(Command::new("/usr/bin/open").args(["-a", "Terminal"]).arg(&file), Duration::from_secs(15))?;
-        if opened { Ok(()) } else { Err("Terminal did not open.".to_string()) }
-    })
-    .await
-    .map_err(|e| IpcError { code: E_SIGN_IN, message: format!("sign-in task failed: {e}") })?
-    .map_err(|message| IpcError { code: E_SIGN_IN, message })
+    let reporter = webview.path().resource_dir().ok().and_then(|dir| Reporter::in_payload(&dir.join("daemon")));
+    tauri::async_runtime::spawn_blocking(move || open_sign_in(provider, reporter.as_ref()))
+        .await
+        .map_err(|e| IpcError { code: E_SIGN_IN, message: format!("sign-in task failed: {e}") })?
+        .map_err(|message| IpcError { code: E_SIGN_IN, message })
 }
 
+#[cfg(target_os = "macos")]
 fn run_with_deadline(command: &mut Command, timeout: Duration) -> Result<bool, String> {
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("could not run open: {e}"))?;
     let start = Instant::now();
@@ -366,7 +563,7 @@ fn run_with_deadline(command: &mut Command, timeout: Duration) -> Result<bool, S
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
@@ -378,7 +575,11 @@ mod tests {
         assert_eq!(Provider::parse("copilot"), Some(Provider::Copilot));
         assert_eq!(Provider::parse("gemini"), Some(Provider::Gemini));
         assert_eq!(Provider::parse("antigravity"), Some(Provider::Antigravity));
-        for bad in ["", "agy", "shell", "Gemini", "gemini; rm -rf ~", "claude; rm -rf ~", "Claude", "generic"] {
+        assert_eq!(Provider::parse("github"), Some(Provider::Github));
+        for id in ["claude", "codex", "kimi", "copilot", "gemini", "antigravity", "github"] {
+            assert_eq!(Provider::parse(id).unwrap().id(), id);
+        }
+        for bad in ["", "gh", "agy", "shell", "Gemini", "gemini; rm -rf ~", "claude; rm -rf ~", "Claude", "generic"] {
             assert_eq!(Provider::parse(bad), None, "{bad}");
         }
     }
@@ -777,10 +978,111 @@ mod tests {
         assert!(["token", "login", "gh", "none"].iter().any(|s| last == format!("kairos-copilot-auth={s}")), "{last}");
     }
 
+    /// Runs a script with a stand-in gh, in a folder that is also HOME. The stub answers `api user` with
+    /// `api` and `message`, and fails if a token variable reaches it.
+    fn github_status_with(name: &str, api: i32, message: &str) -> std::process::Output {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("kairos-gh-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let body = format!(
+            "#!/bin/sh\n[ -n \"$GH_TOKEN$GITHUB_TOKEN\" ] && [ \"$1\" != --version ] && {{ echo leaked; exit 9; }}\ncase \"$1 $2\" in\n\
+             'api user') echo synthetic-private-login; echo '{message}' >&2; exit {api} ;;\nesac\n"
+        );
+        std::fs::write(dir.join("gh"), body).unwrap();
+        std::fs::set_permissions(dir.join("gh"), std::fs::Permissions::from_mode(0o700)).unwrap();
+        let out = Command::new(login_shell(None, None))
+            .args(["-c", &status_script(Provider::Github)])
+            .env("PATH", format!("{}:/usr/bin:/bin", dir.display()))
+            .env("HOME", &dir)
+            .env("GH_TOKEN", "synthetic-private-variable")
+            .output()
+            .unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        out
+    }
+
+    #[test]
+    fn github_status_tells_signed_in_from_expired_offline_and_signed_out() {
+        for (name, api, message, auth) in [
+            ("ok", 0, "", "login"),
+            ("expired", 1, "gh: Bad credentials (HTTP 401)", "expired"),
+            ("offline", 1, "error connecting to api.github.com", "offline"),
+            ("out", 4, "To get started with GitHub CLI, please run:  gh auth login", "none"),
+        ] {
+            let out = github_status_with(name, api, message);
+            assert_eq!((out.status.code(), String::from_utf8_lossy(&out.stdout).as_ref()), (Some(0), format!("kairos-github-auth={auth}\n").as_str()), "{name}");
+            assert!(out.stderr.is_empty(), "no account, token or message gets out: {name}");
+        }
+        let missing = Command::new("/bin/sh").args(["-c", &status_script(Provider::Github)]).env("PATH", "/nonexistent").output().unwrap();
+        assert_eq!(missing.status.code(), Some(127));
+    }
+
+    #[test]
+    fn github_signs_in_through_the_browser_without_shell_tokens() {
+        let script = login_script(Provider::Github);
+        assert!(script.contains("unset GH_TOKEN GITHUB_TOKEN; command gh auth login --hostname github.com --git-protocol https --web;"), "{script}");
+        assert!(!script.contains("--stage"), "a failed GitHub sign-in cannot be filed on GitHub");
+        let (code, text) = run_login(Provider::Github, 0);
+        assert_eq!(code, Some(0), "{text}");
+        assert!(text.contains("Signed in to GitHub. Kairos updates by itself"), "{text}");
+    }
+
+    #[test]
+    fn a_failed_agent_sign_in_runs_the_reporter_and_a_cancelled_one_does_not() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("kairos-reporter-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("node/bin")).unwrap();
+        std::fs::create_dir_all(dir.join("bin")).unwrap();
+        assert_eq!(Reporter::in_payload(&dir), None, "no payload, no reporter");
+        std::fs::write(dir.join("node/bin/node"), "#!/bin/sh\necho \"reported: $*\"\n").unwrap();
+        std::fs::set_permissions(dir.join("node/bin/node"), std::fs::Permissions::from_mode(0o700)).unwrap();
+        std::fs::write(dir.join("bin/report-failure.mjs"), "").unwrap();
+        let reporter = Reporter::in_payload(&dir).unwrap();
+        for (provider, exit, reports) in [(Provider::Codex, 1, true), (Provider::Antigravity, 1, true), (Provider::Codex, 130, false), (Provider::Codex, 0, false), (Provider::Github, 1, false)] {
+            let cli = dir.join(provider.executable());
+            std::fs::write(&cli, format!("#!/bin/sh\nexit {exit}\n")).unwrap();
+            std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o700)).unwrap();
+            let out = Command::new(login_shell(None, None))
+                .args(["-c", &login_script(provider)])
+                .env("PATH", format!("{}:/usr/bin:/bin", dir.display()))
+                .env("HOME", &dir)
+                .env("KAIROS_REPORT_NODE", &reporter.node)
+                .env("KAIROS_REPORT_SCRIPT", &reporter.script)
+                .stdin(Stdio::null())
+                .output()
+                .unwrap();
+            let text = String::from_utf8_lossy(&out.stdout).into_owned();
+            let expected = format!("reported: {} --stage sign-in-{} --exit-code {exit}", reporter.script.display(), provider.id());
+            assert_eq!(text.contains(&expected), reports, "{provider:?} {exit}: {text}");
+            assert_eq!(out.status.code(), Some(exit), "the reporter never changes the outcome");
+        }
+        // The window's file carries both paths, quoted.
+        let file = command_file(Path::new("/bin/sh"), Provider::Codex, Some(&reporter)).unwrap();
+        let body = std::fs::read_to_string(&file).unwrap();
+        assert!(body.contains(&format!("export KAIROS_REPORT_NODE={} KAIROS_REPORT_SCRIPT={}\nexec ", sh_quote(&reporter.node.to_string_lossy()), sh_quote(&reporter.script.to_string_lossy()))), "{body}");
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_failure_report_choice_is_asked_first_and_kept_privately() {
+        use std::os::unix::fs::PermissionsExt;
+        let support = std::env::temp_dir().join(format!("kairos-report-mode-{}", std::process::id()));
+        assert_eq!(failure_reports_in(&support, None).unwrap(), "ask");
+        assert!(!support.exists(), "reading changes nothing");
+        assert_eq!(failure_reports_in(&support, Some("auto")).unwrap(), "auto");
+        assert_eq!(failure_reports_in(&support, None).unwrap(), "auto");
+        assert_eq!(std::fs::metadata(support.join("reports")).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(failure_reports_in(&support, Some("loud")).unwrap_err().code, E_INVALID_PROVIDER);
+        std::fs::write(support.join("reports/mode"), "garbage").unwrap();
+        assert_eq!(failure_reports_in(&support, None).unwrap(), "ask");
+        std::fs::remove_dir_all(&support).unwrap();
+    }
+
     #[test]
     fn the_command_file_is_private_and_runs_the_login_script() {
         use std::os::unix::fs::PermissionsExt;
-        let file = command_file(Path::new("/bin/zsh"), Provider::Kimi).unwrap();
+        let file = command_file(Path::new("/bin/zsh"), Provider::Kimi, None).unwrap();
         let dir_mode = std::fs::metadata(file.parent().unwrap()).unwrap().permissions().mode() & 0o777;
         let file_mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
         assert_eq!((dir_mode, file_mode), (0o700, 0o700));

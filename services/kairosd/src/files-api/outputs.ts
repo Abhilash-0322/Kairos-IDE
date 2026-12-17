@@ -3,12 +3,12 @@
 // the root, so paths.ts's rules (no `..`, no symlink resolving outside the root, no `.git`) confine
 // every request to that folder, not to the whole task folder. This file holds the parts that do not
 // need the service's caches: the folder lookup, the listing walk, and the opener.
-import { execFile } from "node:child_process";
 import type { Dirent, Stats } from "node:fs";
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { kspError } from "@kairos/ksp/ksp";
 import { failWith } from "../ksp/handlers.js";
+import { openExternal } from "../open-external.js";
 import { isGitName } from "./paths.js";
 
 /** The folder under the task's context folder that agents write deliverables to. */
@@ -35,13 +35,11 @@ export function extensionOf(name: string): string {
 
 export const isOpenable = (name: string): boolean => OPENABLE_EXTENSIONS.has(extensionOf(name));
 
-/** Runs `/usr/bin/open` with `args` (no shell). Tests pass a recorder instead. */
+/** Opens or reveals a file; `args` are /usr/bin/open's (`-R <path>` or `<path>`). Tests pass a recorder instead. */
 export type OpenPath = (args: readonly string[]) => Promise<void>;
 
-/** `/usr/bin/open -R <path>` or `/usr/bin/open <path>`; the path is absolute, so it is never read as an option. */
-export const openWithSystem: OpenPath = (args) => new Promise((done, fail) => {
-  execFile("/usr/bin/open", [...args], { timeout: 15_000 }, (error) => (error === null ? done() : fail(error)));
-});
+/** The OS's own opener; the path is absolute, so it is never read as an option. */
+export const openWithSystem: OpenPath = (args) => openExternal({ action: args[0] === "-R" ? "reveal" : "open", target: args.at(-1) ?? "" });
 
 /**
  * The real outputs/ folder under a resolved task folder, or null when it does not exist yet.

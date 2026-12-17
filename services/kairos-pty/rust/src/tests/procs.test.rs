@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(unix)]
 #[test]
 fn native_table_finds_this_process() {
     let started = std::time::Instant::now();
@@ -36,6 +37,7 @@ fn running_skips_stopped_and_zombie_rows() {
     assert_eq!(running(&table, &[1, 2, 3, 4]), vec![1]);
 }
 
+#[cfg(unix)]
 #[test]
 fn native_table_reports_a_stopped_process() {
     let mut child = std::process::Command::new("/bin/sleep").arg("5").spawn().expect("spawn sleep");

@@ -9,10 +9,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { accessSync, appendFileSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, statSync, unlinkSync, chmodSync } from "node:fs";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { KSP_LIMITS, PROTOCOL as KSP_PROTOCOL, SENT_LIMITS, inputHash as requestHash, kspError, kspRegistry, type BinaryFrame, type KspErr } from "@kairos/ksp/ksp";
+import { locateGit } from "@kairos/git";
 import type { Storage } from "@kairos/storage";
 import type { ContextRuntime } from "./context/index.js";
-import { EXIT, StartupError, ensurePrivateDir, readOrCreateSecret, verifyPrivateDir } from "./files.js";
-import { BIN, BINARY_HEADER_BYTES, connectHost, encodeBinary, isTransportLoss, kickstartHost, spawnDevHost, type Binary, type HostConnection, type HostEvent, type HostResponse } from "./host-link.js";
+import { EXIT, StartupError, ensurePrivateDir, protectSupportFolder, readOrCreateSecret, verifyPrivateDir } from "./files.js";
+import { BIN, BINARY_HEADER_BYTES, connectHost, encodeBinary, isTransportLoss, kickstartHost, spawnDevHost, startHostCommand, type Binary, type HostConnection, type HostEvent, type HostResponse } from "./host-link.js";
 import { EventHub, EVENT_QUERY_MODULE } from "./ksp/events.js";
 import { registerAttention, storageAttentionSource, type AttentionSource } from "./ksp/attention.js";
 import { HandlerRegistry, KspFailure, failWith, type RequestContext, type RuntimeBinding } from "./ksp/handlers.js";
@@ -186,7 +187,7 @@ export type DaemonOptions = {
   ignoredTestHooks?: string[];
   /** Test hook: M5 migrations from here (shipped plus kairos-pending, numbered), not the shipped set. */
   migrationsDir?: string | undefined;
-  /** Outline 1.7: the Git binary (M9 section 4.2); default KAIROS_GIT or /usr/bin/git. */
+  /** Outline 1.7: the Git binary (M9 section 4.2); default KAIROS_GIT or what locateGit finds (/usr/bin/git on macOS). */
   gitPath?: string | undefined;
   /** Test hook: how long session.create waits before E_IN_PROGRESS (default 30,000 ms). */
   launchWaitMs?: number | undefined;
@@ -350,6 +351,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   process.umask(0o077);
   const layout: Layout = layoutFor(options.support);
   mkdirSync(layout.support, { recursive: true, mode: 0o700 });
+  if (process.platform === "win32") protectSupportFolder(layout.support);
   ensurePrivateDir(layout.logs);
   const trace = (event: string, fields: object) => {
     const line = JSON.stringify({ t: new Date().toISOString(), pid: process.pid, event, ...fields });
@@ -359,6 +361,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   const step = (n: number, name: string, outcome: string, detail?: object) => trace("startup.step", { step: n, name, outcome, ...detail });
   const hostBin = options.hostBin ?? process.env["KAIROS_PTY_BIN"];
   const hostLabel = options.hostLaunchdLabel ?? process.env["KAIROS_PTY_LAUNCHD_LABEL"];
+  const hostCommand = process.env["KAIROS_PTY_START_COMMAND"];
   const hostRequestTimeoutMs = options.hostRequestTimeoutMs ?? 15_000;
 
   // The run directory must exist before the lock can live in it. Its full
@@ -1227,12 +1230,17 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
             const started = await kickstartHost(hostLabel);
             trace("host.start", { method: "launchd", label: hostLabel, ok: started.ok });
             if (!started.ok) failWith(err("E_HOST_LOST", started.message, true));
+          } else if (hostCommand && !options.hostBin) {
+            hostLink = "starting";
+            const started = await startHostCommand(hostCommand);
+            trace("host.start", { method: "service-command", command: hostCommand, ok: started.ok });
+            if (!started.ok) failWith(err("E_HOST_LOST", started.message, true));
           } else if (hostBin) {
             hostLink = "starting";
             spawned = spawnDevHost(hostBin, { endpoint: hostPath, tokenFile: layout.ptyToken, logFile: `${layout.logs}/kairos-pty.log` });
             trace("host.start", { method: "dev-spawn (not launchd; development evidence only)", pid: spawned.pid });
           } else {
-            failWith(err("E_HOST_LOST", "no PTY host is reachable, and no host start method is configured (KAIROS_PTY_LAUNCHD_LABEL, or dev: KAIROS_PTY_BIN)", true));
+            failWith(err("E_HOST_LOST", "no PTY host is reachable, and no host start method is configured (KAIROS_PTY_LAUNCHD_LABEL, KAIROS_PTY_START_COMMAND, or dev: KAIROS_PTY_BIN)", true));
           }
         }
         const deadline = Date.now() + HOST_START_MS;
@@ -1389,7 +1397,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       query: (name, params) => storage!.query(name, params),
       addRepository: async (repoBody) => (await setup.mutate("project.add_repository", repoBody, "desktop")) as { repository_id: string },
       support: layout.support,
-      gitPath: options.gitPath ?? "/usr/bin/git",
+      gitPath: options.gitPath ?? locateGit(),
       env: process.env,
     }, target);
   }
@@ -2223,7 +2231,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     eventHub = new EventHub({ reader: opened, trace,
       cursorScope: createHash("sha256").update(`kairos-events:${installId}`).digest("hex"),
     });
-    const setupSource = storageSetupSource(opened, { machineId: installId, gitPath: options.gitPath ?? "/usr/bin/git", env: process.env, support: layout.support,
+    const setupSource = storageSetupSource(opened, { machineId: installId, gitPath: options.gitPath ?? locateGit(), env: process.env, support: layout.support,
       // KAI-156 lane F: a rekey moved task folders; file sync's key map and the context index follow.
       onTaskKeysChanged: (renames) => {
         syncFiles?.taskKeysChanged(renames.map((r) => r.to));
@@ -2242,7 +2250,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     });
     // KAI-110 lane 3: the project wizard, writing development.json through lane 1's DevelopmentStore.
     const { createProjectSetup } = await import("./project-setup/index.js");
-    resolveProjectSetup(createProjectSetup({ support: layout.support, storage: opened, codes: STORAGE_CODES, machineId: installId, gitPath: options.gitPath ?? "/usr/bin/git", env: process.env, development,
+    resolveProjectSetup(createProjectSetup({ support: layout.support, storage: opened, codes: STORAGE_CODES, machineId: installId, gitPath: options.gitPath ?? locateGit(), env: process.env, development,
       ...(options.testNoDialogs ? { chooser: async () => null } : {}) }));
     // KAI-152: the task matcher (Settings › Task matching) runs before placement would create a task.
     const { createTaskMatcher } = await import("./placement/matcher.js");
@@ -2251,7 +2259,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const matcher = createTaskMatcher({ support: layout.support, env: process.env, development, trace, cooldowns,
       ...(options.testCoreAgentCall === undefined ? {} : { call: options.testCoreAgentCall }) });
     void matcher.seed();
-    resolvePlacementService(createPlacementService(opened, { support: layout.support, gitPath: options.gitPath ?? "/usr/bin/git", env: process.env, matcher, trace }));
+    resolvePlacementService(createPlacementService(opened, { support: layout.support, gitPath: options.gitPath ?? locateGit(), env: process.env, matcher, trace }));
     const observationSink = new HookObservationSink({
       storage: opened,
       codes: STORAGE_CODES,
@@ -2419,9 +2427,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const filesApi = await import("./files-api/index.js");
     // KAI-091 lane 9: file.diff runs read-only Git through the same binary the launch runtime uses.
     const gitApi = await import("@kairos/git");
-    const diffGit = filesApi.cliDiffGit(new gitApi.Git({ gitPath: options.gitPath ?? process.env["KAIROS_GIT"] ?? "/usr/bin/git", env: gitApi.gitChildEnvironment(process.env, {}, null) }));
+    const diffGit = filesApi.cliDiffGit(new gitApi.Git({ gitPath: options.gitPath ?? process.env["KAIROS_GIT"] ?? locateGit(), env: gitApi.gitChildEnvironment(process.env, {}, null) }));
     // KAI-241: file.repo_status may fetch origin, so its Git reaches the SSH agent, as workspace.fetch's does.
-    const repoGit = new gitApi.Git({ gitPath: options.gitPath ?? process.env["KAIROS_GIT"] ?? "/usr/bin/git", env: gitApi.gitChildEnvironment(process.env, {}, process.env["SSH_AUTH_SOCK"] ?? null) });
+    const repoGit = new gitApi.Git({ gitPath: options.gitPath ?? process.env["KAIROS_GIT"] ?? locateGit(), env: gitApi.gitChildEnvironment(process.env, {}, process.env["SSH_AUTH_SOCK"] ?? null) });
     resolveFiles(filesApi.createFilesService({ resolver: filesApi.storageRootResolver(opened, { support: layout.support, machineId: installId }), storage: opened, trace, git: diffGit, repoGit,
       // KAI-193 L3: a large synced file arrives when it is first opened.
       beforeRead: (path) => syncFiles?.ensureLocal(path) ?? Promise.resolve(),
@@ -2490,7 +2498,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       store: development,
       storage: opened,
       machineId: installId,
-      gitPath: options.gitPath ?? "/usr/bin/git",
+      gitPath: options.gitPath ?? locateGit(),
       env: process.env,
       trace,
       openRehearsal: (supportDir) => openStorage({
@@ -2766,14 +2774,14 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     // L2's peer links. A task resolved on another Mac cleans this Mac's own worktrees (KAI-189).
     try {
       const syncApi = await import("./sync/engine.js");
-      const { keychainKeyStore } = await import("./sync/host-key.js");
+      const { systemKeyStore } = await import("./sync/host-key.js");
       const cleanupRuntime = cleanup;
       syncEngine = new syncApi.SyncEngineImpl({
         storage: opened,
         appVersion: options.version,
-        keyStore: keychainKeyStore(),
+        keyStore: systemKeyStore(),
         trace: (event, detail) => trace(event, detail ?? {}),
-        originUrlOf: syncApi.gitOriginUrl(options.gitPath ?? "/usr/bin/git"),
+        originUrlOf: syncApi.gitOriginUrl(options.gitPath ?? locateGit()),
         taskClosed: (taskId) => void cleanupRuntime.cleanupTask(taskId, "kairosd", uuidv7, UUID_V7).catch((error: unknown) => trace("sync.cleanup_failed", { task_id: taskId, message: String((error as Error)?.message ?? error).slice(0, 300) })),
       });
       await syncEngine.start();

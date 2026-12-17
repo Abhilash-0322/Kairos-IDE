@@ -37,7 +37,8 @@ import { execFile } from "node:child_process";
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
+import { directCommand } from "./windows-command.js";
 import { findGh, Gh, gitChildEnvironment, type GhRun } from "@kairos/git";
 import { kspError } from "@kairos/ksp/ksp";
 import { failWith, type HandlerRegistry } from "./ksp/handlers.js";
@@ -520,7 +521,7 @@ export function ghRunner(env: NodeJS.ProcessEnv = process.env, systemDirs: reado
   return async (args) => {
     const raw = env as Record<string, string | undefined>;
     const explicit = raw["KAIROS_GH"];
-    const ghPath = explicit !== undefined && explicit !== "" ? explicit : findGh({ ...raw, PATH: candidateDirs("gh", raw, systemDirs).join(":") }, null);
+    const ghPath = explicit !== undefined && explicit !== "" ? explicit : findGh({ ...raw, PATH: candidateDirs("gh", raw, systemDirs).join(delimiter) }, null);
     if (ghPath === null) return null;
     const gh = new Gh({ ghPath, env: gitChildEnvironment(raw, {}, env["SSH_AUTH_SOCK"] ?? null), timeoutMs: HTTP_TIMEOUT_MS });
     return gh.run(args, { cwd: env["HOME"] ?? "/" });
@@ -588,7 +589,8 @@ export function agyRunner(env: NodeJS.ProcessEnv = process.env, systemDirs: read
     // Agents never get a shell's API key or ADC switch, so neither counts as a sign-in here.
     const { GEMINI_API_KEY: _key, AGY_ADC_AUTH: _adc, ...rest } = env;
     return new Promise((resolve) => {
-      const child = execFile(path, args, { cwd: env["HOME"] ?? "/", env: { ...rest, AGY_CLI_DISABLE_AUTO_UPDATE: "true" }, timeout: AGY_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
+      const [program, ...programArgs] = directCommand([path, ...args]);
+      const child = execFile(program!, programArgs, { cwd: env["HOME"] ?? "/", env: { ...rest, AGY_CLI_DISABLE_AUTO_UPDATE: "true" }, timeout: AGY_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
         const code = error === null ? 0 : typeof error.code === "number" ? error.code : null;
         resolve({ code, stdout, stderr, timedOut: error?.killed === true });
       });

@@ -4,12 +4,18 @@
 // the CLI's own login. The host runs the fixed commands and returns raw results; this file
 // decides what they mean, so the rules are tested here and never in the host.
 
-export type AccountProvider = "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity";
+export type AccountProvider = "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity" | "github";
 /**
  * The walkthrough's rows. KAI-218: Antigravity takes Gemini CLI's place, since Google serves personal
  * accounts only there; Gemini CLI's rules stay below for Code Assist, Vertex AI and API-key accounts.
  */
 export const ACCOUNT_PROVIDERS: readonly AccountProvider[] = ["codex", "claude", "kimi", "copilot", "antigravity"];
+
+/**
+ * KAI-240: GitHub is no agent, so it has its own optional step and never counts toward "sign in to at
+ * least one". The GitHub CLI holds the sign-in, as it does for the project wizard and pull requests.
+ */
+export const GITHUB_ONLY: readonly AccountProvider[] = ["github"];
 
 /** One status command's raw outcome, as the host ran it. */
 export type StatusResult = { exitCode: number | null; stdout: string; stderr: string; timedOut: boolean };
@@ -60,6 +66,13 @@ export function accountState(provider: AccountProvider, result: StatusResult): A
     if (found === "setup") return { kind: "signed-out", setup: true };
     return found === undefined ? { kind: "unverified" } : { kind: found === "login" ? "signed-in" : "signed-out" };
   }
+  // KAI-240: one marker again (GITHUB_STATUS in accounts.rs), so no account name or token gets here.
+  if (provider === "github" && result.exitCode === 0) {
+    const found = /^kairos-github-auth=(login|expired|offline|none)$/m.exec(result.stdout)?.[1];
+    if (found === "login") return { kind: "signed-in" };
+    if (found === "none") return { kind: "signed-out" };
+    return found === "expired" ? { kind: "failed", reason: GITHUB_EXPIRED } : { kind: "unverified" };
+  }
   const output = `${result.stdout}\n${result.stderr}`;
   const ok = result.exitCode === 0;
   switch (provider) {
@@ -82,9 +95,9 @@ export function accountState(provider: AccountProvider, result: StatusResult): A
   return { kind: "failed", reason: `${last.slice(0, 200)} (exit ${result.exitCode ?? "none"})` };
 }
 
-export const ACCOUNT_LABEL: Record<AccountProvider, string> = { codex: "Codex", claude: "Claude Code", kimi: "Kimi Code", copilot: "GitHub Copilot", gemini: "Gemini CLI", antigravity: "Antigravity" };
-const PLAN: Record<AccountProvider, string> = { codex: "ChatGPT", claude: "Claude Pro or Max", kimi: "Kimi", copilot: "GitHub Copilot", gemini: "Gemini", antigravity: "Google Antigravity" };
-const CLI: Record<AccountProvider, string> = { codex: "codex", claude: "claude", kimi: "kimi", copilot: "copilot", gemini: "gemini", antigravity: "agy" };
+export const ACCOUNT_LABEL: Record<AccountProvider, string> = { codex: "Codex", claude: "Claude Code", kimi: "Kimi Code", copilot: "GitHub Copilot", gemini: "Gemini CLI", antigravity: "Antigravity", github: "GitHub" };
+const PLAN: Record<AccountProvider, string> = { codex: "ChatGPT", claude: "Claude Pro or Max", kimi: "Kimi", copilot: "GitHub Copilot", gemini: "Gemini", antigravity: "Google Antigravity", github: "GitHub" };
+const CLI: Record<AccountProvider, string> = { codex: "codex", claude: "claude", kimi: "kimi", copilot: "copilot", gemini: "gemini", antigravity: "agy", github: "gh" };
 
 /** A credential is not a Copilot plan: GitHub confirms model access when an agent starts. */
 const COPILOT_SIGNED_IN: Record<CopilotCredential, string> = {
@@ -110,6 +123,20 @@ export const GEMINI_SHELL_ONLY = "Gemini credentials are set only in your shell,
 export const ANTIGRAVITY_SETUP = "Signed in, but Antigravity's first-run setup (color scheme, terms and data use) isn't finished, so agents can't start yet.";
 /** The CLI is `agy`, a name that says nothing about Antigravity, so this row says how to get it. */
 export const ANTIGRAVITY_INSTALL = "The agy CLI isn't installed. Run: brew install --cask antigravity-cli";
+export const GITHUB_EXPIRED = "GitHub no longer accepts this sign-in. Sign in again.";
+export const GITHUB_OFFLINE = "A sign-in is saved, but GitHub could not be reached to check it.";
+export type InstallPlatform = "mac" | "windows" | "linux";
+/** The computer the webview runs on, for the one command that installs the GitHub CLI there. */
+export function installPlatform(nav: { platform?: string; userAgent?: string } | undefined = globalThis.navigator): InstallPlatform {
+  const text = `${nav?.platform ?? ""} ${nav?.userAgent ?? ""}`;
+  return /Mac|iPhone|iPad/i.test(text) ? "mac" : /Win/i.test(text) ? "windows" : "linux";
+}
+const GITHUB_INSTALL: Record<InstallPlatform, string> = {
+  mac: "Run: brew install gh",
+  windows: "Run: winget install --id GitHub.cli",
+  linux: "Install the gh package, such as: sudo apt install gh",
+};
+export const githubInstall = (platform: InstallPlatform = installPlatform()): string => `The GitHub CLI isn't installed. ${GITHUB_INSTALL[platform]}`;
 /** Gemini CLI's own sign-in guide (the URL its bundle cites), for paid or API-key access. */
 export const GEMINI_AUTH_DOCS = "https://geminicli.com/docs/get-started/authentication/";
 
@@ -117,6 +144,7 @@ const signedInDetail = (provider: AccountProvider, via: CopilotCredential | Gemi
   if (provider === "copilot") return COPILOT_SIGNED_IN[(via as CopilotCredential | undefined) ?? "login"];
   if (provider === "gemini") return GEMINI_FOUND[(via as GeminiCredential | undefined) ?? "stored"];
   if (provider === "antigravity") return "Signed in with your Google account";
+  if (provider === "github") return "Signed in with the GitHub CLI";
   return `Signed in to your ${PLAN[provider]} plan`;
 };
 
@@ -144,8 +172,10 @@ export function accountRow(provider: AccountProvider, state: AccountState | null
 function baseRow(provider: AccountProvider, state: AccountState, waiting: boolean): AccountRow {
   switch (state.kind) {
     case "signed-in": return { mark: "ok", detail: signedInDetail(provider, state.via), action: null };
-    case "not-installed": return { mark: "absent", detail: provider === "antigravity" ? ANTIGRAVITY_INSTALL : `The ${CLI[provider]} CLI isn't installed`, action: null };
-    case "unverified": return { mark: "unverified", detail: waiting ? "Finish signing in in the terminal window; sign-in remains unverified here." : `CLI installed; sign-in and ${PLAN[provider]} access unverified`, action: waiting ? "waiting" : "sign-in" };
+    case "not-installed": return { mark: "absent", detail: provider === "antigravity" ? ANTIGRAVITY_INSTALL : provider === "github" ? githubInstall() : `The ${CLI[provider]} CLI isn't installed`, action: null };
+    // Nothing to sign in to again: Check again asks GitHub once the network is back.
+    case "unverified": if (provider === "github" && !waiting) return { mark: "unverified", detail: GITHUB_OFFLINE, action: null, label: "Not checked" };
+      return { mark: "unverified", detail: waiting ? "Finish signing in in the terminal window; sign-in remains unverified here." : `CLI installed; sign-in and ${PLAN[provider]} access unverified`, action: waiting ? "waiting" : "sign-in" };
     case "signed-out": return { mark: "none", detail: waiting ? "Finish signing in in the terminal window…" : state.shellOnly ? GEMINI_SHELL_ONLY : state.setup ? ANTIGRAVITY_SETUP : "Not signed in", action: waiting ? "waiting" : "sign-in", ...(state.setup ? { label: "Setup unfinished", button: "Finish setup" } : {}) };
     case "failed": return { mark: "bad", detail: waiting ? "Finish signing in in the terminal window…" : state.reason, action: waiting ? "waiting" : "sign-in" };
   }

@@ -606,7 +606,7 @@ export function createFilesService(options: FilesOptions): FilesService {
         try {
           await openPath(action === "reveal" ? ["-R", found.real] : [found.real]);
         } catch (error) {
-          return failWith(kspError("E_IO", `/usr/bin/open could not ${action} "${display}": ${(error as Error).message}`, { path: display }));
+          return failWith(kspError("E_IO", `${process.platform === "darwin" ? "/usr/bin/open" : "The desktop"} could not ${action} "${display}": ${(error as Error).message}`, { path: display }));
         }
         trace("files.outputs_opened", { action, depth: segments.length });
         return { path: display, action };

@@ -2,11 +2,17 @@
 
 ## Set up
 
-You need `pnpm` (any version, or Corepack), Rust 1.99.1 (`rustup` installs it from `rust-toolchain.toml`), and `python3`.
+[`scripts/dependencies.json`](../scripts/dependencies.json) is the one list of what Kairos needs on each system, with the reason for each entry. Check your computer against it, let the install script fetch the tools, then verify:
 
 ```sh
-pnpm run verify
+node scripts/doctor.mjs                                 # what is present, missing or the wrong version; changes nothing
+scripts/install.sh --only dependencies                  # macOS and Linux; Windows: scripts\install.ps1 -Only dependencies
+pnpm run verify                                         # also needs python3, for the terminal conformance tests
 ```
+
+The script puts the pinned Node and pnpm in `~/.local/share/kairos-toolchain` and does not change your `PATH`. Any pnpm from version 10 on works too: it switches itself to the pinned version inside the repository.
+
+To add or drop a system package, edit `dependencies.json`, then run the [install checks](#install-checks). `scripts/test/dependencies.test.mjs` fails when a pin there differs from `package.json` or `rust-toolchain.toml`, or when the [install guide](install.md) leaves out a requirement.
 
 That one command takes a fresh clone to green. It installs from the frozen lockfile, then runs pin and toolchain checks, lint, build, typecheck, tests, the Rust candidate (`kairos-pty` only), and `system-info`.
 
@@ -243,6 +249,25 @@ pnpm run heavy -- --label "pty flood x20" -- node --test conformance/test/pty-fl
 
 Rules for any future lane stay the same. Every lane blocks, and `check:pins` rejects `continue-on-error` and retries. Never put a timing gate on a hosted runner. `windows-2025` is a Windows Server proxy, so it never counts as a Windows 11 result.
 
+### Install checks
+
+`scripts/install-check/run.mjs` runs `scripts/install.sh` the way a user does, one step per Podman container, and prints a table at the end. A step that did not run says `NOT RUN`; only a step that ran and succeeded says `passed`.
+
+```sh
+node scripts/install-check/run.mjs                      # every step on a bare Ubuntu 24.04
+node scripts/install-check/run.mjs --resume             # continue a failed run; same commit keeps its passes
+node scripts/install-check/run.mjs --from services      # from one step on, with the current commit
+node scripts/install-check/run.mjs --distro debian-12   # or fedora-42
+node scripts/install-check/run.mjs clean                # delete its containers, volume and images
+pwsh scripts/install-check/windows.ps1                  # parse install.ps1 and test its logic, on any system
+```
+
+- **Space:** a full run uses several GiB inside the Podman machine. Each container is stopped when this computer has under 300 MiB free (`--floor-mib`). A run that passes deletes everything it made.
+- **Heavy jobs:** the steps that compile Rust take the [heavy lock](#heavy-jobs) themselves, so do not start the command through `pnpm run heavy`.
+- **What it does not show:** other processors than this computer's, a real desktop session, a reboot, or Windows. `windows.ps1` uses stand-ins for winget, MSVC and the services.
+
+`.github/parked-workflows/install.yml` runs the same scripts on hosted macOS, Windows and Ubuntu. It is parked, and one command in its first lines enables it. Turning on hosted CI is the maintainer's decision.
+
 ### Restore hosted CI
 
 Two small workflows already run on GitHub:
@@ -260,7 +285,7 @@ The full workflow is parked at `.github/parked-workflows/ci.yml`, where GitHub d
 
 ## Native addons
 
-- **`node-pty`:** Linux compiles from source. macOS and Windows use prebuilds. Version 1.1.0 publishes the macOS `spawn-helper` without its exec bit, so `scripts/fix-node-pty-helper.mjs` restores it after install. Packaging must preserve that mode.
+- **`node-pty`:** macOS, Windows and Linux (arm64 and x64, glibc) all use prebuilds, so no Python, `make` or C++ compiler is needed. On any other system it compiles from source and needs all three. Version 1.1.0 publishes the macOS `spawn-helper` without its exec bit, so `scripts/fix-node-pty-helper.mjs` restores it after install. Packaging must preserve that mode.
 - **`better-sqlite3`:** it uses Node-API and ships prebuilds, so one binary serves standalone Node with no rebuild.
 - **Smoke tests:** they run in `pnpm run test` on standalone Node and assert the runtime. The Tauri app runs no addon in its own process (KAI-073); addons load only in the daemon's standalone Node.
 

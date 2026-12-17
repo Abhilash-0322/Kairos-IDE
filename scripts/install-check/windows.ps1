@@ -1,0 +1,74 @@
+# KAI-240: parses scripts/install.ps1 and tests its logic with stand-in programs.
+# Run with PowerShell 7 on any system: pwsh scripts/install-check/windows.ps1
+# This is not a Windows run. winget, MSVC, WebView2, logon tasks and PowerShell 5.1 are not tested here.
+$ErrorActionPreference = 'Stop'
+$path = Join-Path (Split-Path -Parent $PSScriptRoot) 'install.ps1'
+$failures = 0
+function Check([string]$Name, [bool]$Ok) {
+    if ($Ok) { Write-Host "ok: $Name" } else { Write-Host "NOT OK: $Name"; $script:failures += 1 }
+}
+
+$errors = $null
+[void][Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$errors)
+Check 'install.ps1 parses' ($errors.Count -eq 0)
+$errors | ForEach-Object { Write-Host "  $($_.Extent.StartLineNumber): $($_.Message)" }
+
+$env:LOCALAPPDATA = Join-Path ([IO.Path]::GetTempPath()) "kairos-ps1-$PID"
+$env:PROCESSOR_ARCHITECTURE = 'AMD64'
+. $path
+Check 'dot-sourcing runs nothing' (-not (Test-Path $LogDir))
+Check 'the Node folder carries the pin' ((Get-NodeFolder) -eq "node-v$((Get-DependencyList).pins.node)-win-x64")
+Check 'every Windows processor has a Node checksum' ([bool](Get-DependencyList).nodeSha256.'win-x64.zip' -and [bool](Get-DependencyList).nodeSha256.'win-arm64.zip')
+
+$shell = (Get-Process -Id $PID).Path
+Check 'a program''s exit code comes back alone' ((Invoke-Program $shell @('-NoProfile', '-Command', 'Write-Output out; [Console]::Error.WriteLine("err"); exit 5')) -eq 5)
+Check 'a command that fails to start is a failure' ((& { $Yes = $true; Invoke-Agreed 'Testing:' 'no-such-program-here' }) -ne 0)
+
+# Stand-ins: record each program, answer from a table.
+$script:calls = @(); $script:codes = @{}; $script:reads = @{}; $script:reports = @()
+function Invoke-Program([string]$Program, [string[]]$Arguments = @()) {
+    $line = (@($Program) + $Arguments) -join ' '
+    $script:calls += $line
+    foreach ($key in $script:codes.Keys) { if ($line -like $key) { return $script:codes[$key] } }
+    return 0
+}
+function Read-Program([string]$Program, [string[]]$Arguments = @()) {
+    $line = (@($Program) + $Arguments) -join ' '
+    foreach ($key in $script:reads.Keys) { if ($line -like $key) { return $script:reads[$key] } }
+    return @()
+}
+function Send-Report([string]$Step, [int]$Code, [string]$LogFile) { $script:reports += "$Step $Code $(Test-Path $LogFile)" }
+function Install-Node { $script:calls += 'install-node' }
+function Reset { $script:calls = @(); $script:codes = @{}; $script:reports = @(); $script:Only = ''; $script:From = ''; $script:SkipApp = $false; $script:Yes = $true
+    $script:reads = @{ 'node --version' = "v$((Get-DependencyList).pins.node)"; 'rustc -vV' = @('rustc 1.99.1', 'host: x86_64-pc-windows-msvc') } }
+
+Reset
+Check 'without an app package the exit code is 3, never 0' ((Invoke-Install) -eq 3)
+Reset; $script:SkipApp = $true
+Check 'all steps succeed' ((Invoke-Install) -eq 0)
+Check 'the steps run in order' (($script:calls -join '|') -match 'doctor.*pnpm install --frozen-lockfile\|pnpm run build\|cargo build .*x86_64-pc-windows-msvc.*\|node scripts/install-cli.mjs --from-checkout')
+Check 'a present Node is kept' ($script:calls -notcontains 'install-node')
+
+Reset; $script:reads['node --version'] = 'v20.0.0'; $script:Only = 'dependencies'
+[void](Invoke-Install)
+Check 'another Node gets the pinned one beside it' ($script:calls -contains 'install-node')
+
+Reset; $script:codes['pnpm install*'] = 7
+Check 'a failed step returns its exit code' ((Invoke-Install) -eq 7)
+Check 'a failed step is reported once, with its log' (($script:reports -join '|') -eq 'packages 7 True')
+Check 'nothing runs after a failed step' (-not ($script:calls -like 'pnpm run build'))
+
+Reset; $script:From = 'services'; $script:SkipApp = $true
+Check '-From with -SkipApp runs services only' (((Invoke-Install) -eq 0) -and ($script:calls -join '|') -eq 'node scripts/install-cli.mjs --from-checkout')
+
+Reset; $script:Only = 'dependencies'; $script:reads['node scripts/doctor.mjs --commands'] = @('$global:ran = "yes"')
+Check 'a missing tool is installed after agreement' (((Invoke-Install) -eq 0) -and $global:ran -eq 'yes')
+$global:ran = ''; $script:Yes = $false
+function Confirm-Step([string]$Question) { return $false }
+Check 'without agreement nothing is run and the step fails' (((Invoke-Install) -ne 0) -and $global:ran -eq '')
+
+Reset; $script:Only = 'dependencies'; $script:codes['node scripts/doctor.mjs'] = 1
+Check 'still-missing tools fail the step' ((Invoke-Install) -eq 1)
+
+Write-Host $(if ($failures) { "$failures check(s) failed" } else { 'install.ps1 logic: all checks passed (PowerShell on this system, not Windows)' })
+exit $failures

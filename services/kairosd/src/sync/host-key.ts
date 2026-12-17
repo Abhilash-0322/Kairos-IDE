@@ -74,6 +74,15 @@ export function keychainKeyStore(service: string = KEYCHAIN_HOST_KEY_SERVICE, bi
   };
 }
 
+/** Where sync keeps its key on this OS. Only macOS has a store so far; elsewhere sync says so and never falls back to a file. */
+export function systemKeyStore(platform: NodeJS.Platform = process.platform): KeyStore {
+  if (platform === "darwin") return keychainKeyStore();
+  const refuse = async (): Promise<never> => {
+    throw new Error(`Sync keeps its key in the macOS Keychain and is not available on ${platform === "win32" ? "Windows" : platform}`);
+  };
+  return { get: refuse, set: refuse };
+}
+
 const b64url = (buf: Buffer): string => buf.toString("base64url");
 
 /** RFC 7638 thumbprint of a P-256 public JWK. */

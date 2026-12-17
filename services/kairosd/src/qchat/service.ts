@@ -22,7 +22,7 @@ import { copilotEnvironment } from "../core-agents/copilot.js";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { kspError } from "@kairos/ksp/ksp";
 import type { AgentView } from "@kairos/domain";
 import {
@@ -220,8 +220,8 @@ export function turnEnvironment(env: Record<string, string | undefined>, support
   if (scope !== undefined) out["KAIROS_QCHAT_CONVERSATION"] = conversationKey(scope);
   if (kairosBin !== null) {
     const dir = dirname(kairosBin);
-    const path = (out["PATH"] ?? "/usr/bin:/bin").split(":");
-    if (!path.includes(dir)) out["PATH"] = [dir, ...path].join(":");
+    const path = (out["PATH"] ?? "/usr/bin:/bin").split(delimiter);
+    if (!path.includes(dir)) out["PATH"] = [dir, ...path].join(delimiter);
   }
   return out;
 }

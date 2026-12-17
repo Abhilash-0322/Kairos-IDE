@@ -9,10 +9,15 @@
 // writer thread (queue -> socket). `send` only checks and enqueues, so the
 // command that calls it never blocks on the socket and frames keep their order.
 pub mod frame;
+/// The named-pipe stream, shared with kairos-pty as source: it uses std only.
+#[cfg(windows)]
+#[path = "../../../../../services/kairos-pty/rust/src/pipe_windows.rs"]
+pub mod pipe;
 pub mod policy;
 
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex};
@@ -27,9 +32,8 @@ use policy::{ConnKind, Policy};
 
 #[cfg(unix)]
 use std::os::unix::net::UnixStream as Stream;
-// Windows named pipes arrive in Phase P.5; until then `handshake` refuses.
-#[cfg(not(unix))]
-use std::net::TcpStream as Stream;
+#[cfg(windows)]
+use pipe::PipeStream as Stream;
 
 pub const E_IPC_DENIED: &str = "E_IPC_DENIED";
 pub const E_IPC_SENDER: &str = "E_IPC_SENDER";
@@ -363,6 +367,16 @@ impl Relay {
 }
 
 #[cfg(unix)]
+fn connect(socket: &Path) -> io::Result<Stream> {
+    Stream::connect(socket)
+}
+
+/// Refuses a pipe that another account owns, before the token is sent.
+#[cfg(windows)]
+fn connect(socket: &Path) -> io::Result<Stream> {
+    Stream::connect(socket, HELLO_TIMEOUT)
+}
+
 fn handshake(endpoint: &Endpoint, kind: ConnKind) -> Result<(Stream, Value, Vec<u8>), RelayError> {
     // One deadline covers the whole exchange, as in `lifecycle::daemon`'s
     // probe: each read gets only what is left of it, so a peer that trickles
@@ -370,7 +384,7 @@ fn handshake(endpoint: &Endpoint, kind: ConnKind) -> Result<(Stream, Value, Vec<
     let started = Instant::now();
     let timed_out = || RelayError::unavailable(format!("no hello reply within {} ms", HELLO_TIMEOUT.as_millis()));
     let remaining = || HELLO_TIMEOUT.checked_sub(started.elapsed()).filter(|left| !left.is_zero()).ok_or_else(timed_out);
-    let mut stream = Stream::connect(&endpoint.socket)
+    let mut stream = connect(&endpoint.socket)
         .map_err(|e| RelayError::unavailable(format!("cannot connect to kairosd at {}: {e}", endpoint.socket.display())))?;
     let token = support::read_token(endpoint)
         .map_err(|e| RelayError::unavailable(format!("cannot read {}: {}", endpoint.token_path.display(), e.kind())))?;
@@ -498,11 +512,6 @@ impl Client {
     }
 }
 
-#[cfg(not(unix))]
-fn handshake(_endpoint: &Endpoint, _kind: ConnKind) -> Result<(Stream, Value, Vec<u8>), RelayError> {
-    Err(RelayError::unavailable("the KSP relay supports Unix sockets only before Phase P.5"))
-}
-
 // Test-only fault injection for `open`'s fallible steps (finding 4 of the
 // KAI-080 relay review). Per thread, so parallel tests do not interfere.
 #[cfg(test)]
@@ -621,6 +630,7 @@ fn pump(relay: &Relay, conn: &Conn, mut stream: Stream, leftover: Vec<u8>) -> Op
     }
 }
 
-#[cfg(test)]
+// The tests play kairosd over a Unix socket; the pipe itself is tested with kairos-pty.
+#[cfg(all(test, unix))]
 #[path = "relay_tests.rs"]
 mod tests;

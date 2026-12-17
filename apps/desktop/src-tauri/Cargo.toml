@@ -3,6 +3,7 @@ name = "kairos-desktop"
 version = "0.0.0"
 edition = "2024"
 publish = false
+license = "AGPL-3.0-only"
 
 # The Tauri 2 desktop shell (M13). This crate is its own Cargo workspace with
 # its own Cargo.lock, so the root workspace (kairos-pty) never builds Tauri and

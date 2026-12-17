@@ -14,6 +14,7 @@
 // - KAI-156: a launch window makes a late fire skip or move to the next day (store.ts late), and a
 //   command schedule (provider generic) runs its argv as a generic session; each pass also checks
 //   the command runs still running and records the exit and output tail of every session that ended.
+import { isAbsolute } from "node:path";
 import { mkdirSync } from "node:fs";
 import { open, unlink } from "node:fs/promises";
 import { inputHash, kspError, KSP_LIMITS, type Role } from "@kairos/ksp/ksp";
@@ -163,7 +164,7 @@ function launchOptions(provider: string, raw: unknown): Record<string, unknown> 
   if (argv !== undefined && (!Array.isArray(argv) || argv.some((a) => typeof a !== "string" || a.includes("\0")))) invalid("provider_options.argv must be an array of strings without NUL", { field: "provider_options.argv" });
   if (o["permissions"] !== undefined && !isProviderPermissionMode(provider, o["permissions"])) invalid(`provider_options.permissions must be one of ${permissionModes(provider).join(", ")}`, { field: "provider_options.permissions" });
   if (o["role"] !== undefined && !ROLES.includes(o["role"] as string)) invalid(`provider_options.role must be one of ${ROLES.join(", ")}`, { field: "provider_options.role" });
-  if (o["codex_home"] !== undefined && (provider !== "codex" || typeof o["codex_home"] !== "string" || !(o["codex_home"] as string).startsWith("/"))) {
+  if (o["codex_home"] !== undefined && (provider !== "codex" || typeof o["codex_home"] !== "string" || !isAbsolute(o["codex_home"] as string))) {
     invalid("provider_options.codex_home is an absolute path, for provider codex only", { field: "provider_options.codex_home" });
   }
   // KAI-156 lane E: the same check session.create makes, so a bad value fails now, not at fire time.
@@ -280,7 +281,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     if (command && input["prompt"] !== undefined) invalid(SCHEDULE_TEXT.commandTakesNoPrompt, { field: "schedule.prompt" });
     let commandOptions: CommandOptions | null = null;
     if (command) {
-      const problem = commandProblem(input["provider_options"]);
+      const problem = commandProblem(input["provider_options"], process.platform);
       if (problem !== null) invalid(problem, { field: "schedule.provider_options" });
       const o = input["provider_options"] as Record<string, unknown>;
       commandOptions = { argv: [...(o["argv"] as string[])], ...(typeof o["cwd"] === "string" ? { cwd: o["cwd"] } : {}) };

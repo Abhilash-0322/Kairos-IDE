@@ -101,6 +101,14 @@ impl ModelSup {
     }
 }
 
+/// The signal that ended the process; Windows has none.
+fn exit_signal(status: &std::process::ExitStatus) -> Option<i32> {
+    #[cfg(unix)]
+    return std::os::unix::process::ExitStatusExt::signal(status);
+    #[cfg(windows)]
+    return crate::win_command::decode_exit(status.code().unwrap_or(0) as u32).1;
+}
+
 fn model_error(message: impl Into<String>, retryable: bool) -> HostError {
     let mut error = fail("E_MODEL_UNAVAILABLE", message);
     error.retryable = retryable;
@@ -145,7 +153,12 @@ impl Host {
         let generation = self.model.generation;
         self.model.missed_pings = 0;
         let (Some(node), Some(entry)) = (self.config.node_path.clone(), self.config.model_entry.clone()) else { return };
-        let spawned = Command::new(node).arg(entry).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+        let mut command = Command::new(node);
+        command.arg(entry).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        // CREATE_NO_WINDOW: the model must not open a console window of its own.
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+        let spawned = command.spawn();
         let mut child = match spawned {
             Ok(child) => child,
             Err(e) => {
@@ -174,7 +187,7 @@ impl Host {
         let tx = self.tx.clone();
         let _ = std::thread::Builder::new().name("kpty-model-wait".into()).spawn(move || {
             let why = match child.wait() {
-                Ok(status) => format!("exit code {:?} signal {:?}", status.code(), std::os::unix::process::ExitStatusExt::signal(&status)),
+                Ok(status) => format!("exit code {:?} signal {:?}", status.code(), exit_signal(&status)),
                 Err(e) => format!("wait failed: {}", e.kind()),
             };
             let _ = tx.send(Msg::ModelExited(generation, why));
@@ -285,7 +298,7 @@ impl Host {
             return;
         }
         if let Some(pid) = self.model.pid {
-            crate::procs::signal_all(&[pid], libc::SIGKILL);
+            crate::procs::kill_process(pid);
         }
         self.on_model_crash(generation, reason);
     }
@@ -383,7 +396,7 @@ impl Host {
     pub fn model_stop_kill(&mut self, generation: u64) {
         if generation == self.model.generation && self.model.alive {
             if let Some(pid) = self.model.pid {
-                crate::procs::signal_all(&[pid], libc::SIGKILL);
+                crate::procs::kill_process(pid);
             }
             self.exit_drained();
         }

@@ -33,7 +33,7 @@ import {
   selectConceptPrompts,
   type ConceptPrompt,
 } from "@kairos/domain/development";
-import { Git, gitChildEnvironment } from "@kairos/git";
+import { Git, gitChildEnvironment, locateGit } from "@kairos/git";
 import { inputHash, kspError, KSP_LIMITS, type Role } from "@kairos/ksp/ksp";
 import { STORAGE_CODES, UUID_V7, uuidv7, type BackupReason, type BackupResult, type CommandMeta, type CommandOutcome } from "@kairos/storage";
 import { failWith, KspFailure } from "../ksp/handlers.js";
@@ -241,7 +241,7 @@ function reportMarkdown(r: Record<string, unknown>, fq: FqInput, plan: FqPlan, a
 export function createFqImportService(options: FqImportOptions): FqImportService {
   const now = options.now ?? Date.now;
   const trace = options.trace ?? (() => {});
-  const git = new Git({ gitPath: options.gitPath ?? "/usr/bin/git", env: gitChildEnvironment(options.env ?? process.env, {}, null) });
+  const git = new Git({ gitPath: options.gitPath ?? locateGit(), env: gitChildEnvironment(options.env ?? process.env, {}, null) });
   // One import at a time: two imports would race on the same Focus Queue tasks.
   let chain: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => {

@@ -58,8 +58,9 @@ export function tauriBuildEnv({ version, targetDir, signingEnv = {}, base = proc
 }
 
 /** Bundled payload files must equal manifest.json in bytes, hash, and mode (inventory risk 7). */
-export function verifyBundledPayload(app) {
-  const daemon = join(app, "Contents", "Resources", "daemon");
+export const verifyBundledPayload = (app) => verifyPayload(join(app, "Contents", "Resources", "daemon"));
+
+export function verifyPayload(daemon) {
   const manifest = JSON.parse(readFileSync(join(daemon, "manifest.json"), "utf8"));
   const problems = [];
   for (const file of manifest.files) {

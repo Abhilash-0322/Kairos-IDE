@@ -1,0 +1,84 @@
+# PARKED: GitHub does not run this path. Turning on hosted CI is the maintainer's decision. To enable it:
+#   mkdir -p .github/workflows && git mv .github/parked-workflows/install.yml .github/workflows/install.yml
+# then commit and push. It runs what a stranger runs: the install scripts, on a fresh clone.
+name: install
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: install ${{ matrix.lane }}
+    runs-on: ${{ matrix.lane }}
+    timeout-minutes: 60
+    strategy:
+      # One red lane must not cancel the others: every lane reports.
+      fail-fast: false
+      matrix:
+        # windows-2025 is a Windows Server proxy, never a Windows 11 result.
+        lane:
+          - macos-15
+          - windows-2025
+          - ubuntu-24.04
+    env:
+      # A failure prints its report and files nothing.
+      KAIROS_REPORT_DRY_RUN: "1"
+      KAIROS_FAILURE_REPORTS: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner's job is not a login session, so systemd has no user manager until this.
+      - name: Start a systemd user session
+        if: runner.os == 'Linux'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+
+      - name: Install (macOS and Linux)
+        if: runner.os != 'Windows'
+        run: scripts/install.sh --yes
+
+      - name: Install (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        # Windows has no desktop package yet; drop -SkipApp when it does.
+        run: scripts\install.ps1 -Yes -SkipApp
+
+      - name: The command line tool answers (macOS and Linux)
+        if: runner.os != 'Windows'
+        run: ~/.local/bin/kairos session list --json
+
+      - name: The command line tool answers (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: '& "$HOME\.local\bin\kairos.cmd" session list --json; exit $LASTEXITCODE'
+
+      - name: The dependency step can run again (Linux)
+        if: runner.os == 'Linux'
+        run: scripts/install.sh --yes --only dependencies
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: install-logs-${{ matrix.lane }}
+          path: |
+            ~/Library/Logs/Kairos/install
+            ~/.local/state/kairos/install-logs
+            ~/AppData/Local/Kairos/install-logs
+          retention-days: 14
+          if-no-files-found: error

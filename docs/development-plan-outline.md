@@ -2,7 +2,7 @@
 
 **Status:** draft outline, 2026-11-05. Derived from `technical-design-master-plan.md` §7 (development phases and gates), §3 (modules M1–M20), §4 (pipelines P1–P12), §5 (cross-cutting contracts), and §9 (open decisions and risks). This is a sequencing and task-spawning outline, not a ratified authority: where it disagrees with the master plan, the master plan wins.
 
-**Platform timing (the maintainer, 2026-11-06).** Windows and Linux testing is deferred to the unscheduled Phase P below. Phases A and 0 to 5 gate on macOS only. Phase P blocks public launch and nothing before it.
+**Platform timing (the maintainer, 2026-11-06).** Windows and Linux testing is deferred to the unscheduled Phase P below. Phases A and 0 to 5 gate on macOS only. Phase P blocks public launch and nothing before it. **Install work started early (the maintainer, 2026-12-16, KAI-240):** the parts of P.2, P.4 and P.5 that let a stranger install from the open-source repository, checked in small containers instead of VMs. Phase P's gates are unchanged.
 
 **CI timing (the maintainer, 2026-11-06).** Hosted GitHub CI is parked until GitHub Pro or a repo visibility decision. Until then, "CI" in this outline means the local CI script on Mac16,8.
 
@@ -236,7 +236,7 @@ Master plan §7 exit gate: §5.2 budgets measured green on Mac16,8; a signed, no
 
 ## Phase P — Cross-platform validation (pre-launch, unscheduled)
 
-Master plan §7 exit gate: every phase gate green on Windows 11 x64 and Ubuntu 24.04/26.04 x64. **No date is set. Phase P blocks public launch and nothing earlier.** The maintainer schedules it.
+Master plan §7 exit gate: every phase gate green on Windows 11 x64 and Ubuntu 24.04/26.04 x64. **No date is set. Phase P blocks public launch and nothing earlier.** The maintainer schedules it. KAI-240 (2026-12-16) builds the Linux and Windows installs ahead of it; container and compile checks there are not Phase P evidence, which needs the real systems.
 
 - **P.0. Entry decision.**
   Scope: the maintainer schedules the phase, clears any cloud subscription, and chooses physical machines, cloud VMs, or both. Options and costs are in the KAI-003 decision memo. Cloud VMs cannot meet the §5.2 60 Hz method, so budget lanes need physical machines or an amended method.

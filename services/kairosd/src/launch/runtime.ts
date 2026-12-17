@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { resolveGenericArgv } from "./resolve-binary.js";
 import { DEFAULT_TMP_ROOTS, genericAdapter, hookClientProblems, inspectHookClient, kimiAdoptedStatusEntry, loadManifest, onLaunchOutput, selectEntry, startHookHealth, unknownEntry, type HookClientPaths, type HookHealthState, type LaunchSpec, type ManifestEntry, type ProviderAdapter } from "@kairos/providers";
-import { Git, RepoMutex, gitChildEnvironment, inspectWorkspace as inspectWorkspaceGit, type CapturedEnvironment, type WorkspaceView } from "@kairos/git";
+import { Git, RepoMutex, gitChildEnvironment, locateGit, inspectWorkspace as inspectWorkspaceGit, type CapturedEnvironment, type WorkspaceView } from "@kairos/git";
 import type { CapturedStatusInputs } from "@kairos/domain";
 import { statusCommitResult } from "../ksp/attention.js";
 import type { CommittedStatusObserver } from "../ksp/status-source.js";
@@ -27,8 +27,8 @@ import { RuntimeTokenCache, type DurableTokenRow } from "./tokens.js";
 import { permissionDefault, readCoreSettings } from "../core-agents/settings.js";
 
 /** The storage handler module both workers load beside M8's (M5 section 5.1). */
-/** Until install records a Git path (M9 section 4.2): the macOS system Git, or KAIROS_GIT. */
-export const DEFAULT_GIT = process.env["KAIROS_GIT"] ?? "/usr/bin/git";
+/** Until install records a Git path (M9 section 4.2): KAIROS_GIT, or what locateGit finds (the system Git on macOS). */
+export const DEFAULT_GIT = process.env["KAIROS_GIT"] ?? locateGit();
 
 export const LAUNCH_HANDLER_MODULE = new URL("./module.js", import.meta.url).href;
 

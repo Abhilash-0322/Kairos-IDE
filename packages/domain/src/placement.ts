@@ -8,7 +8,7 @@
 // rows, asks it, and writes the inbox project and the new task in one receipted transaction, so
 // a retry with the same command_id replays the same placement and never creates a second task.
 import { refuse } from "./errors.js";
-import { isId } from "./ids.js";
+import { isAbsolutePath, isId } from "./ids.js";
 import { taskView, type TaskView } from "./identity.js";
 import { OPEN_TASK_STATUSES, taskTransition } from "./states.js";
 import { nextProjectTaskKey, taskRowByKey, taskRowsByKeys } from "./task-keys.js";
@@ -360,7 +360,7 @@ function inputOf(raw: unknown): PlacementInput {
     return v;
   };
   const cwd = str("cwd", 4096, false)!;
-  if (!cwd.startsWith("/")) refuse("E_INVALID_ARGUMENT", "cwd must be absolute", { field: "cwd" });
+  if (!isAbsolutePath(cwd)) refuse("E_INVALID_ARGUMENT", "cwd must be absolute", { field: "cwd" });
   const repoRaw = args["cwd_repository"];
   let repo: CwdRepository | null = null;
   if (repoRaw !== null && repoRaw !== undefined) {

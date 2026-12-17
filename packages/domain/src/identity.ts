@@ -6,7 +6,7 @@ import { agentLabel } from "./agent-label.js";
 import { launchLabels } from "./agent-fields.js";
 import { attentionForTransition, supersedeEarlierGenerations, type TransitionAttentionResult } from "./attention/store.js";
 import { refuse } from "./errors.js";
-import { TASK_KEY_PATTERN, isId, mintTaskKey } from "./ids.js";
+import { TASK_KEY_PATTERN, isAbsolutePath, isId, mintTaskKey } from "./ids.js";
 import { keyInUse, nextProjectTaskKey, prefixTakenElsewhere } from "./task-keys.js";
 import { TASK_PREFIX_INPUT } from "./project-rules.js";
 import {
@@ -295,11 +295,8 @@ export function addProjectRepository(
   const commonDir = text(repo, "common_dir", 4096);
   const primaryPath = text(repo, "primary_path", 4096);
   const integrationRef = optionalText(repo, "integration_ref", 1024) ?? "refs/heads/main";
-  if (!commonDir.startsWith("/") || !primaryPath.startsWith("/")) {
-    // Windows drive paths arrive in Phase P; until then a relative path is a caller bug.
-    if (!/^[A-Za-z]:[\\/]/.test(commonDir) || !/^[A-Za-z]:[\\/]/.test(primaryPath)) {
-      refuse("E_INVALID_ARGUMENT", "common_dir and primary_path must be absolute", { field: "repository" });
-    }
+  if (!isAbsolutePath(commonDir) || !isAbsolutePath(primaryPath)) {
+    refuse("E_INVALID_ARGUMENT", "common_dir and primary_path must be absolute", { field: "repository" });
   }
   const now = tx.now();
   const existing = tx.get("SELECT id FROM repositories WHERE machine_id = ? AND common_dir = ?", machineId, commonDir) as { id: string } | undefined;

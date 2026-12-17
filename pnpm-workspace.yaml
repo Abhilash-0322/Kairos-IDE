@@ -10,12 +10,12 @@ saveExact: true
 engineStrict: true
 
 # Never reuse a compiled addon from the store. Each install builds or fetches
-# its own binary, so Linux logs always show node-pty compiling from source.
+# its own binary.
 sideEffectsCacheRead: false
 sideEffectsCacheWrite: false
 
-# Install scripts are denied unless listed here. node-pty compiles on Linux and
-# restores spawn-helper's exec bit on macOS.
+# Install scripts are denied unless listed here. node-pty checks for a prebuilt
+# binary and compiles only where there is none.
 allowBuilds:
   node-pty: true
 

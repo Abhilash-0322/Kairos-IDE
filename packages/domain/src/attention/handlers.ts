@@ -7,7 +7,7 @@
 //   agent.report_completion agent.report kind completion (Mutation)
 //   attention.notify       KAI-156 `kairos notify` (Mutation; roles desktop, cli, and hook with a report token)
 import { refuse } from "../errors.js";
-import { isId } from "../ids.js";
+import { isAbsolutePath, isId } from "../ids.js";
 import { getSession, transitionSession, type SessionRow } from "../identity.js";
 import { snapshotOf, type RuntimeTrigger } from "../states.js";
 import { makeObservation } from "../status/resolve.js";
@@ -326,7 +326,7 @@ function noticeFileArg(args: Args): AttentionNoticeFile | null {
   if (typeof path !== "string" || !NOTICE_FILE_PATH.test(path)) return refuse("E_INVALID_ARGUMENT", "file.path must be notices/<command_id>/<name>.md", { field: "file.path" });
   if (typeof bytes !== "number" || !Number.isInteger(bytes) || bytes < 0 || bytes > NOTICE_FILE_MAX_BYTES) return refuse("E_INVALID_ARGUMENT", `file.bytes must be 0 to ${NOTICE_FILE_MAX_BYTES}`, { field: "file.bytes" });
   if (typeof sha !== "string" || !SHA256.test(sha)) return refuse("E_INVALID_ARGUMENT", "file.sha256 must be a SHA-256 hex digest", { field: "file.sha256" });
-  if (typeof source !== "string" || !source.startsWith("/") || source.length > 4096) return refuse("E_INVALID_ARGUMENT", "file.source_path must be an absolute path", { field: "file.source_path" });
+  if (typeof source !== "string" || !isAbsolutePath(source) || source.length > 4096) return refuse("E_INVALID_ARGUMENT", "file.source_path must be an absolute path", { field: "file.source_path" });
   return { name, path, bytes, sha256: sha, source_path: source };
 }
 

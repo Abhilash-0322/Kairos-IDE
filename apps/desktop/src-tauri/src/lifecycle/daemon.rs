@@ -199,11 +199,11 @@ impl<F: Fn() -> io::Result<Duration>> Read for DeadlineReader<'_, F> {
     }
 }
 
-#[cfg(not(unix))]
-fn hello_exchange(_socket: &Path, _token: &str, _timeout: Duration) -> io::Result<Value> {
-    // Named pipes arrive with the Windows units in Phase P: P.5.
-    Err(io::Error::new(io::ErrorKind::Unsupported, "named-pipe KSP arrives in Phase P: P.5"))
-}
+#[cfg(windows)]
+#[path = "daemon_windows.rs"]
+mod windows;
+#[cfg(windows)]
+use windows::hello_exchange;
 
 /// The status for a probe that kairosd answered, or the reason nothing answered.
 fn answered(probe: Probe, started_by: Option<StartedBy>, started: Instant) -> Result<DaemonStatus, String> {
@@ -316,20 +316,49 @@ pub fn ensure_started(
 ///
 /// 1. A staged app runtime `<rt>` with `bin/kairos-services.js`: run its
 ///    `ensure` under the staged Node, as M13 section 8 says.
-/// 2. Otherwise the CLI-installed LaunchAgent: the real runtime staged by
-///    `scripts/install-cli.mjs` has no `kairos-services`, so ask launchd
-///    directly, which is what `kairos-services ensure` does on macOS.
+/// 2. Otherwise, on macOS, the CLI-installed LaunchAgent, through launchd
+///    directly, which is what `kairos-services ensure` does there.
+/// 3. Otherwise, elsewhere, `ensure` from the runtime that
+///    `scripts/install-cli.mjs --from-checkout` installed (KAI-240).
 pub fn find_starter(endpoint: &Endpoint, staged_rt: Option<&Path>, plist: PathBuf) -> Result<Box<dyn Starter>, String> {
-    if !cfg!(target_os = "macos") {
-        return Err("Service units on this OS arrive in Phase P: P.5.".into());
-    }
     if let Some(rt) = staged_rt {
         let script = rt.join("bin").join("kairos-services.js");
         if script.is_file() {
             return Ok(Box::new(KairosServices { node: rt.join("node").join("bin").join("node"), script }));
         }
     }
-    LaunchAgent::for_endpoint(endpoint, plist).map(|unit| Box::new(unit) as Box<dyn Starter>)
+    if cfg!(target_os = "macos") {
+        return LaunchAgent::for_endpoint(endpoint, plist).map(|unit| Box::new(unit) as Box<dyn Starter>);
+    }
+    #[cfg(windows)]
+    return windows::installed_services(endpoint).map(|services| Box::new(services) as Box<dyn Starter>);
+    #[cfg(not(windows))]
+    installed_services(endpoint, &support::coordinator_definitions(&endpoint.layout.support)).map(|services| Box::new(services) as Box<dyn Starter>)
+}
+
+/// `kairos-services` of the runtime a service definition names. Accepts only a
+/// runtime inside this endpoint's support folder, so a test or drill with
+/// `KAIROS_SUPPORT` never starts the user's kairosd.
+pub fn installed_services(endpoint: &Endpoint, definitions: &[PathBuf]) -> Result<KairosServices, String> {
+    let runtime = definitions
+        .iter()
+        .filter_map(|file| std::fs::read_to_string(file).ok())
+        .find_map(|text| runtime_named_by(&text).filter(|rt| rt.starts_with(&endpoint.layout.runtime)));
+    let services = runtime.map(|rt| KairosServices { node: rt.join("node").join("bin").join("node"), script: rt.join("bin").join("kairos-services.js") });
+    services.filter(|found| found.script.is_file()).ok_or_else(|| {
+        format!(
+            "kairosd is not installed for this user under {}. From a clone of Kairos, run: node scripts/install-cli.mjs --from-checkout",
+            endpoint.layout.support.display()
+        )
+    })
+}
+
+/// The runtime folder whose `kairosd/main.js` a systemd unit or JSON definition runs.
+fn runtime_named_by(definition: &str) -> Option<PathBuf> {
+    let main = definition.split('"').find(|part| part.ends_with("/kairosd/main.js"))?;
+    // scripts/service-manager/systemd.mjs doubles systemd's two special characters.
+    let main = main.replace("%%", "%").replace("$$", "$");
+    Path::new(&main).parent()?.parent().map(Path::to_path_buf)
 }
 
 /// Section 8 step 3 for this app: stage the bundled payload when it is a real
@@ -466,6 +495,8 @@ fn current_uid() -> Result<u32, String> {
 
 /// Runs a short-lived child with the 10 s bound. Ok on exit 0; otherwise its output.
 fn run_bounded(mut command: Command) -> Result<(), String> {
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, windows::CREATE_NO_WINDOW);
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -693,6 +724,21 @@ mod tests {
         let starter = starter_for(&endpoint, Some(&payload), dir.0.join("no-such.plist"), &super::super::staging::NoHooks).unwrap();
         assert_eq!(starter.started_by(), StartedBy::KairosServices);
         assert!(endpoint.layout.runtime.join("cli-abc/bin/kairos-services.js").is_file());
+    }
+
+    #[test]
+    fn an_installed_runtime_is_found_from_its_service_definition_only_under_this_support() {
+        let (dir, endpoint) = temp_support("unit");
+        let rt = endpoint.layout.runtime.join("cli-abc");
+        std::fs::create_dir_all(rt.join("bin")).unwrap();
+        std::fs::write(rt.join("bin/kairos-services.js"), "services").unwrap();
+        let unit = dir.0.join("kairosd.service");
+        let missing = dir.0.join("missing.service");
+        std::fs::write(&unit, format!("[Service]\nExecStart=\"{0}/node/bin/node\" \"{0}/kairosd/main.js\" \"--support\" \"x\"\n", rt.display())).unwrap();
+        let found = installed_services(&endpoint, &[missing.clone(), unit.clone()]).unwrap();
+        assert_eq!((found.node, found.script), (rt.join("node/bin/node"), rt.join("bin/kairos-services.js")));
+        std::fs::write(&unit, "ExecStart=\"/other/node/bin/node\" \"/other/kairosd/main.js\"\n").unwrap();
+        assert!(installed_services(&endpoint, &[missing, unit]).err().unwrap().contains("--from-checkout"));
     }
 
     #[test]
