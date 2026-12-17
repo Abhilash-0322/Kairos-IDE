@@ -316,7 +316,7 @@ const processRead = (binary, args, allowAbsent = false) => {
   return result.stdout.trim();
 };
 const birth = (pid) => processRead("/bin/ps", ["-p", String(pid), "-o", "lstart="], true);
-const inspect = (pid, descriptor) => processRead("/usr/sbin/lsof", ["-a", "-p", String(pid), "-d", descriptor, "-Fn"]);
+const inspect = (pid, descriptor) => processRead("lsof", ["-a", "-p", String(pid), "-d", descriptor, "-Fn"]);
 const argsOf = (pid) => processRead("/bin/ps", ["-p", String(pid), "-o", "args="]).split(/\s+/);
 async function stopOwned(identity, verify) {
   if (!identity || !alive(identity.pid)) return;
@@ -589,6 +589,7 @@ for await (const event of createInterface({ input: process.stdin })) {
   const rowsFor = (runtimeId) => all("SELECT * FROM usage_events WHERE run_id = ? ORDER BY component", runtimeId);
   await waitFor(() => rowsFor(firstUsage.manifest.runtime_id).length === 2);
   const firstRows = rowsFor(firstUsage.manifest.runtime_id);
+  // M10 section 3: chars/4, rounded half up.
   const assertPair = (rows, usage, context) => {
     const manifest = usage.manifest;
     assert.deepEqual(rows.map((row) => row.component), ["agent_launch", "scoped_context"]);
@@ -596,7 +597,7 @@ for await (const event of createInterface({ input: process.stdin })) {
     for (const row of rows) {
       assert.match(row.id, UUID_V7_PATTERN); assert.equal(row.revision, 1); assert.equal(row.ts, manifest.ts);
       assert.equal(row.task_id, task.task_id); assert.equal(row.run_id, manifest.runtime_id); assert.equal(row.provider, "codex"); assert.equal(row.model, null);
-      assert.equal(row.characters, context.characters); assert.equal(row.estimate_method, "chars/4"); assert.equal(row.estimated_input_tokens, Math.ceil(context.characters / 4));
+      assert.equal(row.characters, context.characters); assert.equal(row.estimate_method, "chars/4"); assert.equal(row.estimated_input_tokens, Math.round(context.characters / 4));
       for (const key of ["actual_input_tokens", "actual_output_tokens", "actual_total_tokens", "cached_input_tokens"]) assert.equal(row[key], null);
     }
     assert.equal(manifest.provider_version, "0.165.0");
@@ -607,7 +608,7 @@ for await (const event of createInterface({ input: process.stdin })) {
   assertPair(firstRows, firstUsage, expected);
   for (const component of ["agent_launch", "scoped_context"]) {
     const aggregate = await request("usage.query", { group_by: ["task"], from: 0, to: Date.now() + 1, filter: { task_id: task.task_id, component } });
-    assert.equal(aggregate.rows.length, 1); assert.equal(aggregate.rows[0].estimated_input_tokens, Math.ceil(expected.characters / 4));
+    assert.equal(aggregate.rows.length, 1); assert.equal(aggregate.rows[0].estimated_input_tokens, Math.round(expected.characters / 4));
     assert.equal(aggregate.rows[0].reported_total_tokens, null);
     if (component === "agent_launch") assert.ok(aggregate.data_quality.some((note) => note.includes("Kairos-provided input only") && note.includes("lengths are unknown")));
   }

@@ -2,7 +2,7 @@
 // run. The integration runs clone the repository but never reach verify.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -39,10 +39,13 @@ function ciLocal(cache, out, extraEnv = {}) {
 }
 
 test("a step that overruns its cap fails the run and names the step", (t) => {
-  // The cap override makes the rust-host release build the first casualty.
+  // The cap override makes the rust-host build the first casualty.
   // 30s so the clone and checkout still pass on a loaded machine (2026-11-18:
   // a 10s override killed the checkout under gate load before rust-host ran).
-  const run = ciLocal(scratch(t), scratch(t), { KAIROS_CI_MAX_STEP_SECONDS: "30" });
+  // A stand-in cargo that never ends in time: the real build can take 5 s on a fast machine.
+  const bin = scratch(t);
+  writeFileSync(join(bin, "cargo"), "#!/bin/sh\nexec sleep 90\n", { mode: 0o755 });
+  const run = ciLocal(scratch(t), scratch(t), { KAIROS_CI_MAX_STEP_SECONDS: "30", PATH: `${bin}:${process.env.PATH}` });
   assert.equal(run.status, 1);
   assert.match(run.stdout, /step "rust-host" exceeded its 30s cap/);
   assert.match(run.stdout, /failed step: rust-host/);

@@ -90,7 +90,7 @@ test("the tab renders Focus Queue's General cards in its order, mapped to Kairos
     assert.ok(next > at, `${title} follows the previous card`);
     at = next;
   }
-  for (const text of ["Token analytics", "Copy path", "settings.json", "kairosd.log", "Open setup wizard", "Browse sessions", "Agent panes per page", "⌘K", "global hotkeys", "Send device notifications"]) {
+  for (const text of ["Token analytics", "Copy path", "settings.json", "kairosd.log", "Open setup wizard", "Browse sessions", "Agent panes per page", process.platform === "darwin" ? "⌘K" : "Ctrl+K", "global hotkeys", "Send device notifications"]) {
     assert.ok(html.includes(text), text);
   }
   // KAI-231 moved Capacity and scheduling to Appearance.

@@ -28,7 +28,7 @@ function birth(pid) {
 }
 function signalOwned(row, signal) {
   if (birth(row.pid) !== row.started) return false;
-  const executable = lookup("/usr/sbin/lsof", ["-a", "-p", String(row.pid), "-d", "txt", "-Fn"]);
+  const executable = lookup("lsof", ["-a", "-p", String(row.pid), "-d", "txt", "-Fn"]);
   assert.equal(executable.status, 0); assert.ok(executable.stdout.split("\n").includes(`n${row.executable}`));
   const argv = lookup("/bin/ps", ["-ww", "-p", String(row.pid), "-o", "args="]);
   assert.equal(argv.status, 0); assert.equal(argv.stdout.trim(), row.argv.join(" "));

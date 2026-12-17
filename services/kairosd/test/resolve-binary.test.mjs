@@ -8,6 +8,7 @@ import { providerBinary, resolveBinary, resolveGenericArgv } from "../dist/launc
 
 const tool = (dir, name) => { mkdirSync(dir, { recursive: true }); const p = join(dir, name); writeFileSync(p, "#!/bin/sh\n"); chmodSync(p, 0o755); return p; };
 const noShell = () => null;
+const HERE = process.platform === "darwin" ? "this Mac" : "this computer";
 
 test("resolveBinary: ~/.local/bin, then ~/.kimi-code/bin for kimi, then PATH; never a non-executable", () => {
   const home = mkdtempSync(join(tmpdir(), "kres-"));
@@ -36,7 +37,7 @@ test("providerBinary: an explicit absolute binary wins; a missing CLI refuses wi
     assert.equal(providerBinary("codex", "/abs/codex", env, noShell), "/abs/codex");
     assert.throws(() => providerBinary("codex", "codex", env, noShell), /absolute/);
     // /opt/homebrew/bin and /usr/local/bin are always searched, so a missing CLI needs a name no Mac has.
-    assert.throws(() => providerBinary("kairos-absent-cli", undefined, env, noShell), /kairos-absent-cli is not installed on this Mac/);
+    assert.throws(() => providerBinary("kairos-absent-cli", undefined, env, noShell), new RegExp(`kairos-absent-cli is not installed on ${HERE}`));
     const codex = tool(join(home, ".local", "bin"), "codex");
     assert.equal(providerBinary("codex", undefined, env, noShell, []), codex, "~/.local/bin wins over system folders");
     symlinkSync(codex, join(home, ".local", "bin", "kimi"));
@@ -51,7 +52,7 @@ test("resolveGenericArgv: a bare first word gets its absolute path; paths and th
     const claude = tool(join(home, ".local", "bin"), "claude");
     assert.deepEqual(resolveGenericArgv(["claude", "--model", "opus", "fix it"], env, noShell), [claude, "--model", "opus", "fix it"]);
     assert.deepEqual(resolveGenericArgv(["/bin/zsh", "-l"], env, noShell), ["/bin/zsh", "-l"]);
-    assert.throws(() => resolveGenericArgv(["nothere"], env, noShell, []), /nothere is not installed on this Mac/);
+    assert.throws(() => resolveGenericArgv(["nothere"], env, noShell, []), new RegExp(`nothere is not installed on ${HERE}`));
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 

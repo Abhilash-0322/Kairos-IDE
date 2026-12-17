@@ -3,7 +3,8 @@
 // starting a model turn or changing the user's provider configuration.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { PROVIDER_PERMISSION_MODES, PERMISSION_LABELS } from "@kairos/domain/agent-permissions";
@@ -24,6 +25,7 @@ const EXPECTED = {
 export async function providerPermissionsSanity(provider, { live = false } = {}) {
   const files = scratch(`kairos-permission-sanity-${provider}-`);
   const store = await openLaunchStore();
+  let codexHome = null;
   try {
     const seeded = await seedRepo(store, makeRepo(files.dir));
     const host = fakeHost();
@@ -32,6 +34,12 @@ export async function providerPermissionsSanity(provider, { live = false } = {})
       writeFileSync(binary, `#!/bin/sh\nprintf '%s\n' '${VERSION[provider]}'\n`);
       chmodSync(binary, 0o700);
     }
+    if (!live && provider === "codex") {
+      // Its own CODEX_HOME, so the test needs no installed Codex. Not in a temp folder, where the agent could write.
+      const root = join(homedir(), "Library", "Caches", "kairos");
+      mkdirSync(root, { recursive: true });
+      codexHome = mkdtempSync(join(root, "cp-"));
+    }
     const options = { supportDir: store.dir, socketPath: join(store.dir, "run", "ksp.sock"), env: process.env };
     const binding = { claude: claudeBinding, codex: codexBinding, kimi: kimiBinding }[provider](options);
     const { pipeline } = makePipeline(store, { host, providers: { [provider]: binding }, baseEnv: process.env,
@@ -39,7 +47,7 @@ export async function providerPermissionsSanity(provider, { live = false } = {})
     const results = [];
     for (const mode of PROVIDER_PERMISSION_MODES[provider]) {
       updateCoreSettings(store.dir, { [`permissions.${provider}`]: mode });
-      const result = await pipeline.create(createBody(seeded, { provider, provider_options: { ...(live ? {} : { binary }), argv: ["--help"] } }), "desktop");
+      const result = await pipeline.create(createBody(seeded, { provider, provider_options: { ...(live ? {} : { binary }), ...(codexHome === null ? {} : { codex_home: codexHome }), argv: ["--help"] } }), "desktop");
       assert.ok(result.session_id, `${provider}/${mode}: pipeline must return a session`);
       assert.equal(host.spawns.length, results.length + 1, `${provider}/${mode}: pipeline must spawn exactly once`);
       const [session] = await store.all("SELECT state FROM sessions WHERE id = ?", result.session_id);
@@ -68,5 +76,6 @@ export async function providerPermissionsSanity(provider, { live = false } = {})
   } finally {
     await store.close();
     files.cleanup();
+    if (codexHome !== null) rmSync(codexHome, { recursive: true, force: true });
   }
 }

@@ -20,7 +20,7 @@ import { makeRepo, scratch } from "../../../packages/git/test/helpers.mjs";
 const alive = (pid) => {
   try { process.kill(pid, 0); return true; } catch (error) { if (error.code === "ESRCH") return false; throw error; }
 };
-const inspect = (pid, descriptor) => spawnSync("/usr/sbin/lsof", ["-a", "-p", String(pid), "-d", descriptor, "-Fn"], { encoding: "utf8" }).stdout;
+const inspect = (pid, descriptor) => spawnSync("lsof", ["-a", "-p", String(pid), "-d", descriptor, "-Fn"], { encoding: "utf8" }).stdout;
 async function stopOwned(pid, verify) {
   if (!pid || !alive(pid)) return;
   // Keep the shared helper's existing three-second cleanup grace. Recheck identity before

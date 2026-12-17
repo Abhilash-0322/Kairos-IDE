@@ -40,7 +40,7 @@ test("real process model restores actual CLI screen while coordinator restart re
   const stopOwned = async (row) => {
     for (const signal of ["SIGTERM", "SIGKILL"]) {
       const current = birth(row.pid); if (current === null || current !== row.started) return;
-      const exe = lookup("/usr/sbin/lsof", ["-a", "-p", String(row.pid), "-d", "txt", "-Fn"]);
+      const exe = lookup("lsof", ["-a", "-p", String(row.pid), "-d", "txt", "-Fn"]);
       assert.equal(exe.status, 0); assert.ok(exe.stdout.split("\n").includes(`n${row.executable}`));
       if (row.argv) {
         const args = lookup("/bin/ps", ["-ww", "-p", String(row.pid), "-o", "args="]);

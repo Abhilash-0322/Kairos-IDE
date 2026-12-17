@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SC8 / M1-C9 drill: a second OS user cannot reach this user's kairosd socket.
 //
-// Runs as the kairosd owner. Starts a real kairosd under /private/tmp (the
+// Runs as the kairosd owner. Starts a real kairosd under /tmp (the
 // owner's home is 0750, so a support root there would refuse the other user
 // for the wrong reason). Then, as the other user via `sudo -n -u <user>`, it:
 //   1. control: connects to a world-open socket in a world-open directory.
@@ -16,7 +16,7 @@
 // Options: --user <name> (default nobody), --runner self (no sudo; a harness
 // self-check in which the probe is expected to connect, never evidence).
 import { spawn } from "node:child_process";
-import { chmodSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
@@ -26,6 +26,8 @@ import { readToken, waitForReady } from "./client/ksp-client.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAIN = join(HERE, "..", "..", "services", "kairosd", "dist", "main.js");
 const NC = "/usr/bin/nc";
+/** Mode and owner, in BSD's and in GNU's spelling. */
+const STAT_FORMAT = process.platform === "darwin" ? ["-f", "%Sp %u"] : ["-c", "%A %u"];
 
 const modeOf = (path) => {
   try {
@@ -73,7 +75,8 @@ async function readyAs(owner, support, sock, deadlineMs) {
 const PERMISSION = /permission denied|operation not permitted|EACCES/i;
 
 export async function runDrill({ user = "nobody", runner = "sudo" } = {}) {
-  const base = mkdtempSync("/private/tmp/kai010-sc8-");
+  // realpath: /tmp is a link to /private/tmp on macOS.
+  const base = mkdtempSync(join(realpathSync("/tmp"), "kai010-sc8-"));
   chmodSync(base, 0o755);
   const support = join(base, "s");
   const sock = join(support, "run", "ksp.sock");
@@ -109,7 +112,7 @@ export async function runDrill({ user = "nobody", runner = "sudo" } = {}) {
     await readyAs(daemon, support, sock, 15_000);
     record.probe = {
       modes: [modeOf(base), modeOf(support), modeOf(join(support, "run")), modeOf(sock)],
-      stat: await asOther(runner, user, ["/usr/bin/stat", "-f", "%Sp %u", sock]),
+      stat: await asOther(runner, user, ["/usr/bin/stat", ...STAT_FORMAT, sock]),
       attempt: await asOther(runner, user, [NC, "-U", sock], "x\n"),
     };
     // The owner can still connect, so the socket was live during the probe.
