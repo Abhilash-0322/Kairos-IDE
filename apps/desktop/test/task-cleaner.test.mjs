@@ -44,6 +44,10 @@ test("the card shows Sonnet 5.5 at medium until Settings says otherwise, and its
   assert.match(out, /aria-label="Claude task cleaner model"[^>]*>(?:(?!<\/select>).)*<option value="claude-sonnet-5-5" selected="">/s);
   assert.match(out, /aria-label="Claude task cleaner effort"[^>]*>(?:(?!<\/select>).)*<option value="medium" selected="">/s);
   assert.match(out, /Clean up tasks<\/button>/);
+  const phone = renderToStaticMarkup(createElement(HarnessTab, { ctx: { ...ctx, mobile: true } }));
+  assert.match(phone, /aria-label="Claude task cleaner model"/);
+  assert.match(phone, /Start the cleaner and answer its questions on your Mac/);
+  assert.doesNotMatch(phone, /Clean up tasks<\/button>/, "cleaner.* has no remote access, so the phone offers no button");
   for (const type of ["cleaner.run", "cleaner.report", "cleaner.decide"]) assert.ok(CALLABLE_TYPES.has(type), type);
   const sent = [];
   const bridge = { ksp: { call: async (type, body) => { sent.push([type, body.task_ids, body.archive, typeof body.command_id]); return report(); } } };

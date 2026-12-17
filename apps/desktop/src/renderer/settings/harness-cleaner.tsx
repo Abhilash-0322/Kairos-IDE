@@ -14,6 +14,8 @@ const POLL_MS = 2_000;
 
 export function TaskCleanerSection(props: { ctx: SettingsContext }) {
   const { bridge, settings: s, disabled, change } = props.ctx;
+  // KAI-161 shows this card on the phone too. The cleaner answers only the Mac, so the phone gets the pickers alone.
+  const mobile = props.ctx.mobile === true;
   const provider = s?.["cleaner.provider"] ?? "claude";
   const defaults = CLEANER_DEFAULTS[provider];
   const [report, setReport] = useState<CleanerReport | null>(null);
@@ -23,6 +25,7 @@ export function TaskCleanerSection(props: { ctx: SettingsContext }) {
 
   // Once when the card opens, then every POLL_MS while a run is going.
   useEffect(() => {
+    if (mobile) return;
     let live = true;
     const load = () => loadCleanerReport(bridge).then(
       (next) => { if (live) { setReport(next); setProblem(null); } },
@@ -31,7 +34,7 @@ export function TaskCleanerSection(props: { ctx: SettingsContext }) {
     void load();
     const timer = running ? setInterval(() => void load(), POLL_MS) : undefined;
     return () => { live = false; clearInterval(timer); };
-  }, [bridge, running]);
+  }, [bridge, mobile, running]);
 
   const act = async (call: () => Promise<CleanerReport>) => {
     setBusy(true);
@@ -52,11 +55,15 @@ export function TaskCleanerSection(props: { ctx: SettingsContext }) {
       <CoreModelRows purpose="task cleaner" provider={provider} model={s?.["cleaner.model"] ?? null} effort={s?.["cleaner.effort"] ?? null}
         fallbackModel={defaults.model} fallbackEffort={defaults.effort} disabled={disabled}
         onModel={(model) => change(coreModelPatch("cleaner", provider, model, s?.["cleaner.effort"] ?? defaults.effort, defaults.model))} onEffort={(effort) => change({ "cleaner.effort": effort })} />
-      <SettingRow label="Clean up every project's open tasks" detail={<span role="status">{cleanerStatus(report)}</span>}>
-        <button type="button" disabled={running || busy} onClick={() => void act(() => runCleaner(bridge))}>{running ? "Cleaning up…" : "Clean up tasks"}</button>
-      </SettingRow>
-      {problem !== null ? <SettingCaption tone="warning">{problem}</SettingCaption> : null}
-      {report !== null ? <CleanerReportView report={report} disabled={busy || running} onDecide={(ids, archive) => void act(() => decideCleaner(bridge, ids, archive))} /> : null}
+      {mobile ? <SettingCaption>Start the cleaner and answer its questions on your Mac under Settings › Harness Configs.</SettingCaption> : (
+        <>
+          <SettingRow label="Clean up every project's open tasks" detail={<span role="status">{cleanerStatus(report)}</span>}>
+            <button type="button" disabled={running || busy} onClick={() => void act(() => runCleaner(bridge))}>{running ? "Cleaning up…" : "Clean up tasks"}</button>
+          </SettingRow>
+          {problem !== null ? <SettingCaption tone="warning">{problem}</SettingCaption> : null}
+          {report !== null ? <CleanerReportView report={report} disabled={busy || running} onDecide={(ids, archive) => void act(() => decideCleaner(bridge, ids, archive))} /> : null}
+        </>
+      )}
     </SettingsSection>
   );
 }
