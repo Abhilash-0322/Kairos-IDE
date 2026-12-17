@@ -257,7 +257,7 @@ Rules for any future lane stay the same. Every lane blocks, and `check:pins` rej
 node scripts/install-check/run.mjs                      # every step on a bare Ubuntu 24.04
 node scripts/install-check/run.mjs --resume             # continue a failed run; same commit keeps its passes
 node scripts/install-check/run.mjs --from services      # from one step on, with the current commit
-node scripts/install-check/run.mjs --distro debian-12   # or fedora-42
+node scripts/install-check/run.mjs --distro debian-12   # or debian-13, ubuntu-26.04, fedora-45
 node scripts/install-check/run.mjs clean                # delete its containers, volume and images
 pwsh scripts/install-check/windows.ps1                  # parse install.ps1 and test its logic, on any system
 ```

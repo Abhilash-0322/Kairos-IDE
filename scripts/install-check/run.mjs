@@ -5,7 +5,7 @@
 // that system. Work is kept between steps in a Podman volume (the home folder) and two images
 // (system packages), so a failed run continues with --resume. `clean` deletes all of it.
 //
-// Usage: node scripts/install-check/run.mjs [--distro ubuntu-24.04|debian-12|fedora-42]
+// Usage: node scripts/install-check/run.mjs [--distro <name>]   (the names are in plan.mjs)
 //            [--ref <commit>] [--resume] [--from <step>] [--only <step>,...]
 //            [--floor-mib 300] [--memory 1600m] [--jobs 1] [--no-heavy] [--keep]
 //        node scripts/install-check/run.mjs table|clean [--distro <name>]
