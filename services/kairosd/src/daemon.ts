@@ -79,6 +79,9 @@ import { registerUsageLimits } from "./usage-limits.js";
 import { registerModelCatalog } from "./model-catalog.js";
 import { InstallMonitor, registerInstall } from "./install.js";
 import { registerLaunchDevices } from "./launch-devices.js";
+import { listJobs, listScreens, readNodeConfig } from "@kairos/remote"; // KAI-191
+import { NodeService, registerNodes } from "./nodes/service.js"; // KAI-191: cluster nodes over SSH
+import { registerNodeScreen } from "./nodes/screen.js"; // KAI-191
 import { installPeerAgents, NO_PEER_LINKS, PeerAgents, peerAwareResolver, PEER_AGENTS_QUERY_MODULE, type PeerLinksLike } from "./peer-agents/index.js"; // KAI-193 L5
 import { maxSessionsFrom } from "./launch/slots.js";
 // KAI-130: QChat, Focus Queue's orchestrator chat.
@@ -257,6 +260,8 @@ export type DaemonOptions = {
   testBuildsDir?: string | undefined;
   /** KAI-190 test seam: the launch-device reader (no Tailscale CLI in tests). */
   testLaunchDevices?: import("./launch-devices.js").LaunchDevicesMonitor | undefined;
+  /** KAI-191 test seam: the cluster nodes (a fake ssh and SSH config in tests). */
+  testNodes?: NodeService | undefined;
   /** KAI-193 L5 seam: the other Macs connected now (L2's PeerLinks). Absent: none (sync off). */
   peerLinks?: (() => PeerLinksLike) | undefined;
   /** KAI-159 lane 2 test seam: the PTY host slot count auto-resume assumes, and the queue's retry period. */
@@ -2143,15 +2148,23 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerSyncFiles(handlers, () => syncFilesReady); // KAI-193 L3
   registerQChat(handlers, () => qchatReady); // KAI-130
   registerApprovals(handlers, () => (state === "ready" && storage !== null && host && hostLink === "attached" ? approvals : null)); // ECX-030
+  // KAI-191: cluster nodes over SSH. A job list that fails (node down, broken nodes.json) reads as no jobs.
+  const nodes = registerNodes(handlers, options.testNodes ?? new NodeService({
+    listScreens,
+    listJobs: (runner, node) => listJobs(runner, node, readNodeConfig(layout.support, node), { timeoutMs: 8_000 }),
+  }));
+  const nodeScreens = registerNodeScreen(handlers);
   // KAI-129: the capacity panel. Live agents: those with a session runtimeFor would report.
   // KAI-166: plus the host's session slots, which the queue shows as "Agents N/64".
   registerCapacity(handlers, () => new Set(sessions.sessions
     .filter((r) => r.state === "starting" || r.state === "running" || r.state === "terminating")
-    .map((r) => r.agent_id)).size, undefined, async () => (launch === null ? null : await launch.pipeline.slots()));
+    .map((r) => r.agent_id)).size, undefined, async () => (launch === null ? null : await launch.pipeline.slots()), nodes);
   registerUsageLimits(handlers, options.testUsageLimits); // KAI-173: the status bar's provider usage-limit meters
   registerModelCatalog(handlers, options.testModelCatalog); // KAI-242: each CLI's own model list, for the launch menus
   registerInstall(handlers, options.testInstall ?? new InstallMonitor({ support: layout.support, builds: async () => (await builds?.list()) ?? [] })); // KAI-195: Settings › Updates
-  registerLaunchDevices(handlers, options.testLaunchDevices).usePeers(peerAgents); // KAI-190: New Task's Device box (Tailscale desktops); KAI-193 L5: peers
+  const launchDevices = registerLaunchDevices(handlers, options.testLaunchDevices); // KAI-190: New Task's Device box (Tailscale desktops)
+  launchDevices.usePeers(peerAgents); // KAI-193 L5
+  launchDevices.useNodes(nodes); // KAI-191
   registerUsage(handlers, () => usage, () => usageReady, {
     dropped: (rows, reason) => trace("analytics.dropped", { stream: "usage_events", rows, reason }),
   });
@@ -2221,6 +2234,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     builds?.close(); // KAI-246
     const schedulesClosing = schedules?.close().catch(() => {}) ?? Promise.resolve(); // KAI-128
     const syncFilesClosing = syncFiles?.close().catch(() => {}) ?? Promise.resolve(); // KAI-193 L3
+    const nodesClosing = Promise.all([nodes.stop(), nodeScreens.stop()]).catch(() => {}); // KAI-191: no ssh process outlives kairosd
     canvasRef?.close(); // KAI-116: parked canvas long polls answer now
     qchat?.close(); // KAI-130: parked QChat long polls answer now; running turns outlive kairosd
     void canvasBrowser?.close(); // KAI-119: the loopback browser editor stops with kairosd
@@ -2257,7 +2271,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       Promise.race([coreAgents?.settled() ?? Promise.resolve(), new Promise((resolve) => setTimeout(resolve, 5_000).unref())]),
       (captureFeed?.settled() ?? Promise.resolve()).then(() => service?.drain()),
     ]).catch((error: unknown) => trace("context.quiesce_failed", { message: (error as Error).message }));
-    const closing = Promise.all([quiesced, remoteClosing.catch(() => {}), syncEngineClosing, reportsClosing, schedulesClosing, syncFilesClosing]).then(() => (opened === null ? undefined : (usage?.close() ?? Promise.resolve()).catch(() => {}).then(() => opened.close())));
+    const closing = Promise.all([quiesced, remoteClosing.catch(() => {}), syncEngineClosing, reportsClosing, schedulesClosing, syncFilesClosing, nodesClosing]).then(() => (opened === null ? undefined : (usage?.close() ?? Promise.resolve()).catch(() => {}).then(() => opened.close())));
     void closing
       .catch((error: unknown) => trace("storage.close_failed", { message: (error as Error).message }))
       .finally(() => {

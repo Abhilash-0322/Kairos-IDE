@@ -19,6 +19,7 @@ import { mkdirSync } from "node:fs";
 import { open, unlink } from "node:fs/promises";
 import { inputHash, kspError, KSP_LIMITS, type Role } from "@kairos/ksp/ksp";
 import { DomainError } from "@kairos/domain";
+import { isNodeName } from "@kairos/remote";
 import { isProviderPermissionMode, permissionModes } from "@kairos/domain/agent-permissions";
 import {
   ARGV_PROMPT_PROVIDERS,
@@ -176,6 +177,8 @@ function launchOptions(provider: string, raw: unknown): Record<string, unknown> 
   // KAI-156 lane E: the same check session.create makes, so a bad value fails now, not at fire time.
   const idleProblem = idleExitProblem(o["idle_exit_minutes"]);
   if (idleProblem !== null) invalid(`provider_options.${idleProblem}`, { field: "provider_options.idle_exit_minutes" });
+  // KAI-191: the check session.create makes when the launch fires.
+  if (o["node"] !== undefined && !isNodeName(o["node"])) invalid("provider_options.node must be a Host name from ~/.ssh/config", { field: "provider_options.node" });
   return o;
 }
 

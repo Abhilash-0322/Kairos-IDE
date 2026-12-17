@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { resolveGenericArgv } from "./resolve-binary.js";
 import { DEFAULT_TMP_ROOTS, genericAdapter, hookClientProblems, inspectHookClient, kimiAdoptedStatusEntry, loadManifest, onLaunchOutput, selectEntry, startHookHealth, unknownEntry, type HookClientPaths, type HookHealthState, type LaunchSpec, type ManifestEntry, type ProviderAdapter } from "@kairos/providers";
+import { isNodeName, nodeTerminalArgv } from "@kairos/remote";
 import { Git, RepoMutex, gitChildEnvironment, locateGit, inspectWorkspace as inspectWorkspaceGit, type CapturedEnvironment, type WorkspaceView } from "@kairos/git";
 import type { CapturedStatusInputs } from "@kairos/domain";
 import { statusCommitResult } from "../ksp/attention.js";
@@ -121,6 +122,12 @@ export function genericBinding(env: Record<string, string | undefined>, hooks?: 
     async prepare(input) {
       const prepared = await base.prepare(input);
       const argv = input.options["argv"];
+      // KAI-191: a terminal for a cluster node runs there through ssh: its command, or a login shell.
+      const node = input.options["node"];
+      if (isNodeName(node)) {
+        const words = Array.isArray(argv) && argv.every((word) => typeof word === "string") ? argv as string[] : [];
+        return { ...prepared, request: { argv: nodeTerminalArgv(node, words) } };
+      }
       if (!Array.isArray(argv) || argv.length === 0 || argv.some((word) => typeof word !== "string")) return prepared;
       const resolved = resolveGenericArgv(argv as string[], env);
       // KAI-103: Claude Code gets Kairos's prompt-only UserPromptSubmit hook, so its typed prompts

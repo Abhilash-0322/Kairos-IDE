@@ -207,6 +207,17 @@ fn kai190_launch_devices_entry_passes_on_control_and_stays_off_terminal() {
     assert!(control().check_batch(&evt("launch.devices", json!({}))).is_err());
 }
 
+// KAI-191: a cluster node's status and its screen tunnel are control requests, never terminal or events.
+#[test]
+fn kai191_node_entries_pass_on_control_and_stay_off_terminal() {
+    for kind in ["node.status", "node.screen.open"] {
+        assert!(CONTROL_REQUESTS.contains(&kind));
+        assert!(control().check_batch(&req(kind, json!({}))).is_ok());
+        assert!(Policy::new(ConnKind::Terminal).check_batch(&req(kind, json!({}))).is_err());
+        assert!(control().check_batch(&evt(kind, json!({}))).is_err());
+    }
+}
+
 // KAI-193 L4: the Devices and sync rows are control requests, never terminal or events.
 #[test]
 fn kai193_devices_sync_entries_pass_on_control_and_stay_off_terminal() {

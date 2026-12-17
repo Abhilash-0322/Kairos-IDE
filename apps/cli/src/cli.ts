@@ -23,6 +23,7 @@ import { CLI_VERSION } from "./version.js";
 import { WORKSPACE_USAGE, configureRepository, workspaceCommand, workspaceLines, type WorkspaceDeps } from "./workspace.js";
 import { REMOTE_USAGE, remoteCommand, remoteLines } from "./remote.js";
 import { PEER_USAGE, peerCommand, peerLines } from "./peer.js";
+import { NODE_USAGE, nodeCommand, type NodeDeps } from "./node.js"; // KAI-191
 // KAI-110 lane 1: kairos development (Focus Queue's development command).
 import { DEVELOPMENT_USAGE, developmentCommand, developmentLines } from "./development.js";
 // KAI-117: kairos report (M11 Reports).
@@ -54,6 +55,8 @@ export type RunContext = {
   /** For tests: the clock and the IANA zone `kairos schedule` reads --at in. */
   now?: () => number;
   timeZone?: string;
+  /** For tests: stand in for ssh in `kairos node`. */
+  nodes?: NodeDeps["nodes"];
 };
 
 const GLOBAL = { value: ["support", "socket"], boolean: ["json", "help"] } as const;
@@ -121,7 +124,9 @@ ${ORCHESTRATOR_USAGE}
                         --permissions <mode> overrides its provider permission setting;
                         --exit-when-idle <minutes> (0 to 1440) ends the session once the agent's
                         turn has ended and nothing was sent to it for that long; --exit-when-done
-                        ends it after its first finished turn; --task also takes the task key)
+                        ends it after its first finished turn; --task also takes the task key;
+                        --node <name> launches for a cluster node: an agent runs here and sends its
+                        heavy work there, a generic command runs there, and none is a login shell)
   kairos session create --provider <name> --prompt <text> [--provider-session <id>] ...
                         (no --task: kairosd places the launch from this directory and the prompt)
   kairos placement --prompt <text> [--task <id|key>] [--cwd <dir>] [--provider-session <id>]
@@ -141,6 +146,7 @@ ${ORCHESTRATOR_USAGE}
 ${WORKSPACE_USAGE}
 ${REMOTE_USAGE}
 ${PEER_USAGE}
+${NODE_USAGE}
 ${DEVELOPMENT_USAGE}
 ${DEVELOPMENT_FQ_USAGE}
 ${DEVELOPMENT_TOOLS_USAGE}
@@ -758,7 +764,7 @@ function onPath(name: string, env: NodeJS.ProcessEnv): string | null {
 }
 
 async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.ProcessEnv): Promise<ExitCode> {
-  const args = parseArgs(argv, spec({ value: ["task", "agent", "cwd", "cols", "rows", "provider", "repository", "base", "binary", "codex-home", "prompt", "provider-session", "role", "permissions", "exit-when-idle", ...MUTATION.value], boolean: ["exit-when-done"], repeat: ["env", "resume-arg"] }));
+  const args = parseArgs(argv, spec({ value: ["task", "agent", "cwd", "cols", "rows", "provider", "repository", "base", "binary", "codex-home", "prompt", "provider-session", "role", "permissions", "exit-when-idle", "node", ...MUTATION.value], boolean: ["exit-when-done"], repeat: ["env", "resume-arg"] }));
   if (args.positionals.length > 0) throw new UsageError(`unexpected ${args.positionals[0]}: put the command after --`);
   let task = args.value("task");
   const agent = args.value("agent");
@@ -774,6 +780,7 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
   if (role !== undefined && role !== "engineering" && role !== "orchestrator") throw new UsageError("--role must be engineering or orchestrator");
   if (role !== undefined && provider === undefined) throw new UsageError("--role needs --provider");
   if (args.has("permissions") && provider === undefined) throw new UsageError("--permissions needs --provider");
+  if (args.has("node") && provider === undefined) throw new UsageError("--node needs --provider");
   // KAI-156: end the session once the agent has been idle (turn ended, nothing pending) this many minutes.
   if (args.has("exit-when-idle") && args.has("exit-when-done")) throw new UsageError("--exit-when-idle and --exit-when-done contradict each other; --exit-when-done is --exit-when-idle 0");
   const idleExitMinutes = args.has("exit-when-done") ? 0 : args.has("exit-when-idle") ? intFlag(args, "exit-when-idle", 0, 0, 1440) : undefined;
@@ -814,7 +821,7 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
     ...(firstPrompt === "" ? {} : { prompt: firstPrompt }), ...(role === undefined ? {} : { role }),
     ...(idleExitMinutes === undefined ? {} : { idleExitMinutes }),
     repository: args.value("repository"), base: args.value("base"),
-    binary, codexHome: args.value("codex-home"), permissions: args.value("permissions"),
+    binary, codexHome: args.value("codex-home"), permissions: args.value("permissions"), node: args.value("node"),
     ...(placed ? { placement: {
       cwd: ctx.cwd ?? process.cwd(), prompt: args.value("prompt")!,
       ...(args.has("provider-session") ? { provider_session_id: args.value("provider-session") } : {}),
@@ -1372,6 +1379,7 @@ export async function run(argv: readonly string[], ctx: RunContext): Promise<Exi
     }
     if (group === "workspace") return await workspaceCommand(verb, rest, ctx.io, workspaceDeps(ctx, env));
     if (group === "peer") return await peerCommand(verb, rest, ctx.io, workspaceDeps(ctx, env)); // KAI-193 lane L2
+    if (group === "node") return await nodeCommand(verb, rest, ctx.io, { ...workspaceDeps(ctx, env), parse: (a, extra) => parseArgs(a, spec(extra)), env, cwd: ctx.cwd ?? process.cwd(), stdout: ctx.stdout, signal: ctx.signal, nodes: ctx.nodes }); // KAI-191
     if (group === "remote") return await remoteCommand(verb, rest, ctx.io, { ...workspaceDeps(ctx, env), ...(ctx.sleep ? { sleep: ctx.sleep } : {}), ...(ctx.signal ? { signal: ctx.signal } : {}) });
     if (group === "cleanup") return await cleanupCommand(verb, rest, ctx, env);
     if (group === "development" && verb !== undefined && DEVELOPMENT_FQ_VERBS.has(verb)) return await developmentFqCommand(verb, rest, ctx.io, workspaceDeps(ctx, env)); // KAI-110 lane 5
