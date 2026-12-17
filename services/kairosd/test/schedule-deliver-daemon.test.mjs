@@ -232,6 +232,8 @@ for (const [app, opens] of Object.entries(APPS)) {
       assert.deepEqual(got.slice(0, 2).map((e) => e.payload), [bracketedPaste(text), "\r"], "the message and its Enter, nothing between them");
       assert.equal(got.slice(2).map((e) => e.payload).join(""), "during-gap-after");
       assert.ok(Date.parse(got[2].at) - entered >= 100, "not in the same breath as the Enter");
+      type("\r"); // The next message would wait for text that is not sent.
+      await waitFor("the person's Enter", () => inputs().length === from + 3 + "during-gap-after".length);
     }
     assert.deepEqual(seen.filter((m) => m.error !== undefined || m.kind === "lease_error" || m.kind === "error"), [], "the window is told nothing");
 

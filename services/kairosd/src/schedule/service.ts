@@ -46,7 +46,7 @@ import {
 import { STORAGE_CODES, UUID_V7, type CommandMeta, type CommandOutcome } from "@kairos/storage";
 import { failWith, KspFailure } from "../ksp/handlers.js";
 import { runOf, scheduleOf, type Fire, type OpenLaunch, type RunningCommand, type RunView, type ScheduleView, type TargetState } from "./store.js";
-import { NOT_READY_REASON, type DeliveryMode } from "./deliver.js";
+import { DRAFT_REASON, NOT_READY_REASON, type DeliveryMode } from "./deliver.js";
 import type { Build } from "./builds.js";
 
 /** KAI-159: how soon a resume whose agent was busy checks readiness again (the check itself waits up to 15 s). */
@@ -70,6 +70,8 @@ export interface DeliveryRequest {
   /** resume: an existing agent's live session; launch: a Kimi launch's first prompt (deliver.ts readinessFor). */
   mode: DeliveryMode;
   text: string;
+  /** KAI-240: end the attempt at the first sight of a draft in the input box, so the wait shows at once. */
+  stop_at_draft?: boolean;
   /** Re-validates the whole target right before the first byte (Focus Queue authorizeFinalSubmission); a reason refuses. */
   authorize(): Promise<string | null>;
 }
@@ -497,15 +499,18 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
         provider: s.provider,
         mode: "resume",
         text: s.prompt,
+        ...(s.outcome_detail === SCHEDULE_TEXT.waitingDraft ? {} : { stop_at_draft: true }),
         authorize: () => targetProblem(s),
       });
       if (result.outcome === "sent") return await finish(ids, "completed", SCHEDULE_TEXT.sent(s.provider, s.agent_title ?? (s.agent_id as string)));
       // KAI-159: a busy agent is not a failure: the schedule goes back to pending (due again at most
       // at its latest delivery time) and readiness is checked again, each check waiting up to
       // DELIVERY_READY_TIMEOUT_MS. claim_due expires it, unsent, once expires_at has passed.
-      if (result.outcome === "not_sent" && result.reason === NOT_READY_REASON && s.expires_at !== null) {
-        await o.storage.apply("schedule.requeue", { id: s.id, run_id: fire.run_id, fire_at: now() + SCHEDULE_READY_RECHECK_MS, now: now() });
-        trace("schedule.resume_not_ready", { ...ids, expires_at: s.expires_at });
+      // KAI-240: a person's draft in the input box is waited for in the same way.
+      const draft = result.outcome === "not_sent" && result.reason === DRAFT_REASON;
+      if (result.outcome === "not_sent" && (draft || result.reason === NOT_READY_REASON) && s.expires_at !== null) {
+        await o.storage.apply("schedule.requeue", { id: s.id, run_id: fire.run_id, fire_at: now() + SCHEDULE_READY_RECHECK_MS, now: now(), draft });
+        trace("schedule.resume_not_ready", { ...ids, expires_at: s.expires_at, draft });
         notify();
         return;
       }

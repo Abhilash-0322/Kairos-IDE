@@ -23,6 +23,7 @@ import {
   ScheduleWriter,
   bracketedPaste,
   DeliveryTurns,
+  DRAFT_REASON,
   deliverWith,
   sendKeysWith,
   kimiInputIsReady,
@@ -200,6 +201,27 @@ test("turns: keys wait for a prompt's Enter; a prompt that waited reads readines
   const failed = onSession(fakePort({ now: 0 }, { acquire: () => { throw new Error("E_HOST_LOST"); } }));
   assert.equal((await deliverWith(failed, new ScheduleWriter("failed"), "x", { readyTimeoutMs: 0 })).outcome, "not_sent");
   assert.equal((await turns.take("s/1")).waited, false);
+});
+
+test("a draft in the input box is waited for, then not sent; keys typed after the box was read stop the paste (KAI-240)", async () => {
+  const clock = { now: T0 };
+  const port = Object.assign(fakePort(clock), { draft: async () => clock.now < T0 + 5_000, typedAt: () => null });
+  assert.deepEqual(await deliverWith(port, new ScheduleWriter("s"), "hello", { readyTimeoutMs: DELIVERY_READY_TIMEOUT_MS }), { outcome: "sent" });
+  const acquired = port.log.findIndex((e) => e.op === "acquire");
+  assert.ok(port.log.slice(0, acquired).length >= 5 && port.log.slice(0, acquired).every((e) => e.op === "sleep"), "nothing is touched while the draft is there");
+
+  const draft = { outcome: "not_sent", reason: DRAFT_REASON };
+  const kept = Object.assign(fakePort({ now: T0 }), { draft: async () => true });
+  assert.deepEqual(await deliverWith(kept, new ScheduleWriter("s"), "hello", { readyTimeoutMs: DELIVERY_READY_TIMEOUT_MS }), draft);
+  assert.ok(kept.log.every((e) => e.op === "sleep"));
+  const first = Object.assign(fakePort({ now: T0 }), { draft: async () => true });
+  assert.deepEqual(await deliverWith(first, new ScheduleWriter("s"), "hello", { readyTimeoutMs: DELIVERY_READY_TIMEOUT_MS, stopAtDraft: true }), draft);
+  assert.deepEqual(first.log, [], "it says so at once");
+
+  let key = null;
+  const typing = Object.assign(fakePort({ now: T0 }, { acquire: () => { key = T0; return 7; } }), { draft: async () => false, typedAt: () => key });
+  assert.deepEqual(await deliverWith(typing, new ScheduleWriter("s"), "hello", { readyTimeoutMs: 0 }), draft);
+  assert.deepEqual(typing.log.map((e) => e.op), ["acquire", "release"], "no byte was written");
 });
 
 test("readiness signals: waiting_input for Claude and Codex resumes, Kimi's input box on screen for every Kimi delivery", () => {

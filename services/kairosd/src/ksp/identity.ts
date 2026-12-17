@@ -111,6 +111,8 @@ export function registerIdentity(
   endCauseFor?: (key: RuntimeKey) => object | null,
   /** KAI-240: agent.get's optional `hooks_off` (launch/hooks-off.ts). */
   hooksOffFor?: (agentId: string) => Promise<object | null>,
+  /** KAI-240: agent.get's optional `messages_waiting`: prompts a person's unsent text in the input box holds back. */
+  messagesWaitingFor?: (agentId: string) => Promise<{ count: number; text: string } | null>,
 ): void {
   const endCauseOf = (agent: AgentRow) => {
     const cause = agent.status_runtime ? endCauseFor?.(agent.status_runtime) ?? null : null;
@@ -154,6 +156,10 @@ export function registerIdentity(
     // KAI-156: `kairos agent get` shows the role; a failed lookup never fails the read.
     const role = launchRoleFor === undefined ? null : await launchRoleFor(view.agent_id, view.runtime).catch(() => null);
     const hooksOff = (await hooksOffFor?.(view.agent_id).catch(() => null)) ?? null;
-    return { agent: hooksOff === null ? view : { ...view, hooks_off: hooksOff }, ...(role === null ? {} : { launch_role: role }) };
+    const waiting = (await messagesWaitingFor?.(view.agent_id).catch(() => null)) ?? null;
+    return {
+      agent: { ...view, ...(hooksOff === null ? {} : { hooks_off: hooksOff }), ...(waiting === null ? {} : { messages_waiting: waiting }) },
+      ...(role === null ? {} : { launch_role: role }),
+    };
   });
 }

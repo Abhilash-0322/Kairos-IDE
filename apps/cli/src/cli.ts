@@ -503,6 +503,7 @@ export function agentGetLines(agent: Record<string, unknown>, taskKey: string | 
   const status = (agent["status"] ?? null) as Record<string, unknown> | null;
   const runtime = (agent["runtime"] ?? null) as Record<string, unknown> | null;
   const hooksOff = agent["hooks_off"] as Record<string, unknown> | undefined; // KAI-240
+  const waiting = (agent["messages_waiting"] ?? null) as Record<string, unknown> | null;
   return [
     `agent       ${String(agent["agent_id"])}`,
     `title       ${agent["title"] == null ? "(none)" : String(agent["title"])}`,
@@ -514,6 +515,7 @@ export function agentGetLines(agent: Record<string, unknown>, taskKey: string | 
     `revision    ${String(agent["revision"] ?? "(unknown)")}`,
     `resolution  ${agent["resolution"] == null ? "(open)" : String(agent["resolution"])}${agent["resolved_at"] == null ? "" : ` at ${String(agent["resolved_at"])}`}`,
     `session     ${runtime === null ? "(none)" : `${String(runtime["session_id"])} epoch ${String(runtime["runtime_epoch"])}${session === null ? "" : ` ${String(session["state"])}`}`}`,
+    ...(typeof waiting?.["text"] === "string" ? [`waiting     ${waiting["text"]}`] : []),
   ];
 }
 

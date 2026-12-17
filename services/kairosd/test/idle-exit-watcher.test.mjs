@@ -63,6 +63,15 @@ test("an idle Codex session gets /quit at the deadline, not before; the exit is 
   assert.ok(f.traces.some(([e]) => e === "launch.idle_exit"));
 });
 
+test("a person's draft in the input box keeps an idle agent; once its task is closed the agent ends without a typed quit (KAI-240)", async () => {
+  const f = fake({ quitOutcome: "draft" });
+  await f.at(10 * MIN);
+  assert.deepEqual(f.kinds(), ["quit"], "not recorded, not terminated");
+  f.rows = [candidate({ source: "task_closed" })];
+  await f.at(11 * MIN);
+  assert.deepEqual(f.kinds(), ["quit", "quit", "record", "terminate"]);
+});
+
 test("a new turn restarts the idle clock (the row's state change moves updated_at and revision)", async () => {
   const f = fake();
   await f.at(8 * MIN);

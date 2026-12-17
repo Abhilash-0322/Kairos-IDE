@@ -232,6 +232,7 @@
       ],
       "files": {
         "services/kairosd/test/schedule-daemon.test.mjs": 9.1,
+        "services/kairosd/test/input-draft.test.mjs": 0.1,
         "services/kairosd/test/schedule-delivery.test.mjs": 4.4,
         "services/kairosd/test/schedule-deliver-daemon.test.mjs": 3.0
       }

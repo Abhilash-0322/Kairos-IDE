@@ -412,7 +412,7 @@ function claimDue(tx: DomainTx, raw: unknown): { launches: Fire[]; resumes: Fire
     if (row.action === "resume") {
       if (row.expires_at !== null && now > row.expires_at) {
         // KAI-159: a resume that waited for a busy agent says so; one never fired keeps Focus Queue's text.
-        const detail = row.outcome_detail === SCHEDULE_TEXT.waitingReady ? SCHEDULE_TEXT.expiredNotReady : SCHEDULE_TEXT.expired;
+        const detail = row.outcome_detail === SCHEDULE_TEXT.waitingReady ? SCHEDULE_TEXT.expiredNotReady : row.outcome_detail === SCHEDULE_TEXT.waitingDraft ? SCHEDULE_TEXT.expiredDraft : SCHEDULE_TEXT.expired;
         tx.run("UPDATE schedules SET state = 'expired', finished_at = ?, outcome_detail = ?, updated_at = ?, revision = revision + 1 WHERE id = ?", now, detail, now, row.id);
         insertRun(tx, row, row.fire_at, now, "skipped", detail, row.agent_id);
         out.expired += 1;
@@ -471,13 +471,13 @@ function claimDue(tx: DomainTx, raw: unknown): { launches: Fire[]; resumes: Fire
  * leaves one run, not one per check. claim_due expires it once the latest delivery time passes.
  */
 function requeue(tx: DomainTx, raw: unknown): { changed: boolean } {
-  const a = raw as { id: string; run_id: string; fire_at: number; now: number };
+  const a = raw as { id: string; run_id: string; fire_at: number; now: number; draft?: boolean };
   const row = tx.get("SELECT * FROM schedules WHERE id = ? AND action = 'resume' AND state = 'claimed'", a.id) as ScheduleRow | undefined;
   if (row === undefined || row.expires_at === null) return { changed: false };
   tx.run("DELETE FROM schedule_runs WHERE id = ? AND schedule_id = ? AND outcome = 'interrupted'", a.run_id, a.id);
   tx.run(
     "UPDATE schedules SET state = 'pending', claimed_at = NULL, fire_at = ?, outcome_detail = ?, updated_at = ?, revision = revision + 1 WHERE id = ?",
-    Math.min(a.fire_at, row.expires_at), SCHEDULE_TEXT.waitingReady, a.now, a.id,
+    Math.min(a.fire_at, row.expires_at), a.draft === true ? SCHEDULE_TEXT.waitingDraft : SCHEDULE_TEXT.waitingReady, a.now, a.id,
   );
   emit(tx, tx.get("SELECT id, task_id, action, state, revision FROM schedules WHERE id = ?", a.id) as ScheduleRow);
   return { changed: true };
@@ -663,6 +663,9 @@ export const queries = {
     ...(db.get("SELECT min(fire_at) AS fire_at FROM schedules WHERE state = 'pending'") as { fire_at: number | null }),
     running: (db.get("SELECT count(*) AS n FROM schedule_runs WHERE is_command = 1 AND session_id IS NOT NULL AND ended_at IS NULL") as { n: number }).n,
   }),
+  /** KAI-240: how many prompts wait for this agent because a person's unsent text is in its input box. */
+  "schedule.waiting_for_draft": (db: DomainQueryDb, raw: unknown): number =>
+    (db.get("SELECT count(*) AS n FROM schedules WHERE agent_id = ? AND action = 'resume' AND state IN ('pending', 'claimed') AND outcome_detail = ?", (raw as { agent_id: string }).agent_id, SCHEDULE_TEXT.waitingDraft) as { n: number }).n,
   "schedule.running_commands": (db: DomainQueryDb): RunningCommand[] =>
     db.all(
       `SELECT r.id AS run_id, r.schedule_id, r.session_id, r.log_path, r.recorded_at AS started_at,

@@ -362,6 +362,15 @@
           },
           "required": ["messages", "text", "command"]
         },
+        "messages_waiting": {
+          "$comment": "KAI-240: agent.get only. Messages and scheduled prompts this Mac holds back because text a person did not send is in the agent's input box. text says so in one sentence, with what to do. Absent when none waits.",
+          "type": "object",
+          "properties": {
+            "count": { "type": "integer", "minimum": 1 },
+            "text": { "type": "string" }
+          },
+          "required": ["count", "text"]
+        },
         "host": {
           "$ref": "owner.schema.json#/$defs/HostTag",
           "$comment": "M21 section 8 (KAI-193 L5): present only on another Mac's mirrored row."

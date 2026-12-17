@@ -85,7 +85,8 @@ import type { QChatService } from "./qchat/service.js";
 import type { ScheduleService } from "./schedule/service.js";
 import { buildCacheDir, createBuildSource, type BuildSource } from "./schedule/builds.js";
 import { SCHEDULE_HANDLER_MODULE } from "./schedule/store.js";
-import { DELIVERY_READY_TIMEOUT_MS, LAUNCH_POLL_MS, LAUNCH_READY_TIMEOUT_MS, DeliveryTurns, ScheduleWriter, deliverWith, sendKeysWith, antigravityInputIsReady, copilotInputIsReady, geminiInputIsReady, kimiInputIsReady, readinessCheck, readinessFor, screenLines, type DeliveryMode, type DeliveryPort } from "./schedule/deliver.js";
+import { DELIVERY_READY_TIMEOUT_MS, DRAFT_REASON, NOT_READY_REASON, LAUNCH_POLL_MS, LAUNCH_READY_TIMEOUT_MS, DeliveryTurns, ScheduleWriter, deliverWith, sendKeysWith, antigravityInputIsReady, copilotInputIsReady, geminiInputIsReady, kimiInputIsReady, readinessCheck, readinessFor, screenLines, type DeliveryMode, type DeliveryPort } from "./schedule/deliver.js";
+import { TYPING_SETTLE_MS, TypedInput, inputBoxText, withoutDim } from "./schedule/input-draft.js"; // KAI-240
 import type { DeliveryResult } from "./schedule/service.js";
 import { DEVELOPMENT_HANDLER_MODULE } from "./development/storage.js";
 import type { DevelopmentService } from "./development/service.js";
@@ -271,7 +272,7 @@ export type DaemonOptions = {
 export type Daemon = { stopped: Promise<number>; stop(signal?: string): void };
 
 /** KAI-128 lane 5: types `text` into a live session under kairosd's own audited writer lease (schedule/deliver.ts). */
-export type DeliverPrompt = (key: LeaseKey, text: string, options: { scheduleId: string; ready: () => Promise<boolean>; authorize: () => Promise<string | null>; readyTimeoutMs: number; pollMs?: number; enterGapMs?: number }) => Promise<DeliveryResult>;
+export type DeliverPrompt = (key: LeaseKey, text: string, options: { scheduleId: string; ready: () => Promise<boolean>; authorize: () => Promise<string | null>; readyTimeoutMs: number; pollMs?: number; enterGapMs?: number; stopAtDraft?: boolean }) => Promise<DeliveryResult>;
 
 type Err = { code: string; message: string; retryable: boolean; details?: Record<string, unknown> };
 const err = (code: string, message: string, retryable: boolean, details?: Record<string, unknown>): Err => (details ? { code, message, retryable, details } : { code, message, retryable });
@@ -743,6 +744,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         save();
         publishState(record);
       }
+      typedInput.forget(id);
       toAttached(key, { type: "terminal.exit", body: { ...key, seq: event.body["seq"], exit: event.body["exit"] } });
     } else if (event.type === "stream.resize") {
       toAttached(key, { type: "terminal.resized", body: event.body });
@@ -894,6 +896,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     pumpInput(id, key, stream);
     idleExit?.touch(key); // KAI-156: someone typed, so the session is not idle
     roleNotices?.touch(key); // KAI-236: never type over the user
+    typedInput.note(id, binary.payload); // KAI-240: a draft kairosd must not submit
   }
 
   function inputStream(id: string): InputStream {
@@ -1849,7 +1852,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
    * own input stream (pacing and host input_seq order hold), and releases the lease after.
    */
   const deliverPrompt: DeliverPrompt = (key, text, o) =>
-    deliverWith(deliveryPort(key, o.ready, o.authorize), new ScheduleWriter(o.scheduleId), text, { readyTimeoutMs: o.readyTimeoutMs, ...(o.pollMs === undefined ? {} : { pollMs: o.pollMs }), ...(o.enterGapMs === undefined ? {} : { enterGapMs: o.enterGapMs }) });
+    deliverWith(deliveryPort(key, o.ready, o.authorize), new ScheduleWriter(o.scheduleId), text, { readyTimeoutMs: o.readyTimeoutMs, ...(o.pollMs === undefined ? {} : { pollMs: o.pollMs }), ...(o.enterGapMs === undefined ? {} : { enterGapMs: o.enterGapMs }), ...(o.stopAtDraft === true ? { stopAtDraft: true } : {}) });
 
   /** KAI-159 (D4): raw keys (an interrupt, a lone Enter) through the same writer path as deliverPrompt. */
   const deliverKeys = (key: LeaseKey, keys: string, writerId: string) =>
@@ -1896,11 +1899,42 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   /** KAI-240: one turn per session for every text and key kairosd types itself. */
   const deliveryTurns = new DeliveryTurns();
 
+  /** KAI-240: what people typed and did not send, for a screen whose input box kairosd cannot read. */
+  const typedInput = new TypedInput();
+  const DRAFT_READ_TRIES = 3;
+
+  /** Whether a person's unsent text is in the session's input box: its screen decides, else what they typed. */
+  async function holdsDraft(key: LeaseKey): Promise<boolean> {
+    const id = keyId(key);
+    const typedAt = typedInput.at(id);
+    if (typedAt !== null && Date.now() - typedAt < TYPING_SETTLE_MS && typedInput.pending(id)) return true;
+    for (let i = 1; ; i += 1) {
+      const owner = {};
+      try {
+        const captured = await snapshots.capture(key, MAX_SNAPSHOT_BYTES, owner);
+        const payloads = captured.frames.map((f) => f.subarray(f.length - (f.readUInt32BE(0) - BINARY_HEADER_BYTES)));
+        const box = inputBoxText(screenLines(withoutDim(Buffer.concat(payloads).toString("utf8"))));
+        return box === null ? typedInput.pending(id) : box !== "";
+      } catch (error) {
+        // Another reader's snapshot is under way: a moment later it is done.
+        if (i >= DRAFT_READ_TRIES) {
+          trace("delivery.box_unread", { ...key, message: String((error as Error)?.message ?? error).slice(0, 300) });
+          return typedInput.pending(id);
+        }
+        await sleep(100);
+      } finally {
+        snapshots.abortOwner(owner);
+      }
+    }
+  }
+
   function deliveryPort(key: LeaseKey, ready: () => Promise<boolean>, authorize: () => Promise<string | null>): DeliveryPort {
     const id = keyId(key);
     return {
       turn: () => deliveryTurns.take(id),
       ready,
+      draft: () => holdsDraft(key),
+      typedAt: () => typedInput.at(id),
       authorize,
       acquire: async (writer) => {
         const { record } = requireRecord({ ...key });
@@ -2032,7 +2066,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerIdentity(handlers, () => identityReady, runtimeFor, agentLaunchRole, (key) => {
     const record = findRecord(key);
     return record === undefined || ["starting", "running", "terminating"].includes(record.state) ? null : record.end_cause ?? null;
-  }, agentHooksOff);
+  }, agentHooksOff, async (agentId) => {
+    const count = storage === null ? 0 : await storage.query<number>("schedule.waiting_for_draft", { agent_id: agentId });
+    if (count === 0) return null;
+    const { SCHEDULE_TEXT } = await import("@kairos/domain/schedule");
+    return { count, text: SCHEDULE_TEXT.messagesWaiting(count) };
+  });
   registerSetup(handlers, () => setupReady, cleanupTaskTrigger(() => cleanupKsp, () => state === "ready"));
   // KAI-236: a moved orchestrator role is told at once to the agents already waiting for input.
   handlers.wrap("agent.update", (inner) => async (request, body) => {
@@ -2600,16 +2639,23 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           // The schedule's title already names the agent, so only its description is asked for.
           await (await coreAgentsReady).record({ command_id: uuidv7(Date.now()), task_id, agent_id, prompt, task_created: false, name_agent: ["description"] }, "cli");
         },
-        deliver: (request) => {
+        deliver: async (request) => {
           const key = { session_id: request.session_id, runtime_epoch: request.runtime_epoch };
           trace("schedule.deliver_wait", { schedule_id: request.schedule_id, ...key, provider: request.provider, mode: request.mode, signal: readinessFor(request.provider, request.mode) });
-          return deliverPrompt(key, request.text, {
+          const result = await deliverPrompt(key, request.text, {
             scheduleId: request.schedule_id,
             ready: deliveryReady(key, request.provider, request.mode),
             authorize: request.authorize,
             readyTimeoutMs: request.mode === "launch" ? LAUNCH_READY_TIMEOUT_MS : DELIVERY_READY_TIMEOUT_MS,
             ...(readinessFor(request.provider, request.mode) === "kimi_input_box" ? { pollMs: LAUNCH_POLL_MS } : {}),
+            ...(request.stop_at_draft === true ? { stopAtDraft: true } : {}),
           });
+          // KAI-240: Copilot, Gemini and Antigravity are ready only at an empty prompt, so a draft there reads as not ready.
+          if (result.outcome === "not_sent" && result.reason === NOT_READY_REASON && ["copilot", "gemini", "antigravity"].includes(request.provider) && typedInput.pending(keyId(key))) {
+            const row = await opened.query<{ epoch: number; state: string } | null>("session.get", { session_id: key.session_id }).catch(() => null);
+            if (row?.epoch === key.runtime_epoch && row.state === "waiting_input") return { outcome: "not_sent", reason: DRAFT_REASON };
+          }
+          return result;
         },
         ...(options.testSchedules === undefined ? {} : options.testSchedules),
       });
@@ -3004,7 +3050,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         quit: async (c, text, authorize) => {
           const key = { session_id: c.session_id, runtime_epoch: c.runtime_epoch };
           const result = await deliverPrompt(key, text, { scheduleId: `idle-exit-${c.session_id}`, ready: deliveryReady(key, c.provider, "resume"), authorize, readyTimeoutMs: QUIT_READY_MS });
-          return result.outcome;
+          return result.outcome === "not_sent" && result.reason === DRAFT_REASON ? "draft" : result.outcome;
         },
         ended: async (c) => {
           const record = findRecord(c);

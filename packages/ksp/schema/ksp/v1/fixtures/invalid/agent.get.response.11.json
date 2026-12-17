@@ -1,0 +1,25 @@
+{
+  "type": "agent.get",
+  "direction": "response",
+  "body": {
+    "agent": {
+      "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708194",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+      "provider": "claude",
+      "provider_session_id": "conv-1",
+      "runtime": {
+        "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195",
+        "runtime_epoch": 1
+      },
+      "messages_waiting": {
+        "count": 0,
+        "text": "A message is waiting for this agent, because its input box holds text that was not sent. Send or clear that text, and Kairos delivers the message."
+      }
+    }
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/agent/messages_waiting/count",
+    "keyword": "minimum"
+  }
+}
