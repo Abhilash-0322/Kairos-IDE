@@ -44,6 +44,29 @@ const check = { eval: `(async () => {
   if (bad.length > 0) throw new Error("toolbar [" + bar.dataset.fit + "]: " + bad.join("; "));
 })()` };
 
+/** Opens a toolbar menu: the bar leaves it alone, the first item keeps the focus and the arrow keys move it; the bar fits again once it closes. */
+const menuKeys = (button) => ({ eval: `(async () => {
+  const bar = document.querySelector(".shell-toolbar");
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  let fits = 0;
+  const watch = new MutationObserver((list) => { fits += list.length; });
+  watch.observe(bar, { attributes: true, attributeFilter: ["data-fit"] });
+  bar.querySelector(${JSON.stringify(button)}).click();
+  await pause(150);
+  const items = [...bar.querySelectorAll(".fq-menu-item:not(:disabled)")];
+  if (items.length < 2) throw new Error("the menu has " + items.length + " items to move between");
+  if (document.activeElement !== items[0]) throw new Error("the first item lost the focus");
+  if (fits > 0) throw new Error("the bar was fitted again while its menu was open");
+  document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  await pause(50);
+  if (document.activeElement !== items[1]) throw new Error("arrow down did not move the focus");
+  bar.querySelector(${JSON.stringify(button)}).click();
+  await pause(150);
+  if (bar.querySelector(".fq-menu") !== null) throw new Error("the menu did not close");
+  if (fits === 0) throw new Error("the bar was not fitted after its menu closed");
+  watch.disconnect();
+})()` });
+
 const WIDTHS = [900, 1024, 1440];
 const both = (name, steps, query = {}) => WIDTHS.flatMap((width) => ["dark", "light"].map((colorScheme) => (
   { name: `toolbar-${name}-${width}-${colorScheme}`, width, colorScheme, query: { fresh: 1, ...query }, steps: [skipTour, ...steps, wait(300), check] })));
@@ -56,5 +79,7 @@ export const SCENARIOS = [
   ...dark("pill", openTask, { drain: 1 }),
   ...dark("inspector", [...openTask, inspector]),
   ...dark("wide-font", [...openTask, wideFont, nudge]),
+  ...["toolbar-more", "wb-mode-menu"].map((menu) => (
+    { name: `toolbar-keys-${menu}-900-dark`, width: 900, colorScheme: "dark", query: { fresh: 1 }, steps: [skipTour, ...openTask, wait(300), menuKeys(`.${menu} button`), check] })),
   { name: "toolbar-menu-900-dark", width: 900, colorScheme: "dark", query: { fresh: 1 }, steps: [skipTour, ...openTask, wait(300), check, { click: ".toolbar-more button" }, { waitFor: ".toolbar-more .fq-menu" }] },
 ];

@@ -60,7 +60,9 @@ export function useToolbarFit(ref: RefObject<HTMLElement | null>): void {
     const size = new ResizeObserver(fit);
     // The last step changes the padding, which must not count as a new size.
     size.observe(bar, { box: "border-box" });
-    const content = new MutationObserver(fit);
+    // Trying the steps hides a menu button for a moment, and an open menu inside it could lose the keyboard
+    // focus. A menu that closes is a change too, so the bar fits then.
+    const content = new MutationObserver(() => { if (bar.querySelector(".fq-menu") === null) fit(); });
     content.observe(bar, { childList: true, characterData: true, subtree: true });
     void document.fonts?.ready.then(fit);
     return () => { unmounted.abort(); size.disconnect(); content.disconnect(); };
