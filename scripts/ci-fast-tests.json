@@ -38,6 +38,7 @@
         "apps/desktop/test/launch-options.test.mjs": 7.91,
         "apps/desktop/test/first-prompt.test.mjs": 0.3,
         "apps/desktop/test/load-model.test.mjs": 6.5,
+        "apps/desktop/test/toolbar-fit.test.mjs": 0.4,
         "apps/desktop/test/agent-state.test.mjs": 2.84,
         "apps/desktop/test/control-load.test.mjs": 1.42,
         "apps/desktop/test/control-generations.test.mjs": 0.83,
