@@ -1,11 +1,12 @@
 # Checks that a pull request accepts the CLA and that its commits carry a DCO sign-off.
-# pull_request_target lets this run on forks without approval. That is safe only because it
-# never checks out or runs the pull request's code: it reads text through the GitHub API with
-# a read-only token. Do not add a checkout step here.
+# It reads text through the GitHub API with a read-only token and never checks out or runs the
+# pull request's code. GitHub blocks pull_request_target on public repositories by default, so
+# this uses pull_request: a first-time contributor's run waits for the maintainer's approval, and
+# a pull request that edits this file runs its own version, so review such a change by hand.
 name: Contributor terms
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions:
