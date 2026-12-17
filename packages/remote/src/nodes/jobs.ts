@@ -226,8 +226,10 @@ finish() {
 stop() {
   trap '' TERM INT HUP
   [ -n "$c" ] || finish 143
-  kill -TERM -- "-$c" 2>/dev/null
-  ( sleep 10; kill -KILL -- "-$c" ) >/dev/null 2>&1 &
+  # "kill -SIG -pgid": dash refuses "--" ("Illegal number: -") and bash reads "-pgid" after "-s SIG" as
+  # a signal, so this is the one form every /bin/sh takes as "signal the process group".
+  kill -TERM "-$c" 2>/dev/null
+  ( sleep 10; kill -KILL "-$c" ) >/dev/null 2>&1 &
 }
 trap stop TERM INT HUP
 echo "$$ $s" > "$d/pid"
