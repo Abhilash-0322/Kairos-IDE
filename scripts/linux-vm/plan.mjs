@@ -76,6 +76,18 @@ export function blockedBy(step, statuses) {
   return missing.length ? `needs ${missing.map((need) => `${need} (${statuses[need] ?? "not run"})`).join(", ")}` : null;
 }
 
+/**
+ * Why `holder` may not use the VM now, or null. A hold names who keeps the VM, why, and until when; it
+ * ends by itself. A hold that cannot be read counts as held, because a run replaces what is in the VM.
+ */
+export function heldReason(hold, { holder = null, now = new Date() } = {}) {
+  if (hold === null) return null;
+  const until = new Date(hold.until);
+  if (typeof hold.holder !== "string" || hold.holder === "" || Number.isNaN(until.getTime())) return "the hold file cannot be read, so the VM counts as held";
+  if (now >= until || hold.holder === holder) return null;
+  return `${hold.holder} holds the VM until ${until.toLocaleString("sv-SE").slice(0, 16)}: ${hold.why ?? "no reason given"}. Nothing was started; runs after that time work as usual`;
+}
+
 export function expectedEnd(start, step) {
   return new Date(start.getTime() + step.capMinutes * 60_000);
 }

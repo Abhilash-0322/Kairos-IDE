@@ -2,10 +2,15 @@
 // fits one 60-minute heavy job, steps start only at night, the host disk guard
 // keeps the 5 GiB reserve, and the result file is schema-valid.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { collectSystemInfo } from "../../benchmarks/result-schema/system-info.mjs";
 import { validateResult } from "../../benchmarks/result-schema/validate.mjs";
-import { blockedBy, GIB, HOST_RESERVE_BYTES, isNight, MAX_CAP_MINUTES, resultFile, runIdFor, selectSteps, startCheck, stepNamed, STEPS, TIERS, verdict } from "../linux-vm/plan.mjs";
+import { blockedBy, GIB, heldReason, HOST_RESERVE_BYTES, isNight, MAX_CAP_MINUTES, resultFile, runIdFor, selectSteps, startCheck, stepNamed, STEPS, TIERS, verdict } from "../linux-vm/plan.mjs";
 import { failureLines } from "../linux-vm/vm.mjs";
 
 const at = (hour, minute = 0) => new Date(2026, 11, 2, hour, minute);
@@ -66,6 +71,36 @@ test("the result file validates against result schema v1 and carries every step"
   assert.deepEqual(result.measurements.map((row) => row.name), ["total", "provision", "build"]);
   assert.equal(result.labels["step.units"], "blocked");
   assert.equal(verdict({ ...run, steps: { provision: { status: "pass" }, build: { status: "pass" }, units: { status: "pass" } } }), "pass");
+});
+
+test("a hold keeps everyone but its holder off the VM until it ends", () => {
+  const hold = { holder: "KAI-000", why: "a desktop is open", until: at(18).toISOString() };
+  assert.equal(heldReason(null), null);
+  assert.match(heldReason(hold, { now: at(17, 59) }), /KAI-000 holds the VM until .*18:00: a desktop is open/);
+  assert.match(heldReason(hold, { holder: "KAI-001", now: at(17) }), /KAI-000 holds the VM/);
+  assert.equal(heldReason(hold, { holder: "KAI-000", now: at(17) }), null);
+  assert.equal(heldReason(hold, { now: at(18) }), null);
+  assert.match(heldReason({}, { now: at(17) }), /cannot be read/);
+});
+
+test("preflight, nightly and step refuse a held VM; hold and release respect the holder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "linux-vm-hold-"));
+  const script = fileURLToPath(new URL("../linux-vm/vm.mjs", import.meta.url));
+  const vm = (args, holder) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env: { ...process.env, KAIROS_LINUX_VM_HOLD_FILE: join(dir, "hold.json"), KAIROS_LINUX_VM_HOLDER: holder ?? "" } });
+  try {
+    const until = new Date(Date.now() + 3_600_000).toISOString();
+    assert.equal(vm(["hold", "--holder", "one", "--why", "testing", "--until", until]).status, 0);
+    for (const args of [["preflight"], ["nightly", "--dry-run"], ["step", "provision", "--run", "none"], ["release", "--holder", "two"], ["hold", "--holder", "two", "--why", "mine", "--until", until]]) {
+      const refused = vm(args, "two");
+      assert.equal(refused.status, 75, args.join(" "));
+      assert.match(refused.stderr, /one holds the VM until .*: testing/);
+    }
+    assert.notEqual(vm(["step", "provision", "--run", "none"], "one").status, 75);
+    assert.equal(vm(["release", "--holder", "one"]).status, 0);
+    assert.doesNotMatch(vm(["step", "provision", "--run", "none"], "two").stderr, /holds the VM/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("failure lines pick test failures and errors out of a log", () => {

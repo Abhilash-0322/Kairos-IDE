@@ -28,6 +28,10 @@ node scripts/linux-vm/vm.mjs status                # latest run's step table
 node scripts/linux-vm/vm.mjs report --run <run id> # rewrite result, summary, findings
 ```
 
+**Keep the VM for yourself:** `vm.mjs hold --holder <name> --why <text> --until <ISO time>` makes `preflight`,
+`nightly` and `step` refuse until then, except for a caller with `KAIROS_LINUX_VM_HOLDER=<name>`. `release
+--holder <name>` ends it early. An ended hold is ignored.
+
 `nightly` is not a CI script. It runs each step as
 `pnpm run heavy -- node vm.mjs step <name> --run <id>`. Inside the heavy lock,
 the step does four things:

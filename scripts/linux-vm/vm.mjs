@@ -6,6 +6,8 @@
 //   node scripts/linux-vm/vm.mjs nightly [--sha <main sha>] [--tier install|full] [--only a,b] [--dry-run]
 //   node scripts/linux-vm/vm.mjs report --run <run id>  rewrite the result, summary and findings
 //   node scripts/linux-vm/vm.mjs status [--run <run id>]
+//   node scripts/linux-vm/vm.mjs hold --holder <name> --why <text> --until <ISO time>
+//   node scripts/linux-vm/vm.mjs release --holder <name>
 //
 // `nightly` runs each step as its own `pnpm run heavy` job; inside it,
 // `vm.mjs step <name> --run <id>` checks the night window and the host disk
@@ -18,7 +20,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultCacheDir, runCapped } from "../ci-guard.mjs";
 import {
-  blockedBy, expectedEnd, gib, GIB, HOST_RESERVE_BYTES, INSTANCE, isNight, LANE, resultFile, runIdFor, selectSteps, startCheck, stepNamed, STEPS, verdict,
+  blockedBy, expectedEnd, gib, GIB, heldReason, HOST_RESERVE_BYTES, INSTANCE, isNight, LANE, resultFile, runIdFor, selectSteps, startCheck, stepNamed, STEPS, verdict,
 } from "./plan.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -28,6 +30,8 @@ const RUNS = join(defaultCacheDir(), "linux-vm", "runs");
 const RESULTS = join(REPO, "benchmarks", "results", "linux-vm");
 const EVIDENCE = process.env.KAIROS_LINUX_VM_EVIDENCE ?? join(homedir(), "Library", "Application Support", "ECC Focus Queue", "tasks", "KAI-120", "evidence", "linux-vm");
 const REFUSED = 75;
+/** Keeps other runs off the VM while someone uses it. The holder sets KAIROS_LINUX_VM_HOLDER to its own name. */
+const HOLD = process.env.KAIROS_LINUX_VM_HOLD_FILE ?? join(defaultCacheDir(), "linux-vm", "hold.json");
 
 // ---------- small helpers ----------
 
@@ -67,6 +71,39 @@ function fqLog(text) {
   const agent = process.env.FOCUS_QUEUE_SUBTASK_ID;
   if (!task || !agent) return;
   spawnSync("focus-queue-session", ["log", task, agent, text], { stdio: "ignore", timeout: 15_000 });
+}
+
+// ---------- the hold ----------
+
+function readHold() {
+  if (!existsSync(HOLD)) return null;
+  try {
+    return JSON.parse(readFileSync(HOLD, "utf8")) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function refusedByHold(holder = process.env.KAIROS_LINUX_VM_HOLDER ?? null) {
+  const reason = heldReason(readHold(), { holder });
+  if (reason !== null) console.error(`linux-vm: refused: ${reason}. (${HOLD})`);
+  return reason !== null;
+}
+
+function holdCommand(flags) {
+  if (!flags.holder || !flags.why || Number.isNaN(new Date(flags.until ?? "").getTime())) throw new Error("hold needs --holder, --why and --until <ISO time>");
+  if (refusedByHold(flags.holder)) return REFUSED;
+  mkdirSync(dirname(HOLD), { recursive: true });
+  writeFileSync(HOLD, `${JSON.stringify({ holder: flags.holder, why: flags.why, until: new Date(flags.until).toISOString() }, null, 2)}\n`);
+  console.log(`linux-vm: held by ${flags.holder} until ${local(new Date(flags.until))}`);
+  return 0;
+}
+
+function releaseCommand(flags) {
+  if (refusedByHold(flags.holder ?? null)) return REFUSED;
+  rmSync(HOLD, { force: true });
+  console.log("linux-vm: no hold");
+  return 0;
 }
 
 // ---------- run records ----------
@@ -427,6 +464,7 @@ function statusCommand(flags) {
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
   const flags = parseFlags(rest);
+  if (["preflight", "nightly", "step"].includes(command) && refusedByHold()) return REFUSED;
   switch (command) {
     case "preflight": return preflightCommand();
     case "nightly": return nightlyCommand(flags);
@@ -434,8 +472,10 @@ async function main() {
     case "_do": return doCommand(flags._[0], flags);
     case "report": return reportCommand(flags);
     case "status": return statusCommand(flags);
+    case "hold": return holdCommand(flags);
+    case "release": return releaseCommand(flags);
     default:
-      console.error("usage: vm.mjs preflight | nightly [--sha S] [--tier install|full] [--only a,b] [--fresh] [--dry-run] | report --run ID | status [--run ID]");
+      console.error("usage: vm.mjs preflight | nightly [--sha S] [--tier install|full] [--only a,b] [--fresh] [--dry-run] | report --run ID | status [--run ID] | hold --holder H --why W --until T | release --holder H");
       return 2;
   }
 }
