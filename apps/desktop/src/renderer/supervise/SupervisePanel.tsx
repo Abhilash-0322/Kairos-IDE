@@ -33,8 +33,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { formatAge, formatStateAge, formatStatus, joinDisplayParts, statusTone, type StatusTone } from "@kairos/domain/format-status";
 import { useBridge, type KairosBridge } from "../bridge.js";
-import { runCommand } from "../commands.js";
-import { RUN_WORD, runAgent, runControl, runFailure, useRunState, type RunControl } from "../agent-run.js"; // KAI-220
+import { RUN_WORD, runAgent, runControl, runFailure, useRunState } from "../agent-run.js"; // KAI-220
 import { RoleBadge, isOrchestrator, roleMenuItems, useRoleDropClass } from "../agent-role.js"; // KAI-236
 import { pausedCause, pausedText } from "../session-end-cause.js";
 import { useNow } from "../hooks.js";
@@ -42,12 +41,11 @@ import { AgentNoticeLines, useAgentNotices } from "../agent-notices.js";
 import { TerminalView, type TerminalViewHandle } from "../TerminalView.js";
 import { useMarkViewed } from "../viewed.js";
 import type { ListModel, ListState } from "../load.js";
-import type { AgentResolution, QueueAgent, QueueTask, TaskChanges } from "../api/tasks.js";
+import type { QueueAgent } from "../api/tasks.js";
 import { agentTitle } from "../queue/AgentRow.js";
 import { IconChevronDown, IconChevronRight, IconSearch, ProviderGlyph, RunIcon } from "../queue/icons.js";
 import { agentGlyphKey, agentLabel } from "../queue/agent-labels.js";
 import { MenuButton, type MenuItem } from "../queue/Menu.js";
-import { runAgentUpdate, runTaskUpdate } from "../queue/task-commands.js";
 import type { ControllerSnapshot, WorkbenchController } from "../workbench/controller.js";
 import { useWorkbenchServices } from "../workbench/services.js";
 import { ViewMenu, useViewPrefs } from "../shell/ViewMenu.js";
@@ -57,7 +55,11 @@ import {
   PRESET_LABELS, PRESETS, autoLayout, applyDrop, dropCaption, dropTarget, layoutOrder, layoutTree, leafRects, pageKey, reconcile,
   type DropTarget, type PaneLayout, type Rect,
 } from "./layout.js";
-import { RESOLVE_GRACE_MS, RESOLVE_WAIT_MS, otherLiveAgents, resolveFailure, resolveMenu, runResolve, type ResolvePlan, type ResolveSteps } from "./resolve.js";
+import { otherLiveAgents, resolveFailure, resolveItems, resolveMenu, runResolve, type ResolveMenuProps, type ResolvePlan } from "./resolve.js";
+import { resolveSteps } from "./resolve-steps.js";
+
+// KAI-296: the steps moved beside the queue's agent rows, which resolve agents too.
+export { resolveSteps };
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -186,31 +188,6 @@ type DragHandlers = {
   up: (event: ReactPointerEvent<HTMLElement>) => void;
   cancel: (event: ReactPointerEvent<HTMLElement>) => void;
 };
-
-type ResolveMenuProps = { plans: ResolvePlan[]; roleItems: MenuItem[]; othersLive: number; control: RunControl | null; onRun: () => void; onRequest: (plan: ResolvePlan) => void };
-
-/** The pane's actions: Pause or Play, then what ends the agent or the task. */
-function resolveItems(props: ResolveMenuProps): MenuItem[] {
-  const entry = (plan: ResolvePlan): MenuItem => ({ label: plan.label, ...(plan.danger ? { danger: true } : {}), onSelect: () => props.onRequest(plan) });
-  const agentPlans = props.plans.filter((plan) => plan.scope === "agent");
-  const taskPlans = props.plans.filter((plan) => plan.scope === "task");
-  // KAI-138: agent actions never touch the task; the task section says what it changes.
-  const { control } = props;
-  return [
-    ...(control === null ? [] : [
-      { label: control.label, disabled: control.busy || control.blocked !== null, onSelect: props.onRun },
-      ...(control.blocked === null ? [] : [{ kind: "note" as const, label: control.blocked }]),
-      { kind: "separator" as const },
-    ]),
-    { kind: "section", label: "This agent · task keeps going" },
-    ...agentPlans.map(entry),
-    ...props.roleItems,
-    { kind: "separator" },
-    { kind: "section", label: "Whole task" },
-    ...(taskPlans.length > 0 ? taskPlans.map(entry)
-      : [{ kind: "note" as const, label: `${plural(props.othersLive, "other agent is", "other agents are")} still running. Task actions appear on the task's last running agent.` }]),
-  ];
-}
 
 export function ResolveButton(props: ResolveMenuProps & { name: string; busy: string | null }) {
   const [primary] = props.plans;
@@ -397,62 +374,6 @@ function Tile(props: {
       ) : null}
     </section>
   );
-}
-
-const findTask = (model: ListModel, taskId: string): QueueTask | null =>
-  ([...model.current.tasks, ...(model.current.closedTasks ?? [])] as QueueTask[]).find((task) => task.task_id === taskId) ?? null;
-
-const findAgent = (model: ListModel, agentId: string): QueueAgent | null => {
-  for (const task of [...model.current.tasks, ...(model.current.closedTasks ?? [])]) {
-    const agent = (task.agents ?? []).find((a) => a.agent_id === agentId);
-    if (agent !== undefined) return agent as QueueAgent;
-  }
-  return null;
-};
-
-/** The resolve steps over KSP: the same commands the agent pane and the rail send. */
-export function resolveSteps(bridge: KairosBridge, model: ListModel): ResolveSteps {
-  return {
-    async terminate(agent) {
-      const runtime = (findAgent(model, agent.agent_id) ?? agent).runtime;
-      if (runtime === null) return { ok: true };
-      const phase = await runCommand({
-        type: "session.terminate",
-        progressLabel: "Ending…",
-        call: (type, body) => bridge.ksp.call(type, body),
-        body: (commandId) => ({ command_id: commandId, ...runtime, grace_ms: RESOLVE_GRACE_MS }),
-        onPhase: () => {},
-      });
-      if (phase.phase === "done") {
-        // Degraded mode only: the list re-reads now and after the grace, when the ended state lands.
-        model.commandSucceeded(agent.task_id, RESOLVE_GRACE_MS + 1_000);
-        return { ok: true };
-      }
-      return { ok: false, message: phase.phase === "failed" ? phase.message : phase.phase === "review" ? "Needs a human" : "The command did not finish." };
-    },
-    waitEnded(agentId) {
-      return new Promise((resolve) => {
-        const ended = () => { const agent = findAgent(model, agentId); return agent === null || !isLive(agent); };
-        if (ended()) { resolve(); return; }
-        let off: () => void = () => {};
-        const timer = setTimeout(() => { off(); resolve(); }, RESOLVE_WAIT_MS);
-        off = model.subscribe(() => { if (ended()) { clearTimeout(timer); off(); resolve(); } });
-      });
-    },
-    async resolveAgent(agent, resolution: AgentResolution) {
-      const latest = findAgent(model, agent.agent_id) ?? agent;
-      const outcome = await runAgentUpdate(bridge, model, latest, { resolution }, latest.revision ?? 0, undefined, "Resolving…");
-      if (!outcome.ok) return { ok: false, message: outcome.message };
-      const marked = findAgent(model, agent.agent_id);
-      return marked !== null && isLive(marked) ? { ok: true, live: true } : { ok: true };
-    },
-    async updateTask(taskId: string, changes: TaskChanges, label: string) {
-      const task = findTask(model, taskId);
-      if (task === null) return { ok: false, message: "The task is no longer in the list." };
-      const outcome = await runTaskUpdate(bridge, model, task, changes, label);
-      return outcome.ok ? { ok: true } : { ok: false, message: outcome.message };
-    },
-  };
 }
 
 type DragState = { key: string; pointerId: number; startX: number; startY: number; x: number; y: number; active: boolean; drop: DropTarget | null };

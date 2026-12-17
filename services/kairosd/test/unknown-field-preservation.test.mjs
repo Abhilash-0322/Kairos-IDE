@@ -55,6 +55,8 @@ const WRITES = {
   "node.screen.open": "action", // KAI-191: opens an SSH tunnel; stores nothing
   // ECX-030 (services/kairosd/src/approvals/service.ts): types a key into the agents' open dialogs; stores nothing.
   "approval.answer": "action",
+  // KAI-295 (services/kairosd/src/core-agents/cleaner.ts): start a run; set one flag on the named tasks through task.update.
+  "cleaner.run": "action", "cleaner.decide": "action",
   "project.update": "patch", // KAI-156 lane F: changes only task_prefix (and, with rekey, task keys)
   // KAI-130 QChat (services/kairosd/src/qchat/service.ts): send appends a user message and tab.create
   // makes a tab; stop, clear, tab.close and tab.select act on the chat or tab their IDs name.

@@ -80,6 +80,10 @@ pub const CONTROL_REQUESTS: &[&str] = &[
     // KAI-103: core agent settings and the sheets' launch prompt.
     "settings.get",
     "settings.update",
+    // KAI-295: Settings › Task cleaner (start a run, read its report, archive or keep a task).
+    "cleaner.run",
+    "cleaner.report",
+    "cleaner.decide",
     "prompt.record",
     // KAI-110 lane 3: the project wizard (project.choose_path is desktop only in the registry).
     "project.discover",

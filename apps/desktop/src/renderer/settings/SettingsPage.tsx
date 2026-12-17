@@ -41,7 +41,16 @@ export function SettingsPage(props: {
     loadCoreSettings(bridge)
       .then((view) => { if (run.live) { setSettings(view.settings); setMalformed(view.malformed); } })
       .catch((error: unknown) => { if (run.live) setMessage(`Settings did not load: ${(error as Error).message}`); });
-    return () => { run.live = false; };
+    // KAI-161: follow live settings.changed events from a paired phone or CLI while Settings is open.
+    const off = bridge.ksp.onEvent((msg) => {
+      if (!run.live || msg.kind !== "event" || msg.event.type !== "settings.changed") return;
+      const body = msg.event.body as { settings?: CoreSettings; malformed?: boolean };
+      if (body.settings !== undefined) {
+        setSettings(body.settings);
+        if (typeof body.malformed === "boolean") setMalformed(body.malformed);
+      }
+    });
+    return () => { run.live = false; off(); };
   }, [bridge]);
 
   const change = useCallback((changes: Partial<CoreSettings>) => {
