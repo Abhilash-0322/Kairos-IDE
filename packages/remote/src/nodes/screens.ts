@@ -45,10 +45,13 @@ export function parseScreens(node: string, stdout: string): NodeScreen[] {
     if (port < 1 || port > 65_535) return [];
     const kind = match[2] as "node" | "vm";
     const available = match[3] === "yes";
-    const name = (match[4] ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 80);
+    const name = printable(match[4] ?? "").trim().slice(0, 80);
     return [{ label: kind === "node" ? node : name || `VM on port ${port}`, kind, port, available, note: available ? null : NOT_ALLOWED }];
   }).slice(0, MAX_SCREENS);
 }
+
+/** Drops control characters, so a label cannot move the cursor or recolour a terminal. */
+const printable = (text: string): string => [...text].filter((c) => { const code = c.codePointAt(0) ?? 0; return code >= 0x20 && code !== 0x7f; }).join("");
 
 /** The node's screens, or null when the node did not answer. */
 export async function listScreens(runner: Runner, node: string, options: { home?: string } = {}): Promise<NodeScreen[] | null> {
