@@ -94,11 +94,25 @@ export function readCommits(repo, from, to) {
   });
 }
 
+/**
+ * Roots in from..to when the history was rewritten (KAI-249): `from` is no ancestor of `to`, and git
+ * lists every file of a parentless commit as changed. Such a root counts only for what differs from
+ * `from`; the commits after it count as usual.
+ */
+function rewrittenRoots(repo, from, to) {
+  try { git(repo, ["merge-base", "--is-ancestor", from, to], { stdio: "ignore" }); return new Map(); } catch (error) { if (error.status !== 1) throw error; }
+  const roots = git(repo, ["rev-list", "--max-parents=0", `${from}..${to}`]).split("\n").filter(Boolean);
+  return new Map(roots.map((root) => [root, git(repo, ["diff", "--name-only", "--no-renames", from, root]).split("\n").filter(Boolean)]));
+}
+
 /** What installing `to` over `from` needs: the overall tier (from the whole diff, so a merge's own changes count) and the commits that force it. */
 export function classifyRange(repo, from, to) {
   const files = git(repo, ["diff", "--name-only", "--no-renames", from, to]).split("\n").filter(Boolean);
   const overall = classifyCommit({ files });
-  const commits = readCommits(repo, from, to).map((commit) => ({ ...commit, ...classifyCommit(commit), tasks: tasksOf(commit.subject) }));
+  const roots = rewrittenRoots(repo, from, to);
+  const commits = readCommits(repo, from, to)
+    .map((commit) => ({ ...commit, files: roots.get(commit.sha) ?? commit.files }))
+    .map((commit) => ({ ...commit, ...classifyCommit(commit), tasks: tasksOf(commit.subject) }));
   const tier = maxTier(overall.tier, ...commits.map((c) => c.tier));
   return {
     from, to, tier,
