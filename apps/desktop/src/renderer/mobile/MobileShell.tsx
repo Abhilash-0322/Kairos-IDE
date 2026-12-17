@@ -111,7 +111,7 @@ export function MobileShell(props: {
       break;
     case "agent":
       if (shownSessions?.kind === "grid" && sessionTask !== null) {
-        screen = <SessionGrid bridge={props.bridge} task={sessionTask} currentAgentId={props.selectedAgentId} onClose={() => setSessions(null)}
+        screen = <SessionGrid bridge={props.bridge} model={props.model} task={sessionTask} currentAgentId={props.selectedAgentId} onClose={() => setSessions(null)}
           onOpenAgent={(id) => { setSessions(null); props.onOpenAgent(id); }} onOpenOrchestrator={(key) => setSessions({ kind: "orchestrator", key })} />;
       } else if (shownSessions?.kind === "orchestrator" && sessionTask !== null) {
         screen = <OrchestratorView bridge={props.bridge} taskKey={shownSessions.key} taskTitle={sessionTask.title} onBack={() => setSessions({ kind: "grid" })} />;

@@ -33,6 +33,7 @@ import { completionLabel } from "../completion.js";
 import { AgentModel, type AgentState } from "../agent-state.js";
 import { useNow } from "../hooks.js";
 import type { ListModel } from "../load.js";
+import { AgentNoticeLines } from "../agent-notices.js";
 import { TerminalView, type TerminalViewHandle } from "../TerminalView.js";
 import { Empty } from "./common.js";
 import { accessReason, allows, controlOf, useDeviceAccess, type DeviceAccess } from "./device-access.js";
@@ -354,7 +355,7 @@ export function AgentBody(props: {
             inputSlot={promptAllowed(device)
               ? <PromptLine handle={terminal.handle} ended={terminal.ended} size={promptTextSize(termPrefs)} macDraft={macDraft} onSent={setSent} />
               : undefined}
-            onInputDraft={setMacDraft} />
+            onInputDraft={setMacDraft} over={<AgentNoticeLines agent={agent} />} />
         )}
       </section>
 

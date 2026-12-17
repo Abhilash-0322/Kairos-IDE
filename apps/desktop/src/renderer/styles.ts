@@ -31,5 +31,6 @@ import "./qchat/qchat.css"; // KAI-130 QChat port: Focus Queue's queue chat
 import "./viewers/latex.css"; // KAI-122 lane I: the LaTeX views
 import "./devices-sync/devices-sync.css"; // KAI-193 L4: Devices and sync
 import "./updates/updates.css"; // KAI-195: Settings › Updates and its title-bar pill
+import "./agent-notices.css"; // KAI-240: why messages do not reach an agent, over its terminal
 import "./agent-role.css"; // KAI-236: the task orchestrator's icon, its drag, and its card
 import "./theme/glass.css"; // KAI-223: Liquid Glass, last so it overrides the containers it clears

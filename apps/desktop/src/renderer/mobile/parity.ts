@@ -51,6 +51,7 @@ export const SHARED_VIEW_FILES: readonly string[] = [
   "main.tsx", // entry
   "App.tsx", // picks the layout
   "StatusMarker.tsx", // status feedback popover; the mobile shell reuses it through AgentPane
+  "agent-notices.tsx", // KAI-240: why messages do not reach an agent; AgentScreen and SessionGrid import it
   "agent-role.tsx", // KAI-236: the orchestrator's icon; AgentRow shows it read-only on the phone's task cards
   "peer-host.tsx", // KAI-193 L5: another Mac's host badge; AgentRow (phone task cards) and mobile/AgentScreen import it
 ];

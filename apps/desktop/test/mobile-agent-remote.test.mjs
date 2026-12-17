@@ -17,6 +17,7 @@ import { createRemoteBridge, GatewayClient, MemoryDeviceStore, pairDevice, remot
 import { MOCK_IDS, startMockGateway } from "../../remote-web/dev/mock-gateway.mjs";
 import { AgentModel } from "../dist/renderer/agent-state.js";
 import { ListModel } from "../dist/renderer/load.js";
+import { noticeWords } from "../dist/renderer/agent-notices.js";
 import { AgentBody, SEND_LABEL, promptInputScale, promptTextSize } from "../dist/renderer/mobile/AgentScreen.js";
 import { DEFAULT_TERMINAL_PREFS, saveTerminalPrefs } from "../dist/renderer/mobile/preferences.js";
 import { demoBridge } from "../dist/renderer/mobile/demo-bridge.js";
@@ -348,4 +349,19 @@ test("the phone's top bar switches projects and the Tasks screen sorts like the 
     const sorted = renderToStaticMarkup(createElement(TasksScreen, { bridge: withControl, model, selectedAgentId: null, onOpenAgent() {} }));
     assert.ok(sorted.indexOf("Newer task") < sorted.indexOf("Older task"), "Recently updated puts the newer task first");
   } finally { delete globalThis.localStorage; }
+});
+
+test("KAI-240: the phone says over the terminal why messages do not reach the agent, and nothing without a reason", () => {
+  const text = "A message is waiting for this agent, because its input box holds text that was not sent.";
+  const off = { messages: "after_turn", text: "Messages may wait: run `fix it`.", command: "fix it" };
+  const render = (extra) => renderToStaticMarkup(createElement(AgentBody, {
+    bridge: new FakeBridge(), agentId: "a1", state: { vm: { agent: agentView({ status: statusView(), ...extra }), task: taskView() }, stale: false, error: null },
+    device: { kind: "remote", access: "observe", projectScope: "all", online: true }, now: Date.now(), onBack() {}, onRetry() {},
+    terminal: { handle: null, leaseHeld: false, ended: false, handleRef() {}, onLeaseChange() {}, onExit() {} },
+  }));
+  const html = render({ messages_waiting: { count: 2, text }, hooks_off: off });
+  assert.ok(html.includes(`data-messages-waiting="2">${text}</div>`), "a phone that only reads sees it too");
+  assert.match(html, /<div class="terminal-over"><div class="agent-notice-lines">.*data-hooks-off="after_turn">Messages may wait: run <code[^>]*>fix it<\/code>\.<\/div><\/div><button type="button" aria-expanded="false"/);
+  assert.deepEqual(noticeWords({ messages_waiting: { count: 2, text }, hooks_off: off }), ["2 messages waiting", "messages may wait"]);
+  assert.doesNotMatch(render({}), /agent-notice-lines/);
 });

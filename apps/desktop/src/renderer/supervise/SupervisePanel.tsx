@@ -38,6 +38,7 @@ import { RUN_WORD, runAgent, runControl, runFailure, useRunState, type RunContro
 import { RoleBadge, isOrchestrator, roleMenuItems, useRoleDropClass } from "../agent-role.js"; // KAI-236
 import { pausedCause, pausedText } from "../session-end-cause.js";
 import { useNow } from "../hooks.js";
+import { AgentNoticeLines, useAgentNotices } from "../agent-notices.js";
 import { TerminalView, type TerminalViewHandle } from "../TerminalView.js";
 import { useMarkViewed } from "../viewed.js";
 import type { ListModel, ListState } from "../load.js";
@@ -276,6 +277,7 @@ function Tile(props: {
   const glance = tileGlance(tile, props.stale);
   const name = agentTitle(agent);
   const agentId = agent.agent_id;
+  const notices = useAgentNotices(props.model, agent);
   // KAI-127: the focused tile of a shown multiplexer is the agent the user is looking at.
   useMarkViewed(props.bridge, tile.records, props.visible && props.focused);
   const handleRef = useCallback((h: TerminalViewHandle | null) => onTerminalHandle(agentId, h), [onTerminalHandle, agentId]);
@@ -366,7 +368,7 @@ function Tile(props: {
       </header>
       <div className="sv-tile-body">
         {agent.runtime !== null ? (
-          <TerminalView bridge={props.bridge} viewKey={agent.runtime} handleRef={handleRef} visible={props.visible} />
+          <TerminalView bridge={props.bridge} viewKey={agent.runtime} handleRef={handleRef} visible={props.visible} over={<AgentNoticeLines agent={notices} />} />
         ) : (
           <div className="pane-empty">
             <span>{status !== null ? statusText : "No runtime"}</span>

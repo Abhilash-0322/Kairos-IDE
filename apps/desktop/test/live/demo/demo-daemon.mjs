@@ -76,6 +76,7 @@ export function createDemoDaemon(options = {}) {
 
   // ---------------------------------------------------------------- state
   let drainStarted = false;
+  const notices = new Map(); // KAI-240: messages_waiting and hooks_off, on agent.get only, as in kairosd
   const fixtures = createFixtures({ now, empty, hostAttention, sessions: sessionCount, tones, providers, allProject });
   const projects = new Map(fixtures.projects.map((row) => [row.project_id, { ...row }]));
   const repositories = new Map(fixtures.repositories.map((row) => [row.project_id, { ...row }]));
@@ -364,7 +365,7 @@ export function createDemoDaemon(options = {}) {
       emit("task.updated", { type: "task", id: task.task_id }, { task_id: task.task_id, changed, revision: task.revision, cause: "update" });
       return { task: wireTask(task) };
     }),
-    "agent.get": (body) => ({ agent: agentView(agentOf(body.agent_id)) }),
+    "agent.get": (body) => ({ agent: { ...agentView(agentOf(body.agent_id)), ...notices.get(body.agent_id) } }),
     // KAI-091 lane 10: same rules as kairosd (receipt replay, revision, no-op, one agent.updated event).
     "agent.update": (body) => mutate("agent.update", body, ["agent_id", "expected_revision", "title", "description"], () => {
       schema(Number.isInteger(body.expected_revision) && body.expected_revision >= 0, "/expected_revision");
@@ -698,6 +699,11 @@ export function createDemoDaemon(options = {}) {
     /** Ends every control connection, as a daemon restart would. */
     dropControlConnections() {
       for (const connection of [...connections]) if (connection.kind === "control") connection.drop("daemon_lost");
+    },
+    /** KAI-240: gives an agent agent.get's notices (`{}` takes them away), with the schedule event kairosd sends. */
+    setNotices(agentId, fields) {
+      notices.set(agentId, fields);
+      emit("schedule.updated", { type: "schedule", id: uuidv7() }, { task_id: agentOf(agentId).task_id, action: "resume", state: "pending", revision: 1 });
     },
     transcriptTail: (sessionId) => sessions.get(sessionId)?.tail ?? "",
     /** A session's daemon-side view (dims, state, head_seq), or null. */
