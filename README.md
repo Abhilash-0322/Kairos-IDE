@@ -115,4 +115,4 @@ Please [open an issue](https://github.com/haelyra/Kairos-IDE/issues) with your s
 
 ## Licence
 
-No licence has been chosen yet, so you do not have permission to reuse or redistribute the code.
+Kairos is licensed under the GNU Affero General Public License v3.0 only. See [LICENSE](LICENSE).
