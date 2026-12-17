@@ -64,6 +64,13 @@ export function MenuButton(props: { label: ReactNode; ariaLabel: string; classNa
     const rect = event.currentTarget.getBoundingClientRect();
     setAt({ ...menuPosition(rect, 0, { width: window.innerWidth, height: window.innerHeight }, props.align ?? "start"), trigger: rect, measured: false });
   };
+  // The focused item goes away with the menu, so the button gets the focus back first: a field or
+  // dialog that the choice opens can then still take it.
+  const choose = (onSelect: () => void) => {
+    button.current?.focus();
+    setAt(null);
+    onSelect();
+  };
   // Measure once mounted, then place it so it fits the window, and put focus
   // on the first enabled item (the user opened it; arrows move from there).
   useLayoutEffect(() => {
@@ -102,7 +109,7 @@ export function MenuButton(props: { label: ReactNode; ariaLabel: string; classNa
             : item.kind === "note" ? <div key={i} className="fq-menu-note">{item.label}</div>
             : (
               <button key={i} type="button" role="menuitemcheckbox" aria-checked={item.checked === true} className={`fq-menu-item${item.danger ? " danger" : ""}`} disabled={item.disabled}
-                onClick={() => { setAt(null); item.onSelect(); }}>
+                onClick={() => choose(item.onSelect)}>
                 <span className="fq-menu-check">{item.checked ? "✓" : ""}</span>
                 <span className="fq-menu-label">{item.label}</span>
                 {item.hint !== undefined ? <span className="fq-menu-hint">{item.hint}</span> : null}
