@@ -17,3 +17,7 @@ export { NOT_ALLOWED, SCREENS_SCRIPT, SCREEN_SHARING_PORT, listScreens, parseScr
 export { DISCOVER_TIMEOUT_MS, MAX_ALIASES, desktopFor, jumpHost, readAliases, resolveAliases, type SshTarget } from "./nodes/discover.js";
 export { SAMPLE_COMMAND, SampleReader, parseSample, type NodeSample } from "./nodes/sample.js";
 export { FACTS_TIMEOUT_MS, NO_FACTS, PROBE_TIMEOUT_MS, STATUS_COMMAND, parseFacts, probeNode, readFacts, sshFailure, type NodeFacts } from "./nodes/status.js";
+export {
+  MAX_LISTED_JOBS, NodeError, isQueuePath, listJobs, nodeConfigPath, readNodeConfig, writeNodeConfig,
+  type NodeConfig, type NodeErrorKind, type NodeJob,
+} from "./nodes/jobs.js";
