@@ -53,10 +53,14 @@ export function socketDirectory(support, env = process.env, home = homedir()) {
 }
 
 /** One service's program and arguments. */
-export function serviceArguments(unit, runtime, support, { program, endpoint = join(support, "run/pty.sock") } = {}) {
+export function serviceArguments(unit, runtime, support, { program, endpoint = join(support, "run/pty.sock"), platform = process.platform, env = process.env, home = homedir() } = {}) {
   if (!Object.hasOwn(LABELS, unit)) throw new Error(`Unknown service ${unit}`);
   const node = join(runtime, "node/bin/node");
-  if (unit === "coordinator") return [program ?? node, join(runtime, "kairosd/main.js"), "--support", support];
+  if (unit === "coordinator") {
+    const args = [program ?? node, join(runtime, "kairosd/main.js")];
+    if (platform !== "linux" || !isDefaultSupport(support, platform, env, home)) args.push("--support", support);
+    return args;
+  }
   return [program ?? join(runtime, "kairos-pty/kairos-pty"), "--endpoint", endpoint, "--token-file", join(support, "run/pty.token"), "--model", "process", "--model-entry", join(runtime, "kairos-term/main.js"), "--node-path", node, "--log-file", join(support, "logs/kairos-pty.log")];
 }
 

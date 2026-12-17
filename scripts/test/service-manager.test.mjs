@@ -66,6 +66,7 @@ test("systemd units listen where a CLI without flags looks, and only kairosd is 
   for (const unit of [host, coordinator]) assert.match(unit, /^\[Service\]\n(?:(?!\[).*\n)*OOMPolicy=continue$/m, "one agent killed for memory must not end the others");
   assert.doesNotMatch(host, /\[Install\]/);
   assert.match(coordinator, /^Restart=on-failure$/m);
+  assert.doesNotMatch(coordinator, /kairosd\/main\.js" "--support"/, "the default daemon must keep XDG_RUNTIME_DIR sockets");
   // From the source, since this test also runs before anything is built.
   const code = (name) => new RegExp(`\\b${name}: (\\d+)`).exec(readFileSync(new URL("../../services/kairosd/src/files.ts", import.meta.url), "utf8"))[1];
   // Where systemd reads them: the limit in [Unit], the exit codes in [Service].
@@ -78,6 +79,8 @@ test("systemd units listen where a CLI without flags looks, and only kairosd is 
   assert.doesNotMatch(coordinator, /XDG_DATA_HOME/);
   const moved = { support: "/d/kairos", env: { XDG_DATA_HOME: "/d" } };
   assert.match(systemd.render("coordinator", context(moved)), /^Environment="XDG_DATA_HOME=\/d"\nRestart=/m);
+  const drillCoordinator = systemd.render("coordinator", context({ support: "/srv/drill", labels: labelsFor("x.drill") }));
+  assert.match(drillCoordinator, /kairosd\/main\.js" "--support" "\/srv\/drill"/);
   assert.match(systemd.render("host", context(moved)), /%t\/kairos\/pty\.sock/);
   const other = systemd.render("host", context({ support: "/srv/drill", labels: labelsFor("x.drill") }));
   assert.match(other, /"--endpoint" "\/srv\/drill\/run\/pty\.sock"/);

@@ -1,11 +1,24 @@
 // The Linux package's settings (KAI-240). Building and unpacking a real .deb needs Linux.
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { buildManifest, standardModes } from "../scripts/assemble-daemon-payload.mjs";
+import { buildManifest, normalizeLinuxPayloadModes, standardModes } from "../scripts/assemble-daemon-payload.mjs";
 import { CLI_WRAPPER, DEB_DEPENDS, dependencyNames, linuxBuildConfig, packageLinux } from "../scripts/package-linux.mjs";
+
+test("Linux payload modes match what Debian preserves", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "kairos-payload-modes-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "bin"));
+  writeFileSync(join(root, "main.js"), "main");
+  writeFileSync(join(root, "bin", "kairos"), "#!/bin/sh\n");
+  chmodSync(join(root, "main.js"), 0o664);
+  chmodSync(join(root, "bin", "kairos"), 0o750);
+  normalizeLinuxPayloadModes(root);
+  assert.equal(statSync(join(root, "main.js")).mode.toString(8), "100644");
+  assert.equal(statSync(join(root, "bin", "kairos")).mode.toString(8), "100755");
+});
 
 test("the .deb carries the service payload, its dependencies and the CLI", () => {
   const { version, bundle } = linuxBuildConfig({ version: "1.2.3", cliWrapper: "/tmp/kairos" });

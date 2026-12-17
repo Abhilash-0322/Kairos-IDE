@@ -311,6 +311,14 @@ export async function buildManifest(out, version, ptyHost = DEFAULT_PTY_HOST) {
   return { version, node_version: NODE_VERSION, host_impl: PTY_HOSTS[ptyHostFrom(ptyHost)], ksp_major: 1, pty_ipc_major: 1, files };
 }
 
+/** Debian stores payload files as 644 or 755; record those same modes in the manifest. */
+export function normalizeLinuxPayloadModes(out) {
+  for (const file of walk(out)) {
+    const path = join(out, file);
+    chmodSync(path, statSync(path).mode & 0o111 ? 0o755 : 0o644);
+  }
+}
+
 // The pinned official Node binary and its LICENSE, into <out>/node/.
 async function placeNode(out, platform, arch, log) {
   const archive = nodeArchiveFromLockfile(readFileSync(join(repoRoot, "pnpm-lock.yaml"), "utf8"), platform, arch);
@@ -492,6 +500,7 @@ export async function assembleRealRuntime({ version, out, platform = process.pla
   standardModes(out);
   let signed = [];
   if (platform === "darwin" && identity !== "none") signed = signMacPayload(out, identity, log);
+  if (platform === "linux") normalizeLinuxPayloadModes(out);
   const manifest = {
     ...(await buildManifest(out, runtimeVersion(version, source.commit), "rust")),
     source_commit: source.commit,

@@ -58,9 +58,10 @@ export function file(unit, ctx) {
 }
 
 export function render(unit, ctx) {
+  const env = ctx.env ?? process.env;
   // %t is the user's runtime directory. kairosd puts both sockets there for the default support folder (paths.ts).
-  const byDefault = isDefaultSupport(ctx.support, "linux", ctx.env ?? process.env, ctx.home);
-  const args = serviceArguments(unit, ctx.runtime, ctx.support).map((arg, index, all) => (all[index - 1] === "--endpoint" && byDefault ? '"%t/kairos/pty.sock"' : execQuote(arg)));
+  const byDefault = isDefaultSupport(ctx.support, "linux", env, ctx.home);
+  const args = serviceArguments(unit, ctx.runtime, ctx.support, { platform: "linux", env, home: ctx.home }).map((arg, index, all) => (all[index - 1] === "--endpoint" && byDefault ? '"%t/kairos/pty.sock"' : execQuote(arg)));
   const log = plain(join(ctx.support, "logs", unit === "coordinator" ? "kairosd.stderr.log" : "kairos-pty.stderr.log"));
   if (unit === "host") {
     return `[Unit]
