@@ -10,6 +10,12 @@ import type { StrategyId } from "@kairos/domain/task-matching";
 import { uuidv7 } from "../uuid.js";
 import { orchestratorSettingsChanged } from "../qchat/model.js";
 import { isProviderPermissionMode, type PermissionMode, type PermissionProvider } from "../launch-options.js";
+import type { AccentStyle, ThemeChoice } from "../theme/appearance-prefs.js";
+import type { BackgroundChoice } from "../theme/background-theme.js";
+import type { HighlightChoice } from "../theme/highlight-color.js";
+import type { TerminalAppearance } from "../terminal-appearance.js";
+import type { ViewStyle } from "../shell/view-prefs.js";
+import type { CardMode } from "../queue/density-prefs.js";
 
 export type CoreProvider = "claude" | "codex" | "copilot";
 export type CoreSettings = {
@@ -75,6 +81,19 @@ export type CoreSettings = {
    * from a kairosd before KAI-166.
    */
   "sessions.idle_suspend_minutes"?: number | null;
+  /** KAI-161: shared Appearance settings synced between Mac and paired phones. Absent from an older kairosd. */
+  "appearance.theme"?: ThemeChoice;
+  "appearance.accent"?: AccentStyle;
+  "appearance.opaque"?: boolean;
+  "appearance.background"?: BackgroundChoice | null;
+  "appearance.highlight"?: HighlightChoice | null;
+  "appearance.terminal"?: TerminalAppearance | null;
+  "appearance.view_style"?: ViewStyle;
+  "appearance.task_layout"?: CardMode;
+  "appearance.task_view"?: CardMode;
+  "appearance.supervise_panes"?: CardMode;
+  "appearance.task_notices"?: boolean;
+  "appearance.capacity_panel"?: boolean;
 } & Partial<NotifySettings>;
 /** A provider's launch permission default from Settings; "ask" when kairosd does not report it. */
 export const permissionSetting = (settings: Partial<CoreSettings> | null | undefined, provider: PermissionProvider): PermissionMode => {

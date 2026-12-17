@@ -42,6 +42,8 @@ import { chooseLayout, type Layout } from "./layout.js";
 import { MobileShell } from "./mobile/MobileShell.js";
 import type { ConnectionInfo } from "./mobile/SettingsScreen.js";
 import { isDemoBridge } from "./mobile/demo-bridge.js";
+import { allows, deviceAccess } from "./mobile/device-access.js";
+import { AppearanceSyncController } from "./theme/appearance-sync.js";
 import { demoDrafts } from "./mobile/demo-data.js";
 import type { DraftData } from "./mobile/draft-sources.js";
 import { RemotePanel } from "./remote/RemotePanel.js";
@@ -314,6 +316,18 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
 
   // KAI-128: the schedule model follows kairosd for the app's life (the header count, the page, the phone).
   useEffect(() => { if (daemonReady) schedule.attach(model); }, [schedule, model, daemonReady]);
+
+  // KAI-161: Desktop <-> Mobile Appearance sync through kairosd's settings.json and live settings.changed events.
+  useEffect(() => {
+    if (!daemonReady || isDemoBridge(bridge)) return;
+    const syncer = new AppearanceSyncController({
+      bridge,
+      role: layout === "mobile" ? "mobile" : "desktop",
+      canWrite: () => layout !== "mobile" || allows(deviceAccess(bridge), "operate"),
+    });
+    void syncer.start();
+    return () => syncer.dispose();
+  }, [bridge, daemonReady, layout]);
 
   // The Prototype tab's queue count: canvases whose agent is parked awaiting the user (canvas
   // presence "listening"). Event-driven, never clock-driven (F3): on load, on every task/agent

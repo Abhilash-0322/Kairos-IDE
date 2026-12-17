@@ -59,6 +59,8 @@ export interface LaunchDevicesView {
 export const LOCAL_DEVICE_ID = "local";
 export const DEFAULT_MAX_AGE_MS = 5_000;
 export const REMOTE_NOT_READY = "Not syncing with this Mac: set it up in Settings › Devices";
+/** KAI-191: a machine shared from another Tailscale account cannot join this Mac's peer set. */
+export const REMOTE_FOREIGN = "Shared from another Tailscale account: Kairos launches only on your own devices";
 
 /** The Tailscale reads, as a seam: tests pass a fake, kairosd the CLI. */
 export interface TailnetSource {
@@ -144,7 +146,7 @@ export function devicesView(read: Awaited<ReturnType<TailnetSource["read"]>>, lo
   const others = desktops.filter((d) => !d.self).map((d): LaunchDevice => {
     const base = { device_id: d.id, name: d.name, dns_name: d.dnsName, os: d.os, online: d.online, self: false, last_seen: d.lastSeen };
     const target = peerFor({ name: d.name, dns_name: d.dnsName }, peers.targets);
-    if (target === null) return { ...base, launchable: false, reason: d.online ? REMOTE_NOT_READY : "Offline" };
+    if (target === null) return { ...base, launchable: false, reason: !d.online ? "Offline" : d.foreign ? REMOTE_FOREIGN : REMOTE_NOT_READY };
     const reason = peerReason(target, d.online, { id: peers.projectId, name: peers.projectName });
     return { ...base, launchable: reason === null, reason, host_id: target.host_id };
   });
