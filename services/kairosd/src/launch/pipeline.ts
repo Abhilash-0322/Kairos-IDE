@@ -13,6 +13,7 @@ import { launchPromptText } from "@kairos/providers";
 import { chmodSync, lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { GitError, RepoMutex, type Git } from "@kairos/git";
+import { isNodeName } from "@kairos/remote";
 import { kspError, type KspErr } from "@kairos/ksp/ksp";
 import { gatedValue, isProviderPermissionMode, isRefusal, launchOptionWarnings, permissionModes, startArgsProblem, RELAUNCH_LABEL, resolveLaunch, storedArgv, type EnvValue, type HookHealthState, type LaunchSpec, type ManifestEntry, type PermissionMode, type ProviderAdapter } from "@kairos/providers";
 import type { CapturedStatusInputs } from "@kairos/domain";
@@ -130,7 +131,8 @@ export interface LaunchContextBlock {
  * `role` is the launch's `provider_options.role` (KAI-110 lane 2: it picks the agent contract), or null.
  * `prompt` is a fresh launch's first prompt (`start_args`), which can make it an orchestrator (KAI-124).
  */
-export type ContextSource = (input: { task_id: string; task_key: string; agent_id: string; project_id: string | null; role?: string | null; prompt?: string | null }) => Promise<LaunchContextBlock>;
+/** `node` (KAI-191): the cluster node an agent sends its heavy work to; its brief says how. */
+export type ContextSource = (input: { task_id: string; task_key: string; agent_id: string; project_id: string | null; role?: string | null; prompt?: string | null; node?: string | null }) => Promise<LaunchContextBlock>;
 export const EMPTY_CONTEXT: LaunchContextBlock = { text: "", characters: 0, estimated_tokens: 0 };
 
 export interface LaunchEvents {
@@ -256,6 +258,11 @@ function validate(body: Record<string, unknown>): void {
   // KAI-156 lane E: end the session once its agent has been idle this many minutes (idle-exit.ts).
   const idleProblem = idleExitProblem((options as Record<string, unknown>)["idle_exit_minutes"]);
   if (idleProblem !== null) fail("E_INVALID_ARGUMENT", `session.create: provider_options.${idleProblem}`, { field: "provider_options.idle_exit_minutes" });
+  // KAI-191: a cluster node's ssh Host alias. A terminal there takes its command in argv only, never as a launch prompt.
+  const node = (options as Record<string, unknown>)["node"];
+  if (node !== undefined && !isNodeName(node)) fail("E_INVALID_ARGUMENT", "session.create: provider_options.node must be a Host name from ~/.ssh/config", { field: "provider_options.node" });
+  const startArgs = (options as Record<string, unknown>)["start_args"];
+  if (node !== undefined && body["provider"] === "generic" && Array.isArray(startArgs) && startArgs.length > 0) fail("E_INVALID_ARGUMENT", "session.create: a terminal on a node takes its command in provider_options.argv, not start_args", { field: "provider_options.start_args" });
   if (!Number.isInteger(body["cols"])) bad("cols");
   if (!Number.isInteger(body["rows"])) bad("rows");
   if (body["repository_id"] !== undefined && body["repository_id"] !== null && typeof body["repository_id"] !== "string") bad("repository_id");
@@ -564,7 +571,8 @@ export class LaunchPipeline {
       try {
         const launchRole = payload.provider_options["role"];
         const prompt = payload.resumed === true ? null : launchPromptText(agent.provider, payload.provider_options["start_args"]);
-        context = await this.#deps.context({ task_id: agent.task_id, task_key: view.task?.key ?? agent.task_id, agent_id: agent.id, project_id: view.task?.project_id ?? null, role: typeof launchRole === "string" ? launchRole : null, prompt });
+        const node = agent.provider !== "generic" && typeof payload.provider_options["node"] === "string" ? payload.provider_options["node"] : null;
+        context = await this.#deps.context({ task_id: agent.task_id, task_key: view.task?.key ?? agent.task_id, agent_id: agent.id, project_id: view.task?.project_id ?? null, role: typeof launchRole === "string" ? launchRole : null, prompt, ...(node === null ? {} : { node }) });
       } catch (error) {
         selectionBudget = (error as { selection_budget?: { x_tokens: number; cap_tokens: number } } | null)?.selection_budget;
         contextWarning = `launch context selection failed, so this launch has none: ${error instanceof Error ? error.message : "unknown selection failure"}`;
@@ -607,6 +615,13 @@ export class LaunchPipeline {
     spec.env["PWD"] = { literal: spec.cwd };
     spec.env["TERM"] ??= { literal: this.#deps.baseEnv["TERM"] ?? "xterm-256color" };
     spec.env["PATH"] ??= { literal: agentPath(this.#deps.baseEnv) };
+    // KAI-191: launched for a cluster node. `kairos node` reads KAIROS_NODE, and ssh needs the user's
+    // agent for a key with a passphrase; a terminal on the node runs ssh itself.
+    if (typeof options["node"] === "string") {
+      if (agent.provider !== "generic") spec.env["KAIROS_NODE"] = { literal: options["node"] };
+      const agentSocket = this.#deps.baseEnv["SSH_AUTH_SOCK"];
+      if (agentSocket !== undefined && agentSocket !== "") spec.env["SSH_AUTH_SOCK"] = { literal: agentSocket };
+    }
 
     // The host before the commit: an unreachable host leaves the launch open for a retry.
     let host: HostPort;

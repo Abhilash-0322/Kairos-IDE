@@ -3,6 +3,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawn as nodeSpawn } from "node:child_process";
 import { nodeRunner } from "@kairos/remote";
 
 export function fakeNode(t, { shell = "/bin/zsh", queue = false } = {}) {
@@ -25,5 +26,7 @@ cd '${home}' && exec env -i HOME='${home}' SHELL='${shell}' PATH=/usr/bin:/bin:/
     config: root === null ? {} : { queue: root },
     /** A Runner whose ssh is the stand-in. */
     runner: (_file, args, opts) => nodeRunner(ssh, args, opts),
+    /** A spawn that starts the stand-in for /usr/bin/ssh and anything else as asked. */
+    spawn: (file, args, opts) => nodeSpawn(file === "/usr/bin/ssh" ? ssh : file, args, opts),
   };
 }
