@@ -27,7 +27,7 @@ export function sshOptions(options: { home?: string; shared?: boolean; connectTi
 }
 
 /** One word for the node's POSIX shell. */
-export const shellQuote = (word: string): string => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`);
+export const shellQuote = (word: string): string => (/^[A-Za-z0-9_@%+:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`);
 
 /** Full argv (without ssh itself) that runs `command`, one shell line, on the node. */
 export function sshCommand(node: string, command: string, options: Parameters<typeof sshOptions>[0] & { tty?: boolean } = {}): string[] {

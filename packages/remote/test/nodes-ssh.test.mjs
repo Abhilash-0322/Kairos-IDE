@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { controlDir, isNodeName, runOnNode, shellQuote, sshCommand } from "@kairos/remote";
 
 test("a node name is a plain Host alias", () => {
-  for (const good of ["node2", "build-2", "a.b_c", "10.0.0.2"]) assert.equal(isNodeName(good), true, good);
+  for (const good of ["build3", "build-2", "a.b_c", "10.0.0.2"]) assert.equal(isNodeName(good), true, good);
   for (const bad of ["", "-oProxyCommand=x", "a b", "user@host", "a;b", "*", "a/b", "n".repeat(129), null, 2]) assert.equal(isNodeName(bad), false, String(bad));
   assert.throws(() => sshCommand("-oProxyCommand=x", "true"), TypeError);
 });
@@ -37,4 +37,15 @@ test("runOnNode: exit 255, a timeout and a failed start mean unreachable; any ot
   assert.equal((await run({ code: 3 })).unreachable, false);
   for (const failed of [{ code: 255 }, { code: null }, { code: null, timedOut: true }]) assert.equal((await run(failed)).unreachable, true);
   assert.equal(statSync(controlDir(home)).mode & 0o777, 0o700);
+});
+
+test("shellQuote keeps words that zsh or sh would expand or read as an assignment", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const words = ["=ls", "A=b", "x=$(id)", "~root", "plain-word_1.2:3,4/5@6%7+8"];
+  for (const shell of ["/bin/sh", "/bin/zsh"]) {
+    const line = `printf '%s\\n' ${words.map(shellQuote).join(" ")}`;
+    assert.deepEqual(execFileSync(shell, ["-c", line], { encoding: "utf8" }).split("\n").slice(0, -1), words, shell);
+  }
+  assert.equal(shellQuote("A=b"), "'A=b'", "a first word with = would set a variable");
+  assert.equal(shellQuote("build-2"), "build-2");
 });
