@@ -154,6 +154,8 @@ export function TerminalView(props: {
   inputSlot?: ReactNode;
   /** KAI-176: the agent's input row holds this text typed on the Mac; null when empty or not found. */
   onInputDraft?: (draft: string | null) => void;
+  /** KAI-240: laid over the terminal's top edge, below its own notice; it takes no room, so the terminal keeps its size. */
+  over?: ReactNode;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const followRef = useRef<HTMLDivElement>(null);
@@ -916,6 +918,7 @@ export function TerminalView(props: {
           ) : null}
         </div>
       ) : null}
+      {props.over != null ? <div className="terminal-over">{props.over}</div> : null}
       {props.follow === true ? (
         <div ref={followRef} className="terminal-follow">
           <div ref={scrollRef} className="terminal-scroll">

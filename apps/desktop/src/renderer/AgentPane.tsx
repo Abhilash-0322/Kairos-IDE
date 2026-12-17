@@ -13,6 +13,7 @@ import type { KairosBridge } from "./bridge.js";
 import { runCommand, type CommandPhase } from "./commands.js";
 import { useNow } from "./hooks.js";
 import { StatusMarkerPopover } from "./StatusMarker.js";
+import { AgentNotices } from "./agent-notices.js";
 import { TerminalView, type TerminalViewHandle } from "./TerminalView.js";
 import { AgentModel } from "./agent-state.js";
 import { completionLabel } from "./completion.js";
@@ -81,9 +82,6 @@ function ActionButton(props: {
     </span>
   );
 }
-
-/** kairosd's sentence with its `command` shown as code, which can be selected and copied. */
-const withCommand = (text: string) => text.split("`").map((part, i) => (i % 2 === 1 ? <code key={i} style={{ userSelect: "text" }}>{part}</code> : part));
 
 export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads: ListModel; stateModel?: AgentModel; onTerminalHandle?: (handle: TerminalViewHandle | null) => void; onClose?: () => void; visible?: boolean; active?: boolean }) {
   const { bridge, agentId } = props;
@@ -244,7 +242,7 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
 
   return (
     <div className="pane" ref={pane}>
-      {agent.messages_waiting !== undefined ? <div className="banner" role="status" data-messages-waiting={agent.messages_waiting.count}>{agent.messages_waiting.text}</div> : null}
+      <AgentNotices agent={ended === null ? agent : agent.messages_waiting === undefined ? {} : { messages_waiting: agent.messages_waiting }} />
       {error !== null ? <div className="banner bad">Header refresh failed: {error}</div> : null}
       <div className="header">
         <h2>
@@ -271,9 +269,6 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
           <div className="row">
             <span className="badge" data-end-cause={endCause.cause?.reason}>{endCauseText(endCause.cause)}</span>
           </div>
-        ) : null}
-        {agent.hooks_off !== undefined && ended === null ? (
-          <div className={`banner${agent.hooks_off.messages === "none" ? " bad" : ""}`} role="status" data-hooks-off={agent.hooks_off.messages}>{withCommand(agent.hooks_off.text)}</div>
         ) : null}
         {completion !== null ? (
           <div className="row">

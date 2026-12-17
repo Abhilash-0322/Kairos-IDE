@@ -1,0 +1,7 @@
+/* KAI-240: notices over a terminal's top edge. The slot has no height, so the terminal keeps its size. */
+.terminal-over { position: relative; flex: none; height: 0; z-index: 3; }
+.agent-notice-lines { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: 6px; padding: 2px 6px; background: var(--bg-alt); font: 12px/1.5 var(--font-ui, system-ui, sans-serif); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
+.agent-notice-texts { flex: 1; min-width: 0; }
+.agent-notice-lines .banner { margin: 0; padding: 1px 0; border: 0; border-radius: 0; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; -webkit-user-select: text; }
+.agent-notice-lines.open .banner { white-space: normal; overflow-wrap: anywhere; }
+.agent-notice-lines > button { flex: none; padding: 1px 4px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

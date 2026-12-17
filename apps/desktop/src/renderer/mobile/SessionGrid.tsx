@@ -12,6 +12,8 @@ import type { KairosBridge } from "../bridge.js";
 import { useNow } from "../hooks.js";
 import { agentTitle } from "../queue/AgentRow.js";
 import { qchatFeedFor, type QChatView } from "../qchat/model.js";
+import { noticeWords, useAgentNotices } from "../agent-notices.js";
+import type { ListModel } from "../load.js";
 import { TerminalView } from "../TerminalView.js";
 import { MarkdownView } from "../viewers/MarkdownView.js";
 import { Empty } from "./common.js";
@@ -132,17 +134,18 @@ function OrchestratorTile(props: { bridge: KairosBridge; tile: Extract<GridTile,
   );
 }
 
-function AgentTile(props: { bridge: KairosBridge; task: TaskView; tile: Extract<GridTile, { kind: "agent" }>; now: number; demo: boolean; onOpen: () => void }) {
+function AgentTile(props: { bridge: KairosBridge; task: TaskView; tile: Extract<GridTile, { kind: "agent" }>; model: ListModel; now: number; demo: boolean; onOpen: () => void }) {
   const { agent } = props.tile;
   const termTheme = useTerminalTheme();
   const status = agent.status ?? null;
   const records = agent.attention ?? [];
   const statusText = status === null ? "status unknown" : formatStateAge(status, props.now, records);
   const runtime = agent.runtime;
+  const notices = useAgentNotices(props.model, agent);
   const live = props.tile.live && runtime != null && !props.demo;
   return (
     <Tile label={`Open ${agentTitle(agent, taskContext(props.task))}`} current={props.tile.current} tone={statusTone(status, records)} title={agentTitle(agent, taskContext(props.task))}
-      meta={joinDisplayParts([agent.provider, statusText])} onOpen={props.onOpen} testId={`grid-agent-${agent.agent_id}`}>
+      meta={joinDisplayParts([...noticeWords(notices), agent.provider, statusText])} onOpen={props.onOpen} testId={`grid-agent-${agent.agent_id}`}>
       {live ? (
         <div className="m-terminal m-grid-term" style={terminalColorVars(termTheme)} aria-hidden="true">
           <div className="m-grid-scaled">
@@ -160,6 +163,7 @@ function AgentTile(props: { bridge: KairosBridge; task: TaskView; tile: Extract<
 export function SessionGrid(props: {
   bridge: KairosBridge;
   task: TaskView;
+  model: ListModel;
   currentAgentId: string | null;
   onOpenAgent: (agentId: string) => void;
   onOpenOrchestrator: (key: string) => void;
@@ -183,7 +187,7 @@ export function SessionGrid(props: {
         <div className="m-grid">
           {tiles.map((tile) => tile.kind === "orchestrator"
             ? <OrchestratorTile key="orchestrator" bridge={props.bridge} tile={tile} onOpen={() => props.onOpenOrchestrator(tile.key)} />
-            : <AgentTile key={tile.agent.agent_id} bridge={props.bridge} task={props.task} tile={tile} now={now} demo={demo} onOpen={() => props.onOpenAgent(tile.agent.agent_id)} />)}
+            : <AgentTile key={tile.agent.agent_id} bridge={props.bridge} task={props.task} tile={tile} model={props.model} now={now} demo={demo} onOpen={() => props.onOpenAgent(tile.agent.agent_id)} />)}
         </div>
       )}
       <p className="m-dim m-grid-hint">Pinch out or tap a session to open it.</p>

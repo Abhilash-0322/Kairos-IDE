@@ -21,6 +21,8 @@ The script builds the workspace packages, starts the demo server, and writes 144
 
 Exit status 1 means a page failed: the bridge never installed, a required step found nothing, the page threw, or a PNG had the wrong size. Scenarios marked `needs: "step"` report `skip` on branches that lack the view.
 
+`--scenarios apps/desktop/test/live/demo/scenarios.notices.mjs` checks the notices over a terminal (a waiting message, hooks off) in Supervise and on the phone: one line, and the terminal keeps its size.
+
 ## Use it in a browser
 
 ```sh
