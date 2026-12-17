@@ -15,6 +15,7 @@
 // the next frame goes only after kairosd's terminal.input_ack for the
 // previous one, so a frame refused with E_INPUT_WINDOW is resent with the
 // same input_seq and never arrives out of order.
+import { LeaseAsk } from "@kairos/ksp/browser";
 import { BridgeError, type TerminalPort } from "../bridge.js";
 import { uuidv7 } from "../uuid.js";
 import type { KspConnection, KspEvent, LinkBinary, OpenConnection, TerminalKey } from "./link.js";
@@ -123,6 +124,7 @@ class TerminalView {
   private inputBytes = 0;
   private inputInFlight: { seq: number; payload: Uint8Array } | null = null;
   private inputRetry: ReturnType<typeof setTimeout> | null = null;
+  private readonly lease: LeaseAsk<PortMessage>;
   private closed = false;
   private sawLimitError = false;
   /** Relay rule 8: session.attach is the first frame; other view messages wait until an attach succeeds. */
@@ -142,6 +144,22 @@ class TerminalView {
     this.onClosed = onClosed;
     this.freshSnapshot = freshSnapshot;
     this.port = new LocalPort((msg) => this.onPortMessage(msg), () => this.close());
+    this.lease = new LeaseAsk<PortMessage>({
+      acquire: (takeover, granted, refused) =>
+        void this.forward("lease.acquire", { ...this.key, view_id: this.viewId, takeover }, (body) => granted(body["lease_gen"] as number), refused),
+      granted: (leaseGen) => {
+        this.leaseGen = leaseGen;
+        this.post({ kind: "lease", lease_gen: leaseGen });
+        this.pumpInput();
+      },
+      lost: (code, fence) => {
+        this.dropInput();
+        if (fence !== null) this.post(fence);
+        else if (code === "E_LEASE_HELD" || code === "E_LEASE_FENCED") this.post({ kind: "lease_error", code });
+        else this.post({ kind: "error", code, request: "lease.acquire" });
+      },
+      settled: () => this.pumpInput(),
+    });
     void client.closed.then(() => this.onConnectionClosed());
     if (PROBE) probeViews.add(this);
   }
@@ -189,21 +207,17 @@ class TerminalView {
         this.post({ kind: "snapshot_meta", meta: body["snapshot"] });
       });
     } else if (kind === "lease") {
-      void this.forward(
-        "lease.acquire",
-        { ...this.key, view_id: this.viewId, takeover: message["takeover"] === true },
-        (body) => {
-          this.leaseGen = body["lease_gen"] as number;
-          this.post({ kind: "lease", lease_gen: this.leaseGen });
-        },
-        (code) => {
-          if (code === "E_LEASE_HELD" || code === "E_LEASE_FENCED") this.post({ kind: "lease_error", code });
-          else this.post({ kind: "error", code, request: "lease.acquire" });
-        },
-      );
+      this.lease.ask(message["takeover"] === true);
+    } else if (kind === "release") {
+      // The person gave control back. v1 has no lease.release: closing the connection is the release (M4
+      // section 6.4 rule 6), also for a grant still under way. The view reattaches and does not ask again.
+      if (this.leaseGen === null && !this.lease.asking) return;
+      this.dropInput();
+      this.post({ kind: "closed", reason: "released", input_dropped: false });
+      this.close();
     } else if (kind === "input") {
       const bytes = message["bytes"];
-      if (this.leaseGen === null) return;
+      if (this.leaseGen === null && !this.lease.keeping) return;
       if (bytes instanceof ArrayBuffer && bytes.byteLength > 0) {
         if (this.inputBytes + bytes.byteLength > INPUT_QUEUE_BYTES || this.inputQueue.length >= INPUT_QUEUE_BYTES / 64) {
           this.post({ kind: "error", code: "E_INPUT_WINDOW", request: "terminal.input" });
@@ -218,20 +232,21 @@ class TerminalView {
     } else if (kind === "resize") {
       if (this.leaseGen === null) return; // No lease: never send a resize (M15 section 5.3).
       void this.forward("terminal.resize", { ...this.key, cols: message["cols"], rows: message["rows"], lease_gen: this.leaseGen }, () => {}, (code) => {
-        if (code === "E_LEASE_FENCED") this.leaseGen = null;
-        this.post({ kind: "error", code, request: "terminal.resize" });
+        const refusal = { kind: "error", code, request: "terminal.resize" };
+        if (code === "E_LEASE_FENCED") this.fenced(refusal);
+        else this.post(refusal);
       });
     } else if (kind === "ack") {
       this.client.event("terminal.ack", { ...this.key, view_id: this.viewId, through_seq: message["through_seq"] });
     }
   }
 
-  private async forward(type: string, body: Record<string, unknown>, ok: (body: Record<string, unknown>) => void, refuse?: (code: string) => void): Promise<void> {
+  private async forward(type: string, body: Record<string, unknown>, ok: (body: Record<string, unknown>) => void, refuse?: (code: string, details?: Record<string, unknown>) => void): Promise<void> {
     try {
       const response = await this.client.request(type, body);
       if (this.closed) return;
       if (response.ok) ok(response.body);
-      else if (refuse !== undefined) refuse(response.error.code);
+      else if (refuse !== undefined) refuse(response.error.code, response.error.details as Record<string, unknown> | undefined);
       else this.post({ kind: "error", code: response.error.code, request: type, retryable: response.error.retryable === true, ...(response.error.details === undefined ? {} : { details: response.error.details }) });
     } catch (error) {
       // The connection-close path reports the loss; log for diagnostics.
@@ -239,17 +254,29 @@ class TerminalView {
     }
   }
 
+  /** kairosd refused input or a resize: another writer took the lease. The view hears of it only if it stays lost. */
+  private fenced(refusal: PortMessage): void {
+    if (this.leaseGen === null && !this.lease.keeping) { this.dropInput(); this.post(refusal); return; }
+    this.leaseGen = null;
+    this.lease.fenced(refusal);
+  }
+
+  /** Input not sent yet. What is in flight still has its own answer to come. */
+  private dropInput(): void {
+    this.inputQueue.length = 0;
+    this.inputBytes = this.inputInFlight?.payload.byteLength ?? 0;
+  }
+
   private pumpInput(): void {
-    if (this.inputInFlight !== null || this.closed) return;
-    const payload = this.inputQueue.shift();
-    if (payload === undefined) return;
+    if (this.inputInFlight !== null || this.closed || this.lease.settling) return;
     if (this.leaseGen === null) {
       // No lease: drop, never queue (M15 section 5.3). The view already
       // showed its notice.
-      this.inputQueue.length = 0;
-      this.inputBytes = 0;
+      if (!this.lease.keeping) this.dropInput();
       return;
     }
+    const payload = this.inputQueue.shift();
+    if (payload === undefined) return;
     const seq = this.nextInputSeq++;
     this.inputInFlight = { seq, payload };
     this.client.input(this.key, seq, this.leaseGen, payload);
@@ -288,11 +315,15 @@ class TerminalView {
           if (flight !== null && this.leaseGen !== null && !this.closed) this.client.input(this.key, flight.seq, this.leaseGen, flight.payload);
         }, WINDOW_RETRY_MS);
       } else if (typeof error === "string") {
-        // E_LEASE_FENCED or a hard refusal: the view decides (M15 section 5.3).
+        const refused = this.inputInFlight;
         this.inputInFlight = null;
-        this.inputQueue.length = 0;
-        this.inputBytes = 0;
-        if (error === "E_LEASE_FENCED") this.leaseGen = null;
+        if (error === "E_LEASE_FENCED") {
+          // Never forwarded (M4 section 6.4), so it goes first once the lease is back.
+          if (refused !== null) this.inputQueue.unshift(refused.payload);
+          this.fenced({ kind: "input_ack", through_input_seq: through, error });
+          return;
+        }
+        this.dropInput(); // A hard refusal: the view decides.
       }
       this.post({ kind: "input_ack", through_input_seq: through, ...(typeof error === "string" ? { error } : {}) });
       return;
@@ -320,6 +351,7 @@ class TerminalView {
     this.closed = true;
     if (PROBE) probeViews.delete(this);
     if (this.inputRetry !== null) clearTimeout(this.inputRetry);
+    this.lease.stop();
     this.inputQueue.length = 0;
     this.inputBytes = 0;
     this.inputInFlight = null;

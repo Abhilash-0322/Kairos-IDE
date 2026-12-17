@@ -14,5 +14,6 @@ export { SCHEMA_KEYWORDS, SchemaValidator, type Json, type SchemaDocuments, type
 export * from "./ksp/transport.js";
 export * from "./ksp/channel-transport.js";
 export * from "./ksp/client-core.js";
+export * from "./ksp/lease-ask.js";
 export type * from "./ksp/types.generated.js";
 export { KSP_MESSAGE_TYPES } from "./ksp/types.generated.js";

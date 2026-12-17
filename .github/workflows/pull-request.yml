@@ -27,6 +27,12 @@ jobs:
         lane:
           - ubuntu-24.04
           - macos-15
+        # The browser tests need Chrome; without it they skip, and ci:fast fails a file that ran nothing.
+        include:
+          - lane: ubuntu-24.04
+            chrome: /usr/bin/google-chrome
+          - lane: macos-15
+            chrome: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
     steps:
       # Full history: ci:fast compares the change with its merge base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,8 +45,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # ci:fast lints while it builds, and lint reads the built packages. A fresh checkout has none, so
+      # lint could read a half-written file. Building first leaves nothing to write.
+      - name: Build
+        run: pnpm --config.verify-deps-before-run=false exec tsc -b
+
       # The two-minute cap fits a developer's computer. A hosted runner is slower and starts cold.
       - name: Fast checks
         env:
           KAIROS_FAST_CAP_SECONDS: "900"
+          KAIROS_CHROME: ${{ matrix.chrome }}
+          # Hosted machines have three or four slower cores, and the browser tests draw without a GPU.
+          KAIROS_FAST_WORKERS: "2"
         run: pnpm run ci:fast --base origin/main

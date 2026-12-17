@@ -58,6 +58,7 @@
       "why": "kairosd daemon logic without restart races: state, task/agent update, identity, attention, launch contracts, KSP errors, and the files API (the newest high-churn surface). Excludes host-link, files-diff, cleanup, access, and lifecycle/singleton files (slow or timing-bound; ci:quick runs them).",
       "files": {
         "services/kairosd/test/state.test.mjs": 0.54,
+        "services/kairosd/test/hooks-off.test.mjs": 4.2,
         "services/kairosd/test/task-update.test.mjs": 8.97,
         "services/kairosd/test/schedule-service.test.mjs": 3.8,
         "services/kairosd/test/task-update-cleanup.test.mjs": 4.03,

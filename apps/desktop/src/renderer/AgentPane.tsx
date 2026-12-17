@@ -82,6 +82,9 @@ function ActionButton(props: {
   );
 }
 
+/** kairosd's sentence with its `command` shown as code, which can be selected and copied. */
+const withCommand = (text: string) => text.split("`").map((part, i) => (i % 2 === 1 ? <code key={i} style={{ userSelect: "text" }}>{part}</code> : part));
+
 export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads: ListModel; stateModel?: AgentModel; onTerminalHandle?: (handle: TerminalViewHandle | null) => void; onClose?: () => void; visible?: boolean; active?: boolean }) {
   const { bridge, agentId } = props;
   const model = useMemo(() => props.stateModel ?? new AgentModel(props.loads, agentId), [props.stateModel, props.loads, agentId]);
@@ -267,6 +270,9 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
           <div className="row">
             <span className="badge" data-end-cause={endCause.cause?.reason}>{endCauseText(endCause.cause)}</span>
           </div>
+        ) : null}
+        {agent.hooks_off !== undefined && ended === null ? (
+          <div className={`banner${agent.hooks_off.messages === "none" ? " bad" : ""}`} role="status" data-hooks-off={agent.hooks_off.messages}>{withCommand(agent.hooks_off.text)}</div>
         ) : null}
         {completion !== null ? (
           <div className="row">

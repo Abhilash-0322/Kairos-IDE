@@ -109,6 +109,8 @@ export function registerIdentity(
   launchRoleFor?: (agentId: string, runtime: RuntimeKey | null) => Promise<AgentLaunchRole | null>,
   /** KAI-220: why kairosd ended this generation, or null while it runs or when it ended on its own. */
   endCauseFor?: (key: RuntimeKey) => object | null,
+  /** KAI-240: agent.get's optional `hooks_off` (launch/hooks-off.ts). */
+  hooksOffFor?: (agentId: string) => Promise<object | null>,
 ): void {
   const endCauseOf = (agent: AgentRow) => {
     const cause = agent.status_runtime ? endCauseFor?.(agent.status_runtime) ?? null : null;
@@ -151,6 +153,7 @@ export function registerIdentity(
     const view = agentResponse(agent);
     // KAI-156: `kairos agent get` shows the role; a failed lookup never fails the read.
     const role = launchRoleFor === undefined ? null : await launchRoleFor(view.agent_id, view.runtime).catch(() => null);
-    return { agent: view, ...(role === null ? {} : { launch_role: role }) };
+    const hooksOff = (await hooksOffFor?.(view.agent_id).catch(() => null)) ?? null;
+    return { agent: hooksOff === null ? view : { ...view, hooks_off: hooksOff }, ...(role === null ? {} : { launch_role: role }) };
   });
 }

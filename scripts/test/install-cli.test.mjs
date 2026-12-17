@@ -174,7 +174,7 @@ test("an update from a checkout replaces a host with no open terminal, and refus
   await assert.doesNotReject(check(() => 0));
   await assert.rejects(check(() => 1), /1 terminal is still open in Kairos, and they keep running/);
   await assert.rejects(assertNoLiveHost(support, host, undefined, undefined, () => 3, async (open) => [`KAI-7 Fix the menu (${open})`]),
-    (error) => error instanceof InUse && error.exitCode === 4 && /^3 terminals are still open.*\n {2}KAI-7 Fix the menu \(3\)\nClose your agents/.test(error.message));
+    (error) => error instanceof InUse && error.exitCode === 4 && /^3 terminals are still open.*\n {2}KAI-7 Fix the menu \(3\)\nClose your agents.*\nIf one of them has already ended, .*`kairos session terminate <ID>` clears it\.$/.test(error.message));
   await assert.rejects(check(() => null), (error) => error instanceof InUse && /cannot tell whether agents are still open, so nothing was stopped/.test(error.message), "unknown counts as open");
   await assert.rejects(check(undefined), /approved drain/, "the reviewed-commit install still waits for a drain");
 

@@ -18,6 +18,7 @@ import * as xtermNS from "@xterm/xterm";
 import { createClientBinding } from "@kairos/terminal-state/client-binding";
 import type { ClientBinding, ClientTerminal } from "@kairos/terminal-state/types";
 import type { KairosBridge, TerminalKey, TerminalPort } from "./bridge.js";
+import { SCROLLBAR_WIDTH, drawnCell, gridFor, renderService, webglWidth } from "./terminal-grid.js";
 import { AttachRetries, BACKOFF_MAX_MS, BACKOFF_MIN_MS, SNAPSHOT_TRIES, type AttachDecision } from "./attach-policy.js";
 import { TerminalStream, SNAPSHOT_MAX_BYTES } from "./terminal-stream.js";
 import { TerminalRenderer, onForceDomChange, readForceDom, type RendererState, type WebglAddonLike } from "./terminal-renderer.js";
@@ -103,7 +104,7 @@ export function measurable(container: { isConnected: boolean; clientWidth: numbe
 /** The grid that fits `container` in the given appearance's font (KAI-128: the Settings › Terminal font by default). */
 export function terminalDimensions(container: HTMLElement, appearance: Pick<TerminalAppearance, "fontFamily" | "fontSize" | "lineHeight"> = readAppearance()): { cols: number; rows: number } {
   const cell = measureCell(container, appearance.fontFamily, appearance.fontSize, appearance.lineHeight);
-  return { cols: Math.max(2, Math.floor(container.clientWidth / cell.width)), rows: Math.max(1, Math.floor(container.clientHeight / cell.height)) };
+  return gridFor(container, readForceDom() ? cell : { ...cell, width: webglWidth(cell.width, globalThis.devicePixelRatio || 1) });
 }
 
 export function TerminalView(props: {
@@ -241,11 +242,12 @@ export function TerminalView(props: {
 
     // WebGL only while on screen: the host's flag and the view's own box (an
     // IntersectionObserver reports a panel Dockview detached as not intersecting).
+    let refit = () => {}; // fitWithLease, once it exists.
     const renderer = new TerminalRenderer({
       terminal: term as unknown as { loadAddon(addon: WebglAddonLike): void },
       createAddon: createWebglAddon,
       forceDom: readForceDom(),
-      onChange: (state) => callbacks.current.onRenderer?.(state),
+      onChange: (state) => { callbacks.current.onRenderer?.(state); refit(); },
       onError: (error) => console.warn("kairos: WebGL renderer unavailable; using the DOM renderer", error),
     });
     let hostVisible = props.visible !== false;
@@ -266,7 +268,10 @@ export function TerminalView(props: {
     syncRenderer();
 
     const box = follow && scrollRef.current !== null ? scrollRef.current : container;
-    const fit = () => terminalDimensions(box, appearance);
+    const fit = () => {
+      const cell = drawnCell(term);
+      return cell === null ? terminalDimensions(box, appearance) : gridFor(box, cell, follow ? 0 : SCROLLBAR_WIDTH);
+    };
 
     const send = (msg: PortMsg, transfer?: ArrayBuffer[]) => {
       // DOM ports transfer ArrayBuffers (M13 section 9.3: transferred, not copied).
@@ -412,6 +417,9 @@ export function TerminalView(props: {
 
     const fitWithLease = () => {
       if (disposed || leaseGen === null || !stream.ready || !measurable(box)) return;
+      // The two renderers draw different widths. Off screen or while WebGL loads the DOM one is only
+      // passing through, and fitting to it would redraw the agent twice on every tab switch.
+      if (renderer.state.reason === "hidden" || renderer.state.reason === "loading") return;
       // Wrap for this phone never resizes the PTY: the Mac's columns stay authoritative (round 4).
       if (follow && !layout().resizePty) return;
       const dims = fit();
@@ -423,6 +431,10 @@ export function TerminalView(props: {
         send({ kind: "resize", cols: dims.cols, rows: dims.rows });
       }, RESIZE_DEBOUNCE_MS);
     };
+
+    // The drawn cell changed: WebGL came or went, a new font, or the window moved to another display.
+    refit = fitWithLease;
+    const onCell = renderService(term)?.onDimensionsChange?.(fitWithLease);
 
     const onMessage = (msg: PortMsg) => {
       if (disposed) return;
@@ -457,7 +469,7 @@ export function TerminalView(props: {
         case "lease": {
           setLease(msg["lease_gen"] as number);
           setTakeoverOffered(false);
-          if (noticeRef.current?.kind === "lease") raiseNotice(null);
+          if (noticeRef.current?.kind === "lease" || noticeRef.current?.kind === "input-dropped") raiseNotice(null);
           sendTakeoverTried = false;
           pump();
           fitFont();
@@ -767,7 +779,7 @@ export function TerminalView(props: {
       },
       release: () => {
         wantLease = false; pendingText = [];
-        if (leaseGen !== null) send({ kind: "release" });
+        send({ kind: "release" }); // Always: the bridge may still be asking after the view was told it is lost.
         keyboard = false;
         setLease(null);
         relayout();
@@ -833,6 +845,7 @@ export function TerminalView(props: {
       slotObserver?.disconnect();
       onParsed?.dispose();
       onBuffer?.dispose();
+      onCell?.dispose();
       disposed = true;
       if (modelRetry !== null) clearTimeout(modelRetry);
       retryRef.current = null;

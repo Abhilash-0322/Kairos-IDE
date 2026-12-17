@@ -21,6 +21,7 @@ import { NO_RUNTIME_TOKENS, decodeCursor, encodeCursor, registerIdentity, storag
 import { HookObservationSink, registerObservations } from "./ksp/observations.js";
 import { HeuristicSampler, TranscriptDriver } from "./ksp/status-drivers.js";
 import { launchPromptText, antigravityAdapter, claudeAdapter, codexAdapter, copilotAdapter, geminiAdapter, kimiAdapter, type ManifestEntry } from "@kairos/providers";
+import { hooksOff, type HooksFacts, type HooksOff } from "./launch/hooks-off.js";
 import { StatusAnalyticsBridge } from "./ksp/status-analytics-bridge.js";
 import { ApprovalService, registerApprovals, type LiveAgent } from "./approvals/service.js";
 import { MAX_SNAPSHOT_BYTES, SnapshotBridge, SnapshotFailure } from "./snapshots.js";
@@ -417,6 +418,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   let hostStarting: Promise<HostConnection> | null = null;
   const summaries = new Map<string, Record<string, unknown>>();
   const spawnsPending = new Set<string>(); // Keys with a pty.spawn awaiting its answer.
+  /** Generations whose exit the host reported. A command that ends at once does so before its launch is recorded (KAI-240). */
+  const exits = new Map<string, unknown>();
   const attachments = new Map<string, Map<Socket, Attachment>>();
   /** Highest output seq the host has pumped for a session (KAI-062 rewind detection). */
   const streamHead = new Map<string, number>();
@@ -715,6 +718,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const record = findRecord(key);
     if (event.type === "session.state") {
       summaries.set(id, event.body);
+      if (event.body["exit"]) exits.set(id, event.body["exit"]);
       if (record?.intent) {
         // A spawn whose answer was lost has landed: finish its intent and write the receipt (review B2).
         // While our own pty.spawn is still waiting, its answer decides instead (review NB1).
@@ -732,6 +736,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         }
       }
     } else if (event.type === "stream.exit") {
+      exits.set(id, event.body["exit"]);
       if (record) {
         record.exit = event.body["exit"];
         record.state = "exited";
@@ -1421,6 +1426,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     return launchRole({ agent_id: agentId, role: typeof options["role"] === "string" ? options["role"] : null, prompt }, (id) => coreAgents?.agentRole(id) ?? null, await roleContext(agentId));
   }
 
+  /** KAI-240: why messages do not reach this agent's live session, or null when they do. */
+  async function agentHooksOff(agentId: string): Promise<HooksOff | null> {
+    return storage === null ? null : hooksOff(await storage.query<HooksFacts | null>("launch.hooks_facts", { agent_id: agentId }));
+  }
+
   /** KAI-236: the agent row's recorded role and its task's other orchestrators. */
   async function roleContext(agentId: string): Promise<import("./development/tools/launch.js").RoleContext> {
     return storage!.query("agent.role_context", { agent_id: agentId });
@@ -1792,7 +1802,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const previous = leases.holder(key);
     const before = leases.generation(key);
     const got = leases.acquire(key, holder, viewId, takeover, startGen);
-    if (!got.ok) failWith(err("E_LEASE_HELD", "another view holds the lease; send takeover: true to take it", true));
+    if (!got.ok) {
+      // KAI-240: kairosd's own hold ends by itself after the Enter, so a view waits for it instead of taking over.
+      if (previous?.connection instanceof ScheduleWriter) failWith(err("E_LEASE_HELD", "Kairos is typing a message or prompt into this session; try again in a moment", true, { holder: previous.connection.role }));
+      failWith(err("E_LEASE_HELD", "another view holds the lease; send takeover: true to take it", true));
+    }
     const leaseGen = (got as { lease_gen: number }).lease_gen;
     const set = await connection.request("lease.set", { ...key, lease_gen: leaseGen });
     if (!set.ok) {
@@ -2018,7 +2032,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerIdentity(handlers, () => identityReady, runtimeFor, agentLaunchRole, (key) => {
     const record = findRecord(key);
     return record === undefined || ["starting", "running", "terminating"].includes(record.state) ? null : record.end_cause ?? null;
-  });
+  }, agentHooksOff);
   registerSetup(handlers, () => setupReady, cleanupTaskTrigger(() => cleanupKsp, () => state === "ready"));
   // KAI-236: a moved orchestrator role is told at once to the agents already waiting for input.
   handlers.wrap("agent.update", (inner) => async (request, body) => {
@@ -2580,6 +2594,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         // The provider path of session.create, as `kairos session create --task` sends it (role cli).
         createSession: async (body) => (await sessionCreate(body, "cli")) as Record<string, unknown>,
         optionWarnings: async (provider, launchOptions) => (await launch?.pipeline.optionWarnings(provider, launchOptions)) ?? [],
+        hooksOff: agentHooksOff,
         recordPrompt: async ({ task_id, agent_id, prompt }) => {
           // Best effort, as the CLI does after a launch: the prompt reaches the task placement agent.
           // The schedule's title already names the agent, so only its description is asked for.
@@ -2726,10 +2741,14 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       usage: usageAdapter,
       ...(statusBridge === null ? {} : { statusObserver: observationSink }),
       host: async ({ start }) => hostPort(start ? await ensureHost() : requireHost()),
-      publish: (record) => {
+      publish: (read) => {
+        // The host already reported this generation's exit, so a row that says otherwise is older.
+        const exit = ["exited", "failed"].includes(read.state) ? undefined : exits.get(keyId(read));
+        const record: SessionRecord = exit === undefined ? read : { ...read, state: "exited", exit };
         const at = sessions.sessions.findIndex((r) => r.session_id === record.session_id && r.runtime_epoch === record.runtime_epoch);
         if (at === -1) sessions.sessions.push(record);
         else sessions.sessions[at] = { ...record, receipts: sessions.sessions[at]!.receipts };
+        if (exit !== undefined) save(); // Sends the exit to SQLite again: it drops one that comes before host_running.
         publishState(record);
       },
       trace,

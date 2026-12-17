@@ -82,7 +82,11 @@ export function codexBinding(options: CodexBindingOptions): ProviderBinding {
       // KAI-099: no binary means the installed Codex CLI (resolve-binary.ts); an explicit one must be absolute.
       const binary = (options.resolveBinary ?? ((given: unknown) => providerBinary("codex", given, options.env)))(opts["binary"]);
       // M11: CODEX_HOME defaults to Codex's own (~/.codex); the adapter refuses one the agent could write.
-      const codexHome = realpathSync(typeof opts["codex_home"] === "string" ? opts["codex_home"] : join(options.env["HOME"] ?? "", ".codex"));
+      const ownHome = options.env["HOME"] ? join(options.env["HOME"], ".codex") : ".codex";
+      // Codex makes its own folder on its first start, but stops when CODEX_HOME names a missing one. Made here, a
+      // Codex nobody has signed in to yet opens its sign-in in the terminal instead of failing to start (KAI-240).
+      if (typeof opts["codex_home"] !== "string" && options.env["HOME"]) mkdirSync(ownHome, { recursive: true, mode: 0o700 });
+      const codexHome = realpathSync(typeof opts["codex_home"] === "string" ? opts["codex_home"] : ownHome);
       const env: Record<string, string> = {};
       for (const key of ["PATH", "HOME"]) if (options.env[key] !== undefined) env[key] = options.env[key]!;
       const probe = await codexAdapter.probe({

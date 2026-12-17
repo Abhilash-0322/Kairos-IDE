@@ -352,6 +352,16 @@
           "$ref": "common.schema.json#/$defs/SessionEndCause",
           "$comment": "KAI-220: why kairosd ended the generation status_runtime names (a pause, an idle exit), as SessionView.end_cause. Present only once that generation has ended and while it is the agent's current one."
         },
+        "hooks_off": {
+          "$comment": "KAI-240: present on agent.get only, while the agent's live session runs without Kairos's hooks, so Kairos cannot always see it wait for input. messages none: no message or scheduled prompt arrives, and schedule.add refuses a resume with E_RESUME_NOT_AVAILABLE. after_turn: they arrive once the agent finishes a turn. text is one sentence for the user, with the fix; command is the command in it, null when no command fixes it. Absent from older daemons and for another Mac's agent.",
+          "type": "object",
+          "properties": {
+            "messages": { "enum": ["none", "after_turn"] },
+            "text": { "type": "string", "minLength": 1 },
+            "command": { "type": ["string", "null"], "minLength": 1 }
+          },
+          "required": ["messages", "text", "command"]
+        },
         "host": {
           "$ref": "owner.schema.json#/$defs/HostTag",
           "$comment": "M21 section 8 (KAI-193 L5): present only on another Mac's mirrored row."

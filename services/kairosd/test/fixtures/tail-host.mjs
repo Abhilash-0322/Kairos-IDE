@@ -62,6 +62,13 @@ function handle(type, body, conn) {
       if (s.leaseFault) s.leaseFaultsLeft = Number(s.leaseFault[2]);
       sessions.set(key, s);
       if ((body.argv ?? []).includes("GATE:lose-answer")) return null; // The spawn landed; the answer never arrives.
+      const ended = (body.argv ?? []).find((a) => a === "GATE:exit-before-answer" || a === "GATE:exit-after-answer");
+      if (ended !== undefined) { // The command ends at once: its exit event leaves just before or just after this answer.
+        s.state = "exited";
+        s.exit = { reason: "exited", exit_code: 3, signal: null, output_complete: true, tree_clean: true, survivors: [], final_seq: 0 };
+        const report = () => conn.write(encodeControl({ v: 1, kind: "evt", type: "stream.exit", body: { session_id: s.session_id, runtime_epoch: s.runtime_epoch, seq: 0, exit: s.exit } }));
+        if (ended === "GATE:exit-before-answer") report(); else setImmediate(report);
+      }
       return { body: { created: true, state: "running", pid: process.pid, started_at: s.started_at } };
     }
     case "pty.terminate": {

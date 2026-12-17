@@ -13,6 +13,8 @@ import { fileURLToPath } from "node:url";
 import { startDaemon } from "../dist/daemon.js";
 import { bracketedPaste } from "../dist/schedule/deliver.js";
 import { client, socketPath, tempSupport, trackHost } from "./helpers.mjs";
+import { openTerminal as openPhoneTerminal } from "../../../apps/remote-web/dist-node/terminal.js";
+import { TerminalViews } from "../../../apps/desktop/dist/renderer/bridge/terminal.js";
 
 const TAIL_HOST = fileURLToPath(new URL("./fixtures/tail-host.mjs", import.meta.url));
 const SCHEDULE_ID = "0190c2a4-0000-7000-8000-00000000abcd";
@@ -176,4 +178,113 @@ test("two deliveries to one session: the second starts after the first one's Ent
   assert.deepEqual(inputs(key).slice(4), [bracketedPaste("third")], "the person did not wait for the delivery");
   assert.equal((await interrupted).outcome, "unknown");
   assert.deepEqual(await waiting, { outcome: "sent" });
+});
+
+/** The apps' own terminal code on a real connection to this kairosd. */
+const opener = (d) => async (_kind, handlers) => {
+  const c = await d.connect();
+  const push = c.events.push.bind(c.events);
+  c.events.push = (event) => { handlers.onEvent(event); return push(event); };
+  for (const event of c.events) handlers.onEvent(event);
+  const conn = {
+    request: (type, body) => c.request(type, body),
+    event: (type, body) => c.writeRaw(client.encodeControl({ v: 1, kind: "evt", type, body })),
+    input: (key, seq, gen, payload) => c.writeRaw(client.inputFrame(key, seq, gen, payload)),
+    close: () => c.close(), closed: c.closed, closeReason: undefined,
+  };
+  return { conn, hello: { daemon_epoch: 1, daemon_state: "ready" } };
+};
+const APPS = {
+  desktop: (d, t) => { const views = new TerminalViews(opener(d)); t.after(() => views.stop()); return (key) => views.openTerminal(key); },
+  phone: (d) => (key) => openPhoneTerminal(opener(d), key),
+};
+for (const [app, opens] of Object.entries(APPS)) {
+  test(`typing in the open ${app} terminal while kairosd types a message: nothing is lost, repeated or merged (KAI-240)`, { timeout: 60_000 }, async (t) => {
+    const d = await boot(t);
+    const cli = await d.connect();
+    const key = await session(cli, `typing-${app}`);
+    const inputs = () => d.log().filter((e) => e.type === "input" && e.key === `${key.session_id}/${key.runtime_epoch}`);
+    const port = await opens(d, t)(key);
+    t.after(() => port.close());
+    const seen = [];
+    port.onMessage((m) => { if (m.kind !== "output" && m.kind !== "snapshot_chunk") seen.push(m); });
+    const type = (text) => { for (const one of text) port.post({ kind: "input", bytes: new TextEncoder().encode(one).buffer }); };
+    const leases = () => seen.filter((m) => m.kind === "lease").length;
+    port.post({ kind: "attach", after_seq: null });
+    await waitFor("the attach", () => seen.some((m) => m.kind === "attached"));
+    port.post({ kind: "lease", takeover: false });
+    await waitFor("the lease", () => leases() === 1);
+
+    for (const round of [1, 2, 3]) {
+      const from = inputs().length;
+      const text = `message ${round}`;
+      const sent = d.deliver()(key, text, { scheduleId: `typing-${round}`, ready: async () => true, authorize: async () => null, readyTimeoutMs: 1_000 });
+      await waitFor("the paste", () => inputs().length > from);
+      type("during"); // In the 400 ms before the Enter.
+      await sleep(200);
+      type("-gap");
+      assert.deepEqual(await sent, { outcome: "sent" });
+      const entered = Date.now();
+      type("-after");
+      await waitFor("the typed keys", () => inputs().length >= from + 2 + "during-gap-after".length);
+      await sleep(300);
+      const got = inputs().slice(from);
+      assert.deepEqual(got.slice(0, 2).map((e) => e.payload), [bracketedPaste(text), "\r"], "the message and its Enter, nothing between them");
+      assert.equal(got.slice(2).map((e) => e.payload).join(""), "during-gap-after");
+      assert.ok(Date.parse(got[2].at) - entered >= 100, "not in the same breath as the Enter");
+    }
+    assert.deepEqual(seen.filter((m) => m.error !== undefined || m.kind === "lease_error" || m.kind === "error"), [], "the window is told nothing");
+
+    // Another client really takes the input: it keeps it, and the window says so.
+    const from = inputs().length;
+    const other = await cli.request("lease.acquire", { ...key, view_id: "cli", takeover: true });
+    assert.equal(other.ok, true);
+    type("x");
+    await waitFor("the fence", () => seen.some((m) => m.error === "E_LEASE_FENCED"));
+    type("y");
+    await sleep(600);
+    assert.equal((await cli.request("lease.acquire", { ...key, view_id: "cli", takeover: false })).body.lease_gen, other.body.lease_gen, "it still holds the input");
+    assert.equal(inputs().length, from, "no key was typed");
+  });
+
+  test(`a ${app} terminal opened while kairosd types a message gets the input as soon as it is done (KAI-240)`, { timeout: 60_000 }, async (t) => {
+    const d = await boot(t);
+    const key = await session(await d.connect(), `opening-${app}`);
+    const inputs = () => d.log().filter((e) => e.type === "input" && e.key === `${key.session_id}/${key.runtime_epoch}`).map((e) => e.payload);
+    const sent = d.deliver()(key, "hello", { scheduleId: "opening", ready: async () => true, authorize: async () => null, readyTimeoutMs: 1_000, enterGapMs: 1_500 });
+    await waitFor("the paste", () => inputs().length === 1);
+    const port = await opens(d, t)(key);
+    t.after(() => port.close());
+    const seen = [];
+    port.onMessage((m) => seen.push(m));
+    port.post({ kind: "attach", after_seq: null });
+    await waitFor("the attach", () => seen.some((m) => m.kind === "attached"));
+    port.post({ kind: "lease", takeover: false });
+    await sleep(400);
+    assert.ok(!seen.some((m) => m.kind === "lease"), "kairosd still holds the input");
+    assert.deepEqual(await sent, { outcome: "sent" });
+    await waitFor("the lease", () => seen.some((m) => m.kind === "lease"));
+    port.post({ kind: "input", bytes: new TextEncoder().encode("k").buffer });
+    await waitFor("the typed key", () => inputs().length === 3);
+    assert.deepEqual(inputs(), [bracketedPaste("hello"), "\r", "k"]);
+    assert.deepEqual(seen.filter((m) => m.kind === "lease_error" || m.kind === "error" || m.error !== undefined), [], "no 'held by another client'");
+  });
+}
+
+test("the iPhone app's Release gives the input back: another client gets it without taking over (KAI-240)", { timeout: 60_000 }, async (t) => {
+  const d = await boot(t);
+  const mac = await d.connect();
+  const key = await session(mac, "release");
+  const port = await APPS.desktop(d, t)(key); // The iPhone app uses the desktop's bridge.
+  const seen = [];
+  port.onMessage((m) => seen.push(m));
+  port.post({ kind: "attach", after_seq: null });
+  port.post({ kind: "lease", takeover: true });
+  await waitFor("the lease", () => seen.some((m) => m.kind === "lease"));
+  const acquire = () => mac.request("lease.acquire", { ...key, view_id: "mac", takeover: false });
+  assert.equal((await acquire()).error?.code, "E_LEASE_HELD");
+  port.post({ kind: "release" });
+  let got = null;
+  for (let i = 0; i < 50 && got?.ok !== true; i += 1) { await sleep(20); got = await acquire(); }
+  assert.equal(got.ok, true, JSON.stringify(got.error));
 });

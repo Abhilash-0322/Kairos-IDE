@@ -1,0 +1,21 @@
+{
+  "type": "agent.get",
+  "direction": "response",
+  "body": {
+    "agent": {
+      "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708194",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708193",
+      "provider": "codex",
+      "provider_session_id": "thread-1",
+      "runtime": {
+        "session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708195",
+        "runtime_epoch": 1
+      },
+      "hooks_off": {
+        "messages": "none",
+        "text": "This agent cannot receive messages or scheduled prompts, because other accounts can change ~/.local: run `chmod go-w ~/.local`, then restart the agent.",
+        "command": "chmod go-w ~/.local"
+      }
+    }
+  }
+}

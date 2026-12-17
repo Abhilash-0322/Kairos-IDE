@@ -14,6 +14,7 @@
 //
 // Closing the port closes the connection, which releases the lease (M4
 // section 6.4), so leaving the agent view always returns control to the Mac.
+import { LeaseAsk } from "@kairos/ksp/browser";
 import { BridgeError, type TerminalKey, type TerminalPort } from "./bridge-types.js";
 import type { KspConnection, LinkBinary, OpenConnection } from "./connect.js";
 import { uuidv7 } from "./ids.js";
@@ -81,6 +82,7 @@ class TerminalLink {
   private queuedBytes = 0;
   private inFlight: { seq: number; payload: Uint8Array } | null = null;
   private retry: ReturnType<typeof setTimeout> | null = null;
+  private readonly lease: LeaseAsk<PortMessage>;
   private closed = false;
   readonly port: LocalPort;
   private readonly key: TerminalKey;
@@ -91,6 +93,17 @@ class TerminalLink {
     this.key = key;
     this.conn = conn;
     this.port = new LocalPort((msg) => this.fromView(msg), () => this.close());
+    this.lease = new LeaseAsk<PortMessage>({
+      acquire: (takeover, granted, refused) =>
+        void this.forward("lease.acquire", { ...this.key, view_id: this.viewId, takeover }, (body) => granted(body["lease_gen"] as number), refused),
+      granted: (leaseGen) => { this.leaseGen = leaseGen; this.post({ kind: "lease", lease_gen: leaseGen }); this.pump(); },
+      lost: (code, fence) => {
+        this.dropInput();
+        this.post(fence ?? (code === "E_LEASE_HELD" || code === "E_LEASE_FENCED" || code === "E_ACCESS_LEVEL"
+          ? { kind: "lease_error", code } : { kind: "error", code, request: "lease.acquire" }));
+      },
+      settled: () => this.pump(),
+    });
     void conn.closed.then(() => {
       if (this.closed) return;
       this.post({ kind: "closed", reason: conn.closeReason ?? "lost", input_dropped: this.inFlight !== null || this.queue.length > 0 });
@@ -112,21 +125,18 @@ class TerminalLink {
         void this.forward("terminal.snapshot", { ...this.key, max_bytes: msg["max_bytes"] }, (body) => this.post({ kind: "snapshot_meta", meta: body["snapshot"] }));
         break;
       case "lease":
-        void this.forward("lease.acquire", { ...this.key, view_id: this.viewId, takeover: msg["takeover"] === true }, (body) => {
-          this.leaseGen = body["lease_gen"] as number;
-          this.post({ kind: "lease", lease_gen: this.leaseGen });
-        }, (code) => this.post(code === "E_LEASE_HELD" || code === "E_LEASE_FENCED" || code === "E_ACCESS_LEVEL"
-          ? { kind: "lease_error", code } : { kind: "error", code, request: "lease.acquire" }));
+        this.lease.ask(msg["takeover"] === true);
         break;
       case "release":
         // There is no lease.release (M4 section 6.4); dropping local input is
         // enough until the view closes, which ends the lease on the Mac.
+        this.lease.stop();
         this.leaseGen = null;
-        this.queue.length = 0; this.queuedBytes = 0;
+        this.dropInput();
         break;
       case "input": {
         const bytes = msg["bytes"];
-        if (this.leaseGen === null || !(bytes instanceof ArrayBuffer) || bytes.byteLength === 0) return;
+        if ((this.leaseGen === null && !this.lease.keeping) || !(bytes instanceof ArrayBuffer) || bytes.byteLength === 0) return;
         if (this.queuedBytes + bytes.byteLength > INPUT_QUEUE_BYTES) { this.post({ kind: "error", code: "E_INPUT_WINDOW", request: "terminal.input" }); return; }
         this.queuedBytes += bytes.byteLength;
         for (let offset = 0; offset < bytes.byteLength; offset += MAX_INPUT_PAYLOAD) {
@@ -144,20 +154,26 @@ class TerminalLink {
     }
   }
 
-  private async forward(type: string, body: Record<string, unknown>, ok: (body: Record<string, unknown>) => void, refuse?: (code: string) => void): Promise<void> {
+  private async forward(type: string, body: Record<string, unknown>, ok: (body: Record<string, unknown>) => void, refuse?: (code: string, details?: Record<string, unknown>) => void): Promise<void> {
     try {
       const response = await this.conn.request(type, body);
       if (this.closed) return;
       if (response.ok) ok(response.body);
-      else if (refuse !== undefined) refuse(response.error.code);
+      else if (refuse !== undefined) refuse(response.error.code, response.error.details as Record<string, unknown> | undefined);
       else this.post({ kind: "error", code: response.error.code, request: type });
     } catch {
       // The close path reports the loss.
     }
   }
 
+  /** Input not sent yet. What is in flight still has its own answer to come. */
+  private dropInput(): void {
+    this.queue.length = 0;
+    this.queuedBytes = this.inFlight?.payload.byteLength ?? 0;
+  }
+
   private pump(): void {
-    if (this.inFlight !== null || this.closed || this.leaseGen === null) return;
+    if (this.inFlight !== null || this.closed || this.leaseGen === null || this.lease.settling) return;
     const payload = this.queue.shift();
     if (payload === undefined) return;
     const seq = this.nextInputSeq++;
@@ -187,8 +203,16 @@ class TerminalLink {
           if (flight !== null && this.leaseGen !== null && !this.closed) this.conn.input(this.key, flight.seq, this.leaseGen, flight.payload);
         }, WINDOW_RETRY_MS);
       } else if (typeof error === "string") {
-        this.inFlight = null; this.queue.length = 0; this.queuedBytes = 0;
-        if (error === "E_LEASE_FENCED") this.leaseGen = null;
+        const refused = this.inFlight;
+        this.inFlight = null;
+        if (error === "E_LEASE_FENCED" && (this.leaseGen !== null || this.lease.keeping)) {
+          // Another writer took the lease. This input was never forwarded, so it goes first once the lease is back.
+          if (refused !== null) this.queue.unshift(refused.payload);
+          this.leaseGen = null;
+          this.lease.fenced({ kind: "input_ack", through_input_seq: through, error });
+          return;
+        }
+        this.dropInput();
       }
       this.post({ kind: "input_ack", through_input_seq: through, ...(typeof error === "string" ? { error } : {}) });
     } else if (type === "terminal.resized") this.post({ kind: "resized", seq: body["seq"], cols: body["cols"], rows: body["rows"] });
@@ -200,6 +224,7 @@ class TerminalLink {
     if (this.closed) return;
     this.closed = true;
     if (this.retry !== null) clearTimeout(this.retry);
+    this.lease.stop();
     this.queue.length = 0;
     this.inFlight = null;
     this.leaseGen = null;

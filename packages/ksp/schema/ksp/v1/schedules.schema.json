@@ -622,7 +622,7 @@
           "items": {
             "type": "string"
           },
-          "$comment": "since 1.0: KAI-156 lane H. Requested launch options that will not apply to the installed provider CLI (permissions, idle_exit_minutes); absent when there are none. The launch or schedule still went ahead."
+          "$comment": "since 1.0: KAI-156 lane H. Requested launch options that will not apply to the installed provider CLI (permissions, idle_exit_minutes); or, for a resume (KAI-240), AgentView hooks_off text when the prompt arrives only after the agent finishes a turn; absent when there are none. The launch or schedule still went ahead."
         }
       },
       "required": [

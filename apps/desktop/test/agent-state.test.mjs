@@ -118,3 +118,16 @@ test("sidebar snapshot and header reads share one eight-request budget", async (
   assert.equal(maximum, 8); gate.resolve(); await loading; await turn();
   assert.ok(maximum <= 8); assert.equal(header.current.vm.agent.agent_id, "a1");
 });
+
+test("KAI-240: the pane says why messages do not reach an agent without hooks, with the command as code; gone with the notice", async (t) => {
+  const { bridge, loads, header } = fixture(t);
+  const text = "This agent cannot receive messages or scheduled prompts, because other accounts can change ~/.local: run `chmod go-w ~/.local`, then restart the agent.";
+  let agent = agentView({ hooks_off: { messages: "none", text, command: "chmod go-w ~/.local" } });
+  bridge.on("agent.get", async () => ({ agent }));
+  const pane = () => renderToStaticMarkup(createElement(AgentPane, { bridge, loads, agentId: "a1", stateModel: header }));
+  await loads.load(); await turn();
+  assert.match(pane(), /<div class="banner bad" role="status" data-hooks-off="none">This agent cannot receive messages or scheduled prompts, because other accounts can change ~\/\.local: run <code[^>]*>chmod go-w ~\/\.local<\/code>, then restart the agent\.<\/div>/);
+  agent = agentView();
+  await header.refresh();
+  assert.doesNotMatch(pane(), /data-hooks-off/);
+});

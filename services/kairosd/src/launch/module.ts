@@ -19,6 +19,7 @@ import { applyRuntimeTrigger, createLaunchIntent, isId, isLive, withStatusCaptur
 import { branchName, taskSlug, worktreePath } from "@kairos/git";
 import { handlers as lifecycleHandlers, queries as lifecycleQueries } from "./lifecycle-module.js";
 import { handlers as ownIdentityHandlers, queries as ownIdentityQueries } from "./own-rollout-identity.js";
+import { queries as hooksOffQueries } from "./hooks-off.js";
 import { handlers as restartHandlers, queries as restartQueries } from "./restart-module.js";
 
 import { prepareLaunchUsage, readLaunchUsage, validUsageRef, type LaunchUsageManifest, type LaunchUsageRef } from "./usage.js";
@@ -484,6 +485,7 @@ export const queries: Record<string, (db: QueryDb, params: unknown) => unknown> 
   ...lifecycleQueries,
   ...ownIdentityQueries,
   ...restartQueries, // KAI-159 lane 2
+  ...hooksOffQueries, // KAI-240
   // Historical delivery keeps its original immutable spawn/resume descriptor after a newer epoch.
   "launch.recorded_version": (db, raw) => {
     if (!validUsageRef(raw)) return null;

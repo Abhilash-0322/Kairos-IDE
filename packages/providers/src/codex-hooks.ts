@@ -213,7 +213,7 @@ export function hookClientProblems(facts: HookClientFacts, roots: WritableRoots,
     for (const [label, root] of agentRoots) if (within(f.realpath, root)) problems.push(`the ${name} is inside ${label}, which the agent can write`);
     const owners = [f, ...f.dirs];
     for (const o of owners) {
-      const where = "dirs" in o ? `the ${name}` : o.path;
+      const where = o === f ? `the ${name} ${f.realpath}` : o.path;
       if (o.uid !== facts.uid && o.uid !== 0) problems.push(`${where} belongs to uid ${o.uid}, not this user or root`);
       // A sticky world-writable directory such as /tmp is still a place others can plant files; the
       // temp roots are refused above, and every other directory must be owner-writable only.
@@ -224,6 +224,11 @@ export function hookClientProblems(facts: HookClientFacts, roots: WritableRoots,
   if (!isAbsolute(facts.socket)) problems.push("the KSP socket path is not absolute");
   for (const [label, root] of agentRoots) if (within(facts.socket, root)) problems.push(`the KSP socket is inside ${label}, where the agent could plant a listener`);
   return [...new Set(problems)];
+}
+
+/** The paths in `problems` (hookClientProblems) that `chmod go-w` fixes, so the user can be told which. */
+export function looseHookFolders(problems: readonly string[]): string[] {
+  return problems.map((p) => /^(?:the (?:hook client script|node binary) )?(\/.*) is writable by group or others \(mode \d+\)$/.exec(p)?.[1]).filter((p) => p !== undefined);
 }
 
 // ------------------------------------------------------------------ M11: Codex's home stays out of reach

@@ -101,6 +101,25 @@ test("validateAtom keeps Focus Queue's policy guards", () => {
   assert.equal(validateAtom({ ...base, kind: "nonsense", quote: "q", text: "x", destination: "user", target_id: "user" }, c, prompt), null);
 });
 
+test("KAI-240: an instruction about one reply, message, or step is never saved, whatever the model proposes", () => {
+  const c = catalog();
+  const held = (prompt, quote = prompt, extra = {}) => validateAtom({ kind: "preference", confidence: 0.95, title: "t", rationale: "r", quote, text: "Some rule.", destination: "project", target_id: PROJECT, ...extra }, c, prompt).inbox;
+  assert.match(held('Reply only "two".', undefined, { applies_to: "now" }), /only to the current request/);
+  for (const once of ["Keep this answer under 50 words.", "Reply in French this time.", "For now, skip the linter.", "Start your next message with a verdict.", "Use Bash just this once."]) assert.match(held(once, undefined, { applies_to: "later" }), /one reply or step/, once);
+  assert.match(held("Fix the form. Keep this answer under 50 words.", "under 50 words"), /one reply or step/, "a shortened quote does not hide the wording");
+  for (const lasting of ["Keep your answers short.", "From now on, end every reply like this answer.", "In this project use tabs.", "House style, for now and later: use tabs.", "For this task, I want a PDF this time too."]) assert.equal(held(lasting, undefined, { applies_to: "later" }), null, lasting);
+  assert.equal(held("Keep this answer short.\nUse tabs for indentation", "Use tabs for indentation"), null, "a neighbouring line about one reply does not hold a lasting rule back");
+});
+
+test("KAI-240: a rule for all of the user's projects goes to the user, whichever scope the model names", () => {
+  const c = catalog();
+  const placed = (quote, destination) => { const { atom, inbox } = validateAtom({ applies_to: "later", kind: "preference", confidence: 0.95, title: "t", rationale: "r", quote, text: "Use plain language.", destination, target_id: destination === "user" ? "user" : PROJECT }, c, quote); return [inbox, atom.destination]; };
+  for (const quote of ["Across all my projects, explain things in plain language.", "In each of my projects use plain language.", "Use plain language in all my projects."]) for (const said of ["user", "project"]) assert.deepEqual(placed(quote, said), [null, "user"], `${quote} (${said})`);
+  for (const quote of ["No matter which project I am in, use plain language.", "In every repo I work in, use plain language.", "On anything of mine, use plain language."]) assert.deepEqual(placed(quote, "user"), [null, "user"], quote);
+  assert.deepEqual(placed("Not in all my projects, just here: use plain language.", "project"), [null, "project"]);
+  assert.deepEqual(placed("In this project use plain language.", "user"), [null, "project"]);
+});
+
 test("validatedPlacement needs a title and treats the rest as suggestions", () => {
   assert.deepEqual(validatedPlacement({ title: " \"Fix login\" ", summary: "Users cannot sign in.", priority: "urgent", agent_title: "Login fixer", agent_description: "" }),
     { title: "Fix login", summary: "Users cannot sign in.", plan: { what: null, why: null, how: null }, priority: null, agentTitle: "Login fixer", agentDescription: null, role: null, agents: [] });
