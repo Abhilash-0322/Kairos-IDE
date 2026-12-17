@@ -12,6 +12,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
+import { samePath } from "@kairos/git";
 import { uuidv7 } from "@kairos/storage";
 
 export const SCRATCH_DIR = "scratch-workspaces";
@@ -91,7 +92,7 @@ export async function usableRepository(deps: ProjectWorkspaceDeps, target: { pro
   // (observed with Claude Code 2.1.332), so the scratch repository itself is trusted.
   if (deps.env !== undefined) ensureClaudeTrusted(path, deps.env);
   const real = realpathSync(path);
-  const known = project.repositories.find((r) => r.primary_path === real || r.primary_path === path);
+  const known = project.repositories.find((r) => samePath(r.primary_path, real) || samePath(r.primary_path, path));
   if (known !== undefined) return { kind: "one", repository_id: known.repository_id, primary_path: known.primary_path, scratch: true, project_id: project.project_id };
   const added = await deps.addRepository({ command_id: uuidv7(Date.now()), project_id: project.project_id, path: real, integration_ref: "refs/heads/main" });
   return { kind: "one", repository_id: added.repository_id, primary_path: real, scratch: true, project_id: project.project_id };
