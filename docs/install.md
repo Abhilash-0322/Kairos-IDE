@@ -158,7 +158,7 @@ To skip it for one install, use `--no-report` (`-NoReport` on Windows).
 | Services stop when you log out (Linux) | Run `loginctl enable-linger` |
 | The install says a PTY host is running | Agents are still open. Close them, then run the `services` step again |
 | The app opens but cannot reach its service | Quit and reopen it, then read the service logs |
-| An agent never gets your messages or scheduled prompts (Linux) | Other users can change a folder Kairos runs from, so Kairos does not connect to the agent. Run `chmod go-w ~/.local ~/.local/share`, then start the agent again |
+| An agent never gets your messages or scheduled prompts (Linux) | Kairos does not connect to agents while your group can change a folder it runs from, which is how Ubuntu sets up home folders. Run `chmod go-w ~/.local ~/.local/share`, then start the agent again |
 | An agent does not start | Run its CLI once in a normal terminal and sign in there |
 
 Service logs are in the `logs` folder of Kairos's data folder: `~/Library/Application Support/Kairos` on macOS, `~/.local/share/kairos` on Linux, `%LOCALAPPDATA%\Kairos` on Windows.
