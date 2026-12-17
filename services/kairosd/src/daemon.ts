@@ -40,6 +40,7 @@ import type { TailscaleAdapter } from "./remote/adapter.js";
 import type { RemoteBinding } from "./ksp/server.js";
 import { registerContext } from "./context/register.js";
 import { registerCoreAgents } from "./core-agents/register.js";
+import { registerTaskCleaner, type TaskCleaner } from "./core-agents/cleaner.js";
 import { registerNotifications, startNotificationDispatcher, type NotificationDispatcher, type NotificationParts } from "./notifications/index.js"; // KAI-118
 import type { CoreAgents } from "./core-agents/index.js";
 import { registerFiles } from "./files-api/register.js";
@@ -493,6 +494,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   let coreAgents: CoreAgents | null = null;
   let resolveCoreAgents!: (agents: CoreAgents) => void;
   const coreAgentsReady = new Promise<CoreAgents>((resolve) => (resolveCoreAgents = resolve));
+  let resolveTaskCleaner!: (cleaner: TaskCleaner) => void;
+  const taskCleanerReady = new Promise<TaskCleaner>((resolve) => (resolveTaskCleaner = resolve));
   let stopContextWatch: (() => void) | null = null;
   let resolveIdentity!: (source: IdentitySource) => void;
   const identityReady = new Promise<IdentitySource>((resolve) => (resolveIdentity = resolve));
@@ -2125,6 +2128,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerCleanup(handlers, () => cleanupKsp, () => state === "ready");
   registerContext(handlers, () => contextServiceReady);
   registerCoreAgents(handlers, layout.support, () => coreAgentsReady, (body) => broadcast({ type: "settings.changed", body }));
+  registerTaskCleaner(handlers, () => taskCleanerReady); // KAI-295
   registerFiles(handlers, () => filesReady);
   registerLatex(handlers, () => latexReady); // KAI-122 lane I: file.compile_latex
   registerLibrary(handlers, () => libraryReady); // KAI-115
@@ -2520,6 +2524,29 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const diffGit = filesApi.cliDiffGit(new gitApi.Git({ gitPath: options.gitPath ?? process.env["KAIROS_GIT"] ?? locateGit(), env: gitApi.gitChildEnvironment(process.env, {}, null) }));
     // KAI-241: file.repo_status may fetch origin, so its Git reaches the SSH agent, as workspace.fetch's does.
     const repoGit = new gitApi.Git({ gitPath: options.gitPath ?? process.env["KAIROS_GIT"] ?? locateGit(), env: gitApi.gitChildEnvironment(process.env, {}, process.env["SSH_AUTH_SOCK"] ?? null) });
+    // KAI-295: the task cleaner. It reads each project's main branch for commits that name a task.
+    const { createTaskCleaner } = await import("./core-agents/cleaner.js");
+    resolveTaskCleaner(createTaskCleaner({
+      support: layout.support,
+      identity: storageIdentity(opened),
+      mutate: (type, body, role) => setupSource.mutate(type, body, role),
+      commits: async (projectId) => {
+        const root = await opened.query<{ repository?: { primary_path: string; integration_ref?: string } | null } | null>(filesApi.FILES_ROOT_QUERY, { kind: "repository", project_id: projectId, machine_id: installId });
+        if (root?.repository == null) return [];
+        const log = await repoGit.run(["log", "--max-count=4000", "--since=120.days", "--no-show-signature", "--format=%cs %s", root.repository.integration_ref ?? "refs/heads/main", "--"], { cwd: root.repository.primary_path, read: true, env: { ...filesApi.READ_ENV } });
+        return log.code === 0 ? log.stdout.split("\n").filter((line) => line !== "") : [];
+      },
+      scheduled: async (projectId) => {
+        const { schedules: rows } = await opened.query<{ schedules: { task_id: string; state: string }[] }>("schedule.list", { task_id: null, project_id: projectId, limit: 1000, runs_limit: 0, now: Date.now() });
+        return new Set(rows.filter((s) => s.state === "pending" || s.state === "claimed").map((s) => s.task_id));
+      },
+      newId: () => uuidv7(Date.now()),
+      env: process.env,
+      trace,
+      recordUsage: (event) => usage?.usage.record(event),
+      cooldowns,
+      ...(options.testCoreAgentCall === undefined ? {} : { call: options.testCoreAgentCall }),
+    }));
     resolveFiles(filesApi.createFilesService({ resolver: filesApi.storageRootResolver(opened, { support: layout.support, machineId: installId }), storage: opened, trace, git: diffGit, repoGit,
       // KAI-193 L3: a large synced file arrives when it is first opened.
       beforeRead: (path) => syncFiles?.ensureLocal(path) ?? Promise.resolve(),

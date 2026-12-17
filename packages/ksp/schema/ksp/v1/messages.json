@@ -1099,6 +1099,66 @@
       "remote_access": "operate"
     },
     {
+      "type": "cleaner.run",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-295",
+      "request": "context.schema.json#/$defs/cleaner.run.request",
+      "response": "context.schema.json#/$defs/cleaner.run.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "cleaner.report",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-295",
+      "request": "context.schema.json#/$defs/cleaner.report.request",
+      "response": "context.schema.json#/$defs/cleaner.report.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "cleaner.decide",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-295",
+      "request": "context.schema.json#/$defs/cleaner.decide.request",
+      "response": "context.schema.json#/$defs/cleaner.decide.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
       "type": "settings.changed",
       "variant": null,
       "group": "Context",

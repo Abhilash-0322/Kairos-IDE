@@ -34,6 +34,10 @@ export type CoreSettings = {
   "extraction.provider": CoreProvider | null;
   "extraction.model": string | null;
   "extraction.effort": string | null;
+  /** KAI-295: the task cleaner. Absent from an older kairosd, which has no cleaner. */
+  "cleaner.provider"?: CoreProvider;
+  "cleaner.model"?: string | null;
+  "cleaner.effort"?: string | null;
   /**
    * KAI-104: Live agent status. Each user prompt updates the agent's one-phrase status in its task
    * card. Absent from a kairosd without agent B's setting, which the sheets read as on.

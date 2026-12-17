@@ -33,6 +33,8 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   "agent.activity",
   // KAI-103: core agent settings and the sheets' launch prompt.
   "settings.get", "settings.update", "prompt.record",
+  // KAI-295: Settings › Task cleaner.
+  "cleaner.run", "cleaner.report", "cleaner.decide",
   // KAI-110 lane 3: the project wizard.
   "project.discover", "project.github_check", "project.setup", "project.choose_path", "project.validate",
   // KAI-110 lane 1: the development process (Process view).

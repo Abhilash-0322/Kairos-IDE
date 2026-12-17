@@ -662,6 +662,28 @@
           ],
           "maxLength": 16
         },
+        "cleaner.provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "copilot"
+          ],
+          "$comment": "KAI-295: the task cleaner's provider, model, and effort. Optional for older daemons. Default claude; a null model or effort is the cleaner's default (Sonnet 5.5 at medium on Claude)."
+        },
+        "cleaner.model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "cleaner.effort": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        },
         "permissions.claude": {
           "enum": [
             "ask",
@@ -1152,6 +1174,29 @@
               "maxLength": 128
             },
             "extraction.effort": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 16
+            },
+            "cleaner.provider": {
+              "enum": [
+                "claude",
+                "codex",
+                "copilot",
+                null
+              ],
+              "$comment": "KAI-295: the task cleaner's provider, model, and effort. Optional for older daemons. Default claude; a null model or effort is the cleaner's default (Sonnet 5.5 at medium on Claude)."
+            },
+            "cleaner.model": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "cleaner.effort": {
               "type": [
                 "string",
                 "null"
@@ -1655,6 +1700,154 @@
         "naming",
         "replayed"
       ]
+    },
+    "CleanerItem": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "project_name": {
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "archived",
+            "ask"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "key",
+        "title",
+        "project_name",
+        "outcome",
+        "reason"
+      ]
+    },
+    "CleanerReport": {
+      "type": "object",
+      "$comment": "KAI-295: the task cleaner's last run. An archived item can be undone; an ask item waits for the user. held_back counts questions over the per-project cap.",
+      "properties": {
+        "running": {
+          "type": "boolean"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "held_back": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CleanerItem"
+          }
+        }
+      },
+      "required": [
+        "running",
+        "started_at",
+        "finished_at",
+        "model",
+        "checked",
+        "held_back",
+        "error",
+        "items"
+      ]
+    },
+    "cleaner.run.request": {
+      "type": "object",
+      "$comment": "Starts a run in the background and answers at once; while one runs, answers it unchanged. No receipt: a repeat starts nothing new until the run ends.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        }
+      },
+      "required": [
+        "command_id"
+      ]
+    },
+    "cleaner.run.response": {
+      "$ref": "#/$defs/CleanerReport"
+    },
+    "cleaner.report.request": {
+      "type": "object"
+    },
+    "cleaner.report.response": {
+      "$ref": "#/$defs/CleanerReport"
+    },
+    "cleaner.decide.request": {
+      "type": "object",
+      "$comment": "archive true archives the tasks; false keeps them, which undoes an archive, and the cleaner leaves them alone until they change. A task outside the report answers E_NOT_FOUND. Idempotent, so no receipt.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "task_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          },
+          "minItems": 1,
+          "maxItems": 500
+        },
+        "archive": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command_id",
+        "task_ids",
+        "archive"
+      ]
+    },
+    "cleaner.decide.response": {
+      "$ref": "#/$defs/CleanerReport"
     }
   }
 }
