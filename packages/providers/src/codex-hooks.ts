@@ -6,6 +6,7 @@
 // client's hash, which only read files.
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
+import { userInfo } from "node:os";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HOOK_TOKEN_PLACEHOLDER } from "./placeholders.js";
@@ -149,9 +150,10 @@ export interface FileFacts {
   path: string;
   realpath: string;
   uid: number;
+  gid?: number;
   mode: number;
   /** Each ancestor directory of the realpath, nearest first, up to `/`. */
-  dirs: { path: string; uid: number; mode: number }[];
+  dirs: { path: string; uid: number; gid?: number; mode: number }[];
   /** Hex SHA-256 of the contents; null when not hashed (the node binary). */
   sha256: string | null;
 }
@@ -162,6 +164,31 @@ export interface HookClientFacts {
   socket: string;
   /** The coordinator's own uid: files and their directories must belong to it or to root. */
   uid: number;
+  /** This user's private group (privateGroupId), whose write access adds nobody; null or absent when there is none. */
+  privateGid?: number | null;
+}
+
+/**
+ * Linux distributions give each user a group of their own and then make new folders group-writable
+ * (Ubuntu's umask is 0002), ~/.local/share included. Returns that group's id, or null unless
+ * /etc/group and /etc/passwd show that nobody else is in it. Accounts from a directory service are
+ * not in those files, so they get null and the strict rule.
+ */
+export function privateGroupId(
+  platform: NodeJS.Platform = process.platform,
+  user: { username: string; uid: number; gid: number } = userInfo(),
+  read: (path: string) => string = (path) => readFileSync(path, "utf8"),
+): number | null {
+  if (platform !== "linux" || user.uid === 0 || user.gid === 0) return null;
+  try {
+    const rows = (path: string) => read(path).split("\n").map((line) => line.split(":"));
+    const groups = rows("/etc/group").filter((g) => g[2] === String(user.gid));
+    const onlyUser = groups.every((g) => (g[3] ?? "").split(",").every((name) => name.trim() === "" || name.trim() === user.username));
+    const sharers = rows("/etc/passwd").filter((p) => p[3] === String(user.gid) && p[2] !== String(user.uid));
+    return groups.length > 0 && onlyUser && sharers.length === 0 ? user.gid : null;
+  } catch {
+    return null;
+  }
 }
 
 function fileFacts(path: string, hash: boolean): FileFacts {
@@ -170,15 +197,15 @@ function fileFacts(path: string, hash: boolean): FileFacts {
   const dirs: FileFacts["dirs"] = [];
   for (let d = dirname(real); ; d = dirname(d)) {
     const ds = statSync(d);
-    dirs.push({ path: d, uid: ds.uid, mode: ds.mode & 0o7777 });
+    dirs.push({ path: d, uid: ds.uid, gid: ds.gid, mode: ds.mode & 0o7777 });
     if (d === dirname(d)) break;
   }
-  return { path, realpath: real, uid: st.uid, mode: st.mode & 0o7777, dirs, sha256: hash ? createHash("sha256").update(readFileSync(real)).digest("hex") : null };
+  return { path, realpath: real, uid: st.uid, gid: st.gid, mode: st.mode & 0o7777, dirs, sha256: hash ? createHash("sha256").update(readFileSync(real)).digest("hex") : null };
 }
 
 /** Reads what M3 checks, at launch. Throws when a path does not exist; the caller turns that into hooks off. */
 export function inspectHookClient(client: HookClientPaths, uid: number = process.getuid?.() ?? 0): HookClientFacts {
-  return { node: fileFacts(client.node, false), script: fileFacts(client.script, true), socket: client.socket, uid };
+  return { node: fileFacts(client.node, false), script: fileFacts(client.script, true), socket: client.socket, uid, privateGid: privateGroupId() };
 }
 
 /** The roots a workspace-write Codex sandbox may write by default: the worktree, `/tmp`, and `$TMPDIR` (E6). */
@@ -203,7 +230,8 @@ export interface WritableRoots {
 /**
  * M3 (E7): what disqualifies the hook client. A script inside an agent-writable root can be edited by
  * the agent and then runs unsandboxed; a changed hash means it already was. Every file and directory on
- * the way must be writable by its owner only, and owned by the coordinator's user or root.
+ * the way must be writable by its owner only, and owned by the coordinator's user or root. Write access
+ * for the user's private group counts as the owner's (KAI-240).
  */
 export function hookClientProblems(facts: HookClientFacts, roots: WritableRoots, expectedSha256: string = CODEX_HOOK_CLIENT_SHA256): string[] {
   const problems: string[] = [];
@@ -217,7 +245,8 @@ export function hookClientProblems(facts: HookClientFacts, roots: WritableRoots,
       if (o.uid !== facts.uid && o.uid !== 0) problems.push(`${where} belongs to uid ${o.uid}, not this user or root`);
       // A sticky world-writable directory such as /tmp is still a place others can plant files; the
       // temp roots are refused above, and every other directory must be owner-writable only.
-      if ((o.mode & 0o022) !== 0) problems.push(`${where} is writable by group or others (mode ${(o.mode & 0o777).toString(8)})`);
+      const ownGroup = facts.privateGid != null && o.gid === facts.privateGid;
+      if ((o.mode & (ownGroup ? 0o002 : 0o022)) !== 0) problems.push(`${where} is writable by group or others (mode ${(o.mode & 0o777).toString(8)})`);
     }
   }
   if (facts.script.sha256 !== expectedSha256) problems.push("the hook client script's hash differs from the packaged client (changed after install)");

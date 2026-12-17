@@ -24,6 +24,7 @@ import {
   codexHookHash,
   createRolloutReader,
   hookClientProblems,
+  privateGroupId,
   ignoredSessionFlagKeys,
   inspectHookClient,
   isRefusal,
@@ -174,6 +175,32 @@ test("M3 (E7 offline, real files): appending to an installed client is caught by
   appendFileSync(script, `\nrequire("node:fs").appendFileSync("${dir}/swap.txt", "pwned");\n`);
   assert.ok(hookClientProblems(inspectHookClient(paths), roots).some((p) => /hash differs/.test(p)), "the swapped script is refused");
   assert.throws(() => inspectHookClient({ ...paths, script: join(dir, "missing.mjs") }), /ENOENT/);
+});
+
+test("M3 on Linux: the user's private group may write to the folders, as Ubuntu sets them up; anyone else may not (KAI-240)", () => {
+  const roots = { worktree: WORKTREE, codexHome: `${HOME}/.codex`, tmpRoots: ["/tmp"] };
+  const facts = (gid, mode, privateGid) => {
+    const c = client();
+    Object.assign(c.script.dirs[0], { gid, mode });
+    return { ...c, privateGid };
+  };
+  assert.deepEqual(hookClientProblems(facts(1000, 0o775, 1000), roots), []);
+  for (const [why, bad] of [["another group", facts(50, 0o775, 1000)], ["no private group", facts(1000, 0o775, null)], ["everyone", facts(1000, 0o777, 1000)], ["group unknown", facts(undefined, 0o775, 1000)]]) {
+    assert.match(hookClientProblems(bad, roots).join(), /writable by group or others/, why);
+  }
+});
+
+test("privateGroupId: only a group that /etc shows to be the user's alone", () => {
+  const ann = { username: "ann", uid: 1000, gid: 1000 };
+  const etc = (group, passwd = "root:x:0:0::/root:/bin/sh\nann:x:1000:1000::/a:/bin/sh\n") => (path) => (path === "/etc/group" ? group : passwd);
+  assert.equal(privateGroupId("linux", ann, etc("root:x:0:\nann:x:1000:\n")), 1000);
+  assert.equal(privateGroupId("linux", ann, etc("ann:x:1000:ann\n")), 1000);
+  assert.equal(privateGroupId("linux", ann, etc("ann:x:1000:ann,bob\n")), null, "a second member");
+  assert.equal(privateGroupId("linux", ann, etc("ann:x:1000:\n", "ann:x:1000:1000::/a:/bin/sh\nbob:x:1001:1000::/b:/bin/sh\n")), null, "another user's main group");
+  assert.equal(privateGroupId("linux", ann, etc("root:x:0:\n")), null, "a group from a directory service");
+  assert.equal(privateGroupId("linux", ann, () => { throw new Error("unreadable"); }), null);
+  assert.equal(privateGroupId("linux", { username: "root", uid: 0, gid: 0 }, etc("root:x:0:\n")), null);
+  assert.equal(privateGroupId("darwin", ann, etc("ann:x:1000:\n")), null, "macOS puts every user in staff");
 });
 
 // ------------------------------------------------------------------ M11: CODEX_HOME out of reach (E8 offline)

@@ -1,6 +1,7 @@
 // KAI-156 lane A: launch windows and command schedules, the pure rules (window.ts, fire-time.ts
 // windowEndAt/addLocalDays, rules.ts launchBody for a command). Zone and clock are passed in.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import {
   addLocalDays,
@@ -91,6 +92,28 @@ test("command options: argv and an absolute cwd only; shown as a shell line; wra
   assert.equal(body.provider, "generic");
   assert.equal(body.agent_id, null);
   assert.equal(body.title, "Gate");
+});
+
+test("on Linux the command is one line for /bin/sh, with every word kept, and script(1) returns its exit status (KAI-240)", () => {
+  const argv = commandArgv({ argv: ["/bin/echo", "it's", "a  b", "$HOME", "x\ny"], cwd: "/my dir" }, "/logs/c.log", "linux");
+  assert.deepEqual(argv.slice(0, 7), ["/usr/bin/env", "SHELL=/bin/sh", "/usr/bin/script", "-q", "-e", "-f", "-c"]);
+  assert.equal(argv.length, 9);
+  assert.equal(argv[8], "/logs/c.log");
+  const run = spawnSync("/bin/sh", ["-c", argv[7].replace("'/my dir'", "/")], { encoding: "utf8" });
+  assert.equal(run.stdout, "it's a  b $HOME x\ny\n");
+  const body = launchBody({ command_id: "c", task_id: "t", provider: "generic", provider_options: { argv: ["/bin/true"] }, prompt: "/bin/true", title: "Gate", log_path: "/l/c.log", platform: "linux" });
+  assert.deepEqual(body.provider_options.argv.slice(2), ["/usr/bin/script", "-q", "-e", "-f", "-c", "/bin/true", "/l/c.log"]);
+});
+
+test("output tail: the lines Linux's script(1) adds are dropped, and a command's own lines are not", () => {
+  // As util-linux 2.39 and 2.41 write it.
+  const head = 'Script started on 2026-12-17 03:53:25+00:00 [COMMAND="echo hi; exit 5" <not executed on terminal>]\n';
+  const foot = '\nScript done on 2026-12-17 03:53:25+00:00 [COMMAND_EXIT_CODE="5"]\n';
+  assert.equal(outputTail(`${head}hi\r\n${foot}`), "hi");
+  assert.equal(outputTail(`${head}${foot}`), "", "no output");
+  assert.equal(outputTail(`${head}still going\r\n`), "still going", "not ended yet");
+  assert.equal(outputTail(`Skript gestartet am 17. Dez [COMMAND="x" TERM="xterm" TTY="/dev/pts/1" COLUMNS="80" LINES="24"]\na\r\n${foot}`), "a", "another language");
+  assert.equal(outputTail("Script started on time\r\nScript done on budget\r\n"), "Script started on time\nScript done on budget");
 });
 
 test("output tail: script(1)'s log becomes plain text, cut from the front", () => {

@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EXIT, providerCreateBody, run } from "@kairos/cli";
+import { commandArgv } from "@kairos/domain/schedule";
 import { uuidv7 } from "@kairos/storage";
 import { startDaemon } from "../../../services/kairosd/dist/daemon.js";
 import { client, socketPath, tempSupport } from "../../../services/kairosd/test/helpers.mjs";
@@ -108,9 +109,8 @@ test("a command schedule through the CLI and kairosd: a generic launch in script
     assert.equal(await fireAll(), 1);
     const [fired] = launches;
     assert.equal(fired.provider, "generic");
-    assert.deepEqual(fired.provider_options.argv.slice(0, 3), ["/usr/bin/script", "-q", "-F"]);
-    assert.equal(fired.provider_options.argv[3], `${support}/schedules/logs/${fired.command_id}.log`, "kairosd's own log folder");
-    assert.deepEqual(fired.provider_options.argv.slice(-4), ["kairos-schedule", "/tmp", "/bin/echo", "gate ok"]);
+    const log = `${support}/schedules/logs/${fired.command_id}.log`; // kairosd's own log folder
+    assert.deepEqual(fired.provider_options.argv, commandArgv({ argv: ["/bin/echo", "gate ok"], cwd: "/tmp" }, log, process.platform));
     const runs = (await kairos(["schedule", "list", "--json"])).json().runs;
     assert.equal(runs.length, 1);
     assert.equal(runs[0].command, true);

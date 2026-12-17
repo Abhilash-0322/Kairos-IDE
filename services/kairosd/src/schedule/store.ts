@@ -454,6 +454,7 @@ function claimDue(tx: DomainTx, raw: unknown): { launches: Fire[]; resumes: Fire
           prompt: row.prompt,
           title: row.title,
           log_path: logPath,
+          platform: process.platform,
         });
         const runId = insertRun(tx, row, row.fire_at, now, "interrupted", SCHEDULE_TEXT.launchInterrupted, null, launch, logPath);
         out.launches.push({ schedule: viewOf(tx, row.id) as ScheduleView, run_id: runId, scheduled_at: row.fire_at, launch });

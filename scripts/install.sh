@@ -5,6 +5,7 @@
 # It shows every command that changes the system or downloads a tool, and asks first. Run it
 # again after a failure: finished work is reused. Works with macOS's own bash 3.2.
 set -uo pipefail
+umask 022 # Ubuntu's 0002 would let the group write to what this installs
 
 usage() {
   cat <<'TEXT'

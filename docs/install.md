@@ -51,7 +51,7 @@ scripts/install.sh
 
 The desktop app needs glibc 2.39 or newer, and WebKitGTK 4.1 from your system's package manager. The script checks both before it builds anything. Without them, as on Debian 12, it installs the background services and the `kairos` command, and says in one sentence why the app was left out. Fedora, Rocky Linux and RHEL also get only those, because there is no app package for them yet.
 
-Agents run as plain terminals on Linux for now, so Kairos can't tell whether one is working or waiting for you.
+So far Kairos has only run a stand-in agent on Linux, not a real one. Please report it if Kairos can't tell whether your agent is working or waiting for you.
 
 **Known limit:** on Linux systems that run `systemd-oomd`, very low memory can end all running agents at once, because `systemd-oomd` stops a whole service, not one process.
 
@@ -158,6 +158,7 @@ To skip it for one install, use `--no-report` (`-NoReport` on Windows).
 | Services stop when you log out (Linux) | Run `loginctl enable-linger` |
 | The install says a PTY host is running | Agents are still open. Close them, then run the `services` step again |
 | The app opens but cannot reach its service | Quit and reopen it, then read the service logs |
+| An agent never gets your messages or scheduled prompts (Linux) | Other users can change a folder Kairos runs from, so Kairos does not connect to the agent. Run `chmod go-w ~/.local ~/.local/share`, then start the agent again |
 | An agent does not start | Run its CLI once in a normal terminal and sign in there |
 
 Service logs are in the `logs` folder of Kairos's data folder: `~/Library/Application Support/Kairos` on macOS, `~/.local/share/kairos` on Linux, `%LOCALAPPDATA%\Kairos` on Windows.

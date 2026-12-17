@@ -139,10 +139,10 @@ export function startArgsProblem(prompt: string, provider?: string): string | nu
  * a new agent (agent_id null) titled from the schedule, the stored options plus start_args from the
  * prompt for argv-prompt providers. The prompt is never stored in provider_options (KAI-128 rule).
  */
-export function launchBody(input: { command_id: string; task_id: string; provider: string; provider_options: Record<string, unknown>; prompt: string; title: string; log_path?: string | null }): Record<string, unknown> {
+export function launchBody(input: { command_id: string; task_id: string; provider: string; provider_options: Record<string, unknown>; prompt: string; title: string; log_path?: string | null; platform?: string }): Record<string, unknown> {
   // KAI-156: a command schedule's stored { argv, cwd } becomes the generic adapter's argv (window.ts commandArgv).
   const options: Record<string, unknown> = input.provider === SCHEDULE_COMMAND_PROVIDER
-    ? { argv: commandArgv(input.provider_options as CommandOptions, input.log_path ?? null) }
+    ? { argv: commandArgv(input.provider_options as CommandOptions, input.log_path ?? null, input.platform) }
     : { ...input.provider_options };
   if (ARGV_PROMPT_PROVIDERS.includes(input.provider)) options["start_args"] = promptArgs(input.prompt, input.provider);
   const title = [...input.title.trim()].slice(0, SCHEDULE_AGENT_TITLE_MAX).join("").trim();

@@ -62,7 +62,7 @@ export const SCHEDULE_COMMAND_POLL_MS = 5_000;
 export const SCHEDULE_OUTPUT_TAIL_MAX = 2_000;
 /** A command's argv, in UTF-8 bytes, at most (the launch pipeline's argv budget, like start_args). */
 export const SCHEDULE_COMMAND_MAX_BYTES = 64 * 1024;
-/** script(1) records the session's output to the run's log; macOS keeps the child's exit status. */
+/** script(1) records the session's output to the run's log and ends with the command's exit status. */
 export const SCRIPT_BINARY = "/usr/bin/script";
 const CD_THEN_EXEC = 'cd -- "$1" || { echo "kairos: cannot enter $1" >&2; exit 126; }; shift; exec "$@"';
 
@@ -101,19 +101,31 @@ export function commandLine(options: CommandOptions): string {
 /**
  * The generic adapter's argv for a command run: `cd` into cwd when given, and script(1) recording
  * the output to `logPath` when given (kairosd always gives one; tests may not).
+ *
+ * macOS's script takes the command's words. Linux's takes one line, which it gives to $SHELL: /bin/sh
+ * here, because the quoting is POSIX and another shell (fish) would read it differently (KAI-240).
  */
-export function commandArgv(options: CommandOptions, logPath: string | null): string[] {
+export function commandArgv(options: CommandOptions, logPath: string | null, platform = "darwin"): string[] {
   const inner = options.cwd === undefined ? [...options.argv] : ["/bin/sh", "-c", CD_THEN_EXEC, "kairos-schedule", options.cwd, ...options.argv];
-  return logPath === null ? inner : [SCRIPT_BINARY, "-q", "-F", logPath, ...inner];
+  if (logPath === null) return inner;
+  if (platform === "linux") return ["/usr/bin/env", "SHELL=/bin/sh", SCRIPT_BINARY, "-q", "-e", "-f", "-c", inner.map(shellWord).join(" "), logPath];
+  return [SCRIPT_BINARY, "-q", "-F", logPath, ...inner];
 }
 
 // Terminal escapes (CSI, OSC, DCS/PM/APC, and two-byte ESC sequences) are control bytes by definition.
 // oxlint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P^_][^\x1b]*\x1b\\|\x1b[@-Z\\-_]/g;
 
+// Linux's script(1) adds a first and a last line of its own, even with -q. Their words are translated; the
+// bracketed part is not.
+const SCRIPT_HEADER = /^[^\n]* \[COMMAND="[^\n]*\]\r?\n/;
+const SCRIPT_FOOTER = /(?:^|\r?\n)[^\n]* \[COMMAND_EXIT_CODE="\d+"[^\n]*\]\s*$/;
+
 /** A terminal log's last `max` characters as plain text: escapes and control bytes dropped, carriage-return redraws kept as their last state. */
 export function outputTail(raw: string, max: number = SCHEDULE_OUTPUT_TAIL_MAX): string {
   const lines = raw
+    .replace(SCRIPT_HEADER, "")
+    .replace(SCRIPT_FOOTER, "")
     .replace(ANSI, "")
     .replace(/\r+\n/g, "\n")
     .split("\n")

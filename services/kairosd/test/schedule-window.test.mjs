@@ -8,6 +8,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { commandArgv } from "@kairos/domain/schedule";
 import { uuidv7 } from "@kairos/storage";
 import { openIdentityStore, seed, toRunning, trigger } from "./identity-helpers.mjs";
 import { createScheduleService } from "../dist/schedule/service.js";
@@ -234,12 +235,9 @@ test("a command run: a generic session in script(1); its exit code and output ta
 
   const first = sessions.find((x) => x.body.title === "Gate");
   const argv = first.body.provider_options.argv;
-  assert.equal(argv[0], "/usr/bin/script");
-  assert.deepEqual(argv.slice(1, 3), ["-q", "-F"]);
-  const logPath = argv[3];
-  assert.equal(logPath, `${logDir}/${first.body.command_id}.log`);
-  assert.deepEqual(argv.slice(4, 6), ["/bin/sh", "-c"]);
-  assert.deepEqual(argv.slice(7), ["kairos-schedule", "/srv/bot", "/bin/sh", "./gate.sh"]);
+  const logPath = `${logDir}/${first.body.command_id}.log`;
+  assert.deepEqual(argv, commandArgv({ argv: ["/bin/sh", "./gate.sh"], cwd: "/srv/bot" }, logPath, process.platform), "this system's script(1)");
+  assert.ok(argv.includes("/usr/bin/script") && argv.includes(logPath));
   assert.equal(first.body.provider_options.start_args, undefined, "a command takes no prompt");
 
   // Running: the run is completed (it started) with the session, and the schedule says so.
