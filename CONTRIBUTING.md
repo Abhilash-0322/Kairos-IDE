@@ -14,7 +14,7 @@ Bug reports, ideas and pull requests are welcome. Anyone with a GitHub account c
 4. Sign off every commit with `git commit -s` (see the DCO below).
 5. Open the pull request and check the box to accept the CLA.
 
-A check on the pull request confirms the sign-offs and the CLA box.
+Checks on the pull request run `ci:fast` on Linux and macOS, and confirm the sign-offs and the CLA box. On your first pull request they start after the maintainer approves the run.
 
 ## Sign your commits (DCO)
 
