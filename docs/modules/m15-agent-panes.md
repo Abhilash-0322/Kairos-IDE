@@ -310,7 +310,7 @@ M4 §6.3's `session.create` row lists `E_IN_PROGRESS` ("Operation still open aft
 | Failure | Behavior |
 |---|---|
 | Daemon unreachable at launch | Window opens with M13 §8 remediation; the view shows "Coordinator unavailable" |
-| `E_NOT_READY` (`recovering`) | Reads render; commands wait for `daemon.state` `ready`, under section 6.5 |
+| `E_NOT_READY` (`recovering`) | Reads render; commands wait for `daemon.state` `ready`, under section 6.5. On `session.attach`: retried on the reconnect backoff until kairosd answers for the session, without using up its attempts (KAI-240) |
 | Snapshot hash or dimension mismatch | M3 §9 stage 4: discard and restart at stage 2 |
 | `E_SNAPSHOT_UNFAITHFUL` after 3 tries | Banner with the reason; terminal left blank; header still live. The retried request is the one that failed: a refused `session.attach` leaves the connection unattached, so it is retried as `session.attach` on the reconnect backoff (section 8), honoring M3's per-reason `retryable`; a failed `terminal.snapshot` is retried as `terminal.snapshot`. The view never sends `terminal.snapshot` on an unattached connection |
 | Renderer falls behind the stream | `resync`; re-snapshot. The agent never stalls [MP M3: "a slow viewer … never stalls an agent"] |

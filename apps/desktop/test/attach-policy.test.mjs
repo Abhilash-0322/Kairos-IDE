@@ -23,6 +23,15 @@ test("E_HOST_LOST with host_error E_AUTH never retries: the honest end at once",
   assert.equal(attachRefusal("E_HOST_LOST", { host_error: "E_TIMEOUT" }, 1).action, "retry");
 });
 
+test("a kairosd that is still loading is asked again until it answers, and that uses up no attempt (KAI-240)", async () => {
+  const { AttachRetries } = await import("../dist/renderer/attach-policy.js");
+  const retries = new AttachRetries();
+  const delays = Array.from({ length: 20 }, () => retries.refused("E_NOT_READY", undefined, true)).map((d) => (assert.equal(d.action, "retry"), d.delayMs));
+  assert.deepEqual(delays.slice(0, 7), [100, 200, 400, 800, 1_600, 2_000, 2_000]);
+  assert.equal(retries.count, 0);
+  assert.deepEqual(retries.refused("E_HOST_LOST", undefined, true), { action: "retry", delayMs: 100 });
+});
+
 test("an unknown session ends at once; other codes are not the attach policy's", () => {
   assert.deepEqual(attachRefusal("E_SESSION_UNKNOWN", undefined, 1), { action: "ended" });
   assert.deepEqual(attachRefusal("E_LEASE_HELD", undefined, 1), { action: "other" });

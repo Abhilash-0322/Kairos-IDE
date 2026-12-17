@@ -696,7 +696,7 @@ packages/ksp/
 | Malformed frame | `E_FRAME`, close; sessions and commands unaffected | M4-C1 |
 | Body fails its schema | `E_SCHEMA` with pointer; no state change | M4-C2 |
 | Major mismatch | `readonly`; every mutation refused with guidance; core reads work | M4-C4 |
-| `kairosd` recovering | Reads work once their storage is available; mutations and acknowledged label appends get `E_NOT_READY` (retryable) | M4-C4 |
+| `kairosd` recovering | Reads work once their storage is available; mutations, acknowledged label appends and `session.attach` get `E_NOT_READY` (retryable) | M4-C4 |
 | Client disconnects before the response | The command completes; a retry replays its receipt | M4-C6 |
 | `kairosd` crashes mid-command | Each transaction committed fully or not at all. A non-journaled command replays or runs once on retry. A journaled one is taken by startup recovery to a terminal phase or `review`; its receipt commits then, and a retry replays it or gets `E_IN_PROGRESS`. Recovery never sends `pty.spawn`. | M4-C6, M4-C8 |
 | A journaled command outlasts 30 s, or stops in `review` | `E_IN_PROGRESS` with the phase; the client asks again; a `review` raises attention | M4-C6 |

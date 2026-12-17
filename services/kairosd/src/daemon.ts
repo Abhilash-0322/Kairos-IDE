@@ -1607,6 +1607,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   }
 
   async function sessionAttach(socket: Socket, body: Record<string, unknown>) {
+    // The socket opens before the sessions are loaded. "No such session" here would be wrong, and a view takes it as final (KAI-240).
+    if (state === "recovering") failWith(err("E_NOT_READY", "kairosd is still recovering", true));
     const { key } = requireRecord(body);
     const id = keyId(key);
     const previous = attaching.get(id) ?? Promise.resolve();

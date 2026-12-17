@@ -537,6 +537,8 @@ export function TerminalView(props: {
         }
         case "closed": {
           if (disposed) return;
+          if (modelRetry !== null) clearTimeout(modelRetry); // The next connection attaches by itself.
+          modelRetry = null;
           stream.begin();
           const previous = port;
           port = null;

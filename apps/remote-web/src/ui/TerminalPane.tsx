@@ -24,6 +24,7 @@ const TerminalCtor = (xtermModule["Terminal"] ?? (xtermModule["default"] as Reco
 
 const FONT = "Menlo, ui-monospace, SFMono-Regular, monospace";
 const SNAPSHOT_TRIES = 3;
+const NOT_READY_RETRY_MS = 500;
 /** Menlo's advance is about 0.6 em. */
 const CELL_WIDTH_EM = 0.6;
 
@@ -82,6 +83,7 @@ export const TerminalPane = forwardRef<TerminalHandle, {
     let port: TerminalPort | null = null;
     let snapshotTries = 0;
     let ended = false;
+    let notReady: ReturnType<typeof setTimeout> | null = null;
     const term = new TerminalCtor({ fontFamily: FONT, fontSize: 9, disableStdin: true, cursorBlink: false, scrollback: 2_000, allowProposedApi: true,
       theme: { background: "#1e1f24", foreground: "#d7d8dd", cursor: "#1e1f24" } });
     const binding: ClientBinding = createClientBinding(term as unknown as ClientTerminal);
@@ -133,6 +135,10 @@ export const TerminalPane = forwardRef<TerminalHandle, {
           else if (code === "E_SNAPSHOT_UNFAITHFUL") { stream.begin(); requestSnapshot(); }
           else if (code === "E_MODEL_UNAVAILABLE" && msg["request"] === "terminal.snapshot") { setNotice({ text: "Terminal history unavailable for this session", bad: false }); stream.withoutHistory(); }
           else if (code === "E_SESSION_UNKNOWN" || code === "E_STALE_EPOCH" || code === "E_MODEL_UNAVAILABLE") { ended = true; setNotice({ text: "Terminal ended.", bad: true }); setLease(false, "unavailable"); }
+          else if (code === "E_NOT_READY" && msg["request"] === "session.attach") {
+            // kairosd restarted and is still loading its sessions (KAI-240).
+            notReady = setTimeout(() => { notReady = null; if (!disposed && !ended && port !== null) { stream.begin(); send({ kind: "attach", after_seq: null }); } }, NOT_READY_RETRY_MS);
+          }
           else if (code === "E_ACCESS_LEVEL") setLease(false, "unavailable");
           else setNotice({ text: `${code} on ${String(msg["request"] ?? "terminal")}`, bad: true });
           break;
@@ -141,6 +147,7 @@ export const TerminalPane = forwardRef<TerminalHandle, {
           const previous = port;
           port = null; api.current.port = null;
           previous?.close();
+          if (notReady !== null) { clearTimeout(notReady); notReady = null; }
           stream.begin();
           if (api.current.lease) setLease(false, "returned");
           if (msg["input_dropped"] === true) setNotice({ text: "Some input may not have reached the agent.", bad: true });
@@ -184,6 +191,7 @@ export const TerminalPane = forwardRef<TerminalHandle, {
     if (api.current.generation !== null) void connect(null);
     return () => {
       disposed = true;
+      if (notReady !== null) clearTimeout(notReady);
       resize.disconnect();
       shared.reconnect = null;
       shared.connectIfIdle = null;
