@@ -19,6 +19,8 @@ import { runHost, SHIPPED_VERSION, sha256File, tempSupport } from "./helpers.mjs
 
 const require_ = createRequire(import.meta.url).resolve;
 const ALL = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12"];
+/** Kairos turns on fullfsync on macOS only: no other system has it (A7). */
+const FULLFSYNC = process.platform === "darwin" ? 1 : 0;
 const cleanups = [];
 after(() => cleanups.forEach((fn) => fn()));
 
@@ -67,7 +69,7 @@ describe("M5-C1 sample: a healthy cold start reports A1 to A12 at their expected
       const s = ready.health.settings;
       assert.deepEqual(
         [s.journal_mode, s.synchronous, s.foreign_keys, s.fullfsync, s.checkpoint_fullfsync, s.busy_timeout, s.trusted_schema, s.sqlite_version, s.application_id],
-        ["wal", 2, 1, 1, 1, 5000, 0, "3.53.4", 0x4b414952],
+        ["wal", 2, 1, FULLFSYNC, FULLFSYNC, 5000, 0, "3.53.4", 0x4b414952],
       );
       assert.equal(ready.health.schemaVersion, SHIPPED_VERSION);
     }
@@ -80,7 +82,7 @@ describe("M5-C2: each assertion can fail, with exit 22, the assertion named, and
     base = await healthySupport();
   });
 
-  test("A1 real: the data directory sits in a File Provider (cloud-sync) folder", async () => {
+  test("A1 real: the data directory sits in a File Provider (cloud-sync) folder", { skip: process.platform !== "darwin" && "A1 is asserted on macOS only" }, async () => {
     const home = mkdtempSync(join(tmpdir(), "kairos-home-"));
     cleanups.push(() => rmSync(home, { recursive: true, force: true }));
     const supportDir = join(home, "Library", "CloudStorage", "Drive", "support");

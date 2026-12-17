@@ -3,7 +3,8 @@
 // the Save and Finish exports (M19-C4), viewports (M19-C6), long polls, and strict schemas.
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { ksp } from "@kairos/ksp";
@@ -22,8 +23,9 @@ async function setup(t) {
   assert.equal(project.ok, true, JSON.stringify(project));
   const task = await c.request("task.create", { command_id: uuidv7(), project_id: project.body.project_id, title: "Prototype", key: "CAN-1" });
   assert.equal(task.ok, true, JSON.stringify(task));
-  const mock = join(support, "mock");
-  mkdirSync(mock, { recursive: true });
+  // Outside the support folder, whose files the library refuses.
+  const mock = mkdtempSync(join(tmpdir(), "kairos-mock-"));
+  t.after(() => rmSync(mock, { recursive: true, force: true }));
   const file = join(mock, "login.html");
   writeFileSync(file, "<!doctype html><html><head><title>Login</title></head><body><h1>Hi</h1></body></html>\n");
   const call = async (type, body, ms) => {
@@ -46,7 +48,7 @@ async function upload(call, key, json) {
 }
 
 test("M19-C2/C3/C6: open writes tasks/<KEY>/canvas/<key>.json; await returns items until ack consumes them", { timeout: 90_000 }, async (t) => {
-  const { support, call, c, file } = await setup(t);
+  const { support, call, c, file, mock } = await setup(t);
   const opened = await call("canvas.open", { command_id: uuidv7(), task: "can-1", path: file, viewport: "390x844", title: "Login" });
   assert.equal(opened.status, "open");
   const key = opened.session.key;
@@ -61,7 +63,7 @@ test("M19-C2/C3/C6: open writes tasks/<KEY>/canvas/<key>.json; await returns ite
     const answer = await c.request("canvas.open", { command_id: uuidv7(), task: "CAN-1", path: file, viewport }).catch((e) => ({ ok: false, error: { code: e.code ?? "E_SCHEMA" } }));
     assert.equal(answer.ok, ok, `${viewport}: ${JSON.stringify(answer.error ?? "")}`);
   }
-  const txt = join(support, "mock", "notes.txt");
+  const txt = join(mock, "notes.txt");
   writeFileSync(txt, "x");
   const notHtml = await c.request("canvas.open", { command_id: uuidv7(), task: "CAN-1", path: txt });
   assert.equal(notHtml.error.code, "E_INVALID_ARGUMENT");

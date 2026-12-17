@@ -7,7 +7,8 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -65,8 +66,9 @@ test("M19-C1: an agent stand-in opens and awaits; the desktop applies edits, cha
   assert.equal(project.code, EXIT.ok, project.err);
   const projectId = JSON.parse(project.out).response.body.project_id;
   assert.equal((await command(support, ["task", "create", "--project", projectId, "--title", "Login screen", "--key", "PROTO-1"])).code, EXIT.ok);
-  const folder = join(support, "work");
-  mkdirSync(folder, { recursive: true });
+  // Outside the support folder, whose files the library refuses.
+  const folder = mkdtempSync(join(tmpdir(), "kairos-canvas-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
   const mockup = join(realpathSync(folder), "login.html");
   writeFileSync(mockup, "<!doctype html><html><head><title>Login</title></head><body><h1>Sign in</h1><button>Go</button></body></html>\n");
 

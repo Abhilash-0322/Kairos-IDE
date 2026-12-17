@@ -23,6 +23,8 @@ const outAt = args.indexOf("--out");
 const out = outAt >= 0 ? args[outAt + 1] : null;
 const log = (...parts) => process.stderr.write(`${new Date().toISOString()} ${parts.join(" ")}\n`);
 
+/** Kairos turns on fullfsync on macOS only: no other system has it (A7). */
+const FULLFSYNC = process.platform === "darwin" ? 1 : 0;
 const VOLUME = quick
   ? { perPoint: 1, random: 2, coldStarts: 3, diskFull: 1 }
   : { perPoint: 100, random: 500, coldStarts: 100, diskFull: 20 };
@@ -409,7 +411,7 @@ async function coldStarts() {
     const seen = new Set(ready?.report.assertions.filter((a) => a.ok).map((a) => a.id) ?? []);
     const s = ready?.health.settings;
     const ok =
-      run.code === 0 && ids.every((id) => seen.has(id)) && s?.journal_mode === "wal" && s.synchronous === 2 && s.foreign_keys === 1 && s.fullfsync === 1 && s.checkpoint_fullfsync === 1 && s.busy_timeout === 5000 && s.sqlite_version === "3.53.4";
+      run.code === 0 && ids.every((id) => seen.has(id)) && s?.journal_mode === "wal" && s.synchronous === 2 && s.foreign_keys === 1 && s.fullfsync === FULLFSYNC && s.checkpoint_fullfsync === FULLFSYNC && s.busy_timeout === 5000 && s.sqlite_version === "3.53.4";
     if (ok) passed += 1;
     else failures.push({ i, code: run.code, stderr: run.stderr.slice(0, 500) });
   }

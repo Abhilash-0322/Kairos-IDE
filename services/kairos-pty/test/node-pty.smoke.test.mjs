@@ -53,9 +53,9 @@ test("node-pty reports the child's real exit code", async () => {
   assert.equal(exitCode, 7);
 });
 
-test("Linux uses a node-pty binary compiled from source", { skip: process.platform !== "linux" }, () => {
+test("Linux uses node-pty's own prebuilt binary, so no compiler is needed", { skip: process.platform !== "linux" }, () => {
   const entry = createRequire(import.meta.url).resolve("node-pty");
   const root = dirname(dirname(realpathSync(entry)));
-  assert.ok(existsSync(join(root, "build/Release/pty.node")), "build/Release/pty.node is missing");
-  assert.ok(!existsSync(join(root, `prebuilds/linux-${process.arch}`)), "a Linux prebuild was used");
+  assert.ok(existsSync(join(root, `prebuilds/linux-${process.arch}/pty.node`)), "node-pty has no Linux prebuild for this machine");
+  assert.ok(!existsSync(join(root, "build/Release/pty.node")), "node-pty was compiled although it has a prebuild");
 });
