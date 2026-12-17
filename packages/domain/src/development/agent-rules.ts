@@ -47,11 +47,23 @@ export function kairosCliLines(role: AgentContractRole, taskKey = "<KEY>"): stri
  * start a sub-agent, and how to schedule a future run (KAI-128). `taskDir` is `<support>/tasks/<KEY>`.
  * `cli` is the owner's signed edit of the contract's Kairos CLI section; it replaces the CLI lines.
  */
-export function kairosBriefLines(input: { taskKey: string; agentId: string; taskDir: string; role?: AgentContractRole; cli?: string | null }): string[] {
+export function kairosBriefLines(input: { taskKey: string; agentId: string; taskDir: string; role?: AgentContractRole; cli?: string | null; node?: string | null }): string[] {
   const { taskKey, agentId, taskDir } = input;
   return [
     `Kairos task ${taskKey}, agent ${agentId}. Task folder ${taskDir}: plan.md, agent-log.md, data.md, evidence/.`,
     ...(typeof input.cli === "string" && input.cli !== "" ? [input.cli] : kairosCliLines(input.role ?? "engineering", taskKey)),
+    ...(typeof input.node === "string" && input.node !== "" ? kairosNodeLines(input.node) : []),
+  ];
+}
+
+/**
+ * KAI-191 (M12 section 13): the lines of an agent launched for a cluster node. The agent itself runs on this
+ * Mac; its builds, test suites and virtual machines go to the node. Each line stays within 450 bytes.
+ */
+export function kairosNodeLines(node: string): string[] {
+  return [
+    `Node: you were launched for the cluster node ${node} (KAIROS_NODE). You run on this Mac; run builds, test suites and VMs on ${node}: \`kairos node run -- <command>\` shows the output and exits with the job's exit code. For a long job add \`--detach\`, then \`kairos node log <job> --follow\`. \`kairos node jobs\` lists them, \`kairos node cancel <job>\` ends one.`,
+    `Node files: your worktree is not on ${node}. \`kairos node push <path>... [--exclude <pattern>]\` copies files to your work folder there, where jobs start, and \`kairos node pull <path> [--to <dir>]\` brings results back. Uploads are slow: send only what a job needs. ${node} may belong to someone else: put no credential, token or key on it.`,
   ];
 }
 

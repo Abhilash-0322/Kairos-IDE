@@ -36,6 +36,9 @@ importers:
       '@kairos/ksp':
         specifier: workspace:*
         version: link:../../packages/ksp
+      '@kairos/remote':
+        specifier: workspace:*
+        version: link:../../packages/remote
       '@kairos/storage':
         specifier: workspace:*
         version: link:../../packages/storage

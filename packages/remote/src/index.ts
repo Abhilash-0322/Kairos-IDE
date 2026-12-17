@@ -14,6 +14,8 @@ export { TAILSCALE_APP_ID, preflight, type Check, type CheckId, type Fix, type P
 export { quoteBigIntegers } from "./json.js";
 export { NODE_NAME, SSH, controlDir, isNodeName, runOnNode, shellQuote, sshCommand, sshOptions } from "./nodes/ssh.js";
 export {
-  MAX_LISTED_JOBS, NodeError, isQueuePath, listJobs, nodeConfigPath, readNodeConfig, writeNodeConfig,
-  type NodeConfig, type NodeErrorKind, type NodeJob,
+  DEFAULT_JOB_TIMEOUT_S, MAX_JOB_TIMEOUT_S, MAX_LISTED_JOBS, NodeError, cancelJob, commandText, followJob, isJobName, isQueuePath,
+  listJobs, nodeConfigPath, nodeTerminalArgv, queueJobFile, readNodeConfig, submitJob, writeNodeConfig,
+  type Followed, type JobRequest, type JobState, type NodeConfig, type NodeErrorKind, type NodeJob, type NodeStreams,
 } from "./nodes/jobs.js";
+export { pullFromNode, pushToNode, type CopyProgress } from "./nodes/copy.js";
