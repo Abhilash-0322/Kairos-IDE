@@ -51,9 +51,9 @@ fn denied(message: impl Into<String>) -> IpcError {
 /// True for exactly `vnc://127.0.0.1:<1024 to 65535>`: no user, path, query, or
 /// other host. Digits only, with no sign or leading zero, so nothing else fits.
 fn is_screen(target: &str) -> bool {
-    target.strip_prefix(SCREEN_PREFIX).is_some_and(|port| {
-        port.bytes().all(|b| b.is_ascii_digit()) && !port.starts_with('0') && port.parse::<u16>().is_ok_and(|p| p >= 1024)
-    })
+    target
+        .strip_prefix(SCREEN_PREFIX)
+        .is_some_and(|port| port.bytes().all(|b| b.is_ascii_digit()) && !port.starts_with('0') && port.parse::<u16>().is_ok_and(|p| p >= 1024))
 }
 
 /// Accepts only the strategy section 6.5 allowlist and a KAI-191 screen. The URL must parse and
