@@ -175,7 +175,23 @@ export function probeHostEndpoint(endpoint) {
   });
 }
 
-export async function assertNoLiveHost(support, host = loadedService(LABELS.host), sockets = join(support, "run"), endpoint = join(sockets, "pty.sock")) {
+/** The terminals a host has open: each one is a session keeper, the host's own child (keeper.rs). Null: cannot tell. */
+export function openTerminals(hostPid, list = () => run("/bin/ps", ["-axww", "-o", "ppid=,command="], { maxBuffer: 64 * 1024 * 1024 })) {
+  try {
+    return list().split("\n").filter((line) => Number.parseInt(line, 10) === hostPid && line.includes("--kairos-session-keeper")).length;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Refuses while a host runs. The host starts with the first agent and stays, so an install from a
+ * checkout passes `terminals` and may replace a host that has none open (KAI-240).
+ */
+export async function assertNoLiveHost(support, host = loadedService(LABELS.host), sockets = join(support, "run"), endpoint = join(sockets, "pty.sock"), terminals = () => null) {
+  const open = host.pid ? terminals(host.pid) : null;
+  if (open === 0) return;
+  if (open) throw new Error(`${open} ${open === 1 ? "terminal is" : "terminals are"} still open in Kairos. Close your agents and terminals there, then run this again; nothing was stopped.`);
   if (host.pid) throw new Error(`PTY host ${host.pid} is running. Installation must wait for an approved drain; no live session was stopped.`);
   if (endpoint && await probeHostEndpoint(endpoint)) throw new Error("A direct or development PTY host is live on the product endpoint. Installation stopped without adopting or stopping it.");
 }
@@ -219,7 +235,7 @@ export async function install({ commit, fromCheckout = false, binDir }, repo = R
   const state = (unit) => manager.status(unit, ctx);
   // Windows names its pipes after an id that exists from the first install on; before it, no host can be live.
   const pipes = () => (windows ? manager.endpoints(ctx) : undefined);
-  const noLiveHost = () => assertNoLiveHost(support, state("host"), sockets, windows ? pipes()?.host ?? null : undefined);
+  const noLiveHost = () => assertNoLiveHost(support, state("host"), sockets, windows ? pipes()?.host ?? null : undefined, fromCheckout && !windows ? openTerminals : undefined);
   const assertCommand = () => (windows ? assertManagedCommands(binDir) : assertManagedLink(command, support));
   assertCommand();
   await noLiveHost();

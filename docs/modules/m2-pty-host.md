@@ -628,7 +628,7 @@ sequenceDiagram
 | Service unit | LaunchAgent, `KeepAlive=false`, `RunAtLoad=false` | systemd user unit, `Restart=no`, `KillMode=control-group` | Scheduled task, no restart |
 | Who starts it | Coordinator, through the service manager | Same | Same |
 
-Unit definitions live in [M13](m13-desktop-shell.md) section 6. The host unit never restarts on its own. That enforces the rule that a host with live sessions is never restarted without a user-approved drain.
+Unit definitions live in [M13](m13-desktop-shell.md) section 6. The host unit never restarts on its own. That enforces the rule that a host with live sessions is never restarted without a user-approved drain. An install from a checkout may stop a host that has no session keeper, so no open terminal (KAI-240).
 
 Phase 0 exercises the macOS column. The other columns are `Phase P: P.2` for PTY behavior and `Phase P: P.5` for service units.
 

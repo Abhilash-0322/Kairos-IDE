@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { activateUnits, waitUnloaded, assertManagedLink, assertNoLiveHost, parseArgs, probeHostEndpoint, readinessArgs, rustArtifact, verifySource, writeAtomic } from "../install-cli.mjs";
+import { activateUnits, waitUnloaded, assertManagedLink, assertNoLiveHost, openTerminals, parseArgs, probeHostEndpoint, readinessArgs, rustArtifact, verifySource, writeAtomic } from "../install-cli.mjs";
 
 const COMMIT = "a".repeat(40);
 function temp(t) {
@@ -156,6 +156,28 @@ test("a live direct host without a launchd PID refuses installation without send
   for (const socket of peers) socket.destroy();
   await new Promise((resolveClose) => server.close(resolveClose));
   await assert.doesNotReject(assertNoLiveHost(support, { pid: 0, loaded: false }));
+});
+
+test("an update from a checkout replaces a host with no open terminal, and refuses one that has any (KAI-240)", async (t) => {
+  const support = temp(t), host = { pid: 700, loaded: true };
+  const ps = (...rows) => () => ["    1 /sbin/launchd", "  700 /rt/node/bin/node /rt/kairos-term/main.js", " 7001 /rt/kairos-pty/kairos-pty --kairos-session-keeper", ...rows].join("\n");
+  const keeper = "  700 /rt/kairos-pty/kairos-pty --kairos-session-keeper";
+  assert.equal(openTerminals(700, ps()), 0, "the host's helper and another host's terminal do not count");
+  assert.equal(openTerminals(700, ps(keeper, keeper)), 2);
+  assert.equal(openTerminals(700, () => { throw new Error("no ps"); }), null);
+
+  const check = (terminals) => assertNoLiveHost(support, host, undefined, undefined, terminals);
+  await assert.doesNotReject(check(() => 0));
+  await assert.rejects(check(() => 1), /1 terminal is still open in Kairos.*nothing was stopped/);
+  await assert.rejects(check(() => 3), /3 terminals are still open/);
+  await assert.rejects(check(() => null), /approved drain/, "unknown counts as live");
+  await assert.rejects(check(undefined), /approved drain/, "the reviewed-commit install still waits for a drain");
+
+  const order = [];
+  await activateUnits({ previous: { host: "h", coordinator: "c" }, wasLoaded: { host: true, coordinator: true }, state: () => ({ loaded: true }),
+    stop: async (unit) => { order.push(`stop ${unit}`); }, start: (unit) => order.push(`start ${unit}`), write: (unit) => order.push(`write ${unit}`), remove: () => {},
+    noLiveHost: async () => { order.push("count"); await check(() => 0); } });
+  assert.deepEqual(order, ["stop coordinator", "count", "stop host", "write host", "start host", "write coordinator", "start coordinator"], "counted once no new terminal can start");
 });
 
 test("a stop waits until launchd has dropped the job, and gives up loudly (KAI-113)", async () => {
