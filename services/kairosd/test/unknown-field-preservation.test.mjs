@@ -52,6 +52,7 @@ const WRITES = {
   // fire_at, each named by the schedule's id. Neither carries a stored record's other fields.
   "schedule.add": "create", "schedule.cancel": "action", "schedule.retime": "patch",
   "install.drain": "action",
+  "node.screen.open": "action", // KAI-191: opens an SSH tunnel; stores nothing
   // ECX-030 (services/kairosd/src/approvals/service.ts): types a key into the agents' open dialogs; stores nothing.
   "approval.answer": "action",
   "project.update": "patch", // KAI-156 lane F: changes only task_prefix (and, with rekey, task keys)
