@@ -20,6 +20,7 @@ import { fileKindFor, type FileKind, type FileView } from "../viewers/view-regis
 import type { FileRead } from "../api/files.js";
 import type { LivePreviewConfig } from "./live-preview.js";
 import { readDiff } from "../review/diff-api.js";
+import { DataFullNotice, dataRoot } from "../viewers/DataFullNotice.js"; // KAI-240
 import { PageView, type PageViewHandle } from "./PageView.js"; // KAI-174
 
 /** Resolves true when the panel may close (clean, saved, or discarded). */
@@ -220,10 +221,13 @@ function EditorPanelFor({ bridge, root, path, onDirtyChange, visible = true, reg
     }
   };
 
+  const data = dataRoot(root, path);
+
   return (
     <div className="files-editor" ref={panel} onKeyDown={onKeyDown}>
       <EditorHeader path={path} snapshot={snapshot} onSave={save} {...(signer !== null ? { saveLabel: signer.label, saveTitle: signer.help } : {})} {...(views.length > 0 ? { views, viewMode, onViewMode: setViewMode } : {})}
         extra={root.kind === "project" && markdown ? <DevelopmentReviewBar projectId={root.project_id} path={path} text={snapshot.phase === "ready" && !snapshot.dirty ? session.text() : null} /> : null} />
+      {data !== null ? <DataFullNotice bridge={bridge} root={data} visible={visible} refresh={`${snapshot.generation}:${snapshot.saving}:${snapshot.notice?.text ?? ""}`} /> : null}
       <EditorBanner snapshot={snapshot} path={path} session={session} inPlace={root.kind === "dropped"} />
       <EditorNotice snapshot={snapshot} onDismiss={() => session.dismissNotice()} />
       {paging ? <PageView ref={pageView} bridge={{ ...bridge, preview: surface }} session={session} snapshot={snapshot} design={viewMode === "design"} visible={visible} /> : null}

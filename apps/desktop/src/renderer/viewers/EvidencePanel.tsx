@@ -13,6 +13,7 @@ import { listFiles, readFile, readWholeFile, type FileEntry } from "../api/files
 import { copyText } from "../remote/RemotePanel.js";
 import { useWorkbenchIntents, type FileRoot, type WorkbenchIntents } from "../workbench/intents.js";
 import { EvidenceThumb, thumbSource, type ThumbSource } from "./evidence-thumbs.js"; // KAI-122 lane H
+import { DataFullNotice } from "./DataFullNotice.js";
 import { OutputsSection } from "./OutputsSection.js"; // KAI-156 lane D
 import {
   EVIDENCE_DEPTH, EVIDENCE_DIR, LINK_SOURCES, LINK_TYPE_LABELS, SECTION_PAGE, contextUnwritten, evidenceSections, formatBytes,
@@ -249,6 +250,7 @@ export function EvidencePanel(props: { taskId: string; visible: boolean; taskLab
         <button type="button" onClick={() => { load(); setRefreshes((n) => n + 1); }}>Refresh</button>
       </div>
       {notice !== null ? <div className="viewer-doc-notice viewer-ev-notice" role="status">{notice}</div> : null}
+      <DataFullNotice bridge={bridge} root={{ kind: "task", task_id: props.taskId }} visible={props.visible} refresh={refreshes} />{/* KAI-240 */}
       <div className="viewer-doc-scroll">
         {/* KAI-156 lane D: the task's deliverables lead, and keep themselves current while visible. */}
         <OutputsSection taskId={props.taskId} visible={props.visible} refresh={refreshes} />

@@ -65,6 +65,15 @@ test("receipt and context renderers show outcome, code, path, added, and facts",
   assert.equal(text, "context.read user user\n  path        user/data.md\n  bytes       18 of 2000\n  sha256      ab\n  facts       1 (of 3 lines)\n---\n# notes\n- a fact\n\n");
 });
 
+test("KAI-240: context read prints kairosd's sentence on a full file, and nothing extra otherwise", () => {
+  const body = { path: "projects/p/data.md", lines: ["- a fact"], sha256: "ab", bytes: 2982, limit_bytes: 3000 };
+  const text = "This project's data file is full: 2,982 of 3,000 bytes used. Kairos refused 132 new entries since 2026-12-02.";
+  const full = contextText("project", "p", { ...body, full: { refused: 132, since: "2026-12-02T17:15:47.017Z", last_at: "2026-12-16T23:55:27.324Z", text } });
+  assert.match(full, /\n  bytes       2982 of 3000\n/);
+  assert.ok(full.includes(`\n  full        ${text}\n---\n- a fact\n`));
+  assert.doesNotMatch(contextText("project", "p", body), /full/);
+});
+
 test("usage errors exit 2 and send nothing", async (t) => {
   const fake = await start(t);
   const cases = [

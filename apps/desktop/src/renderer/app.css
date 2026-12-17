@@ -153,6 +153,8 @@ button.danger { border-color: var(--bad); }
 .viewer-doc-scroll { flex: 1; min-height: 0; overflow: auto; }
 .viewer-doc-notice { margin: 8px 16px; padding: 6px 10px; border-radius: var(--fq-radius-sm); border: 1px solid var(--fq-warning); color: var(--fq-warning); font-size: 12px; }
 .viewer-doc-notice.bad { border-color: var(--fq-danger); color: var(--fq-danger); }
+/* KAI-240: a full data.md, in Settings between rows that bring their own padding. */
+.settings-card .data-full-notice { margin-inline: 0; }
 .viewer-doc-source { margin: 0; padding: 14px 18px; font: 12px/1.5 var(--fq-mono); white-space: pre-wrap; word-break: break-word; color: var(--fq-text); }
 /* KAI-122 lane H: binary and rich views (images, PDF, sandboxed HTML, Info). */
 .viewer-media { display: flex; flex-direction: column; height: 100%; min-height: 0; }

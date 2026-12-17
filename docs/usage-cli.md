@@ -510,7 +510,9 @@ created and the ones that already existed.
 ### `kairos context read --scope user|project|task [--target <id>]`
 
 Prints a scope file's path, size against its budget, SHA-256, and fact count, then its
-lines verbatim after `---`. `--json` prints kairosd's body. An unknown scope or target
+lines verbatim after `---`. When the file has no room left, a `full` line says how full it is
+and how many entries Kairos refused since when, in the same words as the app. `--json`
+prints kairosd's body. An unknown scope or target
 exits 3 (`E_UNKNOWN_SCOPE`, `E_UNKNOWN_TARGET`).
 
 ### QA: scoped data end to end on a throwaway kairosd

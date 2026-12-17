@@ -6,7 +6,7 @@
 // Temp support directories only. SQLite is read through storage's own API after the daemon stops.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -451,4 +451,76 @@ test("KAI-187: project scope with the All project's ID reads and writes user/dat
   assert.equal(read.body.path, "user/data.md");
   assert.ok(read.body.lines.includes("- the maintainer prefers short status lines."));
   assert.throws(() => statSync(file(support, `projects/${all}`)), /ENOENT/, "All has no project folder");
+}));
+
+test("KAI-240: a full scope file says how full it is and how many entries were refused since when, and stores no refused text", opts, (t) => withDaemon(t, async ({ support, seed, cli, traces }) => {
+  const task = seed.tasks[1];
+  const path = file(support, `tasks/${task.key}/data.md`);
+  const read = async (scope, target_id) => {
+    const response = await cli.request("context.read", { scope, target_id, kind: "facts" });
+    assert.equal(response.ok, true, JSON.stringify(response.error ?? null));
+    return response.body;
+  };
+  assert.equal("full" in (await read("task", task.key)), false, "a file with room carries no notice");
+
+  // Full, nothing refused yet.
+  writeFileSync(path, `# Notes\n${"x".repeat(1900)}\n`);
+  const quiet = (await read("task", task.key)).full;
+  assert.deepEqual([quiet.refused, quiet.since, quiet.last_at], [0, null, null]);
+  assert.match(quiet.text, /^This task's data file is full: 1,909 of 2,000 bytes used\. No entry was refused yet/);
+
+  // Two refusals, one of them retried with its own command_id: the retry is not a third.
+  const secret = "The refused zebra entry must never be stored anywhere by Kairos, and it is long enough that the rest of this file cannot hold it.";
+  const command_id = uuidv7();
+  const first = await place(cli, { command_id, scope: "task", target_id: task.key, text: secret });
+  assert.equal(first.code, "R_BUDGET_EXCEEDED");
+  await place(cli, { command_id, scope: "task", target_id: task.key, text: secret });
+  await place(cli, { scope: "task", target_id: task.key, text: `${secret} Again.` });
+  const body = await read("task", task.key);
+  assert.equal(body.full.refused, 2);
+  assert.equal(body.full.since, first.receipt.committed_at);
+  assert.ok(body.full.last_at >= body.full.since);
+  assert.match(body.full.text, /^This task's data file is full: 1,909 of 2,000 bytes used\. Kairos refused 2 new entries since \d{4}-\d\d-\d\d\. /);
+  assert.equal(body.bytes, 1909, "nothing was written or removed");
+  assert.equal("full" in (await read("task", seed.tasks[0].key)), false, "another file is not marked");
+
+  // An entry that still fits does not restart the count: the file never had real room.
+  assert.equal((await place(cli, { scope: "task", target_id: task.key, text: "Short one." })).outcome, "placed");
+  assert.equal((await read("task", task.key)).full.refused, 2);
+
+  // Cleaned up: no notice. Filled again after an entry was placed into the room: a new count.
+  writeFileSync(path, "");
+  assert.equal("full" in (await read("task", task.key)), false);
+  assert.equal((await place(cli, { scope: "task", target_id: task.key, text: "There is room now." })).outcome, "placed");
+  writeFileSync(path, `${"x".repeat(1990)}\n`);
+  assert.equal((await read("task", task.key)).full.refused, 0);
+
+  // A project, and the user file through the All project.
+  const project = seed.projects[0].project_id;
+  writeFileSync(file(support, `projects/${project}/data.md`), `${"x".repeat(2990)}\n`);
+  assert.match((await read("project", project)).full.text, /^This project's data file is full: 2,991 of 3,000/);
+  writeFileSync(file(support, "user/data.md"), `${"x".repeat(1990)}\n`);
+  assert.match((await read("project", seed.builtIn[0].project_id)).full.text, /^Your user data file is full: 1,991 of 2,000/);
+
+  // No refused text in the traces, the log, or the database files.
+  assert.ok(!JSON.stringify(traces).includes("zebra"));
+  for (const dir of ["logs", "data"]) {
+    for (const name of readdirSync(join(support, dir))) {
+      if (statSync(join(support, dir, name)).isFile()) assert.equal(readFileSync(join(support, dir, name)).includes("zebra"), false, `${dir}/${name}`);
+    }
+  }
+}));
+
+test("KAI-240: a refused entry too big for a file that still has some room is shown until the file changes", opts, (t) => withDaemon(t, async ({ support, seed, cli }) => {
+  const task = seed.tasks[1];
+  const path = file(support, `tasks/${task.key}/data.md`);
+  writeFileSync(path, `${"x".repeat(1699)}\n`);
+  utimesSync(path, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+  const refused = await place(cli, { scope: "task", target_id: task.key, text: "\u6f22".repeat(150) });
+  assert.equal(refused.code, "R_BUDGET_EXCEEDED", "150 three-byte characters need 453 bytes; 300 are left");
+  const read = () => cli.request("context.read", { scope: "task", target_id: task.key, kind: "facts" });
+  assert.equal((await read()).body.full.refused, 1);
+  writeFileSync(path, `${"x".repeat(1000)}\n`);
+  utimesSync(path, new Date(Date.now() + 60_000), new Date(Date.now() + 60_000));
+  assert.equal("full" in (await read()).body, false);
 }));

@@ -40,7 +40,7 @@ Phase 0 needs the fact contract, the P4 stage interfaces, budgets, and launch se
 - **Missing files.** A missing file keeps its rows, as its `context_files` row survives, but reads list present files only. When the file comes back, its lines are matched again.
 - **Identity links.** A row's `project_id` or `task_id` names the project or task its scope folder resolves to (project ID, or task key matched case-insensitively), and is NULL when none exists. Links are resolved when a file's rows are derived, so a project or task created after its folder is linked at the next derivation of that file (at the latest, the first rescan after a restart). Links go by ID, never by path (M8-C1).
 - **Unindexable targets.** A scope folder whose name is not a safe ID (`ID_PATTERN`), or a project folder named `user`, is still indexed in `context_files` but gets no fact rows. The rescan never fails on it.
-- **Reads.** `context.read` kind `facts` serves its lines from the index only when the index's hash equals the hash of the bytes it just read. Otherwise it rescans once and, if they still differ, returns the disk lines. The response is unchanged from Phase 1. Launch selection (section 6) still reads the files directly, because a launch must not wait on the index.
+- **Reads.** `context.read` kind `facts` serves its lines from the index only when the index's hash equals the hash of the bytes it just read. Otherwise it rescans once and, if they still differ, returns the disk lines. The response is unchanged from Phase 1, except for the optional `full` (section 5). Launch selection (section 6) still reads the files directly, because a launch must not wait on the index.
 - **Rebuild.** Deleting every row and rescanning in a new process restores every fact, with `authored` provenance for lines whose placement is no longer known.
 
 ## 3. Fact contract
@@ -256,6 +256,13 @@ A byte limit covers the whole file in UTF-8, including authored lines, after the
 
 **The `budget` stage checks scope file size only.** It does not check launch cost. If it did, a scope could never fill past X, which contradicts the byte budgets. Launch cost is handled by selection. AP-04 carries the matching P4 diagram change to the master plan (D4, decided 2026-11-06).
 
+**A full file says so (KAI-240).** `context.read` adds an optional `full` `{ refused, since, last_at, text }` while a scope file has no room: fewer than 203 bytes are left (the longest fact in single-byte characters, with `- ` and its newline), or an entry was refused for the budget and the file has not changed since.
+
+- **Counted** from the `data.place` receipts storage already keeps, so the count survives a restart and includes refusals from before this field. It covers one path, starts again after a placement that left 203 bytes or more free, and counts a retried `command_id` once. The same statement refused twice under two commands counts twice.
+- **Not counted:** refusals under a task key from before a rename, and refusals by the in-process `capture()` queue, which commits no receipt. No production path uses that queue for facts today: extraction and the CLI both use `data.place`.
+- **Shown** as kairosd's own sentence (`text`), so every place says the same: `kairos context read`, Settings › General › Projects, a project's Docs tab, a task's Evidence tab, and over the open `data.md`. The All project shows the user file. The app reads it when the view is shown or the file is saved, never on a timer. The phone does not show it, because `context.read` is not a remote request, and neither does a closed task, which takes no new entries.
+- It changes no budget, deletes nothing, and never stores, logs, or returns a refused entry's text.
+
 **The arithmetic.** 7,000 B is about 1,750 tokens at chars/4, or 2.2 times X. So full scopes cannot all be injected, which is why section 6 exists.
 
 ## 6. Launch selection
@@ -326,7 +333,7 @@ From M4's Context group. They use KSP frames, as [M1](m1-coordinator.md) section
 |---|---|---|---|
 | `data.place` | `{ command_id, scope, target_id, text }` | `PlacementReceipt` | Never an error for a rejected fact. A rejection is a receipt. `E_NOT_READY` only. |
 | `data.ensure` | `{ command_id }` | `{ created: string[], existing: string[] }` | `E_IO` |
-| `context.read` | `{ scope, target_id, kind: "facts" }` | `{ path, lines: string[], sha256, bytes, limit_bytes }` | `E_UNKNOWN_SCOPE`, `E_UNKNOWN_TARGET` |
+| `context.read` | `{ scope, target_id, kind: "facts" }` | `{ path, lines: string[], sha256, bytes, limit_bytes, full? }` (`full`: section 5) | `E_UNKNOWN_SCOPE`, `E_UNKNOWN_TARGET` |
 
 `data.ensure` creates empty scope files for the user and every active project, without changing existing facts. It also sets the root's permissions and removes orphan temp files.
 
@@ -365,7 +372,7 @@ Phase 1, outline 1.4. Stated here so the §9 question has an owner and a gate.
 | Failure | Behavior | Evidence required |
 |---|---|---|
 | Unknown scope or target | Fails loudly with a receipt before any write | M6-C5 |
-| Scope file full | `R_BUDGET_EXCEEDED` receipt | M6-C6 |
+| Scope file full | `R_BUDGET_EXCEEDED` receipt, and `context.read`'s `full` in the app and the CLI (section 5) | M6-C6 |
 | Crash during write | Old or new file, never a partial line | M6-C7 |
 | Symlink or traversal in path | Rejected | M6-C8 |
 | External edit during write | Retried, then `R_CONCURRENT_EDIT` | M6-C15 |

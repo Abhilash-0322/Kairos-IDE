@@ -19,6 +19,7 @@ import { aboutRows, KAIROSD_LOG_PATH, SETTINGS_FILE_PATH, shortcutGroups } from 
 import type { SettingsContext } from "../model.js";
 import { GroupHeading, Segmented, SettingCaption, SettingRow, SettingsSection, SettingToggle } from "../primitives.js";
 import { ReportsSettings } from "./ReportsSettings.js";
+import { DataFullNotice } from "../../viewers/DataFullNotice.js";
 import { UpdatesCard } from "../../updates/UpdatesCard.js";
 
 async function copyText(text: string): Promise<boolean> {
@@ -130,6 +131,7 @@ function ProjectsCard(props: { ctx: SettingsContext; onWizard: () => void }) {
             </span>}
             {project.project_id === list.selectedProjectId ? <span className="general-active">✓ Active in the queue</span> : null}
           </div>
+          <DataFullNotice bridge={ctx.bridge} root={root} />{/* KAI-240 */}
           <div className="settings-actions" role="group" aria-label="Open project files">
             <button type="button" onClick={() => open(() => openProjectFile(null, `${project.name} files`))} title="The project folder: plan, data, and documents">Files</button>
             {appScope ? null : <button type="button" onClick={() => open(() => openProjectFile("plan.md", `${project.name} plan`))} title="plan.md in the project folder">Plan</button>}

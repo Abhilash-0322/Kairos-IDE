@@ -5,6 +5,7 @@ import type { FileEntry } from "../api/files.js";
 import type { KairosBridge } from "../bridge.js";
 import type { WorkbenchIntents } from "../workbench/intents.js";
 import { isMarkdownPath } from "../workbench/panels.js";
+import { DataFullNotice } from "../viewers/DataFullNotice.js";
 import { FileTreePanel } from "./FileTreePanel.js";
 
 export type DocsPanelProps = { bridge: KairosBridge; projectId: string; intents: WorkbenchIntents; visible?: boolean };
@@ -18,6 +19,7 @@ export function isDocsEntry(entry: Pick<FileEntry, "name" | "kind">): boolean {
 export function DocsPanel({ bridge, projectId, intents, visible = true }: DocsPanelProps) {
   return (
     <div className="files-docs">
+      <DataFullNotice bridge={bridge} root={{ kind: "project", project_id: projectId }} visible={visible} />{/* KAI-240 */}
       <FileTreePanel bridge={bridge} root={{ kind: "project", project_id: projectId }} intents={intents} visible={visible} title="Project files" />
       <FileTreePanel bridge={bridge} root={{ kind: "repository", project_id: projectId }} intents={intents} visible={visible} title="Repository docs" rootFilter={isDocsEntry} initialExpanded={["docs"]} />
     </div>
