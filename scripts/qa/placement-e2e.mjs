@@ -104,8 +104,9 @@ async function main() {
   const sessions = [];
   try {
     heading("1. Start a throwaway kairosd on the temp support root");
-    const daemonLog = join(root, "kairosd.stderr.log");
-    const logFd = openSync(daemonLog, "a");
+    const stderrLog = join(root, "kairosd.stderr.log"); // only a failed start or a crash
+    const daemonLog = join(support, "logs", "kairosd.log");
+    const logFd = openSync(stderrLog, "a");
     // KAI-099: kairosd resolves `claude` from HOME/.local/bin first, so a stand-in there records the
     // arguments the Claude profile sends and the real Claude never starts.
     const fakeHome = join(root, "home");
@@ -120,7 +121,7 @@ async function main() {
       ready = kairos(["project", "list"], { show: false }).code === 0;
     }
     check("kairosd answers on the temp root", ready, `pid ${daemon.pid}, log ${daemonLog}`);
-    if (!ready) throw new Error(`kairosd did not become ready; see ${daemonLog}`);
+    if (!ready) throw new Error(`kairosd did not become ready; see ${daemonLog} and ${stderrLog}`);
 
     heading("2. Two projects, two temp repositories (Beta's is matched through a clone's origin)");
     const repoA = newRepo("alpha");

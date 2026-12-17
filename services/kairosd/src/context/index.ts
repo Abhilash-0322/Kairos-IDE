@@ -24,6 +24,11 @@ export interface ContextRuntime {
   start(): Promise<void>;
   /** A client or the host link reconnected: pick up new tasks and rescan. Never throws. */
   reconnect(): Promise<void>;
+  /**
+   * An agent's hook connected, which happens on every tool call: create the files of tasks and projects
+   * that are new since the last look, and rescan nothing else (KAI-240). Never throws.
+   */
+  hookConnected(): Promise<void>;
   /** Start the fs watcher (step 8). Returns a function that stops it. */
   watch(): () => void;
   /**
@@ -34,6 +39,17 @@ export interface ContextRuntime {
 }
 
 const PAGE = 500;
+/** A rescan that found nothing is logged only when it took longer than this. */
+const SLOW_RESCAN_MS = 2_000;
+
+/**
+ * Whether a rescan is worth a log line: it found a change or was slow. A failed one has its own line.
+ * The others were 64 % of kairosd's log (KAI-240).
+ */
+export function worthLogging(report: RescanReport): boolean {
+  return report.added.length + report.changed.length + report.missing.length + report.restored.length > 0
+    || report.durationMs > SLOW_RESCAN_MS;
+}
 
 /**
  * The layout input comes from M5 identity reads and nowhere else. A task's folder is named by its
@@ -95,7 +111,9 @@ export function createContext(options: { support: string; storage: StorageLike; 
     support: options.support,
     index: new StorageFileIndex(options.storage),
     ...(options.hintOverflow === undefined ? {} : { hintOverflow: options.hintOverflow }),
-    onRescan: (report) => trace("context.rescan", summary(report)),
+    onRescan: (report) => {
+      if (worthLogging(report)) trace("context.rescan", summary(report));
+    },
     onError: (reason, error) => trace("attention.context_rescan_failed", { reason, message: (error as Error).message }),
   });
 
@@ -103,13 +121,18 @@ export function createContext(options: { support: string; storage: StorageLike; 
   let chain: Promise<void> = Promise.resolve();
   let started = false;
   let queuedReconnect: Promise<void> | null = null;
+  let queuedHook: Promise<void> | null = null;
+  let ensured = ""; // the layout input whose files were last created
   let closed = false;
   const serial = (work: () => Promise<void>): Promise<void> => (chain = chain.then(work, work));
 
   /** Reads identity and creates the files of tasks and projects the index has not seen. */
-  async function ensureAll(): Promise<void> {
+  async function ensureAll(onlyNew = false): Promise<void> {
     const input = await loadLayoutInput(options.identity, trace);
+    const key = JSON.stringify(input);
+    if (onlyNew && key === ensured) return;
     const result = await files.ensure(input);
+    ensured = key;
     if (result.created.length > 0) trace("context.ensure", { created: result.created.length, existing: result.existing.length });
   }
 
@@ -145,6 +168,18 @@ export function createContext(options: { support: string; storage: StorageLike; 
         }
       });
       return queuedReconnect;
+    },
+    hookConnected() {
+      if (!started || closed) return Promise.resolve();
+      queuedHook ??= serial(async () => {
+        queuedHook = null;
+        try {
+          await ensureAll(true);
+        } catch (error) {
+          trace("attention.context_reconnect_failed", { message: (error as Error).message });
+        }
+      });
+      return queuedHook;
     },
     watch() {
       const stop = files.watch();

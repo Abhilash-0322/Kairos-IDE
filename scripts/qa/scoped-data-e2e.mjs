@@ -112,8 +112,9 @@ async function main() {
   const sessions = [];
   try {
     heading("1. Start a throwaway kairosd on the temp support root");
-    const daemonLog = join(root, "kairosd.stderr.log");
-    const logFd = (await import("node:fs")).openSync(daemonLog, "a");
+    const stderrLog = join(root, "kairosd.stderr.log"); // only a failed start or a crash
+    const daemonLog = join(support, "logs", "kairosd.log");
+    const logFd = (await import("node:fs")).openSync(stderrLog, "a");
     daemon = spawn(node, [kairosdMain, "--support", support], { env: { ...cleanEnv, KAIROS_PTY_BIN: hostBin }, stdio: ["ignore", logFd, logFd] });
     const exited = new Promise((r) => daemon.once("exit", (code, signal) => r({ code, signal })));
     let ready = false;
@@ -122,7 +123,7 @@ async function main() {
       ready = kairos(["project", "list"], { json: true, show: false }).code === 0;
     }
     check("kairosd answers on the temp root", ready, `pid ${daemon.pid}, log ${daemonLog}`);
-    if (!ready) throw new Error(`kairosd did not become ready; see ${daemonLog}`);
+    if (!ready) throw new Error(`kairosd did not become ready; see ${daemonLog} and ${stderrLog}`);
 
     heading("2. Create a project, a git repository, and a task");
     const project = kairos(["project", "create", "--name", "QA scoped data"], { json: true });
