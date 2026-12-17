@@ -34,11 +34,7 @@ mod tests {
         let workbench = WebviewWindowBuilder::new(&app, WORKBENCH, WebviewUrl::default()).build().unwrap();
         assert!(bring_workbench_forward(app.handle()));
         let child = WebviewBuilder::new("preview", WebviewUrl::default());
-        workbench
-            .as_ref()
-            .window()
-            .add_child(child, LogicalPosition::new(0.0, 0.0), LogicalSize::new(10.0, 10.0))
-            .unwrap();
+        workbench.as_ref().window().add_child(child, LogicalPosition::new(0.0, 0.0), LogicalSize::new(10.0, 10.0)).unwrap();
         assert!(app.get_webview_window(WORKBENCH).is_none(), "Tauri now finds it: get_window is no longer needed");
         assert!(bring_workbench_forward(app.handle()));
     }

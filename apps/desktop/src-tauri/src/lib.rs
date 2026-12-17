@@ -5,35 +5,37 @@
 //
 // On Tauri's mobile targets (cfg(mobile)) only `security` and `mobile` compile:
 // the phone shell has no daemon, KSP relay, or commands (src/mobile.rs).
-#[cfg(desktop)]
-pub mod lifecycle;
-pub mod security;
-#[cfg(desktop)]
-pub mod ksp;
-#[cfg(mobile)]
-mod mobile;
-#[cfg(feature = "preview")]
-pub mod preview; // KAI-083: the M13 section 9.4 preview surface (candidate A); on by default since KAI-116.
-#[cfg(feature = "preview")]
-pub mod preview_canvas; // KAI-116: M19 canvas content, editor channel, and workbench-only canvas commands.
-#[cfg(desktop)]
-mod commands;
-#[cfg(desktop)]
-mod external; // KAI-094: open_external for the Remote access panel's fix buttons.
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
+
 #[cfg(desktop)]
 mod accounts; // KAI-102: walkthrough provider sign-in (M13 section 9.3).
 #[cfg(windows)]
 mod accounts_windows; // KAI-240: the same sign-in through cmd.exe.
 #[cfg(desktop)]
-mod front; // KAI-174: brings the workbench window forward, canvas preview open or not.
-#[cfg(desktop)]
-mod notify; // KAI-118: M20 native OS notifications (M13 section 9.6).
+mod commands;
 #[cfg(desktop)]
 mod drops; // KAI-174: files dragged onto the workbench (forwarded drops, dropped-file reads and saves).
 #[cfg(desktop)]
-mod restart_hold; // KAI-159 lane 4: hold a macOS restart while kairosd closes every agent safely.
+mod external; // KAI-094: open_external for the Remote access panel's fix buttons.
+#[cfg(desktop)]
+mod front; // KAI-174: brings the workbench window forward, canvas preview open or not.
+#[cfg(desktop)]
+pub mod ksp;
+#[cfg(desktop)]
+pub mod lifecycle;
+#[cfg(mobile)]
+mod mobile;
+#[cfg(desktop)]
+mod notify; // KAI-118: M20 native OS notifications (M13 section 9.6).
 #[cfg(feature = "probe")]
 mod package_probe;
+#[cfg(feature = "preview")]
+pub mod preview; // KAI-083: the M13 section 9.4 preview surface (candidate A); on by default since KAI-116.
+#[cfg(feature = "preview")]
+pub mod preview_canvas; // KAI-116: M19 canvas content, editor channel, and workbench-only canvas commands.
+#[cfg(desktop)]
+mod restart_hold; // KAI-159 lane 4: hold a macOS restart while kairosd closes every agent safely.
+pub mod security;
 #[cfg(desktop)]
 mod update_drill;
 
@@ -75,23 +77,13 @@ struct Shell {
 impl Shell {
     fn check(&self, webview: &Webview) -> Result<(), IpcError> {
         let url = webview.url().map_err(|e| IpcError::sender(format!("caller URL unavailable: {e}")))?;
-        security::check_caller(
-            webview.label(),
-            webview.window().label(),
-            &security::origin_of(&url),
-            &self.app_origins,
-        )
+        security::check_caller(webview.label(), webview.window().label(), &security::origin_of(&url), &self.app_origins)
     }
 
     /// Relay rule 3 for the KSP relay commands: the workbench or the compact queue (outline 3.4).
     fn check_relay(&self, webview: &Webview) -> Result<Surface, IpcError> {
         let url = webview.url().map_err(|e| IpcError::sender(format!("caller URL unavailable: {e}")))?;
-        security::check_relay_caller(
-            webview.label(),
-            webview.window().label(),
-            &security::origin_of(&url),
-            &self.app_origins,
-        )
+        security::check_relay_caller(webview.label(), webview.window().label(), &security::origin_of(&url), &self.app_origins)
     }
 }
 
@@ -116,9 +108,7 @@ async fn open_compact_queue(webview: Webview, shell: tauri::State<'_, Shell>) ->
         .inner_size(340.0, 560.0)
         .min_inner_size(260.0, 220.0)
         .always_on_top(true);
-    guarded(builder, shell.app_origins.clone())
-        .build()
-        .map_err(|e| IpcError::sender(format!("could not open the compact queue: {e}")))?;
+    guarded(builder, shell.app_origins.clone()).build().map_err(|e| IpcError::sender(format!("could not open the compact queue: {e}")))?;
     Ok(())
 }
 
@@ -174,8 +164,8 @@ fn set_see_through(webview: &Webview, on: bool) -> tauri::Result<()> {
         // NSWindow, and `with_webview` runs this on the main thread; the
         // selectors exist on WKWebView (macOS 12+).
         unsafe {
-            let Some(wk) = (platform.inner() as *mut AnyObject).as_ref() else { return };
-            let Some(window) = (platform.ns_window() as *mut NSWindow).as_ref() else { return };
+            let Some(wk) = platform.inner().cast::<AnyObject>().as_ref() else { return };
+            let Some(window) = platform.ns_window().cast::<NSWindow>().as_ref() else { return };
             let clear = NSColor::clearColor();
             let draws: Retained<AnyObject> = msg_send![class!(NSNumber), numberWithBool: !on];
             let key = NSString::from_str("drawsBackground");
@@ -222,10 +212,7 @@ struct RustSecurityReport {
 
 #[cfg(desktop)]
 #[tauri::command]
-fn security_report(
-    webview: Webview,
-    shell: tauri::State<'_, Shell>,
-) -> Result<RustSecurityReport, IpcError> {
+fn security_report(webview: Webview, shell: tauri::State<'_, Shell>) -> Result<RustSecurityReport, IpcError> {
     shell.check(&webview)?;
     let url = webview.url().map_err(|e| IpcError::sender(format!("caller URL unavailable: {e}")))?;
     let security = &webview.config().app.security;
@@ -238,7 +225,7 @@ fn security_report(
         // No plugin grants the webview a permission; updater and notification
         // run from Rust only (M13 section 9.1, "Plugins").
         webview_plugins: Vec::new(),
-        csp: csp.map(|csp| csp.to_string()),
+        csp: csp.map(ToString::to_string),
         devtools: cfg!(debug_assertions),
         sandbox_disabled: sandbox_disabled(std::env::args()),
         first_paint_ms: shell.first_paint.get().map(Duration::as_millis),
@@ -247,12 +234,9 @@ fn security_report(
 
 #[cfg(desktop)]
 fn capability_permissions() -> Vec<String> {
-    let capability: serde_json::Value =
-        serde_json::from_str(WORKBENCH_CAPABILITY).expect("capabilities/workbench.json is valid JSON");
-    capability["permissions"]
-        .as_array()
-        .map(|list| list.iter().filter_map(|p| p.as_str().map(str::to_string)).collect())
-        .unwrap_or_default()
+    #[expect(clippy::expect_used, reason = "a file compiled into the app; a test parses it")]
+    let capability: serde_json::Value = serde_json::from_str(WORKBENCH_CAPABILITY).expect("capabilities/workbench.json is valid JSON");
+    capability["permissions"].as_array().map(|list| list.iter().filter_map(|p| p.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
 #[cfg(desktop)]
@@ -262,6 +246,7 @@ fn sandbox_disabled(args: impl IntoIterator<Item = String>) -> bool {
 }
 
 #[cfg(desktop)]
+#[expect(clippy::expect_used, reason = "the app cannot start without Tauri; the message goes to the crash report")]
 pub fn run() {
     let launched = Instant::now();
     let builder = tauri::Builder::default()
@@ -321,13 +306,7 @@ pub fn run() {
             app.manage(preview_canvas::CanvasState::default());
             let config = app.config();
             let app_origins = security::app_origins(tauri::is_dev(), dev_url(config));
-            let window_config = config
-                .app
-                .windows
-                .iter()
-                .find(|w| w.label == WORKBENCH)
-                .cloned()
-                .ok_or("tauri.conf.json has no workbench window")?;
+            let window_config = config.app.windows.iter().find(|w| w.label == WORKBENCH).cloned().ok_or("tauri.conf.json has no workbench window")?;
             app.manage(Shell { launched, app_origins: app_origins.clone(), first_paint: OnceLock::new() });
             // KAI-118: the click handler exists before any banner, so every banner reports its click.
             notify::install(app.handle())?;
@@ -395,13 +374,8 @@ pub fn run() {
 /// Every app window's navigation guard (M13 section 9.1, "Navigation"): only
 /// the app origin loads, in every frame, and no page opens a new window. The
 /// workbench and the compact queue window both go through here.
-fn guarded<'a, R: tauri::Runtime, M: Manager<R>>(
-    builder: WebviewWindowBuilder<'a, R, M>,
-    app_origins: Vec<String>,
-) -> WebviewWindowBuilder<'a, R, M> {
-    builder
-        .on_navigation(move |url| security::workbench_may_navigate(url, &app_origins))
-        .on_new_window(|_url, _features| NewWindowResponse::Deny)
+fn guarded<R: tauri::Runtime, M: Manager<R>>(builder: WebviewWindowBuilder<'_, R, M>, app_origins: Vec<String>) -> WebviewWindowBuilder<'_, R, M> {
+    builder.on_navigation(move |url| security::workbench_may_navigate(url, &app_origins)).on_new_window(|_url, _features| NewWindowResponse::Deny)
 }
 
 #[cfg(desktop)]
@@ -466,12 +440,8 @@ mod tests {
     /// and the desktop build compiles no deep-link capability or plugin.
     #[test]
     fn mobile_capability_grants_only_the_pairing_link() {
-        let capability: serde_json::Value =
-            serde_json::from_str(include_str!("../capabilities-mobile/mobile.json")).unwrap();
-        assert_eq!(
-            capability["permissions"],
-            serde_json::json!(["deep-link:allow-get-current", "core:event:allow-listen", "core:event:allow-unlisten"])
-        );
+        let capability: serde_json::Value = serde_json::from_str(include_str!("../capabilities-mobile/mobile.json")).unwrap();
+        assert_eq!(capability["permissions"], serde_json::json!(["deep-link:allow-get-current", "core:event:allow-listen", "core:event:allow-unlisten"]));
         assert_eq!(capability["webviews"], serde_json::json!(["mobile"]));
         assert!(capability.get("windows").is_none(), "a window grant would cover child webviews");
         assert!(capability.get("remote").is_none(), "no remote origin may call commands");

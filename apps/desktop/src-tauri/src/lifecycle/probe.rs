@@ -48,8 +48,9 @@ pub fn launch_agent_override() -> Option<PathBuf> {
 pub fn probe_report(webview: Webview, report: String) -> Result<(), IpcError> {
     super::check_caller(&webview)?;
     match std::env::var_os(PROBE_OUT_ENV) {
-        Some(path) if !path.is_empty() => append_line(Path::new(&path), &report)
-            .map_err(|e| IpcError { code: "E_PROBE_WRITE", message: format!("cannot append to {PROBE_OUT_ENV}: {e}") }),
+        Some(path) if !path.is_empty() => {
+            append_line(Path::new(&path), &report).map_err(|e| IpcError { code: "E_PROBE_WRITE", message: format!("cannot append to {PROBE_OUT_ENV}: {e}") })
+        }
         _ => Ok(()),
     }
 }
