@@ -2,6 +2,8 @@
 // KAIROS_NODE and the node's brief lines; a generic terminal runs on the node through its own ssh with a
 // pty; a resume keeps the node; a bad node name or a terminal prompt is refused before anything starts.
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { genericAdapter } from "@kairos/providers";
 import { kairosNodeLines } from "@kairos/domain/development";
@@ -16,11 +18,16 @@ async function fixture(t, { context } = {}) {
   t.after(repo.cleanup);
   const seeded = await seedRepo(store, makeRepo(repo.dir));
   const host = fakeHost();
-  const env = { PATH: process.env.PATH, HOME: process.env.HOME, TERM: "xterm-256color", SSH_AUTH_SOCK: "/private/tmp/agent.sock" };
+  // The user's ssh config names the nodes a launch may use.
+  const home = scratch("kairos-launch-node-home-");
+  t.after(home.cleanup);
+  mkdirSync(join(home.dir, ".ssh"));
+  writeFileSync(join(home.dir, ".ssh", "config"), "Host build-2 build-3\n  ProxyJump gateway\nHost *\n  ServerAliveInterval 15\n");
+  const env = { PATH: process.env.PATH, HOME: home.dir, TERM: "xterm-256color", SSH_AUTH_SOCK: "/private/tmp/agent.sock" };
   // "claude" stands for any agent provider here; its adapter only has to start something.
   const providers = { generic: genericBinding(env), claude: adapterBinding(genericAdapter) };
   const { pipeline } = makePipeline(store, { host, providers, baseEnv: env, ...(context === undefined ? {} : { context }) });
-  return { store, seeded, host, pipeline };
+  return { store, seeded, host, pipeline, config: join(home.dir, ".ssh", "config") };
 }
 
 test("a terminal for a node runs ssh -tt there: its command, or a login shell", async (t) => {
@@ -101,4 +108,27 @@ test("a relaunch onto the agent that names no node keeps its node; node: null ta
   await ended(cleared);
   await f.pipeline.create(createBody(f.seeded, { provider: "claude", agent_id: first.agent_id, provider_options: { argv } }), "cli");
   assert.equal(f.host.spawns[4].env.KAIROS_NODE, undefined, "and it stays local");
+});
+
+test("a launch names a Host from the ssh config as it is now, never just a well-formed name", async (t) => {
+  const f = await fixture(t);
+  for (const node of ["evil.example", "gateway", "*"]) {
+    const refused = await f.pipeline.create(createBody(f.seeded, { provider: "claude", provider_options: { argv: ["/bin/sh"], node } }), "cli").catch((e) => e);
+    assert.equal(refused.error?.code, node === "*" ? "E_INVALID_ARGUMENT" : "E_NOT_FOUND", node);
+    if (node !== "*") {
+      assert.equal(refused.error.message, `${node} is not a Host in ~/.ssh/config`);
+      assert.equal(refused.error.details.node, node);
+    }
+  }
+  assert.equal(f.host.spawns.length, 0, "nothing started, nothing dialed");
+  // A relaunch that inherits a node the config no longer names fails before anything starts.
+  const argv = ["/bin/sh", "-c", "sleep 60"];
+  const first = await f.pipeline.create(createBody(f.seeded, { provider: "claude", provider_options: { argv, node: "build-3" } }), "cli");
+  await f.store.apply("session.trigger", { session_id: first.session_id, runtime_epoch: 1, trigger: { kind: "exit", reason: "exited" }, exit: { reason: "exited", exit_code: 0, signal: null } });
+  writeFileSync(f.config, "Host build-2\n");
+  const again = await f.pipeline.create(createBody(f.seeded, { provider: "claude", agent_id: first.agent_id, provider_options: { argv } }), "cli").catch((e) => e);
+  assert.equal(again.error?.code, "E_SPAWN_FAILED");
+  assert.equal(again.error.details.cause, "E_NOT_FOUND");
+  assert.equal(again.error.message, "build-3 is not a Host in ~/.ssh/config");
+  assert.equal(f.host.spawns.length, 1, "only the first launch started");
 });
