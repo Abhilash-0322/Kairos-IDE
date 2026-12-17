@@ -10,6 +10,10 @@
 //
 // An ordinary quit (Cmd-Q, the menu, `osascript ... to quit`) never holds and
 // leaves every agent running (B8: kairosd and its agents outlive the app).
+//
+// Only the macOS glue calls the platform-neutral part, so elsewhere it is unused
+// outside its tests.
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[cfg(target_os = "macos")]
 mod macos;
 

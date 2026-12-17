@@ -6,7 +6,7 @@
 |---|---|
 | macOS 15 or later, Apple silicon | Yes, from source |
 | macOS on Intel | Untested |
-| Linux | Untested. The services and `kairos` command [run from source](#linux-untested). They have run in an Ubuntu 24.04 arm64 test machine. There is no desktop app yet |
+| Linux | Untested. The services and `kairos` command [run from source](#linux-untested). They have run in an Ubuntu 24.04 arm64 test machine. The desktop app [runs in development mode](#desktop-app-on-linux-experimental) on Ubuntu 24.04 x86_64, with no installer yet |
 | Windows 11 | Untested. It [builds in part](#windows-11-untested), but cannot run agents yet |
 
 ## What you need
@@ -76,6 +76,30 @@ Ubuntu 24.04 is the target. There is no desktop app or installer yet, so you run
 The [command line guide](usage-cli.md#quickstart) shows how to start an agent on the task. Agents run as plain terminals on Linux for now, so Kairos can't yet tell whether one is working or waiting. Kairos stops when you close the first terminal, because nothing starts it at login yet.
 
 To update, stop the service, run `git pull`, then repeat steps 1 and 2 without the clone. To uninstall, stop it and delete the `Kairos-IDE` folder. Your data is in `~/.local/share/kairos`.
+
+### Desktop app on Linux (experimental)
+
+The workbench runs from source in Tauri's development mode. It has run on Ubuntu 24.04 x86_64 under X11. There is no installer, and the app does not start the service, so do steps 1 and 2 above first.
+
+1. Install the libraries Tauri builds against:
+   ```sh
+   sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev
+   ```
+2. Make sure `pnpm` itself is on your `PATH`, because the dev command runs it. If you only use pnpm through Corepack, run `corepack enable pnpm` once.
+3. With the service from step 2 running, start the app from a second terminal:
+   ```sh
+   cd Kairos-IDE/apps/desktop
+   KAIROS_SUPPORT=~/.local/share/kairos CARGO_TARGET_DIR=~/.cache/kairos/cargo-target-tauri pnpm exec tauri dev
+   ```
+   The first run compiles the app, which takes a few minutes. `KAIROS_SUPPORT` must match the service's `--support` folder: the service then keeps its socket in that folder, and without it the app looks in `$XDG_RUNTIME_DIR/kairos` instead.
+
+Closing the window leaves the service and your agents running. What does not work on Linux yet:
+
+- **Starting the service.** If it is not running, the app reports that service units on this OS are not available yet.
+- **Agent sign-in in the walkthrough.** It needs macOS. Sign in by running each agent's CLI once in a terminal.
+- **Agent status.** As with the command line, agents run as plain terminals, so the app can't tell working from waiting.
+- **Remote access fix buttons.** They open the Tailscale Mac app and its Mac download page.
+- **Liquid Glass.** The window stays opaque.
 
 ## Windows 11 (untested)
 
