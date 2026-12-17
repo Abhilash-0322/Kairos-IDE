@@ -158,7 +158,7 @@ To skip it for one install, use `--no-report` (`-NoReport` on Windows).
 | "its services are NOT running" (Linux) | There is no systemd user session. Run the start command the script printed, and again after each restart. To avoid that, log in as a normal user, not through `sudo` or `su`. On WSL, set `systemd=true` under `[boot]` in `/etc/wsl.conf` and restart WSL |
 | Kairos does not come back after a full disk (Linux) | Free some space, then open the app, log in again, or run `"$(dirname "$(readlink ~/.local/bin/kairos)")/kairos-services" ensure` |
 | Services stop when you log out (Linux) | Run `loginctl enable-linger` |
-| The install says terminals are still open | Close the agents and terminals it lists, then run `scripts/install.sh --from services`. They keep running until you do |
+| The install says terminals are still open | Close the agents and terminals it lists, then run `scripts/install.sh --from services`. They keep running until you do. If one has already ended but is still listed, find its ID with `kairos session list --state running --all` and clear it with `kairos session terminate <ID>` |
 | The install cannot tell whether agents are still open (always on Windows) | Close them, restart the computer, then run the script again |
 | The app opens but cannot reach its service | Quit and reopen it, then read the service logs |
 | An agent never gets your messages or scheduled prompts (Linux) | Kairos does not connect to agents while your group can change a folder it runs from, which is how Ubuntu sets up home folders. Run `chmod go-w ~/.local ~/.local/share`, then start the agent again |
