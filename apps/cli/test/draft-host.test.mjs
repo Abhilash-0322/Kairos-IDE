@@ -13,6 +13,7 @@ import { ksp } from "@kairos/ksp";
 import { EXIT, run } from "@kairos/cli";
 import { uuidv7 } from "@kairos/storage";
 import { startDaemon } from "../../../services/kairosd/dist/daemon.js";
+import { SnapshotBridge } from "../../../services/kairosd/dist/snapshots.js";
 import { LAUNCH_HANDLER_MODULE } from "../../../services/kairosd/dist/launch/runtime.js";
 import { openIdentityStore } from "../../../services/kairosd/test/identity-helpers.mjs";
 import { migrationsWithPending } from "../../../services/kairosd/test/migrations-pending.mjs";
@@ -42,7 +43,9 @@ const bordered = !process.argv.some((arg) => arg.includes('draft_box="plain"'));
 const rule = '\\x1b[38;5;240m' + '\u2500'.repeat(60) + '\\x1b[0m';
 let box = '';
 let started = false;
+let dialog = false;
 const draw = () => {
+  if (dialog) { process.stdout.write('\\x1b[H\\x1b[2JPick one\\r\\n  1. Summary\\r\\n\u203a 2. Everything\\r\\n\\r\\n\\x1b[2menter select \u00b7 esc back\\x1b[0m'); return; }
   const row = box === '' ? '\u203a \\x1b[2mAsk Codex to do anything\\x1b[0m' : '\u203a ' + box.replaceAll('\\n', '\\r\\n  ');
   process.stdout.write('\\x1b[H\\x1b[2JScripted agent\\r\\n\\r\\n' + (bordered ? rule + '\\r\\n' + row + '\\r\\n' + rule : row) + '\\r\\n  footer');
 };
@@ -58,11 +61,14 @@ async function submit() {
   started = true;
 }
 process.stdin.on('data', (d) => {
+  if (dialog && d.toString('utf8') !== '\\x1b') { appendFileSync(${JSON.stringify(typed)}, JSON.stringify('the dialog got ' + d) + '\\n'); return; }
   for (const c of d.toString('utf8').replaceAll('\\x1b[200~', '').replaceAll('\\x1b[201~', '')) {
     if (c === '\\r' || (c === '\\n' && !started)) void submit(); // A first Enter typed before raw mode arrives as \\n.
     else if (c === '\\x03' || c === '\\x15') box = '';
     else if (c === '\\x14') box += 'put there by a shortcut'; // Two keys kairosd does not follow: the screen decides.
     else if (c === '\\x17') box = '';
+    else if (c === '\\x07') dialog = true;
+    else if (c === '\\x1b') dialog = false;
     else if (c === '\\x7f') box = box.slice(0, -1);
     else box += c;
   }
@@ -71,6 +77,11 @@ process.stdin.on('data', (d) => {
 draw();
 setInterval(() => {}, 1000);
 `;
+
+/** Screen snapshots kairosd asked for. */
+let reads = 0;
+const capture = SnapshotBridge.prototype.capture;
+SnapshotBridge.prototype.capture = function (...args) { reads += 1; return capture.apply(this, args); };
 
 const MODEL = fileURLToPath(new URL("../../../services/kairos-term/main.mjs", import.meta.url));
 const WAITING = "A message is waiting for this agent, because its input box holds text that was not sent. Send or clear that text, and Kairos delivers the message.";
@@ -171,7 +182,9 @@ test("a message waits for a person's draft: never submitted with it, sent once t
   assert.deepEqual(await waiting(agentId), { count: 1, text: WAITING });
   const shown = await kairos("agent", "get", agentId);
   assert.ok(shown.out.includes(`waiting     ${WAITING}\n`), shown.out);
+  const before = reads;
   await sleep(7_000);
+  assert.equal(reads, before, "nothing changed, so the screen is not read again");
   assert.deepEqual(lines(), ["first turn", "no draft"], "nothing was submitted while the draft stood");
 
   // The person finishes the sentence: the draft is intact, and the message follows on its own.
@@ -202,6 +215,17 @@ test("a message waits for a person's draft: never submitted with it, sent once t
   assert.equal(lines()[5], "hello again");
   await idle(agentId);
 
+  // A dialog on an idle agent: the message is not typed into it, and Enter picks nothing.
+  await type(key, "\u0007");
+  await sleep(500);
+  await message(agentId, "hello after the dialog");
+  await sleep(6_000);
+  assert.equal(lines().length, 6);
+  await type(key, "\u001b");
+  await until("the message after the dialog", () => lines().length === 7, 30_000);
+  assert.equal(lines()[6], "hello after the dialog");
+  await idle(agentId);
+
   // A prompt whose latest time passes ends as not sent and says why; the draft stays.
   await type(key, "still here");
   await sleep(1_500);
@@ -211,8 +235,8 @@ test("a message waits for a person's draft: never submitted with it, sent once t
   const ended = await until("the prompt to expire", async () => (await call("schedule.list", { task_id: task.task_id })).schedules.find((s) => s.id === id && s.state === "expired"), 40_000);
   assert.equal(ended.outcome_detail, "Prompt was not sent: the agent's input box held text that was not sent until the latest delivery time.");
   await type(key, " and whole\r");
-  await until("the kept draft", () => lines().length === 7);
-  assert.equal(lines()[6], "still here and whole");
+  await until("the kept draft", () => lines().length === 8);
+  assert.equal(lines()[7], "still here and whole");
 
   // An agent whose box kairosd cannot read: what the person typed decides.
   const plain = await launch(["-c", 'draft_box="plain"']);
@@ -221,7 +245,7 @@ test("a message waits for a person's draft: never submitted with it, sent once t
   await message(plain.agentId, "hello three");
   await waiting(plain.agentId);
   await type(plain.key, "\u007f".repeat(6));
-  await until("the message after the draft was deleted", () => lines().length === 9, 30_000);
-  assert.equal(lines()[8], "hello three");
+  await until("the message after the draft was deleted", () => lines().length === 10, 30_000);
+  assert.equal(lines()[9], "hello three");
   assert.deepEqual(client.violations, []);
 });

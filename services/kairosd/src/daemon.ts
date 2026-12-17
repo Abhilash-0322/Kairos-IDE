@@ -86,7 +86,7 @@ import type { ScheduleService } from "./schedule/service.js";
 import { buildCacheDir, createBuildSource, type BuildSource } from "./schedule/builds.js";
 import { SCHEDULE_HANDLER_MODULE } from "./schedule/store.js";
 import { DELIVERY_READY_TIMEOUT_MS, DRAFT_REASON, NOT_READY_REASON, LAUNCH_POLL_MS, LAUNCH_READY_TIMEOUT_MS, DeliveryTurns, ScheduleWriter, deliverWith, sendKeysWith, antigravityInputIsReady, copilotInputIsReady, geminiInputIsReady, kimiInputIsReady, readinessCheck, readinessFor, screenLines, type DeliveryMode, type DeliveryPort } from "./schedule/deliver.js";
-import { TYPING_SETTLE_MS, TypedInput, inputBoxText, withoutDim } from "./schedule/input-draft.js"; // KAI-240
+import { TYPING_SETTLE_MS, TypedInput, inputBoxText, showsDialog, withoutDim } from "./schedule/input-draft.js"; // KAI-240
 import type { DeliveryResult } from "./schedule/service.js";
 import { DEVELOPMENT_HANDLER_MODULE } from "./development/storage.js";
 import type { DevelopmentService } from "./development/service.js";
@@ -745,6 +745,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         publishState(record);
       }
       typedInput.forget(id);
+      blockedInput.delete(id);
       toAttached(key, { type: "terminal.exit", body: { ...key, seq: event.body["seq"], exit: event.body["exit"] } });
     } else if (event.type === "stream.resize") {
       toAttached(key, { type: "terminal.resized", body: event.body });
@@ -1903,23 +1904,46 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   const typedInput = new TypedInput();
   const DRAFT_READ_TRIES = 3;
 
-  /** Whether a person's unsent text is in the session's input box: its screen decides, else what they typed. */
-  async function holdsDraft(key: LeaseKey): Promise<boolean> {
+  /** The last thing that blocked a session, with the output and the key it was read at: the same until one changes. */
+  const blockedInput = new Map<string, { what: "draft" | "dialog"; seq: number; typedAt: number | null }>();
+
+  /** The newest output the host has for a session, or null: far cheaper than a snapshot of its screen. */
+  async function hostHeadSeq(key: LeaseKey): Promise<number | null> {
+    if (!host || hostLink !== "attached") return null;
+    const res = await host.request("session.list", {});
+    const found = res.ok ? ((res.body["sessions"] as Record<string, unknown>[]) ?? []).find((r) => r["session_id"] === key.session_id && r["runtime_epoch"] === key.runtime_epoch) : undefined;
+    return typeof found?.["head_seq"] === "number" ? found["head_seq"] : null;
+  }
+
+  /**
+   * What keeps an idle agent from taking text: a person's unsent text in its input box, or a dialog. The
+   * screen decides; where it shows neither, what they typed does.
+   */
+  async function inputBlocked(key: LeaseKey): Promise<"draft" | "dialog" | null> {
     const id = keyId(key);
     const typedAt = typedInput.at(id);
-    if (typedAt !== null && Date.now() - typedAt < TYPING_SETTLE_MS && typedInput.pending(id)) return true;
+    const fromKeys = () => (typedInput.pending(id) ? "draft" : null);
+    if (typedAt !== null && Date.now() - typedAt < TYPING_SETTLE_MS && typedInput.pending(id)) return "draft";
+    const before = blockedInput.get(id);
+    if (before !== undefined && before.typedAt === typedAt && (await hostHeadSeq(key).catch(() => null)) === before.seq) return before.what;
+    blockedInput.delete(id);
     for (let i = 1; ; i += 1) {
       const owner = {};
       try {
         const captured = await snapshots.capture(key, MAX_SNAPSHOT_BYTES, owner);
         const payloads = captured.frames.map((f) => f.subarray(f.length - (f.readUInt32BE(0) - BINARY_HEADER_BYTES)));
-        const box = inputBoxText(screenLines(withoutDim(Buffer.concat(payloads).toString("utf8"))));
-        return box === null ? typedInput.pending(id) : box !== "";
+        const vt = Buffer.concat(payloads).toString("utf8");
+        const rows = screenLines(withoutDim(vt));
+        const box = inputBoxText(rows);
+        const what = box !== null ? (box === "" ? null : "draft") : showsDialog(rows, screenLines(vt)) ? "dialog" : fromKeys();
+        const seq = captured.snapshot["seq"];
+        if (what !== null && typeof seq === "number") blockedInput.set(id, { what, seq, typedAt });
+        return what;
       } catch (error) {
         // Another reader's snapshot is under way: a moment later it is done.
         if (i >= DRAFT_READ_TRIES) {
           trace("delivery.box_unread", { ...key, message: String((error as Error)?.message ?? error).slice(0, 300) });
-          return typedInput.pending(id);
+          return fromKeys();
         }
         await sleep(100);
       } finally {
@@ -1933,7 +1957,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     return {
       turn: () => deliveryTurns.take(id),
       ready,
-      draft: () => holdsDraft(key),
+      blocked: () => inputBlocked(key),
       typedAt: () => typedInput.at(id),
       authorize,
       acquire: async (writer) => {
@@ -3049,7 +3073,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         },
         quit: async (c, text, authorize) => {
           const key = { session_id: c.session_id, runtime_epoch: c.runtime_epoch };
-          const result = await deliverPrompt(key, text, { scheduleId: `idle-exit-${c.session_id}`, ready: deliveryReady(key, c.provider, "resume"), authorize, readyTimeoutMs: QUIT_READY_MS });
+          const result = await deliverPrompt(key, text, { scheduleId: `idle-exit-${c.session_id}`, ready: deliveryReady(key, c.provider, "resume"), authorize, readyTimeoutMs: QUIT_READY_MS, stopAtDraft: true });
           return result.outcome === "not_sent" && result.reason === DRAFT_REASON ? "draft" : result.outcome;
         },
         ended: async (c) => {
@@ -3110,19 +3134,13 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         // KAI-218: Antigravity writes no line for a turn cancelled or failed mid-answer; its status line does report idle.
         return c.provider === "antigravity" && turn === "mid_turn" && await (await observationsReady).reportedIdle(c, endedAt).catch(() => false) ? "idle" : turn;
       };
-      const headSeq = async (key: LeaseKey): Promise<number | null> => {
-        if (!host || hostLink !== "attached") return null;
-        const res = await host.request("session.list", {});
-        const found = res.ok ? ((res.body["sessions"] as Record<string, unknown>[]) ?? []).find((r) => r["session_id"] === key.session_id && r["runtime_epoch"] === key.runtime_epoch) : undefined;
-        return typeof found?.["head_seq"] === "number" ? found["head_seq"] : null;
-      };
       const durableState = async (key: LeaseKey) => {
         const row = await store.query<{ epoch: number; state: string } | null>("session.get", { session_id: key.session_id });
         return row === null || row.epoch !== key.runtime_epoch ? null : row.state;
       };
       // The D5 note waits for restart.noteReady; Kimi's input box must show as well.
       const resumedReady = (key: LeaseKey, provider: string): (() => Promise<boolean>) => restart.noteReady({
-        state: () => durableState(key), headSeq: () => headSeq(key), now: Date.now,
+        state: () => durableState(key), headSeq: () => hostHeadSeq(key), now: Date.now,
         ...(provider === "kimi" ? { box: deliveryReady(key, "kimi", "resume") } : {}),
       });
       restartEngine = new RestartEngine({

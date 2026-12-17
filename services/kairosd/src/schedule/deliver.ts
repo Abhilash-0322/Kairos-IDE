@@ -272,9 +272,9 @@ export interface DeliveryPort {
   turn?(): Promise<DeliveryTurn>;
   /** The readiness signal (readinessFor) read once; false or a throw means not yet. */
   ready(): Promise<boolean>;
-  /** KAI-240: whether a person's unsent text is in the input box (a screen read). Absent: not checked. */
-  draft?(): Promise<boolean>;
-  /** When a person last typed into the session, or null: it changes between `draft` and the paste when they go on. */
+  /** KAI-240: what on the screen keeps an idle agent from taking text: a person's unsent text, or a dialog. Absent: not checked. */
+  blocked?(): Promise<"draft" | "dialog" | null>;
+  /** When a person last typed into the session, or null: it changes between `blocked` and the paste when they go on. */
   typedAt?(): number | null;
   /** Focus Queue's authorizeFinalSubmission: a reason the target no longer holds, or null. */
   authorize(): Promise<string | null>;
@@ -312,23 +312,23 @@ export async function deliverWith(port: DeliveryPort, writer: ScheduleWriter, te
   // 1. Readiness, polled until the deadline.
   const deadline = port.now() + timing.readyTimeoutMs;
   for (;;) {
-    let draft = false;
+    let blocked: "draft" | "dialog" | null = null;
     if (await port.ready().catch(() => false)) {
       const turn = await port.turn?.();
       try {
         if (turn?.waited !== true || (await port.ready().catch(() => false))) {
           const typedAt = port.typedAt?.() ?? null;
-          draft = (await port.draft?.()) === true;
-          const result = draft ? null : await writePrompt(port, writer, text, timing, typedAt);
-          if (result?.outcome === "not_sent" && result.reason === DRAFT_REASON) draft = true;
+          blocked = (await port.blocked?.()) ?? null;
+          const result = blocked !== null ? null : await writePrompt(port, writer, text, timing, typedAt);
+          if (result?.outcome === "not_sent" && result.reason === DRAFT_REASON) blocked = "draft";
           else if (result !== null) return result;
         }
       } finally {
         turn?.end();
       }
     }
-    if (port.now() >= deadline || (draft && timing.stopAtDraft === true)) return { outcome: "not_sent", reason: draft ? DRAFT_REASON : NOT_READY_REASON };
-    await port.sleep(Math.max(1, Math.min(draft ? Math.max(pollMs, DRAFT_POLL_MS) : pollMs, deadline - port.now())));
+    if (port.now() >= deadline || (blocked === "draft" && timing.stopAtDraft === true)) return { outcome: "not_sent", reason: blocked === "draft" ? DRAFT_REASON : NOT_READY_REASON };
+    await port.sleep(Math.max(1, Math.min(blocked !== null ? Math.max(pollMs, DRAFT_POLL_MS) : pollMs, deadline - port.now())));
   }
 }
 

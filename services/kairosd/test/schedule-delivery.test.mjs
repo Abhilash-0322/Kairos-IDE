@@ -205,21 +205,25 @@ test("turns: keys wait for a prompt's Enter; a prompt that waited reads readines
 
 test("a draft in the input box is waited for, then not sent; keys typed after the box was read stop the paste (KAI-240)", async () => {
   const clock = { now: T0 };
-  const port = Object.assign(fakePort(clock), { draft: async () => clock.now < T0 + 5_000, typedAt: () => null });
+  const port = Object.assign(fakePort(clock), { blocked: async () => (clock.now < T0 + 5_000 ? "draft" : null), typedAt: () => null });
   assert.deepEqual(await deliverWith(port, new ScheduleWriter("s"), "hello", { readyTimeoutMs: DELIVERY_READY_TIMEOUT_MS }), { outcome: "sent" });
   const acquired = port.log.findIndex((e) => e.op === "acquire");
   assert.ok(port.log.slice(0, acquired).length >= 5 && port.log.slice(0, acquired).every((e) => e.op === "sleep"), "nothing is touched while the draft is there");
 
   const draft = { outcome: "not_sent", reason: DRAFT_REASON };
-  const kept = Object.assign(fakePort({ now: T0 }), { draft: async () => true });
+  const kept = Object.assign(fakePort({ now: T0 }), { blocked: async () => "draft" });
   assert.deepEqual(await deliverWith(kept, new ScheduleWriter("s"), "hello", { readyTimeoutMs: DELIVERY_READY_TIMEOUT_MS }), draft);
   assert.ok(kept.log.every((e) => e.op === "sleep"));
-  const first = Object.assign(fakePort({ now: T0 }), { draft: async () => true });
+  const first = Object.assign(fakePort({ now: T0 }), { blocked: async () => "draft" });
   assert.deepEqual(await deliverWith(first, new ScheduleWriter("s"), "hello", { readyTimeoutMs: DELIVERY_READY_TIMEOUT_MS, stopAtDraft: true }), draft);
   assert.deepEqual(first.log, [], "it says so at once");
 
+  const dialog = Object.assign(fakePort({ now: T0 }), { blocked: async () => "dialog" });
+  assert.deepEqual(await deliverWith(dialog, new ScheduleWriter("s"), "hello", { readyTimeoutMs: 3_000, stopAtDraft: true }), { outcome: "not_sent", reason: "the agent was not ready for input." });
+  assert.ok(dialog.log.length === 3 && dialog.log.every((e) => e.op === "sleep"), "a dialog is waited for as a busy agent is");
+
   let key = null;
-  const typing = Object.assign(fakePort({ now: T0 }, { acquire: () => { key = T0; return 7; } }), { draft: async () => false, typedAt: () => key });
+  const typing = Object.assign(fakePort({ now: T0 }, { acquire: () => { key = T0; return 7; } }), { blocked: async () => null, typedAt: () => key });
   assert.deepEqual(await deliverWith(typing, new ScheduleWriter("s"), "hello", { readyTimeoutMs: 0 }), draft);
   assert.deepEqual(typing.log.map((e) => e.op), ["acquire", "release"], "no byte was written");
 });
