@@ -1,0 +1,57 @@
+// KAI-191 (M12 section 13): which screens a node can show. Its own desktop (macOS Screen Sharing, port
+// 5900), and the VNC servers this account runs on the node's loopback, one per virtual machine. A port
+// counts only when it answers with a VNC greeting. Other accounts' servers are never listed.
+import type { Runner } from "../runner.js";
+import { runOnNode } from "./ssh.js";
+
+export type NodeScreen = { label: string; kind: "node" | "vm"; port: number; available: boolean; note: string | null };
+
+export const SCREEN_SHARING_PORT = 5900;
+export const NOT_ALLOWED = "This account may not use Screen Sharing there: the computer's owner has to allow it";
+const MAX_SCREENS = 16;
+const TIMEOUT_MS = 15_000;
+
+/**
+ * Prints one line per VNC port: port, "node" or "vm", "yes" or "no", and the label in
+ * ~/.kairos-node/screens/<port>, if any. /bin/sh on macOS and Linux; it changes nothing there.
+ */
+export const SCREENS_SCRIPT = `
+rfb() { (sleep 1) | nc -w 2 127.0.0.1 "$1" 2>/dev/null | head -c 4 | grep -q '^RFB '; }
+me=$(id -un)
+if rfb ${SCREEN_SHARING_PORT}; then
+  ok=yes
+  if [ "$(uname -s)" = Darwin ] && dscl . -read /Groups/com.apple.access_screensharing >/dev/null 2>&1; then
+    dseditgroup -o checkmember -m "$me" com.apple.access_screensharing >/dev/null 2>&1 || ok=no
+  fi
+  echo "${SCREEN_SHARING_PORT} node $ok"
+fi
+if command -v lsof >/dev/null 2>&1; then
+  ports=$(lsof -nP -a -u "$(id -u)" -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -n 's/^n.*:\\([0-9][0-9]*\\)$/\\1/p')
+else
+  ports=$(ss -Hltnp 2>/dev/null | awk '/users:/ {n=split($4,a,":"); print a[n]}')
+fi
+for p in $(printf '%s\\n' $ports | sort -nu); do
+  [ "$p" -gt ${SCREEN_SHARING_PORT} ] && [ "$p" -lt 6000 ] || continue
+  rfb "$p" && echo "$p vm yes $(head -c 80 "$HOME/.kairos-node/screens/$p" 2>/dev/null | head -n 1)"
+done
+exit 0
+`;
+
+export function parseScreens(node: string, stdout: string): NodeScreen[] {
+  return stdout.split("\n").flatMap((line): NodeScreen[] => {
+    const match = /^(\d{1,5}) (node|vm) (yes|no)(?: (.*))?$/.exec(line.trimEnd());
+    if (match === null) return [];
+    const port = Number(match[1]);
+    if (port < 1 || port > 65_535) return [];
+    const kind = match[2] as "node" | "vm";
+    const available = match[3] === "yes";
+    const name = (match[4] ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 80);
+    return [{ label: kind === "node" ? node : name || `VM on port ${port}`, kind, port, available, note: available ? null : NOT_ALLOWED }];
+  }).slice(0, MAX_SCREENS);
+}
+
+/** The node's screens, or null when the node did not answer. */
+export async function listScreens(runner: Runner, node: string, options: { home?: string } = {}): Promise<NodeScreen[] | null> {
+  const result = await runOnNode(runner, node, SCREENS_SCRIPT, { timeoutMs: TIMEOUT_MS, ...options });
+  return result.unreachable ? null : parseScreens(node, result.stdout);
+}

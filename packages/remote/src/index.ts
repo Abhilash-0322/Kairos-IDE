@@ -13,3 +13,4 @@ export { parseWhois, whois, type WhoisResult } from "./whois.js";
 export { TAILSCALE_APP_ID, preflight, type Check, type CheckId, type Fix, type PreflightInput } from "./preflight.js";
 export { quoteBigIntegers } from "./json.js";
 export { NODE_NAME, SSH, controlDir, isNodeName, runOnNode, shellQuote, sshCommand, sshOptions } from "./nodes/ssh.js";
+export { NOT_ALLOWED, SCREENS_SCRIPT, SCREEN_SHARING_PORT, listScreens, parseScreens, type NodeScreen } from "./nodes/screens.js";
