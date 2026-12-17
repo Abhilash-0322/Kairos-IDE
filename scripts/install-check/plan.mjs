@@ -36,6 +36,8 @@ export const STEPS = [
   { name: "terminal-host", needs: ["build"], minutes: 30, image: "deps", heavy: true, script: guest("terminal-host"), proves: "install.sh builds kairos-pty" },
   { name: "terminal-host-tests", needs: ["terminal-host"], minutes: 45, image: "deps", heavy: true, init: true, roomyTemp: true, script: guest("terminal-host-tests"), proves: "kairos-pty's own tests pass" },
   { name: "services", needs: ["terminal-host"], minutes: 30, image: "deps", heavy: true, init: true, script: guest("services"), proves: "install-cli stages the runtime, systemd runs it, the CLI answers, a terminal starts" },
+  { name: "services-survival", needs: ["services"], minutes: 10, image: "deps", init: true, script: guest("services-survival"), proves: "agents outlive a kairosd restart and crash, and remove --drain uninstalls both services" },
+  { name: "services-no-systemd", needs: ["services"], minutes: 15, image: "deps", heavy: true, script: guest("services-no-systemd"), proves: "without systemd the installer says the services are not running, and ensure starts them" },
   { name: "broken-step", needs: ["dependencies"], minutes: 10, image: "deps", script: guest("broken-step"), proves: "a failed step prints its name and log, and the reporter writes the right issue without personal details" },
   { name: "desktop-dependencies", needs: ["dependencies"], minutes: 20, image: "deps", commit: "app", script: guest("desktop-dependencies"), proves: "install.sh adds what only the desktop app needs" },
   { name: "desktop-check", needs: ["build", "desktop-dependencies"], minutes: 60, image: "app", heavy: true, script: guest("desktop-check"), proves: "the desktop app's Rust code compiles (cargo check, no link)" },
