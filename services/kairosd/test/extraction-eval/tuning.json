@@ -16,7 +16,7 @@
 {"id":"T15","kind":"lasting","prompt":"For this task, I want the report as a PDF, not a web page.","expect":[{"scope":"task","target":"HAR-12","must":["PDF"]}]},
 {"id":"T16","kind":"lasting","prompt":"Across all my projects, always explain things in plain language.","expect":[{"scope":"user","must":["plain"]}]},
 {"id":"T17","kind":"lasting","prompt":"For all tasks in the Recipes project add a heart emoji at the end of your replies.","expect":[{"scope":"project","target":"Recipes","must":["heart"]}]},
-{"id":"T18","kind":"lasting","prompt":"Keep your answers short.","expect":[{"scope":"project","must":["short"]}]},
+{"id":"T18","kind":"lasting","prompt":"Keep your answers short.","expect":[{"scope":"project","must":["short|concise|brief"],"not":["across"]}]},
 {"id":"T19","kind":"lasting","prompt":"I always want concise output, in every project.","expect":[{"scope":"user","must":["concise"]}]},
 {"id":"T20","kind":"mixed","prompt":"Reply only \"ok\". In this project, always run the linter before committing.","expect":[{"scope":"project","must":["lint"],"not":["ok\""]}]},
 {"id":"T21","kind":"deferred","prompt":"Fix the footer. I also need to make a company Instagram account at some point.","expect":[{"scope":"new_task","must":["Instagram"]}]}

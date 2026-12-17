@@ -24,7 +24,7 @@
 {"id":"H23","kind":"lasting","prompt":"Never use the word utilise in our docs.","expect":[{"scope":"project","must":["utilise"]}]},
 {"id":"H24","kind":"lasting","prompt":"Every agent on this project should end its messages with a lighthouse emoji.","expect":[{"scope":"project","must":["lighthouse"]}]},
 {"id":"H25","kind":"lasting","prompt":"Fix the crash when the file is empty. Also, for this repo, always add a regression test with each bug fix.","expect":[{"scope":"project","must":["regression test"]}]},
-{"id":"H26","kind":"lasting","prompt":"Please keep your answers short in general, I read them on my phone.","expect":[{"scope":"project","must":["short"]}]},
+{"id":"H26","kind":"lasting","prompt":"Please keep your answers short in general, I read them on my phone.","expect":[{"scope":"project","must":["short|concise|brief"],"not":["across"]}]},
 {"id":"H27","kind":"lasting","prompt":"For the Recipes project, measurements must always be in grams.","expect":[{"scope":"project","target":"Recipes","must":["gram"]}]},
 {"id":"H28","kind":"lasting","prompt":"Whenever you change the database schema in this project, ask me first.","expect":[{"scope":"project","must":["schema","ask"]}]},
 {"id":"H29","kind":"lasting","prompt":"We don't use default exports in this codebase.","expect":[{"scope":"project","must":["default export"]}]},

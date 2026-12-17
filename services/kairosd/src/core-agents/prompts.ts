@@ -2,7 +2,8 @@
 // comes from ECCFocusQueue Scripts/focus_queue_placement.py (INSTRUCTIONS, RESPONSE_SCHEMA,
 // SYSTEM_PROMPT, validated_reply) and the data extraction prompt from
 // Scripts/focus_queue_extractor.py (INSTRUCTIONS, ATOM_SCHEMA, catalog_message, validate_atom).
-// The texts are copied verbatim where Kairos runs the same step. Kairos routes a launch to its
+// The texts are copied verbatim where Kairos runs the same step, except that KAI-240 made extraction
+// tell one-time instructions from lasting ones; test/extraction-eval scores it with a real model. Kairos routes a launch to its
 // task deterministically (M8 section 3.6), so the placement call here only names the work: it
 // keeps Focus Queue's title, summary, and priority fields and drops taskID, confidence, and reason.
 
@@ -119,9 +120,16 @@ export const TEXT_LIMIT = 200;
 export const MAX_CANDIDATES = 12;
 
 // Explicit cross-project wording required before anything may be user-scoped.
-const USER_SCOPE_EVIDENCE = /\b(all|every|any)\s+(of\s+my\s+)?projects?\b|\bin\s+every\s+repo|\bacross\s+projects?\b|\balways\s+(use|do|write|keep|prefer|want|need|expect)\b/i;
+const PROJECTS = String.raw`(?:projects?|repos?|repositor(?:y|ies)|codebases?)\b`;
+const ALL_PROJECTS = String.raw`\b(?:all|every|each|any)\s+(?:of\s+)?(?:(?:my|our|the)\s+)?${PROJECTS}|\bacross\s+(?:my\s+)?${PROJECTS}|\b(?:no\s+matter|regardless\s+of)\s+(?:which|what|the)\s+${PROJECTS}|\b(?:whichever|whatever)\s+${PROJECTS}|\b(?:anything|everything)\s+(?:of\s+mine|i\s+(?:do|build|write|make|work\s+on))\b|\b(?:everywhere|wherever)\s+i\s+work\b`;
+const USER_SCOPE_EVIDENCE = new RegExp(String.raw`${ALL_PROJECTS}|\balways\s+(use|do|write|keep|prefer|want|need|expect)\b`, "i");
 const PROJECT_SCOPE_EVIDENCE = /\b(?:this|the|our)\s+(?:project|site|website|repo|app)\b/i;
-const GLOBAL_SCOPE_EVIDENCE = /\b(?:all|every)\s+(?:of\s+my\s+)?projects?\b|\bacross\s+projects?\b|\bin\s+every\s+repo\b/i;
+const GLOBAL_SCOPE_EVIDENCE = new RegExp(ALL_PROJECTS, "i");
+// "My projects", all of them: the user's own rule, even when the model names the current project.
+const MY_PROJECTS_EVIDENCE = new RegExp(String.raw`\b(?:all|every|each|any)\s+(?:(?:one\s+)?of\s+)?my\s+${PROJECTS}|\bacross\s+(?:all\s+(?:of\s+)?)?my\s+${PROJECTS}`, "i");
+// KAI-240: wording about one reply, message, or step, and wording that makes a rule lasting anyway.
+const ONE_TIME_EVIDENCE = /\bthis\s+(?:one\s+)?(?:time|once|answer|reply|response|message|step|turn)\b|\b(?:just|only)\s+(?:this\s+)?once\b|\bfor\s+now\b(?!\s+and\b)|\b(?:your|the)\s+next\s+(?:answer|reply|response|message|step)\b/i;
+const LASTING_EVIDENCE = /\b(?:always|never|every|each|whenever|all)\b|\bfrom\s+now\s+on\b|\bgoing\s+forward\b|\bfuture\b|\bin\s+general\b|\b(?:in|for|on)\s+this\s+(?:project|repo|task)\b/i;
 const MATCH_STOPWORDS = new Set(["about", "after", "again", "also", "and", "any", "are", "but", "can",
   "create", "do", "for", "from", "have", "into", "later", "make", "need",
   "now", "our", "page", "please", "project", "should", "task", "the",
@@ -130,6 +138,7 @@ const MATCH_STOPWORDS = new Set(["about", "after", "again", "also", "and", "any"
 const ATOM_SCHEMA = {
   type: "object",
   properties: {
+    applies_to: { type: "string", enum: ["now", "later"] },
     quote: { type: "string" },
     text: { type: "string" },
     kind: { type: "string", enum: [...KINDS] },
@@ -139,7 +148,7 @@ const ATOM_SCHEMA = {
     title: { type: "string" },
     rationale: { type: "string" },
   },
-  required: ["quote", "text", "kind", "destination", "target_id", "confidence", "title", "rationale"],
+  required: ["applies_to", "quote", "text", "kind", "destination", "target_id", "confidence", "title", "rationale"],
   additionalProperties: false,
 } as const;
 export const EXTRACTION_SCHEMA = {
@@ -196,6 +205,17 @@ export interface Atom {
 }
 
 const normalized = (text: string) => text.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+/** The sentences of `prompt` that `quote` touches, so a quote cannot leave out "for this answer". */
+function sentencesAround(prompt: string, quote: string): string {
+  const part = normalized(quote);
+  const at = normalized(prompt).indexOf(part), end = at + part.length;
+  let from = 0;
+  return prompt.split(/(?<=[.!?])\s+|\n+/).map(normalized).filter((s) => s !== "").filter((sentence) => {
+    const start = from;
+    from += sentence.length + 1;
+    return start < end && start + sentence.length > at;
+  }).join(" ");
+}
 const sentenceCount = (text: string) => text.split(/(?<=[.!?])\s+/).filter((p) => p.trim() !== "").length;
 
 /**
@@ -223,10 +243,16 @@ export function validateAtom(raw: unknown, catalog: Catalog, prompt: string, thr
   };
   const inbox = (reason: string) => ({ atom, inbox: reason });
   if (!normalized(prompt).includes(normalized(quote))) return inbox("quote not found verbatim in the prompt");
+  if (a["applies_to"] === "now") return inbox("applies only to the current request");
+  if (atom.kind === "preference") {
+    const said = sentencesAround(prompt, quote);
+    if (ONE_TIME_EVIDENCE.test(said) && !LASTING_EVIDENCE.test(said)) return inbox("the wording is about one reply or step");
+  }
   if (rawText.length > TEXT_LIMIT || sentenceCount(rawText) > 2) return inbox("memory text exceeds two sentences or 200 characters");
   const tasks = new Map(catalog.tasks.map((r) => [r.id, r.project_id]));
   const projects = new Set(catalog.projects.map((p) => p.id));
   if (atom.confidence < threshold) return inbox(`confidence ${atom.confidence.toFixed(2)} below threshold ${threshold.toFixed(2)}`);
+  if (atom.destination === "project" && atom.kind === "preference" && MY_PROJECTS_EVIDENCE.test(quote) && !/\b(?:not|only|just|except|but)\b/i.test(quote)) return { atom: { ...atom, destination: "user", target_id: "user" }, inbox: null };
   if (atom.destination === "user") {
     if (atom.kind !== "preference") return inbox("only preferences may be user-scoped");
     const named = catalog.projects.filter((p) => p.name.length >= 5 && quote.toLowerCase().includes(p.name.toLowerCase())).map((p) => p.id);
