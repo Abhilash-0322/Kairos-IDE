@@ -249,6 +249,10 @@ export function createDemoDaemon(options = {}) {
     return refuse("E_NOT_FOUND", `no ${root.kind} root for that id`, { root_kind: root.kind, ...missing });
   }
 
+  // KAI-295: the task cleaner. A run lasts one poll; it archives nothing in the demo's queue.
+  let cleaner = { running: false, started_at: null, finished_at: null, model: null, checked: 0, held_back: 0, error: null, items: [] };
+  const cleaned = (n, key, title, outcome, reason) => ({ task_id: `0193a6f0-7c1e-7d2a-9b3c-4d5e6f70c0${n}`, key, title, project_name: "Kairos", outcome, reason });
+
   // ---------------------------------------------------------------- request handlers
   const handlers = {
     // KAI-173: the status bar's usage-limit meters. Claude's 5-hour window resets 2 page minutes
@@ -262,6 +266,20 @@ export function createDemoDaemon(options = {}) {
         { model: "gpt-6.1-terra", label: "GPT-6.1 Terra", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"] },
       ], observed_at: new Date().toISOString(), stale: false },
     ], unread: [] }),
+    "cleaner.report": () => {
+      const now = cleaner;
+      if (cleaner.running) cleaner = { ...cleaner, running: false, finished_at: new Date().toISOString(), model: "claude-sonnet-5-5", checked: 92, held_back: 3, items: [
+        cleaned("01", "KAI-254", "Add DCO and CLA", "archived", "Commit \"docs: add the DCO, a CLA and a contributing guide\" does what this asks."),
+        cleaned("02", "KAI-210", "Push L1 B2", "archived", "Repeats KAI-206: push L1 B2 after the freeze."),
+        cleaned("03", "KAI-241", "Add project-wide review scope", "ask", "Its log says \"task delivered\" and installed; only your click-through of the Review tabs remains."),
+        cleaned("04", "KAI-164", "Schedule phone access change", "ask", "The 2 a.m. slot on December 8 has long passed, but nothing shows the access change was scheduled."),
+      ] };
+      return now;
+    },
+    "cleaner.run": () => (cleaner = { ...cleaner, running: true, started_at: new Date().toISOString(), finished_at: null, checked: 0, held_back: 0, items: [] }),
+    "cleaner.decide": (body) => (cleaner = { ...cleaner, items: body.archive
+      ? cleaner.items.map((i) => (body.task_ids.includes(i.task_id) ? { ...i, outcome: "archived" } : i))
+      : cleaner.items.filter((i) => !body.task_ids.includes(i.task_id)) }),
     "usage.limits": () => {
       const at = (hours) => new Date(Date.now() + hours * 3_600_000).toISOString();
       return { providers: [

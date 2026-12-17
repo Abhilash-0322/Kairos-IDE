@@ -9,6 +9,7 @@
 //   Data placement agent     capture.enabled, then Live agent status (activity.enabled, which runs on
 //                            this agent's model), "Run extraction on", model, effort.
 //   Development steward      development.steward (api/development-tools.ts).
+//   Task cleaner             cleaner.provider, model, effort, and its button and report (harness-cleaner.tsx, KAI-295).
 //   Structured output        output.structured, the optional report format (KAI-255).
 //   Prompt history           capture.store_user_prompts.
 //   Agent contracts          the selected project's role contracts (harness-contracts.tsx).
@@ -16,6 +17,7 @@
 import { activityEnabled, type CoreSettings } from "../../api/core-agents.js";
 import { STEWARD_SETTING, stewardEnabled } from "../../api/development-tools.js";
 import { LIVE_STATUS_HELP } from "../../queue/Sheets.js";
+import { TaskCleanerSection } from "../harness-cleaner.js";
 import { AgentContractsSection } from "../harness-contracts.js";
 import { QChatAgentSection, QChatOrchestratorSection } from "../harness-qchat.js";
 import { BuiltInPromptsSection } from "../harness-prompts.js";
@@ -26,7 +28,7 @@ import { CoreModelRows, CoreProviderPicker } from "../harness-core-models.js";
 import type { SettingsContext } from "../model.js";
 import { GroupHeading, SettingCaption, SettingsSection, SettingToggle } from "../primitives.js";
 
-export const CORE_AGENTS_INTRO = "Kairos runs agents of its own through your subscription CLIs: QChat answers you, task placement names each new task and agent, data placement saves lasting facts from your prompts and keeps each agent's status line current, and the development steward keeps each project's Process view in step with its tasks and files.";
+export const CORE_AGENTS_INTRO = "Kairos runs agents of its own through your subscription CLIs: QChat answers you, task placement names each new task and agent, data placement saves lasting facts from your prompts and keeps each agent's status line current, the development steward keeps each project's Process view in step with its tasks and files, and the task cleaner clears finished tasks out of the queue when you ask.";
 export const TASK_PLACEMENT_DETAIL = "Kairos names each new task (title, summary, priority) and each new agent (title, description) with one small model call through your own subscription CLI. Fields you type are kept. A task key in the New Task prompt, such as “Continue KAI-012”, adds the agent to that task; Task matching can also add it to an open task the prompt belongs to.";
 export const DATA_PLACEMENT_DETAIL = "After each agent prompt, a background model call saves lasting preferences and deferred requirements to user, project, or task data. New Task and New Agent can turn it off for one launch under Advanced features.";
 export const STEWARD_DETAIL = "When a project's tasks or files change, one pass on the task placement model links tasks to its Process view's steps and records their evidence. It runs only while the task placement agent is on.";
@@ -82,6 +84,8 @@ export function HarnessTab(props: { ctx: SettingsContext }) {
           detail={placementOn ? "Sync in the Process view runs a pass at once." : "Off while the task placement agent is off."}
           onChange={(next) => ctx.change({ [STEWARD_SETTING]: next } as Partial<CoreSettings>)} />
       </SettingsSection>
+
+      <TaskCleanerSection ctx={ctx} />
 
       <SettingsSection title="Structured output" detail={STRUCTURED_OUTPUT_DETAIL}>
         <SettingToggle label="Ask agents for structured reports" ariaLabel="Structured output" checked={s?.["output.structured"] ?? false} disabled={disabled}

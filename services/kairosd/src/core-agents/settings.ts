@@ -33,6 +33,11 @@ export const FALLBACK_MODELS: Readonly<Record<CoreProvider, { model: string; eff
   claude: { model: "haiku", effort: "low" }, codex: { model: "gpt-6-luna", effort: "low" }, copilot: { model: "claude-haiku-5.5", effort: "low" },
 };
 
+/** KAI-295: the task cleaner's defaults (the maintainer, 2026-12-17: "Claude Sonnet 5.5 on medium"). */
+export const CLEANER_MODELS: Readonly<Record<CoreProvider, { model: string; effort: string | null }>> = {
+  claude: { model: "claude-sonnet-5-5", effort: "medium" }, codex: { model: "gpt-6-luna", effort: "medium" }, copilot: { model: "claude-sonnet-5.5", effort: "medium" },
+};
+
 export interface CoreSettings extends NotifySettings {
   /**
    * Settings › Harness Configs › Provider order (the maintainer, 2026-12-16, KAI-152): the providers Kairos's own
@@ -65,6 +70,10 @@ export interface CoreSettings extends NotifySettings {
   /** Null: the placement model and effort, as Focus Queue's extractorModel falls back to placementModel. */
   "extraction.model": string | null;
   "extraction.effort": string | null;
+  /** KAI-295: the task cleaner (Settings › Clean up tasks). Null model or effort: CLEANER_MODELS. */
+  "cleaner.provider": CoreProvider;
+  "cleaner.model": string | null;
+  "cleaner.effort": string | null;
   /**
    * Settings › Agent permissions: the mode each provider's agents launch in when New Task or New Agent
    * leaves it to Settings (permissions.ts in @kairos/providers). Default "ask", Kairos's earlier behavior.
@@ -134,6 +143,9 @@ export const SETTING_DEFAULTS: Readonly<CoreSettings> = {
   "extraction.provider": null,
   "extraction.model": null,
   "extraction.effort": null,
+  "cleaner.provider": "claude",
+  "cleaner.model": null,
+  "cleaner.effort": null,
   "permissions.claude": "ask",
   "permissions.codex": "ask",
   "permissions.kimi": "ask",
@@ -159,7 +171,7 @@ export const SETTING_DEFAULTS: Readonly<CoreSettings> = {
 
 export const SETTING_KEYS = Object.keys(SETTING_DEFAULTS) as (keyof CoreSettings)[];
 const BOOLEAN_KEYS = new Set<keyof CoreSettings>(["capture.enabled", "capture.store_user_prompts", "placement.enabled", "activity.enabled", "development.steward", "output.structured", "qchat.orchestrator.watch", "qchat.orchestrator.quiet", "sessions.resume_after_restart"]);
-const PROVIDER_KEYS = new Set<keyof CoreSettings>(["placement.provider", "extraction.provider", "qchat.provider", "qchat.orchestrator.provider"]);
+const PROVIDER_KEYS = new Set<keyof CoreSettings>(["placement.provider", "extraction.provider", "cleaner.provider", "qchat.provider", "qchat.orchestrator.provider"]);
 const PERMISSION_KEYS = new Set<keyof CoreSettings>(["permissions.claude", "permissions.codex", "permissions.kimi", "permissions.copilot", "permissions.gemini", "permissions.antigravity"]);
 const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$/;
 
@@ -298,6 +310,12 @@ export function extractionModel(settings: CoreSettings): ModelSettings {
     model,
     effort: settings["extraction.effort"] ?? (sameProvider && model === placement.model ? placement.effort : DEFAULT_EFFORTS[provider]),
   };
+}
+
+/** KAI-295: the task cleaner's provider, model, and effort. */
+export function cleanerModel(settings: CoreSettings): ModelSettings {
+  const provider = settings["cleaner.provider"];
+  return { provider, model: settings["cleaner.model"] ?? CLEANER_MODELS[provider].model, effort: settings["cleaner.effort"] ?? CLEANER_MODELS[provider].effort };
 }
 
 /**
