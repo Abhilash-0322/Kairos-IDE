@@ -13,7 +13,8 @@ import { launchPromptText } from "@kairos/providers";
 import { chmodSync, lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { GitError, RepoMutex, type Git } from "@kairos/git";
-import { isNodeName } from "@kairos/remote";
+import { isNodeName, readAliases } from "@kairos/remote";
+import { homedir } from "node:os";
 import { kspError, type KspErr } from "@kairos/ksp/ksp";
 import { gatedValue, isProviderPermissionMode, isRefusal, launchOptionWarnings, permissionModes, startArgsProblem, RELAUNCH_LABEL, resolveLaunch, storedArgv, type EnvValue, type HookHealthState, type LaunchSpec, type ManifestEntry, type PermissionMode, type ProviderAdapter } from "@kairos/providers";
 import type { CapturedStatusInputs } from "@kairos/domain";
@@ -170,6 +171,8 @@ export interface LaunchDeps {
   lifecycle?: LaunchLifecycle;
   /** Settings › Agent permissions: the mode a launch gets when provider_options names none (default "ask"). */
   permissionDefault?(provider: string): PermissionMode;
+  /** KAI-191: the Host aliases of the user's ~/.ssh/config, read at each launch; default readAliases of baseEnv HOME. */
+  nodeAliases?(): readonly string[];
   /** KAI-236: records the contract role a launch runs with (`agent.launch_role`); `told` says its context reached the agent. */
   recordRole?(launched: { agent_id: string; role: string; source: string; read_at: number; told: boolean }): Promise<void>;
 }
@@ -290,6 +293,12 @@ export class LaunchPipeline {
    */
   async create(body: Record<string, unknown>, clientRole = this.#deps.clientRole ?? "desktop", requestHash?: string): Promise<object> {
     validate(body);
+    // KAI-191: a node must be a Host the user's own ssh config names, so a launch never dials another host.
+    const node = (body["provider_options"] as Record<string, unknown>)["node"];
+    if (typeof node === "string") {
+      const problem = this.#unknownNode(node);
+      if (problem !== null) fail("E_NOT_FOUND", problem, { node, field: "provider_options.node" });
+    }
     const commandId = body["command_id"] as string;
     const extended = inputHash(body);
     const meta: CommandMeta = { command_id: commandId, command_type: "session.create", input_hash: requestHash ?? extended, client_role: clientRole };
@@ -313,6 +322,17 @@ export class LaunchPipeline {
     faultPoint("J1"); // M5 section 9: after the intended commit, before applying.
     this.#deps.trace("launch.intent", { operation_id: outcome.pending.operation_id, command_id: commandId });
     return this.#await(outcome.pending.operation_id, meta, false, legacy);
+  }
+
+  /** Why `node` cannot be launched for (no such Host now), or null. */
+  #unknownNode(node: string): string | null {
+    let aliases: readonly string[];
+    try {
+      aliases = this.#deps.nodeAliases?.() ?? readAliases(this.#deps.baseEnv["HOME"] ?? homedir());
+    } catch {
+      aliases = [];
+    }
+    return aliases.includes(node) ? null : `${node} is not a Host in ~/.ssh/config`;
   }
 
   /** Explicit provider resume or generic relaunch. Caller supplies no conversation, options or epoch. */
@@ -552,6 +572,12 @@ export class LaunchPipeline {
     const key = { session_id: session.session_id, runtime_epoch: session.runtime_epoch };
     const refused = (cause: Cause, remediation: string) => this.#finish(view, payload, { outcome: "failed", trigger: "launch_refused", cause, remediation });
 
+    // KAI-191: checked again for the node this launch actually uses: a relaunch or resume may carry a saved one.
+    const launchNode = payload.provider_options["node"];
+    if (typeof launchNode === "string") {
+      const problem = this.#unknownNode(launchNode);
+      if (problem !== null) return refused({ code: "E_NOT_FOUND", message: problem }, REMEDIATION.refused);
+    }
     const binding = this.#deps.provider(agent.provider);
     if (binding === null) return refused({ code: "E_INVALID_ARGUMENT", message: `no adapter for provider ${agent.provider}` }, REMEDIATION.refused);
     let prepared: Awaited<ReturnType<ProviderBinding["prepare"]>>;
