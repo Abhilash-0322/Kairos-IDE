@@ -2,8 +2,7 @@
 // Prepared only: requires its own heavy slot and the reviewed attention dependency.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
@@ -12,6 +11,7 @@ import { evaluateCompletion, formatStatusParts } from "@kairos/domain";
 import { ksp } from "@kairos/ksp";
 import { startDaemon } from "../../../services/kairosd/dist/daemon.js";
 import { LAUNCH_HANDLER_MODULE } from "../../../services/kairosd/dist/launch/runtime.js";
+import { cacheScratch } from "../../../services/kairosd/test/helpers.mjs";
 import { openIdentityStore, toRunning, trigger } from "../../../services/kairosd/test/identity-helpers.mjs";
 import { migrationsWithPending } from "../../../services/kairosd/test/migrations-pending.mjs";
 import { makeRepo, scratch } from "../../../packages/git/test/helpers.mjs";
@@ -41,7 +41,7 @@ test("real CLI task-status text reads resolved live and ended generations; unfil
   const files = scratch("kairos-cli-status-");
   // Short private support keeps macOS socket paths within the production limit.
   // Match the reviewed attention fixture: outside the scratch repository/writable roots.
-  const support = mkdtempSync(join(homedir(), "Library", "Caches", "kairos", "cs-"));
+  const support = cacheScratch("cs-");
   const pidFile = join(files.dir, "provider.pid");
   const cliChildren = [];
   const commands = [];

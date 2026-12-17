@@ -11,8 +11,7 @@
 // (the mid-turn one with the pause's note), and a pause right before a stop resumes at the next start.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
@@ -23,7 +22,7 @@ import { PAUSE_MID_TURN_NOTE } from "../dist/launch/restart.js";
 import { LAUNCH_HANDLER_MODULE } from "../dist/launch/runtime.js";
 import { openIdentityStore } from "./identity-helpers.mjs";
 import { migrationsWithPending } from "./migrations-pending.mjs";
-import { socketPath } from "./helpers.mjs";
+import { cacheScratch, socketPath } from "./helpers.mjs";
 import { makeRepo, scratch } from "../../../packages/git/test/helpers.mjs";
 
 const alive = (pid) => {
@@ -75,7 +74,7 @@ test("suspend for restart closes every agent safely; a simulated restart resumes
     }
   });
   const repo = makeRepo(files.dir);
-  const support = mkdtempSync(join(homedir(), "Library", "Caches", "kairos", "rs-"));
+  const support = cacheScratch("rs-");
   t.after(() => rmSync(support, { recursive: true, force: true }));
   const store = await openIdentityStore({ supportDir: support, modules: [LAUNCH_HANDLER_MODULE] });
   let task;

@@ -7,8 +7,7 @@
 // network. Needs a recording kairos-pty (KAI-159 lane 3); an older KAIROS_PTY_BIN skips.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
@@ -19,7 +18,7 @@ import { startDaemon } from "../dist/daemon.js";
 import { LAUNCH_HANDLER_MODULE } from "../dist/launch/runtime.js";
 import { openIdentityStore } from "./identity-helpers.mjs";
 import { migrationsWithPending } from "./migrations-pending.mjs";
-import { socketPath } from "./helpers.mjs";
+import { cacheScratch, socketPath } from "./helpers.mjs";
 import { makeRepo, scratch } from "../../../packages/git/test/helpers.mjs";
 
 const recordingHost = (() => {
@@ -79,7 +78,7 @@ test("a resumed generation's seeded history never decides its hook health", { ti
     }
   });
   const repo = makeRepo(files.dir);
-  const support = mkdtempSync(join(homedir(), "Library", "Caches", "kairos", "rh-"));
+  const support = cacheScratch("rh-");
   t.after(() => rmSync(support, { recursive: true, force: true }));
   const store = await openIdentityStore({ supportDir: support, modules: [LAUNCH_HANDLER_MODULE] });
   let task;

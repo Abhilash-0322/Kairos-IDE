@@ -1,13 +1,20 @@
 // Spawns real kairosd processes against a private temporary support root.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MAIN = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 export const client = await import(new URL("../../../conformance/survival/client/ksp-client.mjs", import.meta.url).href);
+
+/** A new support folder outside the temp folder. A clean machine has no ~/Library/Caches/kairos yet, so make it first. */
+export function cacheScratch(prefix) {
+  const parent = join(homedir(), "Library", "Caches", "kairos");
+  mkdirSync(parent, { recursive: true });
+  return mkdtempSync(join(parent, prefix));
+}
 
 // One cleanup hook per test, in a fixed order (KAI-012 re-check 2): stop every
 // kairosd and wait for it to exit, then stop every host it started, then

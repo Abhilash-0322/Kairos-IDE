@@ -2,8 +2,7 @@
 // exercise durable CLI receipts/resume/replay; initial discovery and live Codex are NOT tested.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
@@ -12,6 +11,7 @@ import { ksp } from "@kairos/ksp";
 import { uuidv7 } from "@kairos/storage";
 import { startDaemon } from "../../../services/kairosd/dist/daemon.js";
 import { LAUNCH_HANDLER_MODULE } from "../../../services/kairosd/dist/launch/runtime.js";
+import { cacheScratch } from "../../../services/kairosd/test/helpers.mjs";
 import { openIdentityStore } from "../../../services/kairosd/test/identity-helpers.mjs";
 import { migrationsWithPending } from "../../../services/kairosd/test/migrations-pending.mjs";
 import { git, makeRepo, scratch } from "../../../packages/git/test/helpers.mjs";
@@ -40,7 +40,7 @@ test("actual CLI durable terminate receipt, seeded conversation resume and journ
   const node = realpathSync(process.execPath);
   const native = realpathSync(process.env.KAIROS_PTY_BIN);
   const files = scratch("kairos-cli-lifecycle-");
-  const support = mkdtempSync(join(homedir(), "Library", "Caches", "kairos", "cl-"));
+  const support = cacheScratch("cl-");
   const endpoint = join(support, "run", "pty.sock");
   const controlPath = join(support, "proxy-control.json");
   const statsPath = join(support, "proxy.json");

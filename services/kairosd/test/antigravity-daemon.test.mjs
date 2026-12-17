@@ -3,8 +3,7 @@
 // real CLI's do; the 2026-12-15 live run found every one refused, which no unit test had shown.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
@@ -15,7 +14,7 @@ import { startDaemon } from "../dist/daemon.js";
 import { LAUNCH_HANDLER_MODULE } from "../dist/launch/runtime.js";
 import { openIdentityStore } from "./identity-helpers.mjs";
 import { migrationsWithPending } from "./migrations-pending.mjs";
-import { socketPath } from "./helpers.mjs";
+import { cacheScratch, socketPath } from "./helpers.mjs";
 import { makeRepo, scratch } from "../../../packages/git/test/helpers.mjs";
 
 const MODEL_ENTRY = fileURLToPath(new URL("../../kairos-term/main.mjs", import.meta.url));
@@ -34,7 +33,7 @@ async function until(what, read, ms = 20_000) {
 test("Antigravity: status, conversation, a typed message, and pause then resume in the same conversation", { timeout: 120_000, skip: !process.env.KAIROS_PTY_BIN }, async (t) => {
   let daemon; let client; let host = null;
   const files = scratch("kairos-agy-daemon-");
-  const support = mkdtempSync(join(homedir(), "Library", "Caches", "kairos", "ag-"));
+  const support = cacheScratch("ag-");
   // agy has no variable for its data folder: kairosd reads it under HOME, so the test gets its own.
   const home = join(files.dir, "home"); mkdirSync(home);
   const realHome = process.env.HOME; process.env.HOME = home;

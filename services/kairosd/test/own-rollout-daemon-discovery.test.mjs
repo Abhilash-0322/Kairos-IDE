@@ -2,8 +2,7 @@
 // No provider identity is seeded or supplied by the caller. No live Codex/model/network.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
@@ -16,7 +15,7 @@ import { startDaemon } from "../dist/daemon.js";
 import { LAUNCH_HANDLER_MODULE } from "../dist/launch/runtime.js";
 import { openIdentityStore } from "./identity-helpers.mjs";
 import { migrationsWithPending } from "./migrations-pending.mjs";
-import { socketPath } from "./helpers.mjs";
+import { cacheScratch, socketPath } from "./helpers.mjs";
 import { git, makeRepo, scratch } from "../../../packages/git/test/helpers.mjs";
 
 const alive = (pid) => {
@@ -47,7 +46,7 @@ test("native scripted own-rollout discovery binds automatically without status a
   const node = realpathSync(process.execPath);
   const files = scratch("kairos-own-discovery-");
   const repo = makeRepo(files.dir);
-  const support = mkdtempSync(join(homedir(), "Library", "Caches", "kairos", "oid-"));
+  const support = cacheScratch("oid-");
   const schema = migrationsWithPending();
   const endpoint = join(support, "run", "pty.sock");
   const identityPath = join(support, "fixture-identities.json");

@@ -2,8 +2,7 @@
 // Focused contract/storage controls below are labeled separately from the actual daemon case.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -21,7 +20,7 @@ import { withDevelopmentContract } from "../dist/development/tools/launch.js";
 import { LAUNCH_HANDLER_MODULE, LaunchRuntime } from "../dist/launch/runtime.js";
 import { launchUsageSeed, offerLaunchUsage, prepareLaunchUsage, readLaunchUsage } from "../dist/launch/usage.js";
 import { openIdentityStore } from "./identity-helpers.mjs";
-import { socketPath } from "./helpers.mjs";
+import { cacheScratch, socketPath } from "./helpers.mjs";
 import { authenticatedStatusDriverSource } from "./status-analytics-driver.mjs";
 import { queries as launchQueries } from "../dist/launch/module.js";
 import { createBody, fakeHost, makeRepo, scratch, seedRepo } from "./launch-helpers.mjs";
@@ -348,7 +347,7 @@ test("launch usage actual: daemon/native automatic counts, status feedback, reco
   const requestedSupport = process.env.KAIROS_LAUNCH_USAGE_SUPPORT_ROOT;
   if (requestedSupport !== undefined) assert.ok(isAbsolute(requestedSupport), "explicit support root must be absolute");
   const support = requestedSupport === undefined
-    ? mkdtempSync(join(homedir(), "Library", "Caches", "kairos", "lu-")) : requestedSupport;
+    ? cacheScratch("lu-") : requestedSupport;
   if (requestedSupport !== undefined) mkdirSync(support, { mode: 0o700 }); // EEXIST refuses; never reuse or choose another root.
   const endpoint = join(support, "run", "pty.sock");
   assert.ok(Buffer.byteLength(endpoint) <= MAX_SOCKET_PATH_BYTES, "request private TMP must preserve the existing socket path guard");

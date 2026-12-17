@@ -2,8 +2,7 @@
 // hook command. No model or network is used. Both domain and launch reader modules load.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
@@ -14,7 +13,7 @@ import { startDaemon } from "../dist/daemon.js";
 import { LAUNCH_HANDLER_MODULE } from "../dist/launch/runtime.js";
 import { openIdentityStore } from "./identity-helpers.mjs";
 import { migrationsWithPending } from "./migrations-pending.mjs";
-import { socketPath } from "./helpers.mjs";
+import { cacheScratch, socketPath } from "./helpers.mjs";
 import { makeRepo, scratch } from "../../../packages/git/test/helpers.mjs";
 
 const alive = (pid) => {
@@ -74,7 +73,7 @@ test("daemon provider launch -> authenticated packaged hook -> resolved identity
   const repo = makeRepo(files.dir);
   // The packaged client and its socket must be outside every agent-writable temp root.
   // Keep the production trust checks intact, using a unique owner-only support directory.
-  support = mkdtempSync(join(homedir(), "Library", "Caches", "kairos", "ah-"));
+  support = cacheScratch("ah-");
   t.after(() => rmSync(support, { recursive: true, force: true }));
   const store = await openIdentityStore({ supportDir: support, modules: [LAUNCH_HANDLER_MODULE] });
   let task;
