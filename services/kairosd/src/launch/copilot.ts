@@ -37,6 +37,14 @@ export function copilotFolderTrusted(providerHome: string, cwd: string): boolean
   return folders.some((f) => typeof f === "string" && isAbsolute(f) && (cwd === f.replace(/\/+$/, "") || cwd.startsWith(`${f.replace(/\/+$/, "")}/`)));
 }
 
+/**
+ * The PATH a provider CLI runs with. kairosd's own is /usr/bin:/bin:/usr/sbin:/sbin (launchd), where Copilot
+ * finds no `gh` and answers "Not authenticated"; the binary's folder and the install folders come first.
+ */
+export function providerPath(binary: string, env: Record<string, string | undefined>): string {
+  return [...new Set([dirname(binary), "/opt/homebrew/bin", "/usr/local/bin", ...(env["HOME"] ? [join(env["HOME"], ".local", "bin")] : []), "/usr/bin", "/bin", "/usr/sbin", "/sbin", ...(env["PATH"] ?? "").split(":").filter(p => p.startsWith("/"))])].join(":");
+}
+
 export interface CopilotBindingOptions {
   env: Record<string, string | undefined>;
   resolveBinary?: (given: unknown) => string;
@@ -49,7 +57,7 @@ export function copilotBinding(options: CopilotBindingOptions): ProviderBinding 
     const providerHome = resolve(configuredHome ?? join(options.env["HOME"] ?? homedir(), ".copilot"));
     const env: Record<string, string> = {};
     for (const k of ["HOME", "PATH", "COPILOT_HOME"]) if (options.env[k] !== undefined) env[k] = options.env[k]!;
-    const path = [...new Set([dirname(binary), "/opt/homebrew/bin", "/usr/local/bin", ...(options.env["HOME"] ? [join(options.env["HOME"], ".local", "bin")] : []), "/usr/bin", "/bin", "/usr/sbin", "/sbin", ...(options.env["PATH"] ?? "").split(":").filter(p => p.startsWith("/"))])].join(":");
+    const path = providerPath(binary, options.env);
     env["PATH"] = path;
     env["COPILOT_HOME"] = providerHome;
     const probe = await copilotAdapter.probe({ os: "macos", binary, run: (argv, run) => probeRun(argv, { timeoutMs: run.timeoutMs, env }) });

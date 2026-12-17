@@ -18,6 +18,8 @@ const EXPECTED = {
     "file.outputs.list", "file.outputs.read",
     // settings.get (KAI-159, the maintainer 2026-12-07): kairosd answers a device a narrowed view.
     "settings.get",
+    // KAI-242: New Task's model menus on the phone; CLI model names only, no project data.
+    "models.list",
     // file.diff and qchat.get (KAI-186, the maintainer 2026-12-10): the phone's Review diffs, scoped by the
     // workspace's agent, and its session grid's Orchestrator tile, scoped by the task chat's key.
     "file.diff", "qchat.get"],

@@ -4,11 +4,13 @@
 // the Kimi home, which the transcript driver reads (provider_home).
 import { join } from "node:path";
 import { kimiAdapter } from "@kairos/providers";
+import { readFile } from "node:fs/promises";
+import { parseKimiModels } from "../model-catalog.js";
 import { probeRun } from "./codex.js";
 import type { ProviderBinding } from "./pipeline.js";
 import { providerBinary } from "./resolve-binary.js";
 
-/** Kimi Code reads its thinking effort from this variable; its models accept only these (Focus Queue's kimiEffortLevels). */
+/** Kimi Code reads its thinking effort from KIMI_MODEL_THINKING_EFFORT. These are always accepted (Focus Queue's kimiEffortLevels), and any other its own config.toml lists for a model (KAI-242). */
 export const KIMI_EFFORTS: readonly string[] = ["low", "high", "max"];
 
 export interface KimiBindingOptions {
@@ -24,7 +26,14 @@ export function kimiBinding(options: KimiBindingOptions): ProviderBinding {
       // KAI-099: no binary means the installed Kimi CLI (resolve-binary.ts); an explicit one must be absolute.
       const binary = providerBinary("kimi", opts["binary"], options.env);
       const effort = opts["effort"];
-      if (effort !== undefined && (typeof effort !== "string" || !KIMI_EFFORTS.includes(effort))) throw new Error(`provider_options.effort must be one of ${KIMI_EFFORTS.join(", ")}`);
+      // The home Kimi itself uses: KIMI_CODE_HOME, else ~/.kimi-code (bootstrap.ts:173 at 2.8.1). The
+      // fresh environment keeps KIMI_CODE_HOME (the manifest's home_env), so the agent sees the same one.
+      const home = options.env["KIMI_CODE_HOME"] || (options.env["HOME"] ? join(options.env["HOME"], ".kimi-code") : undefined);
+      if (effort !== undefined && (typeof effort !== "string" || !KIMI_EFFORTS.includes(effort))) {
+        const config = home === undefined ? "" : await readFile(join(home, "config.toml"), "utf8").catch(() => "");
+        const offered = [...new Set([...KIMI_EFFORTS, ...parseKimiModels(config).flatMap((m) => m.efforts)])];
+        if (typeof effort !== "string" || !offered.includes(effort)) throw new Error(`provider_options.effort must be one of ${offered.join(", ")}`);
+      }
       const env: Record<string, string> = {};
       for (const key of ["PATH", "HOME"]) if (options.env[key] !== undefined) env[key] = options.env[key]!;
       const probe = await kimiAdapter.probe({
@@ -32,9 +41,6 @@ export function kimiBinding(options: KimiBindingOptions): ProviderBinding {
         binary,
         run: (argv, run) => probeRun(argv, { timeoutMs: run.timeoutMs, env }),
       });
-      // The home Kimi itself uses: KIMI_CODE_HOME, else ~/.kimi-code (bootstrap.ts:173 at 2.8.1). The
-      // fresh environment keeps KIMI_CODE_HOME (the manifest's home_env), so the agent sees the same one.
-      const home = options.env["KIMI_CODE_HOME"] || (options.env["HOME"] ? join(options.env["HOME"], ".kimi-code") : undefined);
       return {
         ...(home === undefined ? {} : { provider_home: home }),
         entry: probe.entry,

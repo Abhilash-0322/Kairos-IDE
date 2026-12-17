@@ -352,6 +352,17 @@ The idle app still sends 0 requests (M16-C4). The demo daemon answers `usage.lim
 
 Limits: an agent outside Kairos moves the numbers only at the next event or focus. The Claude and Kimi endpoints are the ones their CLIs call, not published APIs, so a change there shows as a stale note. A monthly reset can be further away than the longest browser timer (about 24.8 days). A capped timer then only moves the feed's clock to now and waits again, so the window never turns unknown early. Tests: `services/kairosd/test/usage-limits.test.mjs`, `apps/desktop/test/usage-meters.test.mjs`. The demo's `?providers=1` puts Claude, Kimi, and Copilot agents in the open project.
 
+**Model menus (KAI-242; the maintainer, 2026-12-16).** Every model menu (New Task, New Agent, QChat and its settings, Copilot's core-agent rows) offers the installed CLI's own list, so a CLI update brings its new models and effort levels into Kairos with no Kairos change. Before this the lists were typed into the app, and GPT-6.3 Astra was missing after the Codex update that added it. kairosd answers `models.list` from `services/kairosd/src/model-catalog.ts`:
+
+- Codex: `codex debug models`, else its `models_cache.json`. Models Codex hides are left out.
+- Claude: the model list in the Agent SDK handshake, before any prompt.
+- Copilot: its SDK server's `models.list`, which follows the account and its organization's policy.
+- Antigravity: `agy models`, only while `agy login --status` says signed in.
+- Kimi: the model tables in its `config.toml`.
+- Gemini CLI prints no list, so `gemini-models.ts` is still updated by hand.
+
+No read sends a prompt. A CLI is asked again when its binary changes, or when its reading is 30 minutes old; an old reading is answered at once and refreshed behind the answer. Only a CLI's first read is waited for, for at most 5 s. A failed read keeps the last list and is tried again after a minute. The app reads when kairosd is ready, when the window comes back, and when a launch form opens, never on a timer, so M16-C4 holds. It keeps the last answer on the device. The built-in lists show until the first answer and for a provider without one. The lists are this Mac's CLIs', also when the Device box picks another Mac, whose CLI may be older. Relaunch, which shows no menu, keeps its remembered model. In a launch form, a remembered model the CLI has dropped becomes the provider's start model, or the first listed model if that is gone too. The start models themselves (`LAUNCH_START`) do not change on their own. Tests: `services/kairosd/test/model-catalog.test.mjs`, `apps/desktop/test/model-catalog.test.mjs`.
+
 **M16-C4 scope.** M16-C4 and the 30-session gate measure the default configuration, where the panel is off and the app sends 0 idle requests (the slot count's reads follow events, like every other read in this section). Turning the panel on opts into FQ's 2 s live sampling, which a live meter needs and which the user asked for. It is the one exception and applies only while the panel shows. Tests: `apps/desktop/test/capacity-panel.test.mjs`, `services/kairosd/test/capacity.test.mjs`, `packages/domain/test/capacity.test.mjs`.
 
 ### 13.1b QChat (KAI-130)

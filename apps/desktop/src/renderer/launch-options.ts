@@ -2,6 +2,8 @@ import type { KairosBridge } from "./bridge.js";
 import { COPILOT_MODEL_CHOICES } from "./copilot-models.js";
 import { ANTIGRAVITY_MODEL_CHOICES } from "./antigravity-models.js";
 import { GEMINI_MODEL_CHOICES } from "./gemini-models.js";
+import { liveModels, type ModelChoice } from "./model-catalog.js";
+export type { ModelChoice } from "./model-catalog.js";
 import { isProviderPermissionMode, type PermissionMode, type PermissionProvider } from "@kairos/domain/agent-permissions";
 export { PERMISSION_MODES, PERMISSION_LABELS, PERMISSION_HELP, PERMISSION_PROVIDERS, PROVIDER_PERMISSION_MODES, isPermissionMode, isProviderPermissionMode, type PermissionMode, type PermissionProvider } from "@kairos/domain/agent-permissions";
 // What Launch sends as session.create's provider_options (M16 section 5; M4
@@ -231,7 +233,8 @@ export function isLaunchProfile(value: unknown): value is LaunchProfile {
 // never replays on resume or relaunch (M8 section 3.6 and the launch rows).
 
 /**
- * The models each profile offers, as dropdowns (KAI-099, the maintainer 2026-11-30). Sources, checked
+ * The built-in models per profile. KAI-242: menus use modelChoices() below, which prefers the installed
+ * CLI's own list; these show only until it answers, or when it cannot. The models, as dropdowns (KAI-099, the maintainer 2026-11-30). Sources, checked
  * 2026-11-30 (Codex 2026-12-16, KAI-242): Codex from codex-cli 0.177.4's own catalog (~/.codex/models_cache.json, visibility
  * "list", with each model's supported_reasoning_levels); Claude from Focus Queue's active model
  * list (claude --effort: low, medium, high, xhigh, max); Kimi from Kimi Code's config.toml models,
@@ -239,7 +242,6 @@ export function isLaunchProfile(value: unknown): value is LaunchProfile {
  * KAI-184 (the maintainer, 2026-12-10): no "" (the CLI's own configured default) choice: every launch names
  * its model, because agents launched on the CLI default faulted.
  */
-export type ModelChoice = { label: string; model: string; efforts?: readonly string[] };
 const CODEX_FULL = ["low", "medium", "high", "xhigh", "max", "ultra"] as const;
 const CODEX_LUNA = ["low", "medium", "high", "xhigh", "max"] as const;
 export const MODEL_CHOICES: Record<LaunchProfile, readonly ModelChoice[]> = {
@@ -288,6 +290,15 @@ export const MODEL_CHOICES: Record<LaunchProfile, readonly ModelChoice[]> = {
   shell: [],
 };
 
+/** The models a profile's menus offer: the installed CLI's own list (KAI-242), else the built-in one. */
+export function modelChoices(profile: LaunchProfile): readonly ModelChoice[] {
+  return liveModels()[profile] ?? MODEL_CHOICES[profile];
+}
+/** A model's menu label, also for a model the CLI no longer lists; undefined for one never listed. */
+export function modelChoiceLabel(profile: LaunchProfile, model: string): string | undefined {
+  return (modelChoices(profile).find((c) => c.model === model) ?? MODEL_CHOICES[profile].find((c) => c.model === model))?.label;
+}
+
 /** What each profile's CLI accepts. `efforts` is the list when no model (or one without its own list) is chosen. */
 export type ProfileCaps = { efforts: readonly string[] | null; prompt: boolean; note: string | null };
 export const PROFILE_CAPS: Record<LaunchProfile, ProfileCaps> = {
@@ -309,7 +320,7 @@ export const PROFILE_CAPS: Record<LaunchProfile, ProfileCaps> = {
 /** The effort levels the chosen model offers, or [] when it has none. There is no "" (CLI default) choice (KAI-184). */
 export function effortChoices(profile: LaunchProfile, model: string): readonly string[] {
   const base = PROFILE_CAPS[profile].efforts;
-  const own = MODEL_CHOICES[profile].find((c) => c.model === model)?.efforts;
+  const own = (modelChoices(profile).find((c) => c.model === model) ?? MODEL_CHOICES[profile].find((c) => c.model === model))?.efforts;
   const supported = own ?? base;
   return supported === null ? [] : supported;
 }
@@ -352,19 +363,26 @@ const choicesKey = (profile: LaunchProfile) => `kairos.launch.${LAUNCH_PROFILES[
  * anything else (an old remembered "" included) becomes the profile's concrete start, never the CLI default.
  */
 export function validChoices(profile: LaunchProfile, choices: Partial<LaunchChoices>): LaunchChoices {
-  const model = typeof choices.model === "string" && MODEL_CHOICES[profile].some((c) => c.model === choices.model) ? choices.model : LAUNCH_START[profile].model;
+  const offered = modelChoices(profile);
+  const listed = (model: unknown): model is string => offered.some((c) => c.model === model);
+  // KAI-242: a start model the CLI has since dropped gives way to the first one it lists.
+  const start = LAUNCH_START[profile].model;
+  const model = listed(choices.model) ? choices.model : listed(start) ? start : offered[0]?.model ?? start;
   const effort = startEffort(profile, model, choices.effort);
   const permissions = profile !== "shell" && isProviderPermissionMode(profile, choices.permissions) ? choices.permissions : "";
   return { model, effort, includePrompt: choices.includePrompt !== false, permissions };
 }
 /** The model, effort, and prompt toggle this device last launched the profile with. */
 export function rememberedChoices(profile: LaunchProfile): LaunchChoices {
+  return validChoices(profile, savedChoices(profile));
+}
+function savedChoices(profile: LaunchProfile): Partial<LaunchChoices> {
   try {
     const saved = JSON.parse(globalThis.localStorage?.getItem(choicesKey(profile)) ?? "null") as Partial<LaunchChoices> | null;
     // Permissions are never remembered: each launch starts at the Settings default, so one launch's
     // "Dangerously skip permissions" never carries into the next.
-    return validChoices(profile, saved !== null && typeof saved === "object" ? { ...saved, permissions: "" } : {});
-  } catch { return validChoices(profile, {}); }
+    return saved !== null && typeof saved === "object" ? { ...saved, permissions: "" } : {};
+  } catch { return {}; }
 }
 export function rememberChoices(profile: LaunchProfile, choices: LaunchChoices): void {
   const { permissions: _notRemembered, ...kept } = choices;
@@ -373,7 +391,9 @@ export function rememberChoices(profile: LaunchProfile, choices: LaunchChoices):
 
 /** The CLI flags a profile's model and effort become (Kimi's effort is an environment variable, not a flag). */
 export function choiceFlags(profile: LaunchProfile, choices: LaunchChoices): string[] {
-  const { model, effort } = validChoices(profile, choices);
+  return modelFlags(profile, validChoices(profile, choices));
+}
+function modelFlags(profile: LaunchProfile, { model, effort }: { model: string; effort: string }): string[] {
   const flags: string[] = [];
   if (model !== "") flags.push(profile === "claude" || profile === "copilot" || profile === "antigravity" ? "--model" : "-m", model);
   if (effort !== "" && profile === "codex") flags.push("-c", `model_reasoning_effort="${effort}"`);
@@ -453,9 +473,17 @@ export function titleFromPrompt(prompt: string): string {
   return `${(space >= 40 ? cut.slice(0, space) : cut).replace(/[\s.,;:-]+$/, "")}…`;
 }
 
-/** The remembered model and effort flags for a provider's Relaunch (Codex and Kimi; generic resumes its own argv). */
+/**
+ * The remembered model and effort flags for a provider's Relaunch (Codex and Kimi; generic resumes its own
+ * argv). Relaunch shows no model menu, so a remembered model the CLI no longer lists is kept, never swapped
+ * unseen (KAI-242): Codex still runs models it hides, and a retired one fails with the CLI's own message.
+ */
 export function relaunchFlags(provider: string): string[] {
-  return provider === "codex" || provider === "kimi" || provider === "copilot" || provider === "gemini" || provider === "antigravity" ? choiceFlags(provider, rememberedChoices(provider)) : [];
+  if (!(provider === "codex" || provider === "kimi" || provider === "copilot" || provider === "gemini" || provider === "antigravity")) return [];
+  const saved = savedChoices(provider);
+  const choices = validChoices(provider, saved);
+  if (typeof saved.model !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:/[\]-]*$/.test(saved.model) || saved.model === choices.model) return modelFlags(provider, choices);
+  return modelFlags(provider, { model: saved.model, effort: startEffort(provider, saved.model, saved.effort) });
 }
 
 /**

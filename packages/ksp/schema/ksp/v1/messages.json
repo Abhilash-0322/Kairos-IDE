@@ -2450,6 +2450,26 @@
       "remote_access": null
     },
     {
+      "type": "models.list",
+      "variant": null,
+      "group": "Capacity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-242",
+      "request": "capacity.schema.json#/$defs/models.list.request",
+      "response": "capacity.schema.json#/$defs/models.list.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
       "type": "approval.list",
       "variant": null,
       "group": "Sessions",

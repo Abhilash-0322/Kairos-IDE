@@ -2,7 +2,7 @@
 // the built-in list lacks so a saved choice always shows as selected. KAI-184: the pickers have no
 // blank "Default" choice; an unset key shows the concrete model and effort it falls back to. The fallbacks mirror kairosd's placementModel and
 // extractionModel (services/kairosd/src/core-agents/settings.ts).
-import { effortChoices } from "../launch-options.js";
+import { effortChoices, modelChoiceLabel, modelChoices } from "../launch-options.js";
 import { CORE_DEFAULT_MODELS, CORE_EFFORTS, CORE_MODEL_CHOICES, type CoreProvider, type CoreSettings } from "../api/core-agents.js";
 
 /** kairosd's DEFAULT_EFFORTS (focus_queue_placement.py): both core providers default to low. */
@@ -38,9 +38,10 @@ export function extractionFallback(settings: Settings): { provider: CoreProvider
 
 /** The provider's small-model list plus any saved or fallback model it lacks, labelled by the model name. */
 export function coreModelChoices(provider: CoreProvider, extra: readonly (string | null | undefined)[]): { label: string; model: string }[] {
-  const choices = [...CORE_MODEL_CHOICES[provider]];
+  // KAI-242: Copilot's whole list is offered, so it is the CLI's own; Claude and Codex keep the small-model picks.
+  const choices = provider === "copilot" ? modelChoices("copilot").map(({ label, model }) => ({ label, model })) : [...CORE_MODEL_CHOICES[provider]];
   for (const model of extra) {
-    if (typeof model === "string" && model !== "" && !choices.some((c) => c.model === model)) choices.push({ label: model, model });
+    if (typeof model === "string" && model !== "" && !choices.some((c) => c.model === model)) choices.push({ label: modelChoiceLabel(provider, model) ?? model, model });
   }
   return choices;
 }

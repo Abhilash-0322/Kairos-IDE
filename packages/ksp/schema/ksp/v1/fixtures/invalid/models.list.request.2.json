@@ -1,0 +1,12 @@
+{
+  "type": "models.list",
+  "direction": "request",
+  "body": {
+    "max_age_ms": "0"
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/max_age_ms",
+    "keyword": "type"
+  }
+}

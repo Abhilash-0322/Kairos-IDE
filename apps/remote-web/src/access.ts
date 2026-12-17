@@ -17,6 +17,8 @@ const OBSERVE_CALLS = ["project.list", "task.list", "task.get", "agent.get", "at
   "file.outputs.list", "file.outputs.read",
   // KAI-159: Settings › Mac restarts; kairosd answers a device a narrowed view (no addresses or secrets).
   "settings.get",
+  // KAI-242: the launch menus' model lists (no project data).
+  "models.list",
   // KAI-186: the phone's Review tab (an agent's changed files and diffs, read-only Git) and the
   // Agent tab's session grid (a task's Orchestrator chat, task:<KEY> only from a scoped device).
   "file.diff", "qchat.get"];

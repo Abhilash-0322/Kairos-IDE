@@ -16,6 +16,7 @@ import type { CoreSettings } from "../api/core-agents.js";
 import { PERMISSION_HELP, PERMISSION_LABELS, PROVIDER_PERMISSION_MODES, type PermissionMode } from "../launch-options.js";
 import { qchatSettingKeys } from "../qchat/model.js";
 import { ORCHESTRATOR_SWATCHES } from "../qchat/orchestrator-theme.js";
+import { useLiveModels } from "../model-catalog.js";
 import { qchatEffortChoices, qchatEffortFor, qchatModelChoices, COPILOT_QCHAT_CAPABILITIES, WATCH_HELP } from "../qchat/QChatPanel.js";
 import { useViewPrefs, viewPrefs, type QChatSide } from "../shell/view-prefs.js";
 import type { SettingsContext } from "./model.js";
@@ -39,6 +40,7 @@ const isProvider = (value: unknown): value is QChatProvider => value === "claude
 
 /** One mode's agent, model, and effort rows on that mode's keys. */
 function ModelRows(props: { ctx: SettingsContext; mode: QChatMode; label: string }) {
+  useLiveModels(); // KAI-242
   const { ctx, mode, label } = props;
   const s = ctx.settings as Record<string, unknown> | null;
   const keys = qchatSettingKeys(mode);

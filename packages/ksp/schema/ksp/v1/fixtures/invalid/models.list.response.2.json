@@ -1,0 +1,28 @@
+{
+  "type": "models.list",
+  "direction": "response",
+  "body": {
+    "providers": [
+      {
+        "provider": "codex",
+        "models": [
+          {
+            "model": "m",
+            "label": "M",
+            "efforts": [
+              "hi\"gh"
+            ]
+          }
+        ],
+        "observed_at": "2026-12-16T23:13:57.000Z",
+        "stale": false
+      }
+    ],
+    "unread": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/providers/0/models/0/efforts/0",
+    "keyword": "pattern"
+  }
+}

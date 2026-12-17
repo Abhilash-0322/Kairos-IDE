@@ -4,6 +4,7 @@
 // provider shows its one row; an unset picker shows the model it falls back to.
 import type { CoreProvider } from "../api/core-agents.js";
 import { CORE_PROVIDER_LABEL, coreEffortChoices, coreModelChoices, coreStartEffort } from "./harness-core-agents.js";
+import { useLiveModels } from "../model-catalog.js";
 import { SettingRow } from "./primitives.js";
 
 /** "Run placement on": a provider picker, with an optional first choice that follows another setting. */
@@ -32,6 +33,7 @@ export function CoreModelRows(props: {
   fallbackModel: string; fallbackEffort: string | null; disabled: boolean;
   onModel(model: string | null): void; onEffort(effort: string | null): void;
 }) {
+  useLiveModels(); // KAI-242
   const label = CORE_PROVIDER_LABEL[props.provider];
   const model = props.model ?? props.fallbackModel;
   const efforts = coreEffortChoices(props.provider, model);

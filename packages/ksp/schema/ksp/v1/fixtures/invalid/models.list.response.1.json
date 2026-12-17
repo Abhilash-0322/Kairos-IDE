@@ -1,0 +1,20 @@
+{
+  "type": "models.list",
+  "direction": "response",
+  "body": {
+    "providers": [
+      {
+        "provider": "codex",
+        "models": [],
+        "observed_at": "2026-12-16T23:13:57.000Z",
+        "stale": false
+      }
+    ],
+    "unread": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/providers/0/models",
+    "keyword": "minItems"
+  }
+}

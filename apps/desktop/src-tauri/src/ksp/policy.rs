@@ -143,6 +143,9 @@ pub const CONTROL_REQUESTS: &[&str] = &[
     // KAI-173: the status bar's provider usage-limit meters. Read-only; an older kairosd answers
     // that it does not know it, and the status bar shows no meters.
     "usage.limits",
+    // KAI-242: each provider CLI's own model list, for the launch menus. Read-only; an older kairosd
+    // answers that it does not know it, and the menus keep their built-in lists.
+    "models.list",
     // KAI-190: New Task's Device box (this Mac and the tailnet's desktops). Read-only; an older
     // kairosd answers that it does not know it, and the box lists this Mac alone.
     "launch.devices",
