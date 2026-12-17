@@ -1,12 +1,17 @@
 // A node without ssh: an executable that takes ssh's arguments, drops everything up to `--`, and gives
 // the remaining command to a local shell as sshd would, with a home folder of its own.
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn as nodeSpawn } from "node:child_process";
 import { nodeRunner } from "@kairos/remote";
 
-export function fakeNode(t, { shell = "/bin/zsh", queue = false } = {}) {
+/** zsh is a Mac node's login shell; Linux CI machines may not have it, and then its variants are skipped. */
+export const ZSH = existsSync("/bin/zsh") ? "/bin/zsh" : null;
+/** A test option that skips a test needing `shell` where it is not installed. */
+export const needs = (shell) => ({ skip: existsSync(shell) ? false : `${shell} is not installed here` });
+
+export function fakeNode(t, { shell = ZSH ?? "/bin/sh", queue = false } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "kairos-node-")));
   const home = join(dir, "home");
   mkdirSync(home);

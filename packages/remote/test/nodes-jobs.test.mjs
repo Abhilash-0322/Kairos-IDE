@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { NodeError, listJobs, nodeConfigPath, readNodeConfig, writeNodeConfig } from "@kairos/remote";
-import { fakeNode } from "./node-helpers.mjs";
+import { fakeNode, needs } from "./node-helpers.mjs";
 
 const result = (name, exit, started, ended) => `{"job":"${name}","lane":"x","role":"check","node":"N","user":"u","exit":${exit},"started":${started},"ended":${ended},"head":""}\n`;
 
@@ -28,7 +28,7 @@ test("the configuration is kept per node; a broken file is an error, never 'no q
 });
 
 for (const shell of ["/bin/sh", "/bin/zsh"]) {
-  test(`listJobs reads a queue folder through ${shell}: states, times, other tools' jobs and hostile names`, async (t) => {
+  test(`listJobs reads a queue folder through ${shell}: states, times, other tools' jobs and hostile names`, needs(shell), async (t) => {
     const node = fakeNode(t, { queue: true, shell });
     const put = (path, text = "LANE=x\n") => { mkdirSync(join(node.root, path, ".."), { recursive: true }); writeFileSync(join(node.root, path), text); };
     const odd = `it's "$(id)" \`x\` *`;

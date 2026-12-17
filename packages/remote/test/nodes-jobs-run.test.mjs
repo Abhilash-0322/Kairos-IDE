@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
 import { cancelJob, commandText, followJob, listJobs, nodeTerminalArgv, queueJobFile, submitJob } from "@kairos/remote";
-import { fakeNode } from "./node-helpers.mjs";
+import { fakeNode, needs } from "./node-helpers.mjs";
 
 const opts = { timeout: 60_000 };
 const job = (name, command, extra = {}) => ({ name, command, dir: "work-1", timeoutS: 60, ...extra });
@@ -35,7 +35,7 @@ async function collect(node, name, extra = {}) {
 const HOSTILE = ["it's", 'say "hi"', "$(touch PWNED)", "`touch PWNED`", "two\nlines", "-n", "--", "a\\b", "*", "~", "=x", "%1", "!", ""];
 
 for (const shell of ["/bin/sh", "/bin/zsh"]) {
-  test(`${shell}: a job without a queue runs detached, streams its output and gives its exit code`, opts, async (t) => {
+  test(`${shell}: a job without a queue runs detached, streams its output and gives its exit code`, { ...opts, ...needs(shell) }, async (t) => {
     const node = fakeNode(t, { shell });
     await submitJob(node.node, {}, job("first", "echo out; echo err >&2; pwd; exit 7"), node);
     const done = await collect(node, "first");
@@ -47,7 +47,7 @@ for (const shell of ["/bin/sh", "/bin/zsh"]) {
     await assert.rejects(submitJob(node.node, {}, job("first", "true"), node), /already used/);
   });
 
-  test(`${shell}: every word reaches the command exactly, and nothing in one runs`, opts, async (t) => {
+  test(`${shell}: every word reaches the command exactly, and nothing in one runs`, { ...opts, ...needs(shell) }, async (t) => {
     const node = fakeNode(t, { shell });
     const text = commandText(["printf", "<%s>\\n", ...HOSTILE]);
     await submitJob(node.node, {}, job("words", text), node);
@@ -62,7 +62,8 @@ for (const shell of ["/bin/sh", "/bin/zsh"]) {
     assert.equal((await collect(node, "env")).text, "it's here\n");
   });
 
-  test(`${shell}: through an owner's queue: the job file, waiting, running, finished, and its exit code`, opts, async (t) => {
+  // The owner's runner is zsh, so the queue tests need it whatever the login shell is.
+  test(`${shell}: through an owner's queue: the job file, waiting, running, finished, and its exit code`, { ...opts, ...needs("/bin/zsh"), ...(needs(shell).skip ? needs(shell) : {}) }, async (t) => {
     const node = fakeNode(t, { shell, queue: true });
     const text = commandText(["printf", "<%s>\\n", ...HOSTILE]);
     await submitJob(node.node, node.config, job("queued", `${text}; echo "$PWD"; exit 3`), node);
@@ -106,7 +107,7 @@ test("a lost connection or a stopped follower leaves the job running; following 
   assert.deepEqual([again.outcome, again.exit_code, again.text], ["finished", 0, "begun\ndone\n"]);
 });
 
-test("cancel ends the whole process group of a running job, removes a waiting one, and leaves other jobs alone", opts, async (t) => {
+test("cancel ends the whole process group of a running job, removes a waiting one, and leaves other jobs alone", { ...opts, ...needs("/bin/zsh") }, async (t) => {
   const node = fakeNode(t, { queue: true });
   // A waiting job is removed by a rename, so the runner cannot start it too.
   await submitJob(node.node, node.config, job("waits", "echo never"), node);

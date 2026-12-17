@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pullFromNode, pushToNode } from "@kairos/remote";
-import { fakeNode } from "./node-helpers.mjs";
+import { fakeNode, needs } from "./node-helpers.mjs";
 
 const NAMES = ["-dash", "@at", "it's", "$(touch PWNED)", "two words", "~tilde"];
 
@@ -22,7 +22,7 @@ function localTree(t) {
 }
 
 for (const shell of ["/bin/sh", "/bin/zsh"]) {
-  test(`${shell}: push into the work folder and pull back, with hostile names, an exclude and progress`, async (t) => {
+  test(`${shell}: push into the work folder and pull back, with hostile names, an exclude and progress`, needs(shell), async (t) => {
     const node = fakeNode(t, { shell });
     const { dir, src } = localTree(t);
     const sizes = [];

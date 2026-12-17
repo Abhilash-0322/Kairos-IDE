@@ -2,7 +2,7 @@
 // refused, the command is one argument, and ssh's own failure is told apart from the command's.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -42,7 +42,7 @@ test("runOnNode: exit 255, a timeout and a failed start mean unreachable; any ot
 test("shellQuote keeps words that zsh or sh would expand or read as an assignment", async () => {
   const { execFileSync } = await import("node:child_process");
   const words = ["=ls", "A=b", "x=$(id)", "~root", "plain-word_1.2:3,4/5@6%7+8"];
-  for (const shell of ["/bin/sh", "/bin/zsh"]) {
+  for (const shell of ["/bin/sh", "/bin/zsh"].filter((path) => existsSync(path))) {
     const line = `printf '%s\\n' ${words.map(shellQuote).join(" ")}`;
     assert.deepEqual(execFileSync(shell, ["-c", line], { encoding: "utf8" }).split("\n").slice(0, -1), words, shell);
   }
