@@ -3041,26 +3041,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         const row = await store.query<{ epoch: number; state: string } | null>("session.get", { session_id: key.session_id });
         return row === null || row.epoch !== key.runtime_epoch ? null : row.state;
       };
-      // The D5 note waits for the resumed generation's durable waiting_input (row 4 of a resume lands
-      // there once the process runs) and for its TUI to be drawn: Kimi's input box shows, or Claude's
-      // and Codex's output has settled.
-      const resumedReady = (key: LeaseKey, provider: string): (() => Promise<boolean>) => {
-        if (provider === "kimi") {
-          const box = deliveryReady(key, "kimi", "resume");
-          return async () => (await durableState(key)) === "waiting_input" && (await box());
-        }
-        const since = Date.now();
-        let last: number | null = null;
-        let quietSince = Date.now();
-        return async () => {
-          if ((await durableState(key)) !== "waiting_input") return false;
-          const head = await headSeq(key);
-          const now = Date.now();
-          if (head === null) return false;
-          if (head !== last) { last = head; quietSince = now; }
-          return now - since >= restart.NOTE_MIN_WAIT_MS && now - quietSince >= restart.NOTE_QUIET_MS;
-        };
-      };
+      // The D5 note waits for restart.noteReady; Kimi's input box must show as well.
+      const resumedReady = (key: LeaseKey, provider: string): (() => Promise<boolean>) => restart.noteReady({
+        state: () => durableState(key), headSeq: () => headSeq(key), now: Date.now,
+        ...(provider === "kimi" ? { box: deliveryReady(key, "kimi", "resume") } : {}),
+      });
       restartEngine = new RestartEngine({
         resume: {
           settingOn: () => readCoreSettings(layout.support)["sessions.resume_after_restart"] !== false,
