@@ -10,7 +10,7 @@
 // --on-late), and `--command` schedules a command with no agent (a generic session on the task).
 import { isAbsolute } from "node:path";
 import { isProviderPermissionMode, permissionModes } from "@kairos/domain/agent-permissions";
-import { commandLine, retimeFireAt, scheduleTimes, ScheduleFlagError, windowEndAt, SCHEDULE_WINDOW_MAX_MS, SCHEDULE_WINDOW_MIN_MS } from "@kairos/domain/schedule";
+import { buildJobs, buildStateText, buildTimesText, commandLine, processTimeZone, retimeFireAt, scheduleTimes, ScheduleFlagError, windowEndAt, SCHEDULE_WINDOW_MAX_MS, SCHEDULE_WINDOW_MIN_MS, type TimelineBuildInput } from "@kairos/domain/schedule";
 import { joinDisplayParts } from "@kairos/domain/format-status";
 import { UUID_V7 } from "@kairos/storage";
 import { UsageError } from "./args.js";
@@ -164,6 +164,15 @@ function listLines(all: Schedule[], zone?: string): string[] {
   ];
 }
 
+/** KAI-246: this Mac's heavy builds, as the app's Schedule words them; nothing when none run or wait. */
+function buildLines(builds: TimelineBuildInput[], now: number, zone = processTimeZone()): string[] {
+  if (builds.length === 0) return [];
+  return ["", "heavy builds on this Mac (one at a time)", ...buildJobs(builds, now).flatMap((job) => [
+    `  ${buildStateText(job.build!).padEnd(20)} ${buildTimesText(job, job.anchor, zone).padEnd(34)} ${job.title}  (${job.build!.who})`,
+    ...(job.detail === "" ? [] : [`    why         ${job.detail}`]),
+  ])];
+}
+
 /** A task by key or task_id; null when there is none, so the command can say so in Focus Queue's words. */
 async function resolveTask(deps: ScheduleDeps, io: Io, endpoint: ReturnType<WorkspaceDeps["endpointOf"]>, ref: string): Promise<Record<string, unknown> | null | ExitCode> {
   const lookup = async (c: Connection): Promise<Record<string, unknown> | null> => {
@@ -292,7 +301,7 @@ export async function scheduleCommand(verb: string | undefined, argv: string[], 
       const got = await deps.query(ep, io, (c) => c.call("schedule.list", request));
       if (typeof got === "number") return got;
       if (json) io.out(`${JSON.stringify(got)}\n`);
-      else io.out(`${listLines(got["schedules"] as Schedule[], deps.timeZone).join("\n")}\n`);
+      else io.out(`${[...listLines(got["schedules"] as Schedule[], deps.timeZone), ...buildLines((got["builds"] ?? []) as TimelineBuildInput[], now, deps.timeZone)].join("\n")}\n`);
       return EXIT.ok;
     }
     case "cancel": {

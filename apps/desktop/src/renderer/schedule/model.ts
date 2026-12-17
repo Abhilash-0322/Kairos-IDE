@@ -3,7 +3,7 @@
 // scheduled launches, resumes, and run history (QueueViewModel.swift 1448-1630, 8750-8935). It
 // reads schedule.list plus the report schedules and scheduled report runs once, then rereads only
 // on kairosd's journal events (no polling, M16-C4):
-//   schedule.updated                           -> schedules and runs
+//   schedule.updated                           -> schedules, runs, and heavy builds (KAI-246)
 //   report.updated, report.schedule_updated    -> report schedules and runs
 //   reload_required, or a new list load        -> everything
 // Every call returns an Outcome; failures become state, never a throw. A kairosd older than
@@ -201,14 +201,14 @@ export class ScheduleModel {
     if (out.ok) {
       this.schedulesLoaded = true;
       this.scheduleError = null;
-      this.patchData({ loaded: true, unsupported: false, schedules: out.value.schedules, runs: out.value.runs, error: this.errorText() }, out.value.truncated);
+      this.patchData({ loaded: true, unsupported: false, schedules: out.value.schedules, runs: out.value.runs, builds: out.value.builds, error: this.errorText() }, out.value.truncated);
       return;
     }
     if (UNSUPPORTED_CODES.includes(out.code)) {
       // An older kairosd: the page says so and still shows the report schedules.
       this.schedulesLoaded = true;
       this.scheduleError = null;
-      this.patchData({ loaded: true, unsupported: true, schedules: [], runs: [], error: this.errorText() }, false);
+      this.patchData({ loaded: true, unsupported: true, schedules: [], runs: [], builds: [], error: this.errorText() }, false);
       return;
     }
     this.scheduleError = out.error;

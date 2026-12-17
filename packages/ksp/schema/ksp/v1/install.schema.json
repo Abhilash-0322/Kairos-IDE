@@ -23,7 +23,11 @@
       "$comment": "The drain job (launchd label local.kairos.drain). running is true from the button press until the job ends: while it waits for the heavy queue, during the drain (kairosd is stopped then, so no one asks), and while it resumes agents and reports. log is the newest job's log file.",
       "properties": {
         "running": { "type": "boolean" },
-        "log": { "anyOf": [{ "type": "string", "maxLength": 4096 }, { "type": "null" }] }
+        "log": { "anyOf": [{ "type": "string", "maxLength": 4096 }, { "type": "null" }] },
+        "waiting": { "type": "boolean", "$comment": "KAI-246: the job is queued behind other heavy builds; agents still work. This and the fields below are optional so an older kairosd's answer stays valid." },
+        "ahead": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 240 }, "$comment": "KAI-246: the builds that run first, in order." },
+        "expected_start": { "anyOf": [{ "$ref": "common.schema.json#/$defs/Timestamp" }, { "type": "null" }] },
+        "expected_end": { "anyOf": [{ "$ref": "common.schema.json#/$defs/Timestamp" }, { "type": "null" }] }
       },
       "required": ["running", "log"]
     },

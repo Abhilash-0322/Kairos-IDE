@@ -62,6 +62,7 @@ export function createDemoDaemon(options = {}) {
     allProject = false,
     providers = false,
     drain = false,
+    builds = false, // KAI-246
     pauseMs = 2_000,
     pauseFails = false,
     registry = null,
@@ -273,11 +274,11 @@ export function createDemoDaemon(options = {}) {
         { sha: "b1".repeat(20), subject: "KAI-193: migration 0026 adds the sync receipts table", tasks: ["KAI-193"], reasons: ["services/kairosd/migrations/0026-sync-receipts.sql"] },
         { sha: "c2".repeat(20), subject: "KAI-166: kairos-pty flushes scrollback before a restart", tasks: ["KAI-166"], reasons: ["services/kairos-pty/src/host.rs"] },
       ] : [],
-      job: { running: drainStarted, log: drainStarted ? "/Users/demo/Library/Caches/kairos/drain-20261214T190000Z/drain.log" : null }, checked_at: iso(),
+      job: { running: drainStarted, waiting: drainStarted && builds, ahead: drainStarted && builds ? ["KAI-236: iPhone app build"] : [], expected_start: drainStarted && builds ? new Date(Date.now() + 7 * 60_000).toISOString() : null, expected_end: null, log: drainStarted ? "/Users/demo/Library/Caches/kairos/drain-20261214T190000Z/drain.log" : null }, checked_at: iso(),
     }),
     "install.drain": () => {
       drainStarted = true;
-      return { started: true, reason: null, message: "Drain started: agents pause, kairosd and kairos-pty stop, and install-cli installs origin/main. Kairos.app closes and reopens.", log: "/Users/demo/Library/Caches/kairos/drain-20261214T190000Z/drain.log" };
+      return { started: true, reason: null, message: "Drain queued: when its turn comes, agents pause, kairosd and kairos-pty stop, and install-cli installs origin/main. Kairos.app closes and reopens.", log: "/Users/demo/Library/Caches/kairos/drain-20261214T190000Z/drain.log" };
     },
     // KAI-190: New Task's Device box: this Mac, an online Mac mini Kairos cannot launch on yet, and
     // an offline Linux tower.
@@ -585,7 +586,7 @@ export function createDemoDaemon(options = {}) {
   };
 
   // KAI-128 lane 3: schedules and report schedules, for the Schedule page.
-  Object.assign(handlers, createScheduleState({ now, iso, uuidv7, mutate, ids: IDS, tasks, agents }));
+  Object.assign(handlers, createScheduleState({ now, iso, uuidv7, mutate, ids: IDS, tasks, agents, builds, drainQueued: () => drainStarted }));
   // KAI-130 QChat port: QChat tabs, task chats, and the settings they read.
   // KAI-154: with the Orchestrator's tab, watch turn, live view, and Needs-you cards.
   Object.assign(handlers, createQChatState({ now, iso, uuidv7, tasks, ids: IDS }));

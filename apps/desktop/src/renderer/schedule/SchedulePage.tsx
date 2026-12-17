@@ -285,7 +285,10 @@ export function ScheduleView(props: Props & { now: number }) {
   ];
   const scopeLabel = appScope ? "All projects" : props.selectedProjectId === null || !prefs.allProjects ? (project === null ? "This project" : `This project · ${project.name}`) : "All projects";
 
-  const count = layout.jobs.length;
+  const builds = data.builds ?? [];
+  const count = layout.jobs.length - layout.jobs.filter((job) => job.build !== undefined).length;
+  const waitingBuilds = builds.filter((b) => b.state === "waiting").length;
+  const runningBuilds = builds.length - waitingBuilds;
   const detailClip = activeDetail === null ? undefined : clipById.get(activeDetail.clipId);
   const laneTop = METRICS.rulerHeight + 1;
   const bodyHeight = layout.groups.reduce((h, g) => h + (layout.showsGroupTitles ? METRICS.groupHeight : 0) + g.tracks.reduce((s, t) => s + t.height + 1, 0), 0);
@@ -360,7 +363,7 @@ export function ScheduleView(props: Props & { now: number }) {
         <span className="sch-header-icon"><IconSchedule /></span>
         <div className="sch-heading">
           <span className="sch-title">Schedule</span>
-          <span className="sch-sub">{count} scheduled job{count === 1 ? "" : "s"}</span>
+          <span className="sch-sub">{joinDisplayParts([`${count} scheduled job${count === 1 ? "" : "s"}`, ...(builds.length === 0 ? [] : [`${runningBuilds} build${runningBuilds === 1 ? "" : "s"} running, ${waitingBuilds} waiting`])])}</span>
         </div>
         <span className="sch-spacer" />
         <button type="button" className="sch-icon-button" aria-label="Reload schedule" title="Reload scheduled jobs" onClick={actions.reload}><IconReload /></button>

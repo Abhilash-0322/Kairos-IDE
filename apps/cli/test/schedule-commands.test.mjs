@@ -79,7 +79,7 @@ async function startSchedules(t) {
   handlers.register("schedule.list", (_request, body) => {
     fake.schedule.requests.push({ type: "schedule.list", body });
     const all = [...store.values()].filter((s) => body.task_id === undefined || s.task_id === body.task_id);
-    return { schedules: all, runs: [], now: iso(NOW), truncated: false };
+    return { schedules: all, runs: [], now: iso(NOW), truncated: false, ...(fake.schedule.builds === undefined ? {} : { builds: fake.schedule.builds }) };
   });
   return fake;
 }
@@ -509,4 +509,17 @@ test("SCHEDULE_USAGE documents the KAI-156 flags", () => {
     assert.ok(SCHEDULE_USAGE.includes(flag), flag);
   }
   assert.ok(USAGE.includes(SCHEDULE_USAGE));
+});
+
+test("KAI-246: list names the Mac's heavy builds, who runs them, why, and rough times", { timeout: 30_000 }, async (t) => {
+  const fake = await startSchedules(t);
+  const base = { task_id: null, task_key: null, task_title: null, project_id: null, agent_id: null, agent_title: null, provider: null, start_known: true };
+  fake.schedule.builds = [
+    { ...base, id: "1-1", title: "iPhone app build", kind: "ios", state: "running", ahead: 0, why: null, task_key: "KAI-236", provider: "claude", agent_title: "Lane A", queued_at: iso(NOW - 120_000), started_at: iso(NOW - 60_000), expected_start: iso(NOW - 60_000), expected_end: iso(NOW + 420_000), estimate: "own" },
+    { ...base, id: "2-1", title: "Drain", kind: "drain", state: "waiting", ahead: 1, why: "Installs merged changes", queued_at: iso(NOW), started_at: null, expected_start: iso(NOW + 420_000), expected_end: iso(NOW + 720_000), estimate: "none" },
+  ];
+  const { out } = await command(fake, ["schedule", "list"]);
+  assert.match(out, /heavy builds on this Mac \(one at a time\)/);
+  assert.match(out, /Running +≈ .* – .* +KAI-236 iPhone app build {2}\(Claude: Lane A\)/);
+  assert.match(out, /Next +Starts ≈ .*, length unknown +Drain {2}\(Kairos \(Drain now\)\)\n +why +Installs merged changes/);
 });

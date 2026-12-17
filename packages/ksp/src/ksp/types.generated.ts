@@ -293,7 +293,7 @@ export type TaskResolveResponse = { "task_id": Uuid; "project_id": Uuid; "key": 
 // install.schema.json
 export type CommitSha = string;
 export type DrainCommit = { "sha": CommitSha; "subject": string; "tasks": Array<string>; "reasons": Array<string> };
-export type DrainJob = { "running": boolean; "log": (string | null) };
+export type DrainJob = { "running": boolean; "log": (string | null); "waiting"?: boolean; "ahead"?: Array<string>; "expected_start"?: (Timestamp | null); "expected_end"?: (Timestamp | null) };
 export type InstallStatusRequest = { "max_age_ms"?: number };
 export type InstallStatusResponse = { "available": boolean; "note": (string | null); "repository": (string | null); "target": (CommitSha | null); "last_drain": ({ "commit": CommitSha; "finished": (string | null) } | null); "drain_owed": boolean; "commits": Array<DrainCommit>; "job": DrainJob; "checked_at": Timestamp };
 export type InstallDrainRequest = { "command_id": CommandId; "expected": CommitSha };
@@ -518,7 +518,7 @@ export type ScheduleRun = { "id": Uuid; "schedule_id": (Uuid | null); "action": 
 export type ScheduleLaunchInput = { "action": "launch"; "task_id": Uuid; "title": ScheduleTitle; "prompt": SchedulePrompt; "fire_at": Timestamp; "repeat_every_ms"?: RepeatEveryMs; "provider": string; "provider_options"?: Record<string, unknown>; "window_end"?: Timestamp; "on_late"?: ScheduleOnLate };
 export type ScheduleResumeInput = { "action": "resume"; "task_id": Uuid; "agent_id": Uuid; "title": ScheduleTitle; "prompt": SchedulePrompt; "fire_at": Timestamp; "expires_at": Timestamp };
 export type ScheduleListRequest = { "task_id"?: Uuid; "project_id"?: Uuid; "limit"?: number; "runs_limit"?: number; "prompt_chars"?: number };
-export type ScheduleListResponse = { "schedules": Array<Schedule>; "runs": Array<ScheduleRun>; "now": Timestamp; "truncated": boolean };
+export type ScheduleListResponse = { "schedules": Array<Schedule>; "runs": Array<ScheduleRun>; "now": Timestamp; "truncated": boolean; "builds"?: Array<Build> };
 export type ScheduleAddRequest = { "command_id": CommandId; "schedule": (ScheduleLaunchInput | ScheduleResumeInput | ScheduleCommandInput) };
 export type ScheduleAddResponse = { "schedule": Schedule; "receipt": Receipt; "warnings"?: Array<string> };
 export type ScheduleCancelRequest = { "command_id": CommandId; "schedule_id": Uuid; "revision"?: number };
@@ -528,6 +528,7 @@ export type ScheduleRetimeResponse = { "schedule": Schedule; "receipt": Receipt 
 export type ScheduleOnLate = "skip" | "next_day";
 export type ScheduleWindowEnd = (Timestamp | null);
 export type ScheduleCommandInput = { "action": "launch"; "task_id": Uuid; "title": ScheduleTitle; "fire_at": Timestamp; "repeat_every_ms"?: RepeatEveryMs; "window_end"?: Timestamp; "on_late"?: ScheduleOnLate; "provider": "generic"; "provider_options": { "argv": Array<string>; "cwd"?: string } };
+export type Build = { "id": string; "title": string; "kind": "ios" | "mac_app" | "ci" | "drain" | "test" | "other"; "state": "running" | "waiting"; "ahead": number; "why": (string | null); "task_id": (Uuid | null); "task_key": (string | null); "task_title": (string | null); "project_id": (Uuid | null); "agent_id": (Uuid | null); "agent_title": (string | null); "provider": (string | null); "queued_at": Timestamp; "started_at": (Timestamp | null); "expected_start": Timestamp; "expected_end": Timestamp; "start_known": boolean; "estimate": "own" | "similar" | "none" };
 
 // sessions.schema.json
 export type SessionCreateRequest = ((Dims) & ({ "command_id": CommandId; "argv": Array<string>; "cwd": string; "env": { [key: string]: string }; "task_id": string; "agent_id": string; "resume_argv"?: (Array<string> | null) }) | (Dims) & ({ "command_id": CommandId; "task_id"?: Uuid; "agent_id": (Uuid | null); "repository_id"?: (Uuid | null); "base"?: (string | null); "provider": string; "provider_options": Record<string, unknown>; "title"?: AgentTitle; "description"?: AgentDescription; "placement"?: PlacementInput } & (Record<string, unknown> | Record<string, unknown>)));

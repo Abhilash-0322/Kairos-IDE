@@ -3,7 +3,7 @@
 .updates-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fq-text-muted); }
 .updates-state.none .updates-dot { background: var(--fq-success); }
 .updates-state.needed .updates-dot, .updates-state.unknown .updates-dot { background: var(--fq-warning); }
-.updates-state.running .updates-dot { background: var(--fq-accent); }
+.updates-state.waiting .updates-dot, .updates-state.running .updates-dot { background: var(--fq-accent); }
 .updates-sentence { flex-basis: 100%; color: var(--fq-text-muted); overflow-wrap: anywhere; }
 .updates-commits { list-style: none; margin: 0; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; background: var(--fq-warning-soft); border-radius: var(--fq-radius-sm); }
 .updates-commits li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

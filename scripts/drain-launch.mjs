@@ -26,6 +26,8 @@ import { coordinatorCanPause, systemIo } from "./drain-install.mjs";
 
 export const LABEL = "local.kairos.drain";
 export const ALREADY_RUNNING = 3;
+/** Shown beside the drain in the Kairos Schedule (KAI-246). */
+export const DRAIN_WHY = "Installs merged changes to the terminal host or the database. Every agent pauses while it runs, then resumes.";
 const DEFAULT_REPO = fileURLToPath(new URL("..", import.meta.url));
 // The drain's own scripts come from beside this file; --repo is the canonical checkout it installs.
 // Both are the canonical checkout in use; a feature worktree can dry-run the job against canonical.
@@ -127,7 +129,7 @@ export async function job(options, { canPause = () => { const rt = systemIo({ lo
   const { argv: inner, pause } = innerCommand(options, canPause(), node);
   if (pause === "skipped") say(PAUSE_WILL_SKIP);
   say(`queued for the heavy lock; expected end about 30 minutes after it starts (install-cli builds in about 5, cap 60)`);
-  const code = await exited(spawn(node, [join(SCRIPTS, "heavy.mjs"), "--label", `drain${options.dryRun ? " (dry run)" : ""}: pause agents, stop kairosd and kairos-pty, install-cli`, "--", ...inner], { stdio: "inherit" }));
+  const code = await exited(spawn(node, [join(SCRIPTS, "heavy.mjs"), "--label", `drain${options.dryRun ? " (dry run)" : ""}: pause agents, stop kairosd and kairos-pty, install-cli`, "--why", DRAIN_WHY, "--", ...inner], { stdio: "inherit" }));
   say(`heavy job ended with ${code}`);
   let receipt = null;
   try { receipt = JSON.parse(readFileSync(join(options.state, "receipt.json"), "utf8")); } catch { /* none: nothing was stopped */ }

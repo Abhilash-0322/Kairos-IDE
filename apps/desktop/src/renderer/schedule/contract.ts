@@ -5,6 +5,7 @@
 //
 // Wire shapes mirror packages/ksp/schema/ksp/v1/schedules.schema.json exactly (snake_case,
 // times as RFC 3339 UTC strings). Report schedules and runs come from api/reports.ts.
+import type { TimelineBuildInput } from "@kairos/domain/schedule";
 import type { ReportRun, ReportSchedule } from "../api/reports.js";
 
 export type ScheduleAction = "launch" | "resume";
@@ -76,6 +77,9 @@ export type ScheduleRun = {
   ended_at?: string | null;
 };
 
+/** schedules.schema.json Build (KAI-246): a heavy build on this Mac, running or waiting. */
+export type Build = TimelineBuildInput & { agent_id: string | null };
+
 export type Outcome<T> = { ok: true; value: T } | { ok: false; error: string; code: string };
 
 /**
@@ -89,6 +93,8 @@ export type ScheduleData = {
   unsupported: boolean;
   schedules: readonly Schedule[];
   runs: readonly ScheduleRun[];
+  /** KAI-246: running first, then in queue order; absent from an older kairosd. */
+  builds?: readonly Build[];
   reportSchedules: readonly ReportSchedule[];
   /** Report runs with trigger "scheduled" from the last 2 days. */
   reportRuns: readonly ReportRun[];

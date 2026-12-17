@@ -35,6 +35,8 @@ export function installTauriBridge(): boolean {
     providers: query.get("providers") === "1",
     // KAI-195: `?drain=1` owes a drain, so the Drain now notice tops Focus.
     drain: query.get("drain") === "1",
+    // KAI-246: `?builds=1` fills the heavy-build queue; with `drain=1`, a pressed drain waits in it.
+    builds: query.get("builds") === "1",
     // KAI-220: `?pause=<ms>` sets how long an agent's Pause takes; `?pause=fail` refuses it.
     pauseMs: Number(query.get("pause") ?? 2_000) || 0,
     pauseFails: query.get("pause") === "fail",

@@ -20,6 +20,7 @@ const status = (over = {}) => ({
 });
 const none = (over = {}) => status({ drain_owed: false, commits: [], ...over });
 const running = () => none({ job: { running: true, log: "/x/drain.log" } });
+const waiting = (ahead = ["KAI-236: iPhone app build"], expected_start = "2026-12-16T23:47:07.000Z") => none({ job: { running: true, log: "/x/drain.log", waiting: true, ahead, expected_start, expected_end: null } });
 const view = (over = {}) => ({ status: null, checking: false, unsupported: false, error: null, phase: { kind: "idle" }, ...over });
 const noop = () => {};
 const card = (v) => renderToStaticMarkup(createElement(UpdatesCardView, { view: v, onCheck: noop, onAsk: noop, onCancel: noop, onDrain: noop }));
@@ -27,8 +28,8 @@ const drainButton = (html) => /<button[^>]*updates-drain[^>]*>/.exec(html)?.[0] 
 
 /** A bridge whose install.status answers come from `answers` in turn (an Error is thrown). */
 function fakeBridge(answers, drain = { started: true, reason: null, message: "Drain started.", log: "/x/drain.log" }) {
-  const calls = [];
-  return { calls, ksp: { call: async (type, body) => {
+  const calls = [], listeners = new Set();
+  return { calls, emit: (msg) => { for (const l of listeners) l(msg); }, ksp: { onEvent: (l) => { listeners.add(l); return () => listeners.delete(l); }, call: async (type, body) => {
     calls.push({ type, body });
     if (type === "install.drain") return drain;
     const next = answers.length > 1 ? answers.shift() : answers[0];
@@ -47,6 +48,7 @@ test("each answer maps to one state, and only a needed or running drain shows th
     [view({ status: none({ available: false, note: "No installed receipt." }) }), "unknown", null],
     [view({ status: none({ last_drain: null, note: "what a drain owes is unknown" }) }), "unknown", null],
     [view({ status: status() }), "needed", { text: "Drain needed · 2", tone: "attention" }],
+    [view({ status: waiting() }), "waiting", { text: "Drain waiting", tone: "busy" }],
     [view({ status: running() }), "running", { text: "Drain running", tone: "busy" }],
   ];
   for (const [v, state, pill] of cases) { assert.equal(drainState(v), state); assert.deepEqual(updatesPill(v), pill, state); }
@@ -138,4 +140,33 @@ test("the pill renders from the store, and the Focus rail has no drain notice", 
   await store.refresh();
   assert.match(pill(), /Drain needed · 2/);
   assert.doesNotMatch(readFileSync(new URL("../src/renderer/queue/QueueRail.tsx", import.meta.url), "utf8"), /drain/i);
+});
+
+// KAI-246: pressing Drain now queues it behind other heavy builds; the card must not call that running.
+test("a queued drain says it waits, for what, and when; agents keep working", () => {
+  const html = card(view({ status: waiting() }));
+  assert.match(html, /Drain waiting its turn/);
+  assert.match(html, /Agents keep working until it starts\. It runs after KAI-236: iPhone app build, around /);
+  assert.match(drainButton(html), /disabled/);
+  assert.match(card(view({ status: waiting(["a", "b", "c"], null) })), /It runs after a and 2 more\. The Schedule/);
+});
+
+test("while a drain job exists a build-queue event rereads the status; otherwise it does not", async () => {
+  const event = (type) => ({ kind: "event", load_id: "l1", event: { type: "event", body: { type, aggregate_type: "build_queue", payload: {} } } });
+  const bridge = fakeBridge([none(), waiting(), running()]);
+  const store = new UpdatesStore(bridge);
+  const stop = store.start(new EventTarget());
+  await new Promise(setImmediate);
+  bridge.emit(event("schedule.updated"));
+  assert.equal(bridge.calls.length, 1, "no drain job, no reread");
+  await store.refresh();
+  assert.equal(drainState(store.current), "waiting");
+  bridge.emit(event("task.updated"));
+  assert.equal(bridge.calls.length, 2);
+  bridge.emit(event("schedule.updated"));
+  await new Promise(setImmediate);
+  assert.equal(drainState(store.current), "running", "its turn came");
+  stop();
+  bridge.emit(event("schedule.updated"));
+  assert.equal(bridge.calls.length, 3);
 });

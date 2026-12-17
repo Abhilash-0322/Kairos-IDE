@@ -61,14 +61,14 @@ function Clip(props: { clip: TimelineClip; window: TimeWindow; pxPerMs: number; 
   const lifted = offset !== 0;
   const showsCard = ((state.hoveredId === clip.id && g.truncated) || lifted) && state.detailId !== clip.id;
   const past = clip.outcome !== null;
-  const Icon = clip.outcome !== null ? OUTCOME_ICONS[clip.outcome] : job.movable ? KIND_ICONS[job.kind] : IconLock;
+  const Icon = clip.outcome !== null ? OUTCOME_ICONS[clip.outcome] : job.movable || job.kind === "build" ? KIND_ICONS[job.kind] : IconLock;
   const style = {
     left: g.x + offset,
     top: METRICS.lanePadding + (METRICS.rowHeight - METRICS.clipHeight) / 2 + clip.row * METRICS.rowHeight,
     width: g.width,
     height: METRICS.clipHeight,
     "--kind": KIND_COLORS[job.kind],
-    "--fill": past ? "45%" : job.movable ? "88%" : "70%",
+    "--fill": past ? "45%" : job.movable || job.build?.state === "running" ? "88%" : job.build !== undefined ? "55%" : "70%",
     "--lead": clip.outcome !== null ? OUTCOME_COLORS[clip.outcome] : "rgb(255 255 255 / 0.85)",
   } as CSSProperties;
   return (

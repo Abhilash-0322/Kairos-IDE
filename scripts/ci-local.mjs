@@ -161,7 +161,7 @@ let loadWait;
 try {
   const acquired = await acquireWhenReady({
     lockDir,
-    details: { commit: sha, log: logPath },
+    details: { job: `ci:local ${sha.slice(0, 8)}`, commit: sha, cwd: root, log: logPath },
     maxLoad,
     ...polling,
     describeLock: (owner) => `another run holds ${lockDir} (pid ${owner?.pid}, commit ${owner?.commit ?? "unknown"})`,
@@ -345,7 +345,7 @@ if (result && !cloneGone && result.labels.failedStep === "none") result.labels.f
 const { recorded, ok } = recordRun({ historyPath, resultPath, result, passed: passed && cloneGone,
   row: { commit: sha, time: new Date().toISOString(), log: logPath, ...(rerunReason ? { rerunReason } : {}) },
   log: sayLine });
-lock.release();
+lock.release(ok ? 0 : 1);
 say(`\nci:local: ${ok ? "PASS" : "FAIL"} ${sha} in ${total.toFixed(1)}s${failed ? ` (failed step: ${failed.label})` : ""}\n`);
 say(`ci:local: result ${recorded ? resultPath : "NOT RECORDED"}\nci:local: log ${logPath}\n`);
 if (!cloneGone) {

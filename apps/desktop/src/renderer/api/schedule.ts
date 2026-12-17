@@ -4,7 +4,7 @@
 // an Outcome, as api/reports.ts does, so the model and tests drive it with a fake bridge.
 import type { KairosBridge } from "../bridge.js";
 import { scheduleBody, type ReportKind, type ReportSchedule } from "./reports.js";
-import type { Outcome, Schedule, ScheduleRun } from "../schedule/contract.js";
+import type { Build, Outcome, Schedule, ScheduleRun } from "../schedule/contract.js";
 import { uuidv7 } from "../uuid.js";
 
 /**
@@ -56,7 +56,7 @@ async function attempt<T>(work: () => Promise<T>): Promise<Outcome<T>> {
 /** RFC 3339 UTC with milliseconds, as every KSP time is. */
 export const kspTime = (ms: number): string => new Date(ms).toISOString();
 
-export type ScheduleList = { schedules: Schedule[]; runs: ScheduleRun[]; now: string | null; truncated: boolean };
+export type ScheduleList = { schedules: Schedule[]; runs: ScheduleRun[]; builds: Build[]; now: string | null; truncated: boolean };
 
 export const listSchedules = (bridge: KairosBridge): Promise<Outcome<ScheduleList>> =>
   attempt(async () => {
@@ -64,6 +64,7 @@ export const listSchedules = (bridge: KairosBridge): Promise<Outcome<ScheduleLis
     return {
       schedules: (out["schedules"] ?? []) as Schedule[],
       runs: (out["runs"] ?? []) as ScheduleRun[],
+      builds: (out["builds"] ?? []) as Build[],
       now: typeof out["now"] === "string" ? out["now"] : null,
       truncated: out["truncated"] === true,
     };

@@ -12,7 +12,7 @@ const AGENT = { quiet: "6bd0a352", working: "5e21c9a4" };
  * `tasks` and `projects` are the daemon's maps; `ids` is demo-fixtures IDS. `mutate` is the
  * daemon's receipt wrapper, `uuidv7` and `iso` its clocks.
  */
-export function createScheduleState({ now, iso, uuidv7, mutate, ids, tasks, agents }) {
+export function createScheduleState({ now, iso, uuidv7, mutate, ids, tasks, agents, builds = false, drainQueued = () => false }) {
   const at = (ms) => new Date(ms).toISOString();
   const t0 = now();
   const quarter = 15 * MINUTE;
@@ -101,6 +101,28 @@ export function createScheduleState({ now, iso, uuidv7, mutate, ids, tasks, agen
     daily.last_run_at = reportRuns[0].started_at;
   }
 
+  // KAI-246: `?builds=1` queues this Mac's heavy builds: one running, three waiting. The owed drain
+  // joins them once Drain now is pressed.
+  const buildRow = (id, alias, title, kind, startIn, lengthMin, fields = {}) => {
+    const row = alias === null ? null : task(alias);
+    const start = t0 + startIn * MINUTE, waiting = startIn > 0;
+    return {
+      id, title, kind, state: waiting ? "waiting" : "running", ahead: 0, why: null,
+      task_id: row?.task_id ?? null, task_key: row?.key ?? null, task_title: row?.title ?? null, project_id: row?.project_id ?? null,
+      agent_id: null, agent_title: row === null ? null : "Lane A", provider: row === null ? null : "claude",
+      queued_at: at(t0 - 9 * MINUTE), started_at: waiting ? null : at(start), expected_start: at(start), expected_end: at(start + lengthMin * MINUTE),
+      start_known: true, estimate: "own", ...fields,
+    };
+  };
+  const buildRows = () => [
+    ...(builds ? [buildRow("b-ios", "workbench", "iPhone app build", "ios", -5, 12, { why: "Puts the orchestrator controls on the phone" })] : []),
+    ...(drainQueued() ? [buildRow("b-drain", null, "Drain", "drain", builds ? 7 : -1, 3, { why: "Installs merged changes to the terminal host or the database" })] : []),
+    ...(builds ? [
+      buildRow("b-test", "network", "kairosd tests", "test", drainQueued() ? 10 : 7, 6, { estimate: "similar", provider: "codex", agent_title: null }),
+      buildRow("b-tsc", "workbench", "Tsc -b", "other", drainQueued() ? 16 : 13, 5, { estimate: "none" }),
+    ] : []),
+  ].map((row, index) => ({ ...row, ahead: index }));
+
   const scheduleOf = (id) => schedules.get(id) ?? refuse("E_NOT_FOUND", "no schedule with that id");
   const pendingOnly = (row) => { if (row.state !== "pending") refuse("E_INVALID", "only a pending schedule can change"); };
   const touch = (row) => { row.revision += 1; row.updated_at = iso(); };
@@ -113,6 +135,7 @@ export function createScheduleState({ now, iso, uuidv7, mutate, ids, tasks, agen
       return {
         schedules: rows.slice(0, limit).map((row) => ({ ...row })),
         runs: runs.filter(matches).slice(-(body.runs_limit ?? 500)),
+        builds: buildRows().filter((row) => (body.task_id === undefined || row.task_id === body.task_id) && (body.project_id === undefined || row.project_id === body.project_id)),
         now: iso(),
         truncated: rows.length > limit,
       };
