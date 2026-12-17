@@ -193,6 +193,19 @@ test("a refusal names the open agents' tasks, and gives up on names rather than 
   assert.deepEqual(await openTasks(3, kairos, 0), []);
 });
 
+test("a silent kairosd with a terminal open still refuses the update, with the number only (KAI-240)", async (t) => {
+  const support = temp(t), silent = async () => { throw new Error("kairosd does not answer"); };
+  for (const [open, text] of [[1, "1 terminal is"], [3, "3 terminals are"]]) {
+    await assert.rejects(assertNoLiveHost(support, { pid: 700, loaded: true }, undefined, undefined, () => open, (count) => openTasks(count, silent)), (error) => {
+      assert.ok(error instanceof InUse && error.exitCode === 4, String(error));
+      assert.ok(error.message.startsWith(`${text} still open in Kairos, and they keep running. Close your agents`), error.message);
+      return true;
+    });
+  }
+  // With none open it does not ask kairosd at all, so a broken kairosd cannot block the update that repairs it.
+  await assert.doesNotReject(assertNoLiveHost(support, { pid: 700, loaded: true }, undefined, undefined, () => 0, () => assert.fail("asked kairosd")));
+});
+
 test("a drill must name all of its own places, so it never touches the user's Kairos", () => {
   const drill = { support: "/x/support", labels: { host: "x.kairos-pty", coordinator: "x.kairosd" }, agentsDir: "/x/agents" };
   assert.deepEqual(placeOf(drill, "darwin"), drill);
