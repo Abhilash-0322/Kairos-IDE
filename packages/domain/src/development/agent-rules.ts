@@ -21,6 +21,12 @@ export const KAIROS_ORCHESTRATOR_RULES = [
 export const KAIROS_ORCHESTRATOR_RULES_LINES: readonly string[] = [KAIROS_ORCHESTRATOR_RULES_TITLE, KAIROS_ORCHESTRATOR_RULES];
 
 /**
+ * KAI-298: how every launched agent uses the project's Vault. The agent sees names only: `kairos vault run`
+ * injects values inside kairosd and scrubs them from the output. Within the 450-byte brief-line budget.
+ */
+export const KAIROS_VAULT_LINE = "Secrets & env vars: never ask the user to paste secrets in chat or write them to files. Run `kairos vault list` to see project secret/env names, `kairos vault run [--keys K1,K2] -- <cmd>` (or `--sh \"<cmd>\"` / `{{VAULT:KEY}}`) to execute commands with secrets injected safely without seeing values, and `kairos vault request <KEY> --reason \"<why>\"` if one is missing.";
+
+/**
  * The `kairos` CLI usage one role's agents get. One source for both places it appears: the launch
  * brief below, and the `## Kairos CLI` section of the role's contract file (KAI-255, contract.ts),
  * where `taskKey` stays the placeholder `<KEY>`.
@@ -37,6 +43,8 @@ export function kairosCliLines(role: AgentContractRole, taskKey = "<KEY>"): stri
     "Notify text: `--title` is short and scannable (\"Antigravity signing is ready\"). `--body` is 1 to 3 short sentences, need-to-know only: the outcome, the time if it matters, and exact QA or action items (\"App installed at 11:32 PM, ready to QA. Check x, y, z.\"). Never put commit hashes, file paths, branch names, internal IDs, test counts, or implementation detail in it; a detailed report goes in a .md file via `--file <md>`.",
     // KAI-231: notice lifetime and viewing expectation.
     "Notify auto-clear: notices auto-clear 3d after viewed (clicking the task counts as viewed). Keeping the default is recommended so the user sees it; pass `--auto-clear <N[m|h|d]|off>` only when needed.",
+    // KAI-298: the Project Vault. Every role gets it; values never reach the agent, the chat, or a file.
+    KAIROS_VAULT_LINE,
     // KAI-255: the commands an orchestrator follows its agents with.
     ...(role === "orchestrator" ? [`Supervising: \`kairos session list --task ${taskKey}\` shows each agent's state, \`kairos agent get <id>\` its role, revision, and session, \`kairos workspace inspect --agent <id>\` its worktree and branch. \`kairos agent message <id> "<text>"\` types into a live agent once it waits for input. \`kairos agent update <id> --revision <N> --resolve completed\` closes out a finished one. \`kairos task create\` prints the new task's plan.md path.`] : []),
   ];
