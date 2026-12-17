@@ -6,9 +6,9 @@
 // both ways with role peer, peer-callable rows only, revocation closing sockets within 1 s, and
 // rejoining with a new key. Nothing reaches a real Mac, GitHub, or Tailscale.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { ksp } from "@kairos/ksp";
 import { startDaemon } from "../dist/daemon.js";
@@ -20,14 +20,16 @@ import { engineBackedIdentity, fakeHostKey } from "./peer-helpers.mjs";
 
 const opts = { timeout: 120_000 };
 
-/** A read-only look at a running test kairosd's database (WAL lets it read beside the writer). */
+/**
+ * A read-only look at a running test kairosd's database (WAL lets it read beside the writer). From its own
+ * process: kairosd runs in this one with another copy of SQLite, and closing a file here drops that copy's
+ * locks, which killed the process with SIGBUS in about one run in five (KAI-240).
+ */
 function rowsOf(support, sql) {
-  const db = new DatabaseSync(join(support, "data", "kairos.db"), { readOnly: true });
-  try {
-    return db.prepare(sql).all();
-  } finally {
-    db.close();
-  }
+  const code = 'const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(process.argv[1], { readOnly: true }); console.log(JSON.stringify(db.prepare(process.argv[2]).all()));';
+  const run = spawnSync(process.execPath, ["-e", code, join(support, "data", "kairos.db"), sql], { encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  return JSON.parse(run.stdout);
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
