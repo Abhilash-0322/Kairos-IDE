@@ -162,9 +162,28 @@ step_terminal_host() {
   cargo build --release --locked -p kairos-pty --target "$host" --target-dir "$REPO/target/cli-install"
 }
 
+# Ubuntu lets your own group change new folders. Kairos refuses to connect to agents from a folder that
+# anyone but you can change, so it offers to close the ones above its data (KAI-240).
+open_folders() {
+  local dir="${XDG_DATA_HOME:-$HOME/.local/share}"
+  while [ -n "$dir" ] && [ "$dir" != / ] && [ "$dir" != . ]; do
+    [ -O "$dir" ] && [ -n "$(find "$dir" -maxdepth 0 -perm /022 2>/dev/null)" ] && printf ' %q' "$dir"
+    dir="$(dirname "$dir")"
+  done
+}
+
+close_open_folders() {
+  local folders
+  folders="$(open_folders)"
+  [ -n "$folders" ] || return 0
+  agree_and_run "Your group can change these folders, as Ubuntu sets them up. Kairos connects to agents only from folders that nobody else can change, so your messages and scheduled prompts would not reach them:" "chmod go-w$folders" && return 0
+  echo "Going on without it. Until you run chmod go-w$folders, messages and scheduled prompts do not reach agents."
+}
+
 # install-cli.mjs decides what to do without a systemd user session: it installs, says the
 # services are not running, and prints the command that starts them.
 step_services() {
+  [ "$OS" = linux ] && close_open_folders
   set -- --from-checkout
   [ -n "$BIN_DIR" ] && set -- "$@" --bin-dir "$BIN_DIR"
   # This script files the one report, with the whole log.
