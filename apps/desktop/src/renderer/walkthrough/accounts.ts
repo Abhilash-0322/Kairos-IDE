@@ -1,10 +1,13 @@
 // KAI-102: provider sign-in for the walkthrough's Agents step, ported from Focus Queue
 // (ECCFocusQueue Sources/FocusQueueCore/ProviderAccounts.swift). Each CLI answers its own
 // status command through the user's login shell; Sign in opens a terminal window running
-// the CLI's own login. The host runs the fixed commands and returns raw results; this file
-// decides what they mean, so the rules are tested here and never in the host.
+// the CLI's own login. The host runs the fixed commands and returns raw results; the rules that
+// decide what they mean are in @kairos/domain/provider-accounts, shared with the cluster nodes (KAI-306).
+// This file turns a state into what its row shows.
 
-export type AccountProvider = "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity" | "github";
+import { ACCOUNT_CLI as CLI, GITHUB_EXPIRED, type AccountProvider, type AccountState, type CopilotCredential, type GeminiCredential } from "@kairos/domain/provider-accounts";
+export { ACCOUNT_LABEL, GITHUB_EXPIRED, accountState, type AccountProvider, type AccountState, type CopilotCredential, type GeminiCredential, type StatusResult } from "@kairos/domain/provider-accounts";
+
 /**
  * The walkthrough's rows. KAI-218: Antigravity takes Gemini CLI's place, since Google serves personal
  * accounts only there; Gemini CLI's rules stay below for Code Assist, Vertex AI and API-key accounts.
@@ -17,87 +20,7 @@ export const ACCOUNT_PROVIDERS: readonly AccountProvider[] = ["codex", "claude",
  */
 export const GITHUB_ONLY: readonly AccountProvider[] = ["github"];
 
-/** One status command's raw outcome, as the host ran it. */
-export type StatusResult = { exitCode: number | null; stdout: string; stderr: string; timedOut: boolean };
-
-/** KAI-148: which of Copilot's own credential sources the status check found. */
-export type CopilotCredential = "token" | "login" | "gh";
-/**
- * KAI-218: which of Gemini CLI's own credential sources an agent would see ("envfile": its
- * `~/.gemini/.env`; "stored": its encrypted file store).
- */
-export type GeminiCredential = "key" | "envfile" | "login" | "stored";
-
-export type AccountState =
-  | { kind: "signed-in"; via?: CopilotCredential | GeminiCredential }
-  /** `shellOnly`: Gemini credentials exist only as login-shell variables, which no agent receives. */
-  /** `setup`: Antigravity is signed in, but its first-run setup would stop every agent. */
-  | { kind: "signed-out"; shellOnly?: true; setup?: true }
-  | { kind: "unverified" }
-  | { kind: "not-installed" }
-  | { kind: "failed"; reason: string };
-
-/** Focus Queue's ProviderAccounts.state(for:result:), rule for rule. Exit 127 means `command -v` found no CLI. */
-export function accountState(provider: AccountProvider, result: StatusResult): AccountState {
-  if (result.timedOut) return { kind: "failed", reason: "The status check timed out." };
-  if (result.exitCode === 127) return { kind: "not-installed" };
-  // Copilot 1.0.121 has no login-status command. The host's fixed script prints one marker naming
-  // the first credential source Copilot would use (accounts.rs); nothing else in the output is read.
-  if (provider === "copilot") {
-    if (result.exitCode !== 0) return { kind: "failed", reason: `Copilot installation check failed (exit ${result.exitCode ?? "none"}).` };
-    const found = /^kairos-copilot-auth=(token|login|gh|none)$/m.exec(result.stdout)?.[1];
-    if (found === "none") return { kind: "signed-out" };
-    // A host from before KAI-148 checked installation only.
-    return found === undefined ? { kind: "unverified" } : { kind: "signed-in", via: found as CopilotCredential };
-  }
-  // KAI-218: Gemini CLI 0.73.0 has no login-status command either; the host's fixed script prints one
-  // marker naming the credential source it found (accounts.rs). Credentials are not an entitlement.
-  if (provider === "gemini") {
-    if (result.exitCode !== 0) return { kind: "failed", reason: `Gemini CLI installation check failed (exit ${result.exitCode ?? "none"}).` };
-    const found = /^kairos-gemini-auth=(key|envfile|login|stored|shell|none)$/m.exec(result.stdout)?.[1];
-    if (found === "none") return { kind: "signed-out" };
-    if (found === "shell") return { kind: "signed-out", shellOnly: true };
-    return found === undefined ? { kind: "unverified" } : { kind: "signed-in", via: found as GeminiCredential };
-  }
-  // KAI-218: the host's script turns `agy login --status` into one marker (accounts.rs), so an account
-  // name never gets here. An error other than "not signed in" falls through to the last line below.
-  if (provider === "antigravity" && result.exitCode === 0) {
-    const found = /^kairos-antigravity-auth=(login|setup|none)$/m.exec(result.stdout)?.[1];
-    if (found === "setup") return { kind: "signed-out", setup: true };
-    return found === undefined ? { kind: "unverified" } : { kind: found === "login" ? "signed-in" : "signed-out" };
-  }
-  // KAI-240: one marker again (GITHUB_STATUS in accounts.rs), so no account name or token gets here.
-  if (provider === "github" && result.exitCode === 0) {
-    const found = /^kairos-github-auth=(login|expired|offline|none)$/m.exec(result.stdout)?.[1];
-    if (found === "login") return { kind: "signed-in" };
-    if (found === "none") return { kind: "signed-out" };
-    return found === "expired" ? { kind: "failed", reason: GITHUB_EXPIRED } : { kind: "unverified" };
-  }
-  const output = `${result.stdout}\n${result.stderr}`;
-  const ok = result.exitCode === 0;
-  switch (provider) {
-    case "claude":
-      // `claude auth status` prints JSON with "loggedIn".
-      if (/"loggedIn"\s*:\s*true/i.test(output)) return { kind: "signed-in" };
-      if (ok || /"loggedIn"\s*:\s*false/i.test(output)) return { kind: "signed-out" };
-      break;
-    case "codex":
-      if (/not logged in/i.test(output)) return { kind: "signed-out" };
-      if (ok) return { kind: "signed-in" };
-      if (!/logged in/i.test(output)) return { kind: "signed-out" };
-      break;
-    case "kimi":
-      // `kimi provider list`: an OAuth or kimi-type provider line means signed in.
-      if (ok) return output.split("\n").some((line) => /source=oauth|type=kimi/.test(line)) ? { kind: "signed-in" } : { kind: "signed-out" };
-      break;
-  }
-  const last = output.split("\n").map((l) => l.trim()).filter((l) => l.length > 0).pop() ?? "The status check failed.";
-  return { kind: "failed", reason: `${last.slice(0, 200)} (exit ${result.exitCode ?? "none"})` };
-}
-
-export const ACCOUNT_LABEL: Record<AccountProvider, string> = { codex: "Codex", claude: "Claude Code", kimi: "Kimi Code", copilot: "GitHub Copilot", gemini: "Gemini CLI", antigravity: "Antigravity", github: "GitHub" };
 const PLAN: Record<AccountProvider, string> = { codex: "ChatGPT", claude: "Claude Pro or Max", kimi: "Kimi", copilot: "GitHub Copilot", gemini: "Gemini", antigravity: "Google Antigravity", github: "GitHub" };
-const CLI: Record<AccountProvider, string> = { codex: "codex", claude: "claude", kimi: "kimi", copilot: "copilot", gemini: "gemini", antigravity: "agy", github: "gh" };
 
 /** A credential is not a Copilot plan: GitHub confirms model access when an agent starts. */
 const COPILOT_SIGNED_IN: Record<CopilotCredential, string> = {
@@ -123,7 +46,6 @@ export const GEMINI_SHELL_ONLY = "Gemini credentials are set only in your shell,
 export const ANTIGRAVITY_SETUP = "Signed in, but Antigravity's first-run setup (color scheme, terms and data use) isn't finished, so agents can't start yet.";
 /** The CLI is `agy`, a name that says nothing about Antigravity, so this row says how to get it. */
 export const ANTIGRAVITY_INSTALL = "The agy CLI isn't installed. Run: brew install --cask antigravity-cli";
-export const GITHUB_EXPIRED = "GitHub no longer accepts this sign-in. Sign in again.";
 export const GITHUB_OFFLINE = "A sign-in is saved, but GitHub could not be reached to check it.";
 export type InstallPlatform = "mac" | "windows" | "linux";
 /** The computer the webview runs on, for the one command that installs the GitHub CLI there. */

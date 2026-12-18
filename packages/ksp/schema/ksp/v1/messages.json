@@ -1617,6 +1617,26 @@
       "remote_access": null
     },
     {
+      "type": "node.accounts",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-306",
+      "request": "remote.schema.json#/$defs/node.accounts.request",
+      "response": "remote.schema.json#/$defs/node.accounts.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
       "type": "node.screen.open",
       "variant": null,
       "group": "Remote",

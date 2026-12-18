@@ -16,6 +16,7 @@
     "allow-open-external",
     "allow-provider-status",
     "allow-provider-sign-in",
+    "allow-node-sign-in",
     "allow-failure-reports",
     "allow-notification-show",
     "allow-notification-clicks",

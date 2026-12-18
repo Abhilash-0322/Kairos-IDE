@@ -157,6 +157,9 @@ pub const CONTROL_REQUESTS: &[&str] = &[
     // on this Mac's loopback for Open screen. An older kairosd answers that it does not know them.
     "node.status",
     "node.screen.open",
+    // KAI-306: each agent CLI's sign-in state on a cluster node. Signing in is no KSP request: it opens
+    // a terminal window on this computer (accounts.rs `node_sign_in`).
+    "node.accounts",
     // KAI-195: the Drain now notice at the top of Focus. install.status reads what this Mac owes a
     // drain; install.drain starts one (the button press is the maintainer's approval). An older kairosd
     // answers that it does not know them, and the notice stays hidden.

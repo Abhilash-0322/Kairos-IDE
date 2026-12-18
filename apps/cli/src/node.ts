@@ -1,11 +1,13 @@
 // KAI-191 (M12 section 13): `kairos node ...`, jobs and files on a cluster node over ssh. Only `node list`
 // asks kairosd (launch.devices); the rest is this process and the user's own `ssh <alias>`.
+import { spawn as nodeSpawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
+import { ACCOUNT_LABEL, NODE_ACCOUNT_PROVIDERS, isNodeAccountProvider, type NodeAccount } from "@kairos/domain/provider-accounts";
 import {
-  DEFAULT_JOB_TIMEOUT_S, MAX_JOB_TIMEOUT_S, NodeError, cancelJob, commandText, followJob, isJobName, isNodeName, isQueuePath, listJobs,
-  nodeRunner, pullFromNode, pushToNode, readNodeConfig, submitJob, writeNodeConfig,
+  DEFAULT_JOB_TIMEOUT_S, MAX_JOB_TIMEOUT_S, NodeError, cancelJob, commandText, followJob, isJobName, isNodeName, isProxyUrl, isQueuePath, listJobs,
+  nodeRunner, nodeSignInArgv, pullFromNode, pushToNode, readAliases, readNodeAccounts, readNodeConfig, submitJob, writeNodeConfig,
   type CopyProgress, type NodeConfig, type NodeJob, type NodeStreams, type Runner,
 } from "@kairos/remote";
 import { type FlagSpec, type Parsed, UsageError, intFlag } from "./args.js";
@@ -26,8 +28,13 @@ export const NODE_USAGE = `  kairos node list                        computers b
   kairos node pull <path there>... [--node <n>] [--to <folder here>] [--dir <folder>]
                         copy files. Jobs run in a work folder on the node, one for each agent
                         (--dir names another); relative paths there start in it
-  kairos node configure <n> --queue <dir> | --no-queue
-                        run this node's jobs through the job folder its owner set up, or not
+  kairos node accounts [--node <n>]       which agent CLIs are installed and signed in there
+  kairos node sign-in <codex|claude|kimi|copilot|antigravity> [--node <n>]
+                        run that CLI's own login on the node, in this terminal. It shows a link or a
+                        code to use in your browser here. Only for a person, never for an agent
+  kairos node configure <n> [--queue <dir> | --no-queue] [--proxy http://<host>:<port> | --no-proxy]
+                        run this node's jobs through the job folder its owner set up, or not; and the
+                        web proxy its sign-ins need when it has no internet of its own
                         (--node defaults to the node this agent was launched for, KAIROS_NODE)`;
 
 export type NodeDeps = Omit<WorkspaceDeps, "parse"> & {
@@ -36,8 +43,8 @@ export type NodeDeps = Omit<WorkspaceDeps, "parse"> & {
   cwd: string;
   stdout?: NodeJS.WritableStream | undefined;
   signal?: AbortSignal | undefined;
-  /** For tests: stand in for ssh. */
-  nodes?: (NodeStreams & { runner?: Runner }) | undefined;
+  /** For tests: stand in for ssh, and for a person's terminal. */
+  nodes?: (NodeStreams & { runner?: Runner; terminal?: boolean }) | undefined;
 };
 
 /** ssh's own exit code for a lost connection: none of the CLI's codes, and the job may still run. */
@@ -49,6 +56,16 @@ function nodeOf(args: Parsed, env: NodeJS.ProcessEnv): string {
   if (!isNodeName(node)) throw new UsageError(`not a node name: ${JSON.stringify(node)}`);
   return node;
 }
+
+/** The node, which must be a Host in the SSH config: a sign-in may go to no other computer. */
+function knownNodeOf(args: Parsed, deps: NodeDeps): string {
+  const node = nodeOf(args, deps.env);
+  if (!readAliases(deps.nodes?.home).includes(node)) throw new NodeError("refused", `${node} is not a Host in ~/.ssh/config`);
+  return node;
+}
+
+const STATE_TEXT: Record<NodeAccount["state"], string> = { signed_in: "signed in", signed_out: "signed out", setup_unfinished: "setup unfinished", not_installed: "not installed", unknown: "could not check" };
+const accountRow = (a: NodeAccount): string => `${ACCOUNT_LABEL[a.provider].padEnd(16)}${STATE_TEXT[a.state].padEnd(18)}${a.version ?? ""}${a.reason === null ? "" : `${a.version === null ? "" : "  "}${a.reason}`}`.trimEnd();
 
 /** The work folder: --dir, else one for this agent's session, else `kairos`. */
 function dirOf(args: Parsed, env: NodeJS.ProcessEnv): string {
@@ -169,21 +186,61 @@ async function command(verb: string | undefined, argv: string[], io: Io, deps: N
       return EXIT.ok;
     }
     case "configure": {
-      const args = deps.parse(argv, { value: ["queue"], boolean: ["no-queue"] });
+      const args = deps.parse(argv, { value: ["queue", "proxy"], boolean: ["no-queue", "no-proxy"] });
       noCommand(args);
       const node = args.positionals[0];
       if (args.positionals.length !== 1 || !isNodeName(node)) throw new UsageError("node configure needs exactly one node name");
       const queue = args.value("queue")?.replace(/(?<=.)\/+$/, "");
-      if ((queue === undefined) === !args.has("no-queue")) throw new UsageError("choose one of --queue <dir> and --no-queue");
+      const proxy = args.value("proxy")?.replace(/\/+$/, "");
+      if (queue !== undefined && args.has("no-queue")) throw new UsageError("choose one of --queue <dir> and --no-queue");
+      if (proxy !== undefined && args.has("no-proxy")) throw new UsageError("choose one of --proxy <url> and --no-proxy");
+      if (queue === undefined && proxy === undefined && !args.has("no-queue") && !args.has("no-proxy")) throw new UsageError("name what to change: --queue <dir>, --no-queue, --proxy <url> or --no-proxy");
+      if (proxy !== undefined && !isProxyUrl(proxy)) throw new UsageError("--proxy needs http://<host>:<port>, without a user name or password");
       if (queue !== undefined && !isQueuePath(queue)) throw new UsageError("--queue needs the job folder's absolute path on the node");
       const support = deps.endpointOf(args).support;
-      const next: NodeConfig = queue === undefined ? {} : { queue };
+      const now = readNodeConfig(support, node);
+      const keep = { queue: args.has("no-queue") ? undefined : queue ?? now.queue, proxy: args.has("no-proxy") ? undefined : proxy ?? now.proxy };
+      const next: NodeConfig = { ...(keep.queue === undefined ? {} : { queue: keep.queue }), ...(keep.proxy === undefined ? {} : { proxy: keep.proxy }) };
       // A folder that is not there would only fail later, in an agent's first job.
       if (queue !== undefined) await listJobs(runner, node, next, home);
       writeNodeConfig(support, node, next);
-      if (args.has("json")) io.out(`${JSON.stringify({ node, queue: queue ?? null })}\n`);
-      else io.out(queue === undefined ? `${node} runs its jobs from ~/.kairos-node\n` : `${node} runs its jobs through ${queue}\n`);
+      if (args.has("json")) io.out(`${JSON.stringify({ node, queue: next.queue ?? null, proxy: next.proxy ?? null })}\n`);
+      else {
+        if (queue !== undefined || args.has("no-queue")) io.out(next.queue === undefined ? `${node} runs its jobs from ~/.kairos-node\n` : `${node} runs its jobs through ${next.queue}\n`);
+        if (proxy !== undefined || args.has("no-proxy")) io.out(next.proxy === undefined ? `${node} signs in without a web proxy\n` : `${node} signs in through the web proxy ${next.proxy}\n`);
+      }
       return EXIT.ok;
+    }
+    // KAI-306. Only states come back: the node cuts each CLI's output down to fixed words first.
+    case "accounts": {
+      const args = deps.parse(argv, { value: ["node"] });
+      if (args.positionals.length > 0) throw new UsageError("node accounts takes flags only");
+      noCommand(args);
+      const node = knownNodeOf(args, deps);
+      const { accounts, failure } = await readNodeAccounts(runner, node, { ...home, proxy: config(args, node).proxy });
+      if (failure !== null) throw new NodeError("unreachable", `${node}: ${failure}`);
+      if (args.has("json")) io.out(`${JSON.stringify({ node, accounts })}\n`);
+      else io.out(`${accounts.map(accountRow).join("\n")}\n`);
+      return EXIT.ok;
+    }
+    case "sign-in": {
+      const args = deps.parse(argv, { value: ["node"] });
+      noCommand(args);
+      const provider = args.positionals[0];
+      if (args.positionals.length !== 1 || !isNodeAccountProvider(provider)) throw new UsageError(`node sign-in needs one of ${NODE_ACCOUNT_PROVIDERS.join(", ")}`);
+      if (args.has("json")) throw new UsageError("node sign-in is a login screen; it has no --json");
+      if (env["KAIROS_REPORT_TOKEN"] || env["KAIROS_QCHAT_CHILD"] === "1") throw new UsageError(`node sign-in is for a person at a terminal, not an agent; ask the user to run kairos node sign-in ${provider}`);
+      const node = knownNodeOf(args, deps);
+      const settings = config(args, node);
+      if (!(deps.nodes?.terminal ?? (process.stdin.isTTY && process.stdout.isTTY))) throw new UsageError("node sign-in needs a terminal: the login asks for a code");
+      // The terminal is ssh's own, so nothing the login shows passes through this process.
+      const [file, ...rest] = nodeSignInArgv(node, provider, { proxy: settings.proxy });
+      const child = (deps.nodes?.spawn ?? nodeSpawn)(file!, rest, { stdio: "inherit" });
+      const code = await new Promise<number | null>((done) => { child.on("error", () => done(LOST)); child.on("close", (exit) => done(exit)); });
+      if (code === LOST) throw new NodeError("unreachable", `the connection to ${node} failed or ended; nothing was checked`);
+      const { accounts, failure } = await readNodeAccounts(runner, node, { ...home, providers: [provider], proxy: settings.proxy });
+      io.err(failure === null ? `${node}: ${accountRow(accounts[0]!)}\n` : `${node}: ${failure}\n`);
+      return failure === null && accounts[0]!.state === "signed_in" ? EXIT.ok : EXIT.failed;
     }
     case "run": {
       const args = deps.parse(argv, { value: ["node", "name", "dir", "timeout"], boolean: ["detach"] });

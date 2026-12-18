@@ -2163,6 +2163,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   const nodes = registerNodes(handlers, options.testNodes ?? new NodeService({
     listScreens,
     listJobs: (runner, node) => listJobs(runner, node, readNodeConfig(layout.support, node), { timeoutMs: 8_000 }),
+    proxyOf: (node) => readNodeConfig(layout.support, node).proxy, // KAI-306
   }));
   const nodeScreens = registerNodeScreen(handlers);
   // KAI-129: the capacity panel. Live agents: those with a session runtimeFor would report.

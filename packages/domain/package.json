@@ -73,6 +73,10 @@
       "types": "./src/task-cleaner.ts",
       "default": "./dist/task-cleaner.js"
     },
+    "./provider-accounts": {
+      "types": "./src/provider-accounts.ts",
+      "default": "./dist/provider-accounts.js"
+    },
     "./vault": {
       "types": "./src/vault.ts",
       "default": "./dist/vault.js"
