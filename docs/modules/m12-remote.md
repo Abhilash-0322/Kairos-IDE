@@ -214,4 +214,33 @@ A **node** is a computer Kairos reaches only over SSH. It usually sits behind a 
 
 **In the app.** New Task and New Agent list each desktop's nodes under it in the Device box, say under the box where the work runs, show the chosen node's load in the capacity panel under its name, and list its screens with an **Open screen** button each ([M16](m16-sidebar-tracker.md) New task row and section 13.1a).
 
+**Agent CLI sign-ins (KAI-306).** Kairos shows which agent CLIs a node has and whether each is signed in, and starts a sign-in there that the user completes. The list is closed: Codex, Claude Code, Kimi Code, GitHub Copilot and Antigravity.
+
+`node.accounts { node, provider? }` runs one SSH command, on request only, and answers per CLI:
+
+| State | Meaning |
+|---|---|
+| `signed_in`, `signed_out` | The CLI's own status check says so |
+| `setup_unfinished` | Antigravity is signed in, but its first-run questions are open |
+| `not_installed` | The CLI is not on the node's PATH or in the folders its installer uses |
+| `unknown` | Could not check. `reason` is one of Kairos's own sentences: the keychain is locked, no internet, too slow, or a failed check |
+
+- **One set of scripts.** `packages/domain/src/provider-scripts.json` holds the status and login scripts and `provider-accounts.ts` holds the rules that read them. The Mac's own sign-in (`accounts.rs`, the walkthrough and Settings) and the node use the same files.
+- **Only markers leave the node.** The script there cuts each CLI's output down to fixed fragments such as `"loggedIn": true`, and kairosd checks them again. No account, email, token, code or raw output crosses SSH, so none can reach a response or a log.
+- **Environment.** A plain SSH command may lack what the node's owner set up for jobs. The check starts the login shell, adds the installers' folders (`~/.local/bin`, `~/.kimi-code/bin`, Homebrew) to the end of PATH, and uses the node's proxy only when the profile sets none. `kairos node configure <n> --proxy http://<host>:<port>` stores that proxy in `nodes.json` on this Mac. A proxy with a user name or password is refused.
+- **Who may use it.** `node.accounts` is for this Mac's own app and CLI (`remote_access: null`, no hook or report token). Starting a sign-in is not a KSP request at all, so a phone or a peer has nothing to call. `kairos node sign-in` also refuses an agent's shell and anything that is not a terminal.
+- **The login.** It runs in an interactive SSH connection of its own (`ssh -tt`, not the shared one) in the user's terminal window. Kairos never reads or records that screen, because it can show codes. The window first says that the sign-in is stored on the node, where its administrator could use it, and stops to say so if the node cannot reach the login's site. Afterwards Kairos runs only the status check again.
+
+No login needs a browser or a forwarded port on the node (from each CLI's own help, documentation and changelog, 2026-12-18):
+
+| CLI | Command on the node | What the user does | Where the CLI keeps it |
+|---|---|---|---|
+| Antigravity | `agy login --no-browser` | Opens the link on any computer, pastes the code back | The keychain, or a 0600 file under `~/.gemini/antigravity-cli/` when there is no usable keychain or over SSH |
+| Claude Code | `claude auth login` | Opens the link, pastes the code back | The keychain, or `~/.claude/.credentials.json` (0600) when the keychain refuses |
+| Codex | `codex login --device-auth` | Opens the link, types the code there. Device codes must be on in ChatGPT's security settings | The keychain or `~/.codex/auth.json` |
+| GitHub Copilot | `copilot login --device-code` | Opens the link, types the code there | The keychain; without one it asks before it writes `~/.copilot/config.json` |
+| Kimi Code | `kimi login` | Opens the link, confirms the code | Not documented |
+
+A locked login keychain is the known limit. SSH cannot unlock it, so a CLI that stored its sign-in there in a desktop session can read as `unknown` over SSH, and an SSH session and a desktop session on one node can give different answers.
+
 **Why not a Tailscale route.** A machine shared from another tailnet does not pass on its subnets, so a route needs an invitation into that tailnet. A Tailscale client inside a VM would join an isolated network to the user's tailnet, which is its owner's decision.

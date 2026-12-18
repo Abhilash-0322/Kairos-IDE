@@ -5,7 +5,7 @@
 // decide what they mean are in @kairos/domain/provider-accounts, shared with the cluster nodes (KAI-306).
 // This file turns a state into what its row shows.
 
-import { ACCOUNT_CLI as CLI, GITHUB_EXPIRED, type AccountProvider, type AccountState, type CopilotCredential, type GeminiCredential } from "@kairos/domain/provider-accounts";
+import { ACCOUNT_CLI as CLI, type AccountProvider, type AccountState, type CopilotCredential, type GeminiCredential } from "@kairos/domain/provider-accounts";
 export { ACCOUNT_LABEL, GITHUB_EXPIRED, accountState, type AccountProvider, type AccountState, type CopilotCredential, type GeminiCredential, type StatusResult } from "@kairos/domain/provider-accounts";
 
 /**

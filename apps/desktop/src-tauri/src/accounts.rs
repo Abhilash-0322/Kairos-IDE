@@ -163,7 +163,10 @@ pub fn login_script(provider: Provider) -> String {
     if provider == Provider::Antigravity {
         return missing
             + &shared_script("login", provider)
-                .replace("@INTRO@", "Your browser opens next. Choose your Google account; personal accounts (free, Google AI Pro or Ultra) work with Antigravity.")
+                .replace(
+                    "@INTRO@",
+                    "Your browser opens next. Choose your Google account; personal accounts (free, Google AI Pro or Ultra) work with Antigravity.",
+                )
                 .replace("@LOGIN@", provider.login_args())
                 .replace("@RETRY@", "Click Finish setup in Kairos to try again.")
                 .replace("@DONE@", "Signed in to Antigravity. Kairos updates by itself; you can close this window.")
@@ -322,7 +325,10 @@ fn node_command_file(cli: &Path, support: &Path, node: &str, provider: Provider)
     let [cli, support, node] = [&cli.to_string_lossy(), &support.to_string_lossy(), node].map(sh_quote);
     window_file(
         provider,
-        &format!("{cli} node sign-in {} --node {node} --support {support}; rc=$?\nprintf '\\n%s' 'Press Return to close.'; read -r _; exit $rc\n", provider.id()),
+        &format!(
+            "{cli} node sign-in {} --node {node} --support {support}; rc=$?\nprintf '\\n%s' 'Press Return to close.'; read -r _; exit $rc\n",
+            provider.id()
+        ),
     )
 }
 

@@ -57,15 +57,15 @@ export function NodeAccounts(props: { bridge: KairosBridge; node: string }) {
     setWaiting((old) => { const next = new Map(old); next.delete(provider); return next; });
     if (problem !== undefined) setProblems((old) => new Map(old).set(provider, problem));
   }, []);
-  const refresh = useCallback(async () => {
-    setChecking(true);
+  const read = useCallback(async () => {
     const next = await readNodeAccounts(bridge, node);
     if (!live.current) return;
     setState(next);
     setProblems(new Map());
     setChecking(false);
   }, [bridge, node]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void read(); }, [read]);
+  const refresh = () => { setChecking(true); void read(); };
 
   // One provider per round, and only while its window is open: nothing is read from an idle page.
   useEffect(() => {
@@ -90,6 +90,6 @@ export function NodeAccounts(props: { bridge: KairosBridge; node: string }) {
   };
   return (
     <NodeAccountsView node={node} state={state} checking={checking} canSignIn={signInOn !== undefined}
-      waiting={new Set(waiting.keys())} problems={problems} onSignIn={signIn} onRefresh={() => void refresh()} />
+      waiting={new Set(waiting.keys())} problems={problems} onSignIn={signIn} onRefresh={refresh} />
   );
 }

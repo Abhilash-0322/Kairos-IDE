@@ -120,10 +120,10 @@ export async function readNodeAccounts(runner: Runner, node: string, options: No
 
 // ---- signing in
 
-/** Whoever runs the node can read what is stored there, so the user hears it before signing in. */
-export const storedOn = (node: string): string => `The sign-in is stored on ${node}. Whoever administers that computer could use it.`;
-
-/** $1 proxy, $2 node. Built from fixed text only; the node's name is always an argument. */
+/**
+ * $1 proxy, $2 node. Built from fixed text only; the node's name is always an argument. Whoever runs the
+ * node can read what is stored there, so the window says so before the login starts.
+ */
 function loginScript(provider: NodeAccountProvider): string {
   const { args, host, how } = NODE_LOGIN[provider];
   const [cli, label] = [ACCOUNT_CLI[provider], ACCOUNT_LABEL[provider]];

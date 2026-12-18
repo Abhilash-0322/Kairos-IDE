@@ -23,4 +23,4 @@ export {
   type Followed, type JobRequest, type JobState, type NodeConfig, type NodeErrorKind, type NodeJob, type NodeStreams,
 } from "./nodes/jobs.js";
 export { pullFromNode, pushToNode, type CopyProgress } from "./nodes/copy.js";
-export { ACCOUNTS_TIMEOUT_MS, accountsCommand, nodeSignInArgv, parseAccounts, readNodeAccounts, storedOn, type NodeAccountsOptions, type NodeAccountsRead } from "./nodes/accounts.js";
+export { ACCOUNTS_TIMEOUT_MS, accountsCommand, nodeSignInArgv, parseAccounts, readNodeAccounts, type NodeAccountsOptions, type NodeAccountsRead } from "./nodes/accounts.js";
