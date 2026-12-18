@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { agentActivity, agentDisplayTitle, agentGlyphKey, agentLabel, agentScope, cliLabel, modelLabel } from "../dist/renderer/queue/agent-labels.js";
 import { AgentRow } from "../dist/renderer/queue/AgentRow.js";
 import { FakeBridge, agentView, statusView } from "./fake-bridge.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const lone = { title: "Label agents in task cards", summary: "Show each agent's CLI,\n model, and scope.", agentCount: 1 };
 const pair = { title: "Event pipeline rework", summary: "Split filtering from processing.", agentCount: 2 };
@@ -141,11 +142,11 @@ test("KAI-300: a full row shows the device in its bottom right corner; a one-lin
   const row = (agent, compact) => renderToStaticMarkup(createElement(AgentRow, { bridge: new FakeBridge(), agent, selected: false, onOpen() {}, task: lone, compact }));
   const pillTitle = (html) => /class="status fq-status-pill[^"]*" title="([^"]*)"/.exec(html)?.[1];
 
-  assert.equal(thisDeviceLabel(), "This Mac", "before kairosd names this Mac");
+  assert.equal(thisDeviceLabel(), `This ${THIS_HOST}`, "before kairosd names this Mac");
   setThisDeviceLabel("  Mac Studio ");
   assert.equal(thisDeviceLabel(), "Mac Studio");
   setThisDeviceLabel("");
-  assert.equal(thisDeviceLabel(), "This Mac", "a blank name keeps the fallback");
+  assert.equal(thisDeviceLabel(), `This ${THIS_HOST}`, "a blank name keeps the fallback");
   setThisDeviceLabel("Mac Studio");
   const far = agentView({ cli: "claude", host: { host_id: "h2", label: "MacBook", online: true } });
   assert.deepEqual(agentDevice(agentView({}), "Mac Studio"), { label: "Mac Studio", host: null });

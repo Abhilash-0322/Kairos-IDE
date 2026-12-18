@@ -3,6 +3,7 @@
 // the CLI never keeps its own copy of the error list.
 import { joinDisplayParts } from "@kairos/domain";
 import { ERROR_CODES, expectedRetryable, type KspErr } from "@kairos/ksp/ksp";
+import { THIS_HOST } from "@kairos/domain/host";
 
 /** Process exit codes. Scripts branch on these; never renumber one. */
 export const EXIT = Object.freeze({
@@ -72,10 +73,10 @@ export function isRetryable(error: KspErr): boolean {
  */
 export function ownerUnavailableText(error: KspErr): string {
   const details = error.details ?? {};
-  const label = typeof details["label"] === "string" ? details["label"] : "the Mac that runs it";
+  const label = typeof details["label"] === "string" ? details["label"] : `the ${THIS_HOST} that runs it`;
   if (details["reason"] === "relay_unavailable") return error.message;
   if (error.message.startsWith("Lost the connection")) return `${error.message}; it may have run there, so check with kairos agent get or kairos session list before you try again`;
-  return `${error.message}; that Mac runs it. Try again once ${label} is online (kairos peer list shows it)`;
+  return `${error.message}; that ${THIS_HOST} runs it. Try again once ${label} is online (kairos peer list shows it)`;
 }
 
 /** The verb for an owner error: the link dropped while the owner answered, so it may have run; otherwise nothing was sent. */

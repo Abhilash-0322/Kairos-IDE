@@ -8,6 +8,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { GitError, redactStderr } from "./errors.js";
+import { nativePath, samePath } from "./paths.js";
 import { parseStatusV2, parseWorktreeList, type StatusSummary, type WorktreeEntry } from "./porcelain.js";
 
 /** Section 4.2 `[Proposed]`: worktree list -z and rev-parse --path-format need at least this. */
@@ -255,7 +256,7 @@ export class Git {
     const [toplevel, commonDir, gitDir] = dirs.stdout.split("\n");
     if (!toplevel || !commonDir || !gitDir) throw this.#failed("rev-parse", dirs);
     const head = await this.run(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], { cwd: path, read: true });
-    return { toplevel, commonDir, gitDir, head: head.code === 0 ? head.stdout.trim() : null };
+    return { toplevel: nativePath(toplevel), commonDir: nativePath(commonDir), gitDir: nativePath(gitDir), head: head.code === 0 ? head.stdout.trim() : null };
   }
 
   /** The admin directory and common directory Git reports at a worktree path (section 2: always asked, never derived). */
@@ -264,14 +265,15 @@ export class Git {
     const run = await this.run(["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], { cwd: path, read: true });
     if (run.code !== 0) return null;
     const [gitDir, commonDir] = run.stdout.split("\n");
-    return gitDir && commonDir ? { gitDir, commonDir } : null;
+    return gitDir && commonDir ? { gitDir: nativePath(gitDir), commonDir: nativePath(commonDir) } : null;
   }
 
   async worktreeList(commonDir: string): Promise<WorktreeEntry[]> {
     assertAbsolute(commonDir, "common_dir");
     const run = await this.run(["worktree", "list", "--porcelain", "-z"], { cwd: commonDir, read: true });
     if (run.code !== 0) throw this.#failed("worktree list", run);
-    return parseWorktreeList(run.stdout);
+    // Git prints forward slashes on every system; callers compare against Node's spelling.
+    return parseWorktreeList(run.stdout).map((w) => ({ ...w, path: nativePath(w.path) }));
   }
 
   /** Null when the ref does not resolve to a commit. */
@@ -510,7 +512,7 @@ export class Git {
   async worktreeMove(repo: { primary: string; commonDir: string }, from: string, to: string): Promise<void> {
     assertAbsolute(from, "from");
     assertAbsolute(to, "to");
-    const entry = (await this.worktreeList(repo.commonDir)).find((w) => w.path === from);
+    const entry = (await this.worktreeList(repo.commonDir)).find((w) => samePath(w.path, from));
     if (entry === undefined) throw new GitError("E_INVALID_ARGUMENT", "the source is not a registered worktree", { path: from });
     if (entry.locked) throw new GitError("E_INVALID_ARGUMENT", "the worktree is locked", { path: from });
     if (pathExists(to)) throw new GitError("E_PATH_OCCUPIED", "something already exists at the destination", { path: to });
@@ -522,7 +524,7 @@ export class Git {
   /** Section 4.3 `worktreeRemove`, purge only: `worktree remove --force <path>`, then `worktree prune`. */
   async worktreeRemove(repo: { primary: string; commonDir: string }, path: string): Promise<void> {
     assertAbsolute(path, "path");
-    const entry = (await this.worktreeList(repo.commonDir)).find((w) => w.path === path);
+    const entry = (await this.worktreeList(repo.commonDir)).find((w) => samePath(w.path, path));
     if (entry === undefined) throw new GitError("E_INVALID_ARGUMENT", "the path is not a registered worktree", { path });
     if (entry.locked) throw new GitError("E_INVALID_ARGUMENT", "the worktree is locked", { path });
     if (path === repo.primary) throw new GitError("E_INVALID_ARGUMENT", "the primary checkout is never removed", { path });

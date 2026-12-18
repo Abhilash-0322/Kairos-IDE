@@ -50,7 +50,7 @@ function rig(t, { version = "0.3.0+abc", sessions = [], kairosdUp = true, stuck 
       }
       throw new Error(`unexpected kairos ${args.join(" ")}`);
     },
-    processes: () => "",
+    commandLines: () => "",
   };
   const agentsDir = join(root, "LaunchAgents");
   const svc = services({ layout, labels, agentsDir, system, waitMs: 500, pollMs: 10 });

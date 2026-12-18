@@ -19,6 +19,7 @@
 //     KAI-298 (2026-12-17): a fourth tab, Vault (the project's secrets and env vars, values hidden), and
 //     its full Vault Manager opens in the file column beside the group, where the project's plan opens.
 //   Prototype: workspace files at the left edge + the M19 canvas (KAI-116, in the "preview" slot).
+//     KAI-304: the files start hidden (the canvas lists its own prototypes); Show worktree brings them back.
 //     The canvas panel owns the agent chat: its side column is that agent's terminal
 //     (canvas/AgentColumn.tsx), so the template adds no agent panel. Prototype keeps
 //     only mockups: a clicked file that is not HTML switches to Review, where files open.
@@ -86,7 +87,7 @@ export function modeTemplate(mode: WorkMode, ctx: ModeContext): Placement[] {
       // queue rail was); the canvas holds the center and talks to the agent from its own terminal column.
       const preview = panelSpec({ kind: "placeholder", slot: "preview" });
       if (ctx.agentId !== null) {
-        const files = panelSpec({ kind: "files", root: { kind: "workspace", agent_id: ctx.agentId } });
+        const files = panelSpec({ kind: "files", root: { kind: "workspace", agent_id: ctx.agentId } }, REVIEW_WORKTREE_TITLE);
         out.push({ spec: files });
         out.push({ spec: preview, position: { referenceId: files.id, direction: "right" } });
       } else {
@@ -98,7 +99,7 @@ export function modeTemplate(mode: WorkMode, ctx: ModeContext): Placement[] {
   return out;
 }
 
-/** KAI-122 lane E: the Review tab that shows the agent's workspace tree. */
+/** KAI-122 lane E: the tab that shows the agent's workspace tree, in Review and (KAI-304) Prototype. */
 export const REVIEW_WORKTREE_TITLE = "Worktree";
 
 /**

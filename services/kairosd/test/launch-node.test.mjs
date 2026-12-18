@@ -10,6 +10,7 @@ import { kairosNodeLines } from "@kairos/domain/development";
 import { adapterBinding, genericBinding } from "../dist/launch/runtime.js";
 import { withDevelopmentContract } from "../dist/development/tools/launch.js";
 import { createBody, fakeHost, kspCode, makePipeline, makeRepo, openLaunchStore, scratch, seedRepo } from "./launch-helpers.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 async function fixture(t, { context } = {}) {
   const store = await openLaunchStore();
@@ -71,6 +72,19 @@ test("an agent for a node runs here, with KAIROS_NODE and its brief lines", asyn
   assert.equal(seen[1].node, undefined);
 });
 
+test("an agent's view names the node of its latest launch, and null for this Mac (KAI-307)", async (t) => {
+  const f = await fixture(t);
+  const argv = ["/bin/sh", "-c", "sleep 60"];
+  const there = await f.pipeline.create(createBody(f.seeded, { provider: "claude", provider_options: { argv, node: "build-2" } }), "cli");
+  const here = await f.pipeline.create(createBody(f.seeded, { provider: "claude", provider_options: { argv } }), "cli");
+  const view = (id) => f.store.query("agent.get", { agent_id: id });
+  assert.equal((await view(there.agent_id)).node, "build-2");
+  assert.equal((await view(here.agent_id)).node, null);
+  const { task_id } = await view(there.agent_id);
+  const task = await f.store.query("task.get", { task_id });
+  assert.equal(task.agents.find((a) => a.agent_id === there.agent_id).node, "build-2", "task.get carries it too");
+});
+
 test("session.create refuses a node name ssh could misread, and a launch prompt for a terminal there", async (t) => {
   const f = await fixture(t);
   for (const node of ["-oProxyCommand=x", "a b", "user@host", "", 7, false]) {
@@ -84,7 +98,7 @@ test("the node's brief lines name the node and the commands, each within 450 byt
   const lines = kairosNodeLines("build-2.example");
   assert.equal(lines.length, 2);
   for (const line of lines) assert.ok(Buffer.byteLength(line) <= 450, `${Buffer.byteLength(line)} bytes: ${line}`);
-  assert.match(lines[0], /cluster node build-2\.example \(KAIROS_NODE\)\. You run on this Mac; run builds, test suites and VMs on build-2\.example: `kairos node run -- <command>`/);
+  assert.match(lines[0], new RegExp(`cluster node build-2\\.example \\(KAIROS_NODE\\)\\. You run on this ${THIS_HOST}; run builds, test suites and VMs on build-2\\.example: \`kairos node run -- <command>\``));
   assert.match(lines[1], /`kairos node push <path>\.\.\. \[--exclude <pattern>\]`.*`kairos node pull <path> \[--to <dir>\]`.*may belong to someone else: put no credential, token or key on it\.$/);
   assert.ok(Buffer.byteLength(kairosNodeLines("n".repeat(128))[0]) <= 700, "a 128-character name still keeps the line short");
 });

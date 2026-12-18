@@ -22,6 +22,7 @@ import { useViewPrefs, viewPrefs, type ViewStyle } from "../../shell/view-prefs.
 import { applyViewStyle, customizeView } from "../../shell/view-style.js";
 import { Segmented, SettingCaption, SettingRow, SettingsSection, SettingToggle } from "../primitives.js";
 import { AgentViewSection } from "../../chat/AgentViewSettings.js"; // KAI-299
+import { remoteHost } from "@kairos/domain/host";
 
 const THEME_SEGMENTS: readonly { value: ThemeChoice; label: string; title: string }[] = [
   { value: "light", label: "☀︎ Light", title: "Always light" },
@@ -63,9 +64,9 @@ const current = () => appearancePrefs.current;
 const densitySubscribe = (listener: () => void) => densityPrefs.subscribe(listener);
 const densityCurrent = () => densityPrefs.current;
 
-const PHONE_LINE_BREAKS: readonly { value: LineBreaks; label: string }[] = [
+const phoneLineBreaks = (): readonly { value: LineBreaks; label: string }[] => [
   { value: "wrap", label: "Wrap for this phone" },
-  { value: "mac", label: "Match the Mac" },
+  { value: "mac", label: `Match the ${remoteHost()}` },
 ];
 
 /** KAI-161: phone-only terminal wrapping & text size, shown alongside the synced Terminal settings on mobile. */
@@ -77,15 +78,15 @@ function PhoneTerminalLayoutSection() {
   const wrap = prefs.lineBreaks === "wrap";
   return (
     <SettingsSection title="Phone terminal layout"
-      detail="Line wrapping and wrapped text size apply only to this phone and never resize your Mac's terminal.">
+      detail={`Line wrapping and wrapped text size apply only to this phone and never resize your ${remoteHost()}'s terminal.`}>
       <SettingRow label="Line breaks">
-        <Segmented<LineBreaks> label="Line breaks" value={prefs.lineBreaks} choices={PHONE_LINE_BREAKS}
+        <Segmented<LineBreaks> label="Line breaks" value={prefs.lineBreaks} choices={phoneLineBreaks()}
           onChange={(lineBreaks) => update({ ...prefs, lineBreaks })} />
       </SettingRow>
       <SettingCaption>
         {wrap
-          ? "Agent text wraps at this phone's width at the size below. The Mac's terminal keeps its own width."
-          : "Shows the Mac's lines as they are, scaled down to fit this phone."}
+          ? `Agent text wraps at this phone's width at the size below. The ${remoteHost()}'s terminal keeps its own width.`
+          : `Shows the ${remoteHost()}'s lines as they are, scaled down to fit this phone.`}
       </SettingCaption>
       <div className="m-set-row m-text-size">
         <span className="m-set-label">Wrapped text size</span>
@@ -118,7 +119,7 @@ export function AppearanceTab(props: { ctx: SettingsContext }) {
     <div aria-disabled={syncedReadOnly || undefined} className={syncedReadOnly ? "m-set-readonly" : undefined}>
       <SettingsSection title="Appearance"
         detail={mobile && !separateTheme
-          ? "Synced with your Mac. System follows this device's OS appearance. Background, highlight color, accent colors, and opaque backgrounds stay in step with desktop."
+          ? `Synced with your ${remoteHost()}. System follows this device's OS appearance. Background, highlight color, accent colors, and opaque backgrounds stay in step with desktop.`
           : "System follows your OS appearance. Background sets the window, card, and gray text colors. Highlight color sets buttons, selection, links, and focus rings. Accent colors change status, priority, attention, sync, and progress colors."}>
         <Segmented<ThemeChoice> label="Appearance" value={prefs.theme} choices={THEME_SEGMENTS} onChange={(theme) => appearancePrefs.update({ theme })} />
         <BackgroundPicker />
@@ -158,7 +159,7 @@ export function AppearanceTab(props: { ctx: SettingsContext }) {
       </SettingsSection>
       {/* KAI-129's section, moved from General (KAI-231). */}
       <SettingsSection title="Capacity and scheduling"
-        detail="A live read of this Mac's CPU, memory, and token use above the queue and in the new task window, with a rough launch recommendation. It is an estimate for orientation only and never blocks a launch.">
+        detail={`A live read of this ${remoteHost()}'s CPU, memory, and token use above the queue and in the new task window, with a rough launch recommendation. It is an estimate for orientation only and never blocks a launch.`}>
         <SettingToggle label="Capacity panel" checked={view.capacityPanel}
           detail="Show live CPU, memory, and 5-hour token estimates plus a cycling launch recommendation above the queue and in the new task window."
           onChange={(capacityPanel) => customizeView({ capacityPanel })} />
@@ -171,15 +172,15 @@ export function AppearanceTab(props: { ctx: SettingsContext }) {
     <>
       {mobile ? (
         <SettingsSection title="Desktop appearance sync"
-          detail="By default this device automatically matches your Mac's theme, background, colors, fonts, and terminal appearance. Tick below to keep an independent theme on this device.">
+          detail={`By default this device automatically matches your ${remoteHost()}'s theme, background, colors, fonts, and terminal appearance. Tick below to keep an independent theme on this device.`}>
           <SettingToggle label="Separate theme on this device" checked={separateTheme}
             detail={separateTheme
-              ? "Independent: appearance changes stay on this device and stay out of sync with your Mac."
-              : "Synced: theme, background, highlight, accent, font, and appearance changes sync automatically with your Mac."}
+              ? `Independent: appearance changes stay on this device and stay out of sync with your ${remoteHost()}.`
+              : `Synced: theme, background, highlight, accent, font, and appearance changes sync automatically with your ${remoteHost()}.`}
             onChange={(next) => separateThemePrefs.set(next)} />
           {syncedReadOnly ? (
             <SettingCaption tone="warning">
-              Synced with your Mac ({ctx.readOnlyReason ?? "Needs Operate access to change your Mac's theme"}). Tick Separate theme on this device to customize locally.
+              Synced with your {remoteHost()} ({ctx.readOnlyReason ?? `Needs Operate access to change your ${remoteHost()}'s theme`}). Tick Separate theme on this device to customize locally.
             </SettingCaption>
           ) : null}
         </SettingsSection>
