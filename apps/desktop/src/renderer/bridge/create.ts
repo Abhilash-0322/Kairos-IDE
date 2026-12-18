@@ -2,6 +2,7 @@
 // transport: an OpenConnection for KSP and the Rust core's daemon and
 // security commands. The client-side allowlist is a convenience; the relay's
 // check in Rust is the gate (relay rule 2).
+import { orderedPreview } from "./ordered-preview.js";
 import { BridgeError, type DaemonStatus, type KairosBridge, type LoadMessage } from "../bridge.js";
 import { ControlConnection } from "./control.js";
 import type { OpenConnection } from "./link.js";
@@ -135,7 +136,7 @@ export function createBridge(host: BridgeHost): HostedBridge {
     ...(host.accounts === undefined ? {} : { accounts: host.accounts }),
     ...(host.notifications === undefined ? {} : { notifications: host.notifications }),
     ...(host.windows === undefined ? {} : { windows: host.windows }),
-    ...(host.preview === undefined ? {} : { preview: host.preview }),
+    ...(host.preview === undefined ? {} : { preview: orderedPreview(host.preview) }),
     ...(host.drops === undefined ? {} : { drops: host.drops }),
     dispose: () => { terminals.stop(); control.close(); listeners.clear(); },
   };
