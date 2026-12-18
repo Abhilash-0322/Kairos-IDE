@@ -25,6 +25,8 @@ import { TaskMatchingRows } from "../harness-matching.js";
 import { ProviderOrderSection } from "../harness-provider-order.js";
 import { CORE_PROVIDER_LABEL, coreModelPatch, extractionFallback, placementFallback } from "../harness-core-agents.js";
 import { CoreModelRows, CoreProviderPicker } from "../harness-core-models.js";
+import { remoteHost } from "@kairos/domain/host";
+import { OnlyThere } from "../device/OnlyThere.js"; // KAI-306
 import type { SettingsContext } from "../model.js";
 import { GroupHeading, SettingCaption, SettingsSection, SettingToggle } from "../primitives.js";
 
@@ -48,6 +50,7 @@ export function HarnessTab(props: { ctx: SettingsContext }) {
     <>
       <GroupHeading title="Core agents" />
       <p className="settings-group-intro">{CORE_AGENTS_INTRO}</p>
+      {ctx.otherDevice !== undefined ? <p className="settings-group-intro">The model menus list what this {remoteHost()}&apos;s provider CLIs offer; {ctx.otherDevice} may offer others.</p> : null}
 
       <ProviderOrderSection ctx={ctx} />
       <QChatOrchestratorSection ctx={ctx} />
@@ -98,8 +101,9 @@ export function HarnessTab(props: { ctx: SettingsContext }) {
           onChange={(next) => ctx.change({ "capture.store_user_prompts": next })} />
       </SettingsSection>
 
-      <AgentContractsSection ctx={ctx} />
-      <BuiltInPromptsSection />
+      {ctx.otherDevice !== undefined
+        ? <OnlyThere device={ctx.otherDevice} items={["QChat's position", "The task matching prompt", "Running the task cleaner", "Agent contracts", "Built-in agent prompts"]} />
+        : <><AgentContractsSection ctx={ctx} /><BuiltInPromptsSection /></>}
     </>
   );
 }

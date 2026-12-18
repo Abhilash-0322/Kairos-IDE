@@ -285,7 +285,14 @@ test("owner.request sends New Task's placed launch to the named Mac, and refuses
   const answer = await call("owner.request", { command_id: inner.command_id, host_id: MINI, type: "session.create", body: inner });
   assert.equal(answer.runtime_epoch, 1);
   assert.deepEqual(fake.sent, [{ hostId: MINI, type: "session.create", body: inner, wire: "session.create" }]);
-  await assert.rejects(call("owner.request", { command_id: randomUUID(), host_id: MINI, type: "settings.update", body: {} }), failsWith("E_INVALID_ARGUMENT"));
+  await assert.rejects(call("owner.request", { command_id: randomUUID(), host_id: MINI, type: "device.revoke", body: {} }), failsWith("E_INVALID_ARGUMENT"));
+  // KAI-306: that Mac's Settings travel the same way, and away they answer with the same reason.
+  fake.answers.set(`${MINI} settings.get`, { settings: { "capture.enabled": true }, malformed: false });
+  assert.deepEqual(await call("owner.request", { command_id: randomUUID(), host_id: MINI, type: "settings.get", body: {} }), { settings: { "capture.enabled": true }, malformed: false });
+  const change = { command_id: randomUUID(), changes: { "capture.enabled": false } };
+  await call("owner.request", { command_id: change.command_id, host_id: MINI, type: "settings.update", body: change });
+  assert.deepEqual(fake.sent.at(-1), { hostId: MINI, type: "settings.update", body: change, wire: "settings.update" });
+  await assert.rejects(call("owner.request", { command_id: randomUUID(), host_id: MACBOOK, type: "settings.get", body: {} }), failsWith("E_OWNER_UNAVAILABLE", (e) => /MacBook offline/.test(e.message)));
   await assert.rejects(call("owner.request", { command_id: randomUUID(), host_id: MACBOOK, type: "session.create", body: inner }), failsWith("E_OWNER_UNAVAILABLE", (e) => /MacBook offline/.test(e.message)));
   await assert.rejects(call("owner.request", { command_id: randomUUID(), host_id: MINI, type: "session.create", body: inner }, "peer"), failsWith("E_ROLE_FORBIDDEN"));
 });

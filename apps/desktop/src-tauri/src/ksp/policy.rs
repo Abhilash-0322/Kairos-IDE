@@ -85,6 +85,10 @@ pub const CONTROL_REQUESTS: &[&str] = &[
     "cleaner.report",
     "cleaner.decide",
     "prompt.record",
+    // KAI-306: a paired phone's own settings (Settings, the device menu). settings.device.report is the
+    // phone's side and stays off the desktop. An older kairosd answers that it does not know them.
+    "settings.device.get",
+    "settings.device.update",
     // KAI-110 lane 3: the project wizard (project.choose_path is desktop only in the registry).
     "project.discover",
     "project.github_check",
@@ -303,6 +307,9 @@ pub const KAI110_LANE1_CONTROL_REQUESTS: &[&str] = &["development.get", "develop
 
 /// KAI-103's entries above (Settings sheet and the New Task / New Agent launch prompt).
 pub const KAI103_CONTROL_REQUESTS: &[&str] = &["settings.get", "settings.update", "prompt.record"];
+
+/// KAI-306's entries above (a paired phone's own settings).
+pub const KAI306_CONTROL_REQUESTS: &[&str] = &["settings.device.get", "settings.device.update"];
 
 /// KAI-110 lane 2's entries above (the steward, agent contracts, guidelines, and the project map).
 pub const KAI110_LANE2_CONTROL_REQUESTS: &[&str] = &[

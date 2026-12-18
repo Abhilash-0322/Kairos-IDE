@@ -1076,7 +1076,8 @@
       "request": "context.schema.json#/$defs/settings.get.request",
       "response": "context.schema.json#/$defs/settings.get.response",
       "event": null,
-      "remote_access": "observe"
+      "remote_access": "observe",
+      "peer": true
     },
     {
       "type": "settings.update",
@@ -1096,7 +1097,8 @@
       "request": "context.schema.json#/$defs/settings.update.request",
       "response": "context.schema.json#/$defs/settings.update.response",
       "event": null,
-      "remote_access": "operate"
+      "remote_access": "operate",
+      "peer": true
     },
     {
       "type": "cleaner.run",
@@ -1173,6 +1175,81 @@
       "request": null,
       "response": null,
       "event": "context.schema.json#/$defs/settings.changed.event",
+      "direction": "to_client",
+      "remote_access": "observe"
+    },
+    {
+      "type": "settings.device.get",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-306",
+      "request": "context.schema.json#/$defs/settings.device.get.request",
+      "response": "context.schema.json#/$defs/settings.device.get.response",
+      "event": null,
+      "remote_access": "operate"
+    },
+    {
+      "type": "settings.device.update",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-306",
+      "request": "context.schema.json#/$defs/settings.device.update.request",
+      "response": "context.schema.json#/$defs/settings.device.update.response",
+      "event": null,
+      "remote_access": "operate"
+    },
+    {
+      "type": "settings.device.report",
+      "variant": null,
+      "group": "Context",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-306",
+      "request": "context.schema.json#/$defs/settings.device.report.request",
+      "response": "context.schema.json#/$defs/settings.device.report.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
+      "type": "settings.device.changed",
+      "variant": null,
+      "group": "Context",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "event.push",
+      "core": false,
+      "phase": "KAI-306",
+      "request": null,
+      "response": null,
+      "event": "context.schema.json#/$defs/settings.device.changed.event",
       "direction": "to_client",
       "remote_access": "observe"
     },

@@ -207,6 +207,8 @@ export class RemoteProjectScope implements RemoteScope {
   event(grant: RemoteGrant, type: string, body: object): boolean {
     const b = body as Record<string, unknown>;
     if (type === "event") return typeof b["type"] === "string" && !ADMIN_EVENT.test(b["type"]);
+    // KAI-306: a phone hears only about its own settings record.
+    if (type === "settings.device.changed") return b["device_id"] === grant.device_id;
     if (grant.project_scope === "all") return true;
     if (type === "session.state") {
       const id = str(b["session_id"]);

@@ -81,6 +81,14 @@
       "types": "./src/provider-accounts.ts",
       "default": "./dist/provider-accounts.js"
     },
+    "./appearance-settings": {
+      "types": "./src/appearance-settings.ts",
+      "default": "./dist/appearance-settings.js"
+    },
+    "./device-settings": {
+      "types": "./src/device-settings.ts",
+      "default": "./dist/device-settings.js"
+    },
     "./vault": {
       "types": "./src/vault.ts",
       "default": "./dist/vault.js"
