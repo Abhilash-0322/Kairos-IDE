@@ -210,7 +210,11 @@ importers:
         specifier: workspace:*
         version: link:../ksp
 
-  packages/remote: {}
+  packages/remote:
+    dependencies:
+      '@kairos/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/reports:
     dependencies:

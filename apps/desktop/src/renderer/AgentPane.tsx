@@ -23,7 +23,7 @@ import { useMarkViewed } from "./viewed.js";
 import { endCauseText, loadEndCause, pausedCause, pausedText, type SessionEndCause } from "./session-end-cause.js";
 import { RUN_WORD, resumableRuntime, runAgent, runControl, runFailure, useRunState } from "./agent-run.js"; // KAI-220
 import { HostBadge, hostStateText, hostTagOf, ownerBlocked } from "./peer-host.js"; // KAI-193 L5
-import { AgentTerminal, chatSupported } from "./chat/AgentTerminal.js"; // KAI-299
+import { AgentTerminal, AgentViewSwitch, chatSupported } from "./chat/AgentTerminal.js"; // KAI-299
 import { useChatPrefs, type AgentView } from "./chat/chat-prefs.js";
 import { remoteHost } from "@kairos/domain/host";
 
@@ -261,13 +261,7 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
           </span>
           {stage !== undefined ? <span className="badge">{stage}</span> : null}
           {runtime !== null && chatSupported(agent.provider) ? (
-            <span className="agent-view-switch" role="group" aria-label="Agent view">
-              {(["chat", "terminal"] as const).map((v) => (
-                <button key={v} type="button" aria-pressed={(paneView ?? chatDefaults.view) === v}
-                  title={v === "chat" ? "Only what you and the agent say, in a reading font" : "The agent's terminal, commands and all"}
-                  onClick={() => setPaneView(v)}>{v === "chat" ? "Chat" : "Terminal"}</button>
-              ))}
-            </span>
+            <AgentViewSwitch view={paneView ?? chatDefaults.view} onChange={setPaneView} />
           ) : null}
           {host !== null ? <HostBadge tag={host} now={now} /> : null}
           {status === null && host !== null ? (

@@ -1,8 +1,10 @@
 // KAI-191 (M12 section 13): cluster nodes in kairosd. It finds them in the SSH config, says which answer
-// (`launch.devices`), reads one's load (`capacity.get` with a node), and describes one (`node.status`).
+// (`launch.devices`), reads one's load (`capacity.get` with a node), describes one (`node.status`), and
+// says which agent CLIs are signed in there (`node.accounts`, KAI-306).
 // Nothing runs on a timer: each reading follows a request.
 import { kspError } from "@kairos/ksp/ksp";
-import { NO_FACTS, PROBE_TIMEOUT_MS, SSH, desktopFor, isNodeName, probeNode, readAliases, readFacts, resolveAliases, sshOptions, type NodeFacts, type NodeScreen, type Runner, type Spawn, type TailnetDevice } from "@kairos/remote";
+import { isNodeAccountProvider, type NodeAccount, type NodeAccountProvider } from "@kairos/domain/provider-accounts";
+import { NO_FACTS, PROBE_TIMEOUT_MS, SSH, desktopFor, isNodeName, probeNode, readAliases, readFacts, readNodeAccounts, resolveAliases, sshOptions, type NodeFacts, type NodeScreen, type Runner, type Spawn, type TailnetDevice } from "@kairos/remote";
 import type { CapacityReading } from "../capacity.js";
 import { failWith, type HandlerRegistry } from "../ksp/handlers.js";
 import { SshChildren } from "./children.js";
@@ -13,6 +15,7 @@ export type ClusterNode = { node: string; gateway: boolean; host: string; launch
 /** remote.schema.json's NodeJob. */
 export type NodeJobView = { name: string; state: "waiting" | "running" | "finished"; exit_code: number | null; started_at: string | null; ended_at: string | null };
 export type NodeStatus = { node: string; reachable: boolean; note: string | null } & NodeFacts & { jobs: NodeJobView[]; screens: NodeScreen[]; observed_at: string };
+export type NodeAccounts = { node: string; reachable: boolean; note: string | null; accounts: NodeAccount[]; observed_at: string };
 
 /** A node's answer is reused this long, so opening the sheet again is instant. */
 export const PROBE_REUSE_MS = 30_000;
@@ -26,6 +29,8 @@ export interface NodeServiceOptions {
   /** The Kairos jobs on a node and its screens, read with the runner kairosd stops; null or a failure reads as none. */
   listJobs?: ((runner: Runner, node: string) => Promise<readonly NodeJobView[] | null>) | undefined;
   listScreens?: ((runner: Runner, node: string) => Promise<readonly NodeScreen[] | null>) | undefined;
+  /** The web proxy `kairos node configure --proxy` stored for a node; a failure reads as none. */
+  proxyOf?: ((node: string) => string | undefined) | undefined;
   /** Test seams: the home folder whose .ssh/config is read, the spawn behind every ssh call, the clock, the waits. */
   home?: string | undefined;
   spawn?: Spawn | undefined;
@@ -43,6 +48,8 @@ export class NodeService {
   readonly #load: NodeLoad;
   readonly #home: { home?: string };
   readonly #probes = new Map<string, { at: number; pending: boolean; answer: Promise<string | null> }>();
+  /** `node.accounts` reads under way: the same question twice is one SSH call. */
+  readonly #accounts = new Map<string, Promise<NodeAccounts>>();
   /** Nodes whose shared connection may still be open. */
   readonly #touched = new Set<string>();
 
@@ -113,6 +120,26 @@ export class NodeService {
     return { node, reachable: true, note: null, ...facts, jobs, screens, observed_at };
   }
 
+  /** Each agent CLI's sign-in state on the node, or one provider's. No account, token or CLI output is in the answer. */
+  accounts(name: unknown, provider?: unknown): Promise<NodeAccounts> {
+    const node = this.#known(name);
+    if (provider !== undefined && !isNodeAccountProvider(provider)) return failWith(kspError("E_INVALID_ARGUMENT", "provider must be codex, claude, kimi, copilot or antigravity"));
+    const key = `${node} ${provider ?? ""}`;
+    const pending = this.#accounts.get(key) ?? this.#readAccounts(node, provider).finally(() => this.#accounts.delete(key));
+    this.#accounts.set(key, pending);
+    return pending;
+  }
+
+  async #readAccounts(node: string, provider: NodeAccountProvider | undefined): Promise<NodeAccounts> {
+    this.#touched.add(node);
+    const observed_at = new Date(this.#now()).toISOString();
+    let proxy: string | undefined;
+    try { proxy = this.#options.proxyOf?.(node); } catch { /* A broken nodes.json: the checks run without a proxy. */ }
+    const { accounts, failure } = await readNodeAccounts(this.#children.runner, node, { ...this.#home, proxy, ...(provider === undefined ? {} : { providers: [provider] }) })
+      .catch(() => ({ accounts: [], failure: "SSH could not start" }));
+    return { node, reachable: failure === null, note: failure, accounts, observed_at };
+  }
+
   async #jobs(node: string): Promise<NodeJobView[]> {
     const jobs = await (async () => await this.#options.listJobs?.(this.#children.runner, node))().catch(() => null);
     return (jobs ?? []).slice(0, MAX_JOBS).map(({ name, state, exit_code, started_at, ended_at }) => ({ name, state, exit_code, started_at, ended_at }));
@@ -148,8 +175,9 @@ async function within<T>(value: Promise<T>, ms: number): Promise<T | undefined> 
   }
 }
 
-/** Registers `node.status`. `node.screen.open` is in ./screen.ts; `capacity.get` and `launch.devices` take the service themselves. */
+/** Registers `node.status` and `node.accounts`. `node.screen.open` is in ./screen.ts; `capacity.get` and `launch.devices` take the service themselves. */
 export function registerNodes(handlers: HandlerRegistry, nodes: NodeService): NodeService {
   handlers.register("node.status", async (_request, body) => nodes.status(body["node"]));
+  handlers.register("node.accounts", async (_request, body) => nodes.accounts(body["node"], body["provider"]));
   return nodes;
 }

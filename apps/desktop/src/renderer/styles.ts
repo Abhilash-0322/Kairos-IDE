@@ -14,6 +14,7 @@ import "./walkthrough/walkthrough.css";
 import "./commands/commands.css"; // KAI-091 lane 10: the command palette
 import "./mobile/mobile.css";
 import "./settings/settings.css"; // KAI-127: Focus Queue's Settings page
+import "./settings/device/device.css"; // KAI-306: the device menu and a phone's settings
 import "./settings/analytics/analytics.css"; // KAI-127: Token analytics
 import "./settings/sections/appearance.css"; // KAI-127 lane 2
 import "./settings/sections/general.css"; // KAI-127 lane 2

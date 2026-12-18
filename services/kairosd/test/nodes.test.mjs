@@ -1,19 +1,23 @@
 // KAI-191 (M12 section 13): cluster nodes in kairosd. A shell script stands in for ssh: it answers
 // `ssh -G`, runs a live node's command in this computer's own shell, hangs for a dead node, and refuses
 // for a locked one. No test connects anywhere or reads the user's SSH config.
+// KAI-306 adds node.accounts: each agent CLI's sign-in state, for this Mac's own apps only.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { ksp } from "@kairos/ksp";
 import { parseDevices } from "@kairos/remote";
+import { uuidv7 } from "@kairos/storage";
 import { LaunchDevicesMonitor } from "../dist/launch-devices.js";
 import { NOT_YET, NodeService } from "../dist/nodes/service.js";
 import { startDaemon } from "../dist/daemon.js";
 import { socketPath } from "./helpers.mjs";
+import { fakeAdapter, http as gatewayHttp, pairDevice, remoteSocket, webDir } from "./remote-helpers.mjs";
 
 const STATUS = readFileSync(new URL("../../../packages/remote/test/fixtures/status-peers.json", import.meta.url), "utf8");
 const MINI = "nExample2CNTRL";
@@ -47,10 +51,10 @@ function setup(t, hosts, options = {}) {
   writeFileSync(join(dir, "ssh.sh"), FAKE_SSH);
   const nodes = new NodeService({
     home: dir, ...options,
-    spawn: (file, args, opts) => {
+    spawn: options.spawn ?? ((file, args, opts) => {
       assert.equal(file, "/usr/bin/ssh");
       return spawn("/bin/sh", [join(dir, "ssh.sh"), ...args], { ...opts, env: { ...process.env, FAKE: dir } });
-    },
+    }),
   });
   t.after(async () => { await nodes.stop(); rmSync(dir, { recursive: true, force: true }); });
   const lines = (name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), "utf8").trim().split("\n") : []);
@@ -177,4 +181,129 @@ test("node.status, launch.devices and capacity.get round-trip through a strict k
   await waiting;
   assert.deepEqual(nodes.activity, { processes: 0, streaming: [] });
   await until(() => sleepers().every((pid) => !alive(pid)), "no ssh outlives kairosd");
+});
+
+/** A stand-in node that has only these CLIs: `runOnNode`'s script runs here, but answers are canned. */
+const ACCOUNT_LINES = {
+  codex: "kairos-mark codex logged in\nkairos-account codex 0 - 0.177.4",
+  claude: 'kairos-mark claude "loggedIn": false\nkairos-account claude 1 - 2.1.352',
+  kimi: "kairos-account kimi 127 - -",
+  copilot: "kairos-account copilot 1 - 1.0.121",
+  antigravity: "kairos-mark antigravity kairos-antigravity-auth=setup\nkairos-account antigravity 0 - 1.6.0",
+};
+
+/** The spawn behind every ssh call: `build-2` answers ACCOUNT_LINES for the providers it is asked about. */
+function accountSpawn(dir, seen) {
+  return (file, args, opts) => {
+    assert.equal(file, "/usr/bin/ssh");
+    const node = args[args.indexOf("--") - 1];
+    const command = args.at(-1);
+    if (args.includes("--")) seen.push({ node, command });
+    const asked = Object.keys(ACCOUNT_LINES).filter((p) => command.includes(`'${p}'`));
+    writeFileSync(join(dir, `answer-${asked.length}`), `kairos-accounts\nsomeone@example.com sk-synthetic-token\n${asked.map((p) => ACCOUNT_LINES[p]).join("\n")}\n`);
+    const script = node === "build-locked" ? 'echo "me@192.0.2.2: Permission denied (publickey)." >&2; exit 255' : `sleep 0.2; cat '${join(dir, `answer-${asked.length}`)}'`;
+    return spawn("/bin/sh", ["-c", args.includes("--") ? script : "exit 0"], opts);
+  };
+}
+
+test("KAI-306: node.accounts answers states only, shares a read under way, and refuses unknown nodes and providers", { timeout: 60_000 }, async (t) => {
+  const seen = [];
+  const dir = mkdtempSync(join(tmpdir(), "ka-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { nodes } = setup(t, ["build-2", "build-locked"], { spawn: accountSpawn(dir, seen), now: () => 1_000, proxyOf: (node) => (node === "build-2" ? "http://192.0.2.1:8888" : undefined) });
+  const [a, b] = await Promise.all([nodes.accounts("build-2"), nodes.accounts("build-2")]);
+  assert.deepEqual(a, {
+    node: "build-2", reachable: true, note: null, observed_at: "1970-01-01T00:00:01.000Z",
+    accounts: [
+      { provider: "codex", state: "signed_in", reason: null, version: "0.177.4" },
+      { provider: "claude", state: "signed_out", reason: null, version: "2.1.352" },
+      { provider: "kimi", state: "not_installed", reason: null, version: null },
+      { provider: "copilot", state: "unknown", reason: "Its status check failed (exit 1)", version: "1.0.121" },
+      { provider: "antigravity", state: "setup_unfinished", reason: null, version: "1.6.0" },
+    ],
+  });
+  assert.equal(a, b);
+  assert.equal(seen.length, 1, "two requests at once are one ssh call");
+  assert.ok(seen[0].command.includes("'http://192.0.2.1:8888'"), "the node's stored proxy goes along");
+  assert.deepEqual((await nodes.accounts("build-2", "antigravity")).accounts.map((r) => r.provider), ["antigravity"]);
+  const locked = await nodes.accounts("build-locked");
+  assert.deepEqual([locked.reachable, locked.accounts], [false, []]);
+  assert.match(locked.note, /refused your SSH key/);
+  assert.ok(!JSON.stringify(locked).includes("192.0.2.2"), "ssh's own text stays here");
+  const before = seen.length;
+  const code = (error) => (error.kspError ?? error.error ?? error).code;
+  for (const [node, provider, expected] of [["elsewhere.example.com", undefined, "E_NOT_FOUND"], ["-oProxyCommand=x", undefined, "E_INVALID_ARGUMENT"], ["build-2", "gemini", "E_INVALID_ARGUMENT"], ["build-2", "claude; id", "E_INVALID_ARGUMENT"]]) {
+    await assert.rejects(async () => nodes.accounts(node, provider), (error) => code(error) === expected, `${node} ${provider}`);
+  }
+  assert.equal(seen.length, before, "nothing was dialled");
+});
+
+/** kairosd with remote access on a fake Tailscale, so a paired phone can connect to its gateway. */
+function remoteOptions(support, keep) {
+  let parts = null;
+  return {
+    remoteAdapter: fakeAdapter().adapter,
+    remoteWebDir: webDir(support),
+    remoteProbe: async () => {
+      const port = parts?.service.gatewayPort;
+      return port ? (await gatewayHttp(port, "GET", "/.well-known/kairos")).json?.environment_id ?? null : null;
+    },
+    remoteSpawn: () => ({ on() {}, kill() {} }),
+    testRemote: (value) => { parts = value; keep(value); },
+  };
+}
+
+/** Every file's bytes under a folder, databases and logs included. */
+const readTree = (dir) => readdirSync(dir, { recursive: true }).map((name) => join(dir, name)).filter((path) => statSync(path, { throwIfNoEntry: false })?.isFile()).map((path) => readFileSync(path, "latin1")).join("\n");
+
+test("KAI-306: node.accounts is for this Mac's app and CLI: no phone and no agent may ask, and nothing private is logged", { timeout: 90_000 }, async (t) => {
+  const seen = [];
+  const dir = mkdtempSync(join(tmpdir(), "kb-"));
+  const { nodes } = setup(t, ["build-2"], { spawn: accountSpawn(dir, seen) });
+  const support = join(dir, "s");
+  mkdirSync(support, { mode: 0o700 });
+  const lines = [];
+  const tokens = new Map();
+  let parts = null;
+  const daemon = await startDaemon({ support, supportOverridden: true, version: "test", strictKsp: true, testNoContextWatch: true, echo: (line) => lines.push(String(line)), testNodes: nodes, runtimeTokens: { runtimeToken: (hash) => tokens.get(hash) ?? null }, ...remoteOptions(support, (value) => { parts = value; }) });
+  const c = await ksp.KspClient.connect(socketPath(support), { strict: true });
+  t.after(async () => { c.close(); daemon.stop(); await daemon.stopped; rmSync(dir, { recursive: true, force: true }); });
+  assert.equal((await c.hello({ token: readFileSync(join(support, "run", "ksp.token"), "utf8"), role: "desktop", capabilities: [] })).ok, true);
+  const answer = await c.request("node.accounts", { node: "build-2" });
+  assert.equal(answer.ok, true, JSON.stringify(answer.error));
+  assert.equal(answer.body.accounts.length, 5);
+  assert.equal((await c.request("node.accounts", { node: "not-configured" })).error.code, "E_NOT_FOUND");
+
+  const beforeAgents = seen.length;
+  for (const kind of ["hook", "report"]) {
+    const token = `node-accounts-${kind}`;
+    tokens.set(createHash("sha256").update(token).digest("hex"), { kind, task_id: uuidv7(), agent_id: uuidv7(), session_id: uuidv7(), runtime_epoch: 1 });
+    const agent = await ksp.KspClient.connect(socketPath(support), { strict: true });
+    assert.equal((await agent.hello({ token, role: "hook", capabilities: [] })).ok, true, kind);
+    assert.equal((await agent.request("node.accounts", { node: "build-2" })).error.code, "E_ROLE_FORBIDDEN", kind);
+    agent.close();
+    const posing = await ksp.KspClient.connect(socketPath(support), { strict: true });
+    assert.equal((await posing.hello({ token, role: "cli", capabilities: [] })).ok, false, `a ${kind} token is no CLI`);
+    posing.close();
+  }
+  assert.equal(seen.length, beforeAgents, "an agent's request reaches no node");
+
+  const configured = await c.request("remote.configure", { command_id: uuidv7(), enabled: true });
+  assert.equal(configured.ok, true, JSON.stringify(configured.error));
+  for (let i = 0; (await c.request("remote.status", {})).body.phase !== "on"; i += 1) { assert.ok(i < 400, "remote access is on"); await sleep(25); }
+  const asked = seen.length;
+  for (const access of ["observe", "respond", "operate"]) {
+    const phone = await remoteSocket(parts.service.gatewayPort, await pairDevice(parts.service.gatewayPort, parts.store, { access }));
+    assert.equal((await phone.request("node.accounts", { node: "build-2" })).error.code, "E_ROLE_FORBIDDEN", access);
+    assert.equal((await phone.request("node.sign_in", { node: "build-2", provider: "claude" })).error.code, "E_UNKNOWN_TYPE", "there is no request that starts a sign-in");
+    phone.close?.();
+  }
+  assert.equal(seen.length, asked, "a phone's request reaches no node");
+  const row = ksp.kspRegistry().lookup("node.accounts", { node: "build-2" });
+  assert.deepEqual([row.roles, row.hook_tokens, row.remote_access], [["desktop", "cli"], [], null]);
+  const written = lines.join("\n") + readTree(support);
+  for (const secret of ["someone@example.com", "sk-synthetic-token"]) {
+    assert.ok(!JSON.stringify(answer).includes(secret));
+    assert.ok(!written.includes(secret), `${secret} is in no log or file`);
+  }
 });

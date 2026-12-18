@@ -24,7 +24,9 @@ const EXPECTED = {
     // workspace's agent, and its session grid's Orchestrator tile, scoped by the task chat's key.
     "file.diff", "qchat.get",
     // KAI-161: full mobile Settings parity (Updates, Reports).
-    "install.status", "report.schedules", "report.list", "report.get"],
+    "install.status", "report.schedules", "report.list", "report.get",
+    // KAI-306: a phone reports its own settings at any level; the record is always the caller's.
+    "settings.device.report"],
   // file.outputs.list and file.outputs.read at observe (KAI-156 lane D): the phone's Outputs list and its
   // read-only Markdown, scoped by task_id and confined by kairosd to the task's outputs/ folder.
   // file.outputs.open (reveal or open on the Mac) stays null.
@@ -39,6 +41,8 @@ const EXPECTED = {
     "schedule.add", "schedule.cancel", "schedule.retime",
     // settings.update (KAI-161): operate devices may change any CoreSettings key; observe/respond stay refused.
     "settings.update",
+    // KAI-306: another device's settings need what settings.update needs.
+    "settings.device.get", "settings.device.update",
     // KAI-161: full mobile Settings parity (Updates drain and Reports actions/schedules require operate).
     "install.drain", "report.generate", "report.cancel", "report.mark_read", "report.schedule_set", "report.schedule_delete"],
 };

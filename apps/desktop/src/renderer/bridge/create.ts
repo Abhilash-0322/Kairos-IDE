@@ -34,6 +34,8 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   "agent.activity",
   // KAI-103: core agent settings and the sheets' launch prompt.
   "settings.get", "settings.update", "prompt.record",
+  // KAI-306: a paired phone's own settings (Settings › the device menu).
+  "settings.device.get", "settings.device.update",
   // KAI-295: Settings › Task cleaner.
   "cleaner.run", "cleaner.report", "cleaner.decide",
   // KAI-110 lane 3: the project wizard.
@@ -66,7 +68,7 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   // KAI-190: New Task's Device box.
   "launch.devices",
   // KAI-191: the chosen cluster node's screens, and the tunnel Open screen uses.
-  "node.status", "node.screen.open",
+  "node.status", "node.screen.open", "node.accounts",
   // KAI-195: Settings › Updates and its title-bar pill.
   "install.status", "install.drain",
   // KAI-193 L4: Settings › Devices and the title-bar sync pill (M21 section 10).
