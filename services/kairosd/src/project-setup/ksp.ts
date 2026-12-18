@@ -10,7 +10,7 @@
 import { isAbsolute } from "node:path";
 import { execFile } from "node:child_process";
 import { realpath } from "node:fs/promises";
-import { isId } from "@kairos/domain";
+import { isAbsolutePath, isId } from "@kairos/domain";
 import { Git, GitError, gitChildEnvironment } from "@kairos/git";
 import { kspError } from "@kairos/ksp/ksp";
 import { failWith, KspFailure } from "../ksp/handlers.js";
@@ -87,6 +87,32 @@ export const osascriptChooser: ChooseRunner = (script, args) => new Promise((res
     reject(new Error(String(stderr).trim() || error.message));
   });
 });
+
+/**
+ * Windows: the standard folder or file dialog, from PowerShell. The prompt arrives in an environment
+ * variable, never in the script text. Paths come back one per line; exit 2 means cancelled.
+ */
+export function windowsChooser(kind: "folder" | "documents", prompt: string): Promise<string | null> {
+  const dialog = kind === "folder"
+    ? "$d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = $env:KAIROS_CHOOSE_PROMPT; " +
+      "if ($d.ShowDialog($owner) -eq 'OK') { [Console]::Out.Write($d.SelectedPath) } else { exit 2 }"
+    : "$d = New-Object System.Windows.Forms.OpenFileDialog; $d.Title = $env:KAIROS_CHOOSE_PROMPT; $d.Multiselect = $true; " +
+      "$d.Filter = 'Documents (*.md;*.markdown;*.txt;*.pdf)|*.md;*.markdown;*.txt;*.pdf'; " +
+      "if ($d.ShowDialog($owner) -eq 'OK') { [Console]::Out.Write(($d.FileNames -join \"`n\")) } else { exit 2 }";
+  // A topmost owner keeps the dialog in front of the Kairos window, not behind it.
+  const script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; " +
+    "$owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0; " +
+    "StartPosition = 'CenterScreen'; Width = 1; Height = 1 }; $owner.Show(); $owner.Activate(); " + dialog;
+  return new Promise((resolve, reject) => {
+    execFile("powershell.exe", ["-NoProfile", "-STA", "-NonInteractive", "-Command", script],
+      { timeout: 600_000, encoding: "utf8", windowsHide: true, env: { ...process.env, KAIROS_CHOOSE_PROMPT: prompt } },
+      (error, stdout, stderr) => {
+        if (error === null) { resolve(stdout); return; }
+        if ((error as { code?: unknown }).code === 2) { resolve(null); return; }
+        reject(new Error(String(stderr).trim() || error.message));
+      });
+  });
+}
 
 /** Focus Queue's NSOpenPanel choices as AppleScript: one folder, or several documents. */
 export const CHOOSE_SCRIPTS = {
@@ -234,10 +260,13 @@ export function createProjectSetupKsp(options: ProjectSetupKspOptions): ProjectS
       if (kind !== "folder" && kind !== "documents") return invalid("kind must be folder or documents", { field: "kind" });
       const prompt = str(body, "prompt", 200);
       if (prompt.startsWith("-")) return invalid("prompt must not start with -", { field: "prompt" });
-      if ((options.platform ?? process.platform) !== "darwin") return invalid("Choosing from a dialog needs macOS. Type the path instead.");
-      const out = await (options.chooser ?? osascriptChooser)([...CHOOSE_SCRIPTS[kind]], [prompt]);
+      const platform = options.platform ?? process.platform;
+      if (platform !== "darwin" && platform !== "win32") return invalid("Choosing from a dialog needs macOS. Type the path instead.");
+      const out = platform === "win32" && options.chooser === undefined
+        ? await windowsChooser(kind, prompt)
+        : await (options.chooser ?? osascriptChooser)([...CHOOSE_SCRIPTS[kind]], [prompt]);
       if (out === null) return { paths: [] };
-      const paths = out.split("\n").map((p) => p.trim()).filter((p) => p.startsWith("/"))
+      const paths = out.split("\n").map((p) => p.trim()).filter((p) => (platform === "win32" ? isAbsolutePath(p) : p.startsWith("/")))
         // A folder's POSIX path ends with "/"; Focus Queue's url.path has none.
         .map((p) => (p.length > 1 && p.endsWith("/") ? p.slice(0, -1) : p));
       return { paths: kind === "folder" ? paths.slice(0, 1) : paths };
