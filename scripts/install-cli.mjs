@@ -232,7 +232,7 @@ export async function openTasks(count, kairos, waitMs = 10_000) {
 }
 
 // Kairos before 86f38b5b can keep listing a command that ended at once, and then there is nothing to close.
-const ENDED = "\nIf one of them has already ended, `kairos session list --state running --all` shows its ID and `kairos session terminate <ID>` clears it.";
+const ended = (open) => `\nIf ${open === 1 ? "it" : "one of them"} has already ended, \`kairos session list --state running --all\` shows its ID and \`kairos session terminate <ID>\` clears it.`;
 
 /**
  * Refuses while a host runs. The host starts with the first agent and stays, so an install from a
@@ -243,7 +243,7 @@ export async function assertNoLiveHost(support, host = loadedService(LABELS.host
   if (open === 0) return;
   if (open) {
     const tasks = await names(open);
-    throw new InUse(`${open} ${open === 1 ? "terminal is" : "terminals are"} still open in Kairos, and they keep running.${tasks.length ? `\n${tasks.map((task) => `  ${task}`).join("\n")}\n` : " "}Close your agents and terminals there, then run this again.${tasks.length ? ENDED : ""}`);
+    throw new InUse(`${open} ${open === 1 ? "terminal is still open in Kairos, and it keeps" : "terminals are still open in Kairos, and they keep"} running.${tasks.length ? `\n${tasks.map((task) => `  ${task}`).join("\n")}\n` : " "}Close your agents and terminals there, then run this again.${tasks.length ? ended(open) : ""}`);
   }
   if (host.pid && terminals) throw new InUse("Kairos cannot tell whether agents are still open, so nothing was stopped. Close them, restart this computer, then run this again.");
   if (host.pid) throw new Error(`PTY host ${host.pid} is running. Installation must wait for an approved drain; no live session was stopped.`);

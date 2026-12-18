@@ -80,6 +80,10 @@
     "./vault": {
       "types": "./src/vault.ts",
       "default": "./dist/vault.js"
+    },
+    "./cli-install": {
+      "types": "./src/cli-install.ts",
+      "default": "./dist/cli-install.js"
     }
   }
 }

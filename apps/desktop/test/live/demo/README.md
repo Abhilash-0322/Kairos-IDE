@@ -20,6 +20,7 @@ The script builds the workspace packages, starts the demo server, and writes 144
 | `--no-build` | Skip `tsc -b apps/desktop` |
 
 `--scenarios apps/desktop/test/live/demo/scenarios.toolbar.mjs` checks the top bar at 900, 1024 and 1440 px: one line, nothing overlapping, and every control still reachable.
+`scenarios.menu-focus.mjs` checks that a choice in a menu gives the keyboard focus back to its button, unless the choice opens a field or dialog.
 
 Exit status 1 means a page failed: the bridge never installed, a required step found nothing, the page threw, or a PNG had the wrong size. Scenarios marked `needs: "step"` report `skip` on branches that lack the view.
 
