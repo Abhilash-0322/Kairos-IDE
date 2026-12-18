@@ -547,12 +547,43 @@ export function QChatPanelView(props: QChatPanelViewProps) {
   );
 }
 
-/** A QChat panel on the window's shared feed for `target`; it long-polls only while mounted. */
-export function QChatPanel(props: { bridge: KairosBridge; target: QChatTarget; projectName?: string | null; onOpenAgent?: ((agentId: string) => void) | undefined; projects?: readonly QChatProjectName[] | undefined; onSelectProject?: ((projectId: string) => void) | undefined }) {
+/**
+ * KAI-298: the tab that shows `prefer` in the central chat, or null when it already shows (or there is
+ * nothing to pick yet). The App assistant returns to the last assistant tab shown, else the first;
+ * "create" means the chat has no assistant tab, so one is made.
+ */
+export function preferredQChatTab(state: Pick<QChatState, "mode" | "tabs"> | null, prefer: QChatMode, last: string | null = lastAssistantTab): string | "create" | null {
+  if (state === null || state.mode === prefer) return null;
+  if (prefer === "orchestrator") return state.tabs.some((t) => t.tab_id === QCHAT_ORCHESTRATOR_TAB_ID) ? QCHAT_ORCHESTRATOR_TAB_ID : null;
+  const assistants = state.tabs.filter((t) => t.mode === "assistant");
+  if (assistants.length === 0) return "create";
+  return (assistants.find((t) => t.tab_id === last) ?? assistants[0]!).tab_id;
+}
+
+/** KAI-298: the last preferSeq a central chat acted on, window-wide, so a remount in the same entry never re-picks. */
+let preferredSeqDone = 0;
+
+/**
+ * A QChat panel on the window's shared feed for `target`; it long-polls only while mounted. KAI-298:
+ * `preferMode` with a new `preferSeq` (Project Review's entry) shows that mode once its state loads,
+ * one time per seq; the user's own switches afterwards hold.
+ */
+export function QChatPanel(props: { bridge: KairosBridge; target: QChatTarget; projectName?: string | null; onOpenAgent?: ((agentId: string) => void) | undefined; projects?: readonly QChatProjectName[] | undefined; onSelectProject?: ((projectId: string) => void) | undefined;
+  preferMode?: QChatMode | undefined; preferSeq?: number | undefined }) {
   const key = targetId(props.target);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const feed = useMemo(() => qchatFeedFor(props.bridge, props.target), [props.bridge, key]);
   const view = useSyncExternalStore(feed.subscribe, feed.getSnapshot, feed.getSnapshot);
+  const { preferMode, preferSeq } = props;
+  const central = props.target.kind === "central";
+  const loaded = view.state !== null;
+  useEffect(() => {
+    if (!central || preferMode === undefined || preferSeq === undefined || preferSeq <= preferredSeqDone || !loaded) return;
+    preferredSeqDone = preferSeq;
+    const pick = preferredQChatTab(feed.getSnapshot().state, preferMode);
+    if (pick === "create") void feed.createTab();
+    else if (pick !== null) void feed.selectTab(pick);
+  }, [central, preferMode, preferSeq, loaded, feed]);
   return <QChatPanelView view={view} target={props.target} actions={feed} projectId={props.target.kind === "central" ? props.target.projectId ?? null : null} projectName={props.projectName ?? null}
     onOpenAgent={props.onOpenAgent} projects={props.projects} onSelectProject={props.onSelectProject} />;
 }

@@ -204,6 +204,37 @@ pub const CONTROL_REQUESTS: &[&str] = &[
     "peer.join_approve",
     "peer.join_deny",
     "peer.revoke",
+    // KAI-298: per-project encrypted Vault for secrets and environment variables.
+    "vault.status",
+    "vault.list",
+    "vault.set",
+    "vault.delete",
+    "vault.reveal",
+    "vault.import_env",
+    "vault.configure",
+    "vault.unlock",
+    "vault.lock",
+    "vault.exec",
+    "vault.request",
+    "vault.dismiss_request",
+    "vault.audit",
+];
+
+/// KAI-298's entries above (per-project encrypted Vault).
+pub const KAI298_CONTROL_REQUESTS: &[&str] = &[
+    "vault.status",
+    "vault.list",
+    "vault.set",
+    "vault.delete",
+    "vault.reveal",
+    "vault.import_env",
+    "vault.configure",
+    "vault.unlock",
+    "vault.lock",
+    "vault.exec",
+    "vault.request",
+    "vault.dismiss_request",
+    "vault.audit",
 ];
 
 /// KAI-193 L4's entries above (the Devices and sync screen).

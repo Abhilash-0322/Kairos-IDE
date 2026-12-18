@@ -41,6 +41,8 @@ import { CANVAS_USAGE, canvasCommand, type CanvasDeps } from "./canvas.js";
 import { NOTIFY_USAGE, notifyCommand } from "./notify.js"; // KAI-156
 // KAI-128 lane 2: kairos schedule (Focus Queue's scheduled launches and resumes, M8 section 3.7).
 import { SCHEDULE_USAGE, scheduleCommand, scheduleLines, type ScheduleDeps } from "./schedule.js";
+// KAI-298: kairos vault (the per-project Vault; no command prints a value).
+import { VAULT_USAGE, vaultCommand, type VaultDeps } from "./vault.js";
 
 export type RunContext = {
   io: Io;
@@ -156,6 +158,7 @@ ${SYNC_USAGE}
 ${LIBRARY_USAGE}
 ${CANVAS_USAGE}
 ${NOTIFY_USAGE}
+${VAULT_USAGE}
   kairos receipt list
   kairos receipt show <command_id>
   kairos retry <command_id> [--text <fact>]
@@ -260,6 +263,22 @@ function approvalsDeps(ctx: RunContext, env: NodeJS.ProcessEnv): ApprovalsDeps {
 /** KAI-227: what `kairos orchestrator` needs from this file. */
 function orchestratorDeps(ctx: RunContext, env: NodeJS.ProcessEnv): OrchestratorDeps {
   return { ...workspaceDeps(ctx, env), env, now: ctx.now, sleep: ctx.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))) };
+}
+
+/** KAI-298: what `kairos vault` needs from this file; the report token, when set, authenticates as hook. */
+function vaultDeps(ctx: RunContext, env: NodeJS.ProcessEnv): VaultDeps {
+  return {
+    parse: (argv, extra) => parseArgs(argv, spec(extra)),
+    endpointOf: (args) => endpointOf(args, env),
+    runOptions: (args, endpoint, auth) => runOptions(args, endpoint, ctx, auth),
+    query: (endpoint, io, work, auth) => query(endpoint, io, work, auth),
+    auth: reportAuth(env),
+    env,
+    cwd: ctx.cwd ?? process.cwd(),
+    stdin: ctx.stdin,
+    mutationFlags: MUTATION.value,
+    now: ctx.now,
+  };
 }
 
 /** KAI-116: what `kairos canvas` needs from this file. */
@@ -1328,7 +1347,8 @@ export async function run(argv: readonly string[], ctx: RunContext): Promise<Exi
       ctx.io.out(`kairos ${CLI_VERSION}\n`);
       return EXIT.ok;
     }
-    if (argv.includes("--help")) {
+    // `kairos vault run -- <cmd> --help` runs the command's own --help: only flags before `--` count.
+    if ((group === "vault" && argv.indexOf("--") >= 0 ? argv.slice(0, argv.indexOf("--")) : argv).includes("--help")) {
       ctx.io.out(USAGE);
       return EXIT.ok;
     }
@@ -1394,6 +1414,8 @@ export async function run(argv: readonly string[], ctx: RunContext): Promise<Exi
     if (group === "library") return await libraryCommand(verb, rest, ctx.io, libraryDeps(ctx, env)); // KAI-115
     if (group === "canvas") return await canvasCommand(verb, rest, ctx.io, canvasDeps(ctx, env)); // KAI-116
     if (group === "notify") return await notifyCommand(verb === undefined ? rest : [verb, ...rest], ctx.io, libraryDeps(ctx, env)); // KAI-156
+    // KAI-298: `vault run` exits with its child's own code, which is not one of EXIT's.
+    if (group === "vault") return (await vaultCommand(verb, rest, ctx.io, vaultDeps(ctx, env))) as ExitCode;
     if (group === "receipt") return await receipt(verb === undefined ? [] : [verb, ...rest], ctx, env);
     if (group === "retry") return await retry(verb === undefined ? rest : [verb, ...rest], ctx, env);
     throw new UsageError(`unknown command ${group}`);
