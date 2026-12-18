@@ -1,6 +1,9 @@
 // KAI-191 (M12 section 13): which screens a node can show. Its own desktop (macOS Screen Sharing, port
 // 5900), and the VNC servers this account runs on the node's loopback, one per virtual machine. A port
-// counts only when it answers with a VNC greeting. Other accounts' servers are never listed.
+// counts only when it answers with a VNC greeting, except a VM desktop that node-desktop.sh set up: that
+// one counts while its port listens and is never connected to, because TigerVNC counts every connection
+// that does not log in toward blocking its address, and every tunnel connection arrives from the same
+// loopback address. Other accounts' servers are never listed.
 import type { Runner } from "../runner.js";
 import { runOnNode } from "./ssh.js";
 
@@ -36,9 +39,10 @@ else
 fi
 for p in $(printf '%s\\n' $ports | sort -nu); do
   [ "$p" -gt ${SCREEN_SHARING_PORT} ] && [ "$p" -lt 6000 ] || continue
-  rfb "$p" || continue
-  ok=yes; [ -f "$HOME/.kairos-node/screens/$p.password" ] && ok=pw
-  echo "$p vm $ok $(head -c 80 "$HOME/.kairos-node/screens/$p" 2>/dev/null | head -n 1)"
+  f="$HOME/.kairos-node/screens/$p"
+  if [ -f "$f" ] && [ -f "$f.password" ]; then ok=pw
+  else rfb "$p" || continue; ok=yes; [ -f "$f.password" ] && ok=pw; fi
+  echo "$p vm $ok $(head -c 80 "$f" 2>/dev/null | head -n 1)"
 done
 exit 0
 `;
