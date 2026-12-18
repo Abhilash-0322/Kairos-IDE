@@ -290,8 +290,8 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // inspector column, so changing it (Settings, a drag) moves an open chat.
   const [qchatOpen, setQChatOpen] = useState(false);
   const qchatPreference = useViewPrefs().qchatSide;
-  // KAI-298: entering Project Review opens the rail with QChat's App Assistant in it, whatever side the
-  // chat docks on; the user's Back or Hide holds until they leave it (shell/rail-visibility.ts).
+  // KAI-298: entering Project Review opens QChat's App Assistant / Orchestrator pane on the right-hand
+  // side whatever side the chat docks on; closing or dragging it holds until they leave Project Review.
   const [projectChat, setProjectChat] = useState<ProjectReviewChat>(PROJECT_REVIEW_CHAT_IDLE);
   const projectReview = inProjectReview(wb.mode, wb.shownProjectId);
   if (projectChat.inReview !== projectReview) {
@@ -301,7 +301,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     if (step.chatOpen !== null) setQChatOpen(step.chatOpen);
   }
   const qchatSide = qchatShownSide(qchatPreference, projectChat);
-  /** Opening or closing QChat by the user: a close ends Project Review's left override. */
+  /** Opening or closing QChat by the user: a close ends Project Review's right-side override. */
   const setChatOpen = useCallback((open: boolean) => {
     setQChatOpen(open);
     if (!open) setProjectChat(projectReviewChatClosed);
@@ -315,8 +315,16 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   const qchatRight = qchatOpen && qchatSide === "right";
   const qchatShown = qchatRight || (qchatOpen && sidebarVisible);
   const [qchatDrag, setQChatDrag] = useState<QChatDockDrag | null>(null);
-  // KAI-298: docking by drag is the user's choice of side, so it ends Project Review's left override.
-  const qchatDock: QChatDock = useMemo(() => ({ onDrag: setQChatDrag, onDock: (side) => { viewPrefs.update({ qchatSide: side }); setProjectChat(projectReviewChatClosed); setQChatOpen(true); } }), []);
+  // KAI-298: docking by drag is the user's choice of side, so it ends Project Review's right-side override.
+  const qchatDock: QChatDock = useMemo(() => ({
+    onDrag: setQChatDrag,
+    onDock: (side) => {
+      viewPrefs.update({ qchatSide: side });
+      setProjectChat(projectReviewChatClosed);
+      setQChatOpen(true);
+      if (side === "left") setRailState((state) => railOpened(state, controller.current.mode));
+    },
+  }), [controller]);
   const toggleSidebar = useCallback(() => setRailState((state) => railToggled(state, controller.current.mode)), [controller]);
   // With Queue chat beside the queue, the inspector button brings the task details back.
   const toggleInspector = useCallback(() => {
@@ -560,7 +568,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
               onOpenSettings={openSettings} taskMapView={taskMapView} onTaskMapView={openTaskMap}
               scheduleOpen={scheduleOpen} onToggleSchedule={toggleSchedule} onOpenSchedule={openSchedule} scheduledCount={scheduleSnap.scheduledCount}
               qchatOpen={qchatOpen} onQChatOpen={setChatOpen} qchatDock={qchatDock} onReviewJoin={(id) => sync.requestApproval(id)}
-              qchatSide={qchatSide} {...(projectChat.leftChat ? { qchatPreferMode: "assistant" as const, qchatPreferSeq: projectChat.assistantSeq } : {})} />}
+              qchatSide={qchatSide} />}
             toolbar={
               <>
                 <ShellToolbar title={MODE_LABELS[wb.mode]}
@@ -596,7 +604,8 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
               </>
             }
             inspector={qchatRight
-              ? <QChatSidePanel bridge={bridge} projects={listState.projects} onSelectProject={(id) => { void model.selectProject(id); }} projectId={isAppProject(listState.selectedProjectId) ? null : listState.selectedProjectId ?? null} projectName={isAppProject(listState.selectedProjectId) ? null : shownProject?.name ?? null} onClose={() => setChatOpen(false)} dock={qchatDock} onOpenAgent={openAgentAnywhere} />
+              ? <QChatSidePanel bridge={bridge} projects={listState.projects} onSelectProject={(id) => { void model.selectProject(id); }} projectId={isAppProject(listState.selectedProjectId) ? null : listState.selectedProjectId ?? null} projectName={isAppProject(listState.selectedProjectId) ? null : shownProject?.name ?? null} onClose={() => setChatOpen(false)} dock={qchatDock} onOpenAgent={openAgentAnywhere}
+                  {...(projectChat.rightChat ? { preferMode: "assistant" as const, preferSeq: projectChat.assistantSeq } : {})} />
               : inspectorVisible ? <Inspector /> : undefined}
             statusBar={<StatusBar left={coordinatorLine(listState)} center={daemonReady ? <UsageMeters bridge={bridge} events={model} activeProviders={usageProviders} /> : null} right={<span className="muted">{MODE_LABELS[wb.mode]} mode</span>} />}
           />

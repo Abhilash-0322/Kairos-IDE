@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-  KAI-298 Lane 4 (vault-prototype): Project Review + leftmost QChat App Assistant + central plan +
+  KAI-298 Lane 4 (vault-prototype): Project Review + right-hand QChat App Assistant/Orchestrator + central plan +
   Project Vault, as one self-contained page for Kairos's Prototype Canvas (preview://localhost).
 
   Editing map: each data-section names the live renderer surface an edit applies to.
     app-toolbar          shell/ShellToolbar.tsx + the .wb-segmented mode switcher (app.css)
-    qchat-app-assistant  qchat/QChatPanel.tsx (.qchat.assistant), shown leftmost in Project Review
+    qchat-app-assistant  qchat/QChatPanel.tsx (.qchat.assistant), shown on the right-hand side in Project Review
     project-review-tabs  review/BranchPanel.tsx, review/ChangesPanel.tsx, the Docs list, and the Vault tab (renderer/vault/, Lane 3)
     center-pane          the document tabs: plan.md in the Markdown live preview, and the Vault Manager (renderer/vault/, Lane 3)
     vault-*              the Vault Manager's sub-tabs: entries, import, security, audit
@@ -139,7 +139,7 @@ button { cursor: default; }
 
 /* ---- Window ---- */
 .proto-app { display: grid; grid-template-rows: var(--proto-toolbar-height) 1fr var(--proto-statusbar-height); height: 100vh; min-height: 640px; min-width: 1040px; overflow: hidden; }
-.proto-body { display: grid; grid-template-columns: var(--proto-qchat-width) var(--proto-review-width) minmax(0, 1fr); min-height: 0; }
+.proto-body { display: grid; grid-template-columns: var(--proto-review-width) minmax(0, 1fr) var(--proto-qchat-width); min-height: 0; }
 
 /* ---- Toolbar (ShellToolbar) ---- */
 .shell-toolbar { display: flex; align-items: center; gap: 8px; height: var(--proto-toolbar-height); padding: 0 10px 0 78px; background: var(--fq-chrome); border-bottom: 1px solid var(--fq-border); position: relative; }
@@ -167,8 +167,8 @@ button { cursor: default; }
 .proto-column { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--fq-border); }
 .proto-column-head { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-bottom: 1px solid var(--fq-border); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fq-text-muted); flex-shrink: 0; }
 
-/* ---- QChat (qchat.css) ---- */
-.qchat-column { background: var(--fq-sidebar-bg); }
+/* ---- QChat (qchat.css, docked right in Project Review) ---- */
+.qchat-column { background: var(--fq-sidebar-bg); border-right: none; border-left: 1px solid var(--fq-border); }
 .qchat { display: flex; flex-direction: column; min-height: 0; flex: 1; gap: 6px; padding: 8px; font-size: 12.5px; }
 .qchat-modes { display: flex; gap: 2px; padding: 2px; flex-shrink: 0; border-radius: var(--fq-radius-sm); border: 1px solid var(--fq-border); background: var(--fq-surface); }
 .qchat-mode { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 24px; padding: 0 8px; border: none; border-radius: 5px; background: transparent; color: var(--fq-text-muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
@@ -542,75 +542,6 @@ textarea.vault-input { height: auto; min-height: 64px; padding: 6px 9px; resize:
   </header>
 
   <main class="proto-body" id="app-body">
-
-    <!-- ===================== Leftmost: QChat App Assistant ===================== -->
-    <aside class="proto-column qchat-column" id="qchat-panel" data-section="qchat-app-assistant" aria-label="QChat">
-      <div class="qchat central assistant" id="qchat">
-        <div class="qchat-modes" role="tablist" aria-label="QChat mode" id="qchat-modes">
-          <button type="button" role="tab" aria-selected="false" class="qchat-mode orchestrator" id="qchat-mode-orchestrator" data-action="qchat-mode" data-qchat-mode="orchestrator"><span class="qchat-mode-dot" aria-hidden="true"></span>Orchestrator<span class="qchat-mode-badge" aria-label="1 needs you">1</span></button>
-          <button type="button" role="tab" aria-selected="true" class="qchat-mode assistant on" id="qchat-mode-assistant" data-action="qchat-mode" data-qchat-mode="assistant">App Assistant</button>
-        </div>
-        <div class="qchat-scope" id="qchat-scope">Opened by Project Review · helps with the Kairos plan, tasks, and Vault</div>
-        <div class="qchat-tabs" role="tablist" aria-label="QChat tabs" id="qchat-tabs">
-          <div class="qchat-tab on" id="qchat-tab-plan"><button type="button" role="tab" aria-selected="true" class="qchat-tab-pick" data-action="qchat-tab" data-tab="plan"><span class="qchat-tab-title">Project plan</span></button></div>
-          <div class="qchat-tab" id="qchat-tab-vault"><button type="button" role="tab" aria-selected="false" class="qchat-tab-pick" data-action="qchat-tab" data-tab="vault"><span class="qchat-tab-title">Vault setup</span></button></div>
-          <button type="button" class="qchat-tab-add" id="qchat-tab-add" aria-label="New chat tab" title="New chat tab" data-action="qchat-tab-add"><svg class="fq-icon"><use href="#i-plus"/></svg></button>
-        </div>
-        <div class="qchat-settings" id="qchat-settings">
-          <button type="button" class="qchat-menu" id="qchat-provider" title="The agent that answers in the App Assistant's tabs">Claude<svg class="fq-icon"><use href="#i-chevron"/></svg></button>
-          <button type="button" class="qchat-menu model" id="qchat-model" title="The model the next message runs on">Opus 5.5<svg class="fq-icon"><use href="#i-chevron"/></svg></button>
-          <button type="button" class="qchat-menu" id="qchat-effort" title="Reasoning effort for the next message">medium<svg class="fq-icon"><use href="#i-chevron"/></svg></button>
-          <span class="spacer"></span>
-          <button type="button" class="qchat-clear" id="qchat-clear" title="Erase this conversation and start a fresh session" data-action="qchat-clear">Clear Chat</button>
-        </div>
-
-        <div class="qchat-transcript" id="qchat-transcript" aria-live="polite">
-          <div class="qchat-msg watch" id="qchat-msg-1">
-            <div class="qchat-msg-head"><span class="qchat-msg-label"><svg class="fq-icon"><use href="#i-sparkle"/></svg>KAIROS</span></div>
-            <div class="qchat-md"><p>Project Review opened <strong>plan.md</strong>, the Kairos central plan. The App Assistant can edit the plan, file tasks, and set up the Vault.</p></div>
-          </div>
-          <div class="qchat-msg user" id="qchat-msg-2">
-            <div class="qchat-msg-head"><span class="qchat-msg-label"><svg class="fq-icon"><use href="#i-person"/></svg>YOU</span></div>
-            <div class="qchat-md"><p>Add a Stripe webhook step to Phase 3. The Claude agent on KAI-298 needs the webhook signing value to run its tests.</p></div>
-          </div>
-          <div class="qchat-msg agent" id="qchat-msg-3">
-            <div class="qchat-msg-head"><span class="qchat-msg-label"><svg class="fq-icon"><use href="#i-terminal"/></svg>APP ASSISTANT</span></div>
-            <div class="qchat-md">
-              <p>Added <strong>3.4 Stripe webhook tests</strong> to Phase 3 of <code>plan.md</code>, linked to <a class="md-task-link" href="#plan-phase-3" data-action="open-plan">KAI-298</a>.</p>
-              <p>Please <strong>don't paste the value here</strong>. The agent has already requested <code>STRIPE_WEBHOOK_SECRET</code>, so add it in <strong>Vault</strong>. The agent then runs:</p>
-              <pre>kairos vault run --keys STRIPE_WEBHOOK_SECRET -- pnpm test:webhooks</pre>
-              <p>kairosd puts the value into that one process and removes it from the output. The agent's shell, its transcript, and this chat never see it.</p>
-              <div class="qchat-chip-row">
-                <button type="button" class="qchat-chip accent" id="qchat-chip-add-request" data-action="fulfil-request" data-request="req-stripe">Add STRIPE_WEBHOOK_SECRET</button>
-                <button type="button" class="qchat-chip" id="qchat-chip-open-plan" data-action="open-plan">Open plan.md</button>
-              </div>
-            </div>
-          </div>
-          <div class="qchat-msg user" id="qchat-msg-4">
-            <div class="qchat-msg-head"><span class="qchat-msg-label"><svg class="fq-icon"><use href="#i-person"/></svg>YOU</span></div>
-            <div class="qchat-md"><p>What's still open in the plan?</p></div>
-          </div>
-          <div class="qchat-msg agent" id="qchat-msg-5">
-            <div class="qchat-msg-head"><span class="qchat-msg-label"><svg class="fq-icon"><use href="#i-terminal"/></svg>APP ASSISTANT</span></div>
-            <div class="qchat-md">
-              <p>Three items in <strong>Phase 3 · Project Vault</strong>:</p>
-              <ul>
-                <li><a class="md-task-link" href="#plan-phase-3" data-action="open-plan">KAI-298</a> Vault Manager UI: in review (Lane 3)</li>
-                <li>Stripe webhook tests: waiting on <code>STRIPE_WEBHOOK_SECRET</code></li>
-                <li>Mac Login Password unlock: QA on this Mac</li>
-              </ul>
-              <p>Nothing else is blocked. Want me to file the webhook tests as their own task?</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="qchat-composer" id="qchat-composer">
-          <textarea class="qchat-input" id="qchat-input" rows="1" placeholder="Ask the App Assistant about the plan, tasks, or Vault…" aria-label="Message the App Assistant"></textarea>
-          <button type="button" class="qchat-send" id="qchat-send" aria-label="Send" title="Send (Return)" data-action="qchat-send" disabled><svg class="fq-icon"><use href="#i-send"/></svg></button>
-        </div>
-        <div class="qchat-hint" id="qchat-hint"><svg class="fq-icon"><use href="#i-shield"/></svg>Never paste keys or tokens in chat; store them in the Vault.</div>
-      </div>
-    </aside>
 
     <!-- ===================== Left: Project Review tab group ===================== -->
     <section class="proto-column review-column" id="review-panel" data-section="project-review-tabs" aria-label="Project Review">
@@ -1047,6 +978,75 @@ BROKEN LINE WITHOUT EQUALS</textarea>
         </div>
       </div>
     </section>
+
+    <!-- ===================== Right: QChat App Assistant / Orchestrator ===================== -->
+    <aside class="proto-column qchat-column" id="qchat-panel" data-section="qchat-app-assistant" aria-label="QChat">
+      <div class="qchat central assistant" id="qchat">
+        <div class="qchat-modes" role="tablist" aria-label="QChat mode" id="qchat-modes">
+          <button type="button" role="tab" aria-selected="false" class="qchat-mode orchestrator" id="qchat-mode-orchestrator" data-action="qchat-mode" data-qchat-mode="orchestrator"><span class="qchat-mode-dot" aria-hidden="true"></span>Orchestrator<span class="qchat-mode-badge" aria-label="1 needs you">1</span></button>
+          <button type="button" role="tab" aria-selected="true" class="qchat-mode assistant on" id="qchat-mode-assistant" data-action="qchat-mode" data-qchat-mode="assistant">App Assistant</button>
+        </div>
+        <div class="qchat-scope" id="qchat-scope">Opened on the right by Project Review · helps with the Kairos plan, tasks, and Vault</div>
+        <div class="qchat-tabs" role="tablist" aria-label="QChat tabs" id="qchat-tabs">
+          <div class="qchat-tab on" id="qchat-tab-plan"><button type="button" role="tab" aria-selected="true" class="qchat-tab-pick" data-action="qchat-tab" data-tab="plan"><span class="qchat-tab-title">Project plan</span></button></div>
+          <div class="qchat-tab" id="qchat-tab-vault"><button type="button" role="tab" aria-selected="false" class="qchat-tab-pick" data-action="qchat-tab" data-tab="vault"><span class="qchat-tab-title">Vault setup</span></button></div>
+          <button type="button" class="qchat-tab-add" id="qchat-tab-add" aria-label="New chat tab" title="New chat tab" data-action="qchat-tab-add"><svg class="fq-icon"><use href="#i-plus"/></svg></button>
+        </div>
+        <div class="qchat-settings" id="qchat-settings">
+          <button type="button" class="qchat-menu" id="qchat-provider" title="The agent that answers in the App Assistant's tabs">Claude<svg class="fq-icon"><use href="#i-chevron"/></svg></button>
+          <button type="button" class="qchat-menu model" id="qchat-model" title="The model the next message runs on">Opus 5.5<svg class="fq-icon"><use href="#i-chevron"/></svg></button>
+          <button type="button" class="qchat-menu" id="qchat-effort" title="Reasoning effort for the next message">medium<svg class="fq-icon"><use href="#i-chevron"/></svg></button>
+          <span class="spacer"></span>
+          <button type="button" class="qchat-clear" id="qchat-clear" title="Erase this conversation and start a fresh session" data-action="qchat-clear">Clear Chat</button>
+        </div>
+
+        <div class="qchat-transcript" id="qchat-transcript" aria-live="polite">
+          <div class="qchat-msg watch" id="qchat-msg-1">
+            <div class="qchat-msg-head"><span class="qchat-msg-label"><svg class="fq-icon"><use href="#i-sparkle"/></svg>KAIROS</span></div>
+            <div class="qchat-md"><p>Project Review opened <strong>plan.md</strong>, the Kairos central plan. The App Assistant can edit the plan, file tasks, and set up the Vault.</p></div>
+          </div>
+          <div class="qchat-msg user" id="qchat-msg-2">
+            <div class="qchat-msg-head"><span class="qchat-msg-label"><svg class="fq-icon"><use href="#i-person"/></svg>YOU</span></div>
+            <div class="qchat-md"><p>Add a Stripe webhook step to Phase 3. The Claude agent on KAI-298 needs the webhook signing value to run its tests.</p></div>
+          </div>
+          <div class="qchat-msg agent" id="qchat-msg-3">
+            <div class="qchat-msg-head"><span class="qchat-msg-label"><svg class="fq-icon"><use href="#i-terminal"/></svg>APP ASSISTANT</span></div>
+            <div class="qchat-md">
+              <p>Added <strong>3.4 Stripe webhook tests</strong> to Phase 3 of <code>plan.md</code>, linked to <a class="md-task-link" href="#plan-phase-3" data-action="open-plan">KAI-298</a>.</p>
+              <p>Please <strong>don't paste the value here</strong>. The agent has already requested <code>STRIPE_WEBHOOK_SECRET</code>, so add it in <strong>Vault</strong>. The agent then runs:</p>
+              <pre>kairos vault run --keys STRIPE_WEBHOOK_SECRET -- pnpm test:webhooks</pre>
+              <p>kairosd puts the value into that one process and removes it from the output. The agent's shell, its transcript, and this chat never see it.</p>
+              <div class="qchat-chip-row">
+                <button type="button" class="qchat-chip accent" id="qchat-chip-add-request" data-action="fulfil-request" data-request="req-stripe">Add STRIPE_WEBHOOK_SECRET</button>
+                <button type="button" class="qchat-chip" id="qchat-chip-open-plan" data-action="open-plan">Open plan.md</button>
+              </div>
+            </div>
+          </div>
+          <div class="qchat-msg user" id="qchat-msg-4">
+            <div class="qchat-msg-head"><span class="qchat-msg-label"><svg class="fq-icon"><use href="#i-person"/></svg>YOU</span></div>
+            <div class="qchat-md"><p>What's still open in the plan?</p></div>
+          </div>
+          <div class="qchat-msg agent" id="qchat-msg-5">
+            <div class="qchat-msg-head"><span class="qchat-msg-label"><svg class="fq-icon"><use href="#i-terminal"/></svg>APP ASSISTANT</span></div>
+            <div class="qchat-md">
+              <p>Three items in <strong>Phase 3 · Project Vault</strong>:</p>
+              <ul>
+                <li><a class="md-task-link" href="#plan-phase-3" data-action="open-plan">KAI-298</a> Vault Manager UI: in review (Lane 3)</li>
+                <li>Stripe webhook tests: waiting on <code>STRIPE_WEBHOOK_SECRET</code></li>
+                <li>Mac Login Password unlock: QA on this Mac</li>
+              </ul>
+              <p>Nothing else is blocked. Want me to file the webhook tests as their own task?</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="qchat-composer" id="qchat-composer">
+          <textarea class="qchat-input" id="qchat-input" rows="1" placeholder="Ask the App Assistant about the plan, tasks, or Vault…" aria-label="Message the App Assistant"></textarea>
+          <button type="button" class="qchat-send" id="qchat-send" aria-label="Send" title="Send (Return)" data-action="qchat-send" disabled><svg class="fq-icon"><use href="#i-send"/></svg></button>
+        </div>
+        <div class="qchat-hint" id="qchat-hint"><svg class="fq-icon"><use href="#i-shield"/></svg>Never paste keys or tokens in chat; store them in the Vault.</div>
+      </div>
+    </aside>
   </main>
 
   <!-- ===================== Status bar ===================== -->
