@@ -86,7 +86,7 @@ export function launchReadiness(snapshot: CapacitySnapshot): LaunchReadiness {
 export interface LaunchAdvice {
   readiness: LaunchReadiness;
   agentBudget: number;
-  /** Short lines the panel cycles through every few seconds. */
+  /** Short lines the panel cycles through every few seconds; each must fit one line of the rail. */
   tips: string[];
 }
 
@@ -98,13 +98,13 @@ export function launchAdvice(snapshot: CapacitySnapshot, trend: CapacityTrend): 
   const tips: string[] = [];
   switch (readiness) {
     case "comfortable":
-      tips.push(budget > 0 ? `Room for about ${budget} more agent${budget === 1 ? "" : "s"}.` : "Light load, but no clear headroom for another heavy agent.");
+      tips.push(budget > 0 ? `Room for about ${budget} more agent${budget === 1 ? "" : "s"}.` : "Light load, but no room for a heavy agent.");
       break;
     case "cautious":
-      tips.push("One more agent is fine; a batch would slow everything down.");
+      tips.push("One more agent is fine; avoid a batch.");
       break;
     case "strained":
-      tips.push("Saturated right now. Wait, or schedule the launch for later.");
+      tips.push("Saturated. Wait, or schedule for later.");
       break;
   }
   tips.push(`CPU ${percent(snapshot.cpuUsedFraction)}% of ${snapshot.cpuCoreCount} cores${trend === "rising" ? " and climbing." : trend === "easing" ? " and easing." : "."}`);
