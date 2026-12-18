@@ -49,12 +49,15 @@ test("a plain command launch and its resume are refused at the working cap, with
 test("the same plain command sent twice at once, at the last slot, starts one agent; so does its resume", { skip, timeout: 60_000 }, async (t) => {
   const support = tempSupport(t);
   const daemon = await startReady(t, support, ["--test-no-dialogs"], { hostBin: HOST_BIN });
-  const c = await client.connect(socketPath(support), { timeoutMs: 20_000 });
-  t.after(() => c.close());
-  assert.equal((await c.request("hello", client.helloBody(daemon.token, { role: "desktop" }))).ok, true);
+  // Two connections, as when a client reconnects and sends again, so kairosd works on both sends at once.
+  const [c, d] = await Promise.all([1, 2].map(() => client.connect(socketPath(support), { timeoutMs: 20_000 })));
+  for (const each of [c, d]) {
+    t.after(() => each.close());
+    assert.equal((await each.request("hello", client.helloBody(daemon.token, { role: "desktop" }))).ok, true);
+  }
   assert.equal((await c.request("settings.update", { command_id: uuidv7(), changes: { "sessions.max_agents": 1 } })).ok, true);
   const rows = async () => (await c.request("session.list")).body.sessions;
-  const twice = (type, body) => Promise.all([c.request(type, body), c.request(type, body)]);
+  const twice = (type, body) => Promise.all([c.request(type, body), d.request(type, body)]);
 
   const [first, second] = await twice("session.create", { command_id: uuidv7(), argv: ["/bin/cat"], cwd: "/tmp", env: { PATH: "/usr/bin:/bin" }, cols: 80, rows: 24, task_id: "KAI-178", agent_id: "twice", resume_argv: ["/bin/cat"] });
   assert.equal(first.ok && second.ok, true, JSON.stringify([first.error, second.error]));
