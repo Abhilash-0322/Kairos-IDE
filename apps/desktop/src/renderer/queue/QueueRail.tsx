@@ -154,15 +154,17 @@ export function QueueRail(props: QueueRailProps) {
   // A task chip in the Process surfaces shows its task here: Focus, Completed or Archived, selected, scrolled to.
   useEffect(() => onReveal((key) => {
     const upper = key.toUpperCase();
-    const open = state.tasks.find((t) => t.key?.toUpperCase() === upper);
-    const closedTask = open === undefined ? (state.closedTasks ?? []).find((t) => t.key?.toUpperCase() === upper) : undefined;
+    // The model's own lists: a reveal right after a project switch comes before this rail has drawn them.
+    const { tasks, closedTasks } = model.current;
+    const open = tasks.find((t) => t.key?.toUpperCase() === upper);
+    const closedTask = open === undefined ? (closedTasks ?? []).find((t) => t.key?.toUpperCase() === upper) : undefined;
     const task = open ?? closedTask;
     if (task === undefined) { setRailMessage(`${upper} is not among this project's loaded tasks.`); return; }
     setTab(task.archived === true ? "archived" : open !== undefined ? "focus" : "completed");
     setQuery("");
     setClickedTaskId(task.task_id);
     setScrollTo((last) => ({ taskId: task.task_id, n: (last?.n ?? 0) + 1 }));
-  }), [state.tasks, state.closedTasks]);
+  }), [model]);
 
   // KAI-121: the agent the user selects beside the rail (a multiplexer tile, the
   // open agent panel) shows its task here: selected (over an earlier card

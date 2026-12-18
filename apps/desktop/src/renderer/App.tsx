@@ -72,7 +72,7 @@ import { openReportsSettings, useScheduleSnapshot } from "./schedule/entry.js";
 import type { QueueTask } from "./api/tasks.js";
 import { leadAgent } from "./supervise/model.js";
 import { taskHandle } from "./queue/queue-view.js";
-import { requestReveal } from "./development/context.js";
+import { requestReveal, revealAnywhere } from "./development/context.js";
 import { RoleLayer } from "./agent-role.js";
 
 /** One main window until M13 adds more; the layout payload records it (M14). */
@@ -464,7 +464,12 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     openProjectVault: (projectId) => { showWorkbench(); controller.openProjectVault(projectId); },
     // KAI-121: a selected task card highlights its agent in the multiplexer.
     selectTask: (taskId, agentId) => { setSettingsOpen(false); controller.selectTask(taskId, agentId); },
-  }), [controller, showWorkbench]);
+    // KAI-295: a task named in Settings shows in the sidebar; Settings stays open.
+    revealTask: (taskId) => {
+      setRailState((state) => railOpened(state, controller.current.mode));
+      void revealAnywhere(bridge, model, taskId).catch((error: unknown) => console.info(`[settings] task ${taskId} not shown: ${(error as Error).message}`));
+    },
+  }), [bridge, controller, model, showWorkbench]);
 
   // KAI-118, M20 native notifications: the desktop claims and shows banners for attention.raised
   // events (never a focus change); a clicked banner selects its task's project and opens the agent,

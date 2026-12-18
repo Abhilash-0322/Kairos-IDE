@@ -72,6 +72,8 @@ export interface WorkbenchIntents {
    * then shows that task (its Evidence and plan) instead of another task's agent.
    */
   selectTask?(taskId: string, agentId: string | null): void;
+  /** KAI-295 addition: shows a task of any project in the sidebar, and leaves what is open beside it (Settings) alone. */
+  revealTask?(taskId: string): void;
 }
 
 /** Stable identity for a root, for panel IDs and maps. */

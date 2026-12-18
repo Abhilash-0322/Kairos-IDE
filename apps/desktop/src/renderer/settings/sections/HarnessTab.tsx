@@ -1,5 +1,6 @@
 // KAI-127 lane 1: Settings › Harness Configs, Focus Queue's harnessConfigsTab in its order.
 //   (KAI-184: no Default agent section; New Task and New Agent remember the last launch per device.)
+//   Task cleaner             cleaner.provider, model, effort, and its button and report (harness-cleaner.tsx, KAI-295).
 //   Core agents              the group heading and its intro.
 //   Provider order           models.provider_order, the fallback list (harness-provider-order.tsx, KAI-152).
 //   QChat agent              qchat.provider, model, effort, auto_clear_minutes (harness-qchat.tsx, KAI-130 QChat port).
@@ -9,7 +10,6 @@
 //   Data placement agent     capture.enabled, then Live agent status (activity.enabled, which runs on
 //                            this agent's model), "Run extraction on", model, effort.
 //   Development steward      development.steward (api/development-tools.ts).
-//   Task cleaner             cleaner.provider, model, effort, and its button and report (harness-cleaner.tsx, KAI-295).
 //   Structured output        output.structured, the optional report format (KAI-255).
 //   Prompt history           capture.store_user_prompts.
 //   Agent contracts          the selected project's role contracts (harness-contracts.tsx).
@@ -48,6 +48,8 @@ export function HarnessTab(props: { ctx: SettingsContext }) {
   const raw = s as Record<string, unknown> | null;
   return (
     <>
+      <TaskCleanerSection ctx={ctx} />
+
       <GroupHeading title="Core agents" />
       <p className="settings-group-intro">{CORE_AGENTS_INTRO}</p>
       {ctx.otherDevice !== undefined ? <p className="settings-group-intro">The model menus list what this {remoteHost()}&apos;s provider CLIs offer; {ctx.otherDevice} may offer others.</p> : null}
@@ -87,8 +89,6 @@ export function HarnessTab(props: { ctx: SettingsContext }) {
           detail={placementOn ? "Sync in the Process view runs a pass at once." : "Off while the task placement agent is off."}
           onChange={(next) => ctx.change({ [STEWARD_SETTING]: next } as Partial<CoreSettings>)} />
       </SettingsSection>
-
-      <TaskCleanerSection ctx={ctx} />
 
       <SettingsSection title="Structured output" detail={STRUCTURED_OUTPUT_DETAIL}>
         <SettingToggle label="Ask agents for structured reports" ariaLabel="Structured output" checked={s?.["output.structured"] ?? false} disabled={disabled}
