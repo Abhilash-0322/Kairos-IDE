@@ -393,7 +393,7 @@ export function TaskCard(props: {
                 <>
                   {activeAgents.map((agent) => (
                     <AgentRow key={agent.agent_id} bridge={props.bridge} model={props.model} agent={agent} selected={agent.agent_id === props.selectedAgentId} stale={props.stale}
-                      task={agentContext} compact={condensed} restoreTerminalFocus={props.restoreTerminalFocus} onOpen={() => { markNoticesViewed(); intents.openAgent(agent.agent_id); }} />
+                      task={agentContext} queueTask={task} compact={condensed} restoreTerminalFocus={props.restoreTerminalFocus} onOpen={() => { markNoticesViewed(); intents.openAgent(agent.agent_id); }} />
                   ))}
                   {activeAgents.length === 0 ? <div className="fq-empty">No active agents</div> : null}
                   {/* KAI-220: the way back to an agent that ended a while ago; its row has Play. */}
@@ -408,7 +408,7 @@ export function TaskCard(props: {
                       </div>
                       {archivedAgents.map((agent) => (
                         <AgentRow key={agent.agent_id} bridge={props.bridge} model={props.model} agent={agent} selected={false} stale={props.stale}
-                          task={agentContext} compact={condensed} restoreTerminalFocus={props.restoreTerminalFocus} onOpen={() => { markNoticesViewed(); intents.openAgent(agent.agent_id); }} />
+                          task={agentContext} queueTask={task} compact={condensed} restoreTerminalFocus={props.restoreTerminalFocus} onOpen={() => { markNoticesViewed(); intents.openAgent(agent.agent_id); }} />
                       ))}
                     </div>
                   ) : null}

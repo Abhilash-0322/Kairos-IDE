@@ -34,7 +34,7 @@
 .fq-collapsed-count { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fq-text-muted); }
 
 /* Generic controls inside the rail. */
-.queue-rail button.primary, .fq-sheet button.primary {
+.queue-rail button.primary, .fq-sheet button.primary, .fq-placements button.primary {
   background: var(--fq-accent);
   border: 1px solid transparent;
   color: var(--fq-on-accent);
@@ -258,6 +258,25 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
 .fq-notice-file-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fq-notice-file { margin-top: 6px; padding: 6px 8px; max-height: 60vh; overflow: auto; background: var(--fq-surface); border-radius: var(--fq-radius-sm); }
 
+/* KAI-239: launches still being placed after their sheet closed (PlacementList.tsx). */
+.fq-placements { list-style: none; flex: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 38vh; overflow-y: auto; color: var(--fq-text); font: var(--fq-font-size)/1.4 var(--fq-font); }
+.rail-footer > .fq-placements { margin: 4px 0 8px; }
+.fq-placements.floating { position: fixed; top: 52px; right: 16px; z-index: 40; width: min(340px, calc(100vw - 32px)); box-shadow: var(--fq-shadow); border-radius: var(--fq-radius-sm); }
+.fq-placement { --placement-tone: var(--fq-text-muted); padding: 6px 10px; border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm); background: var(--fq-surface); font-size: 12px; }
+.fq-placement.tone-busy { --placement-tone: var(--fq-accent); }
+.fq-placement.tone-ok { --placement-tone: var(--fq-success); }
+.fq-placement.tone-warn { --placement-tone: var(--fq-warning); }
+.fq-placement.tone-bad { --placement-tone: var(--fq-danger); }
+.fq-placement-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fq-placement-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--placement-tone); }
+.fq-placement-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.fq-placement-close { display: inline-flex; padding: 2px; border: none; background: none; color: var(--fq-text-muted); cursor: pointer; }
+.fq-placement-close:hover { color: var(--fq-text); }
+.fq-placement-meta { display: flex; flex-wrap: wrap; gap: 0 8px; padding-left: 15px; color: var(--fq-text-muted); font-size: 11px; overflow-wrap: anywhere; }
+.fq-placement.tone-busy .fq-placement-state, .fq-placement.tone-bad .fq-placement-state, .fq-placement.tone-warn .fq-placement-state { color: var(--placement-tone); }
+.fq-placement .fq-match-question { margin-top: 6px; font-size: 12px; }
+.fq-placement .fq-match-question button { font: inherit; }
+
 /* View Context (the plan is the first row of the context tree, KAI-112). */
 .fq-card-actions { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 4px 12px 8px; }
 .fq-card-actions button, .fq-detail-agent button {
@@ -336,6 +355,13 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
 .queue-rail .fq-agent-activity.idle .fq-activity-text { color: var(--fq-text-muted); font-style: italic; }
 @keyframes fq-activity-pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .queue-rail .fq-agent-activity.live .fq-activity-dot { animation: none; } }
+/* KAI-300: a full row's last line. The activity phrase, then in the bottom right corner the device the
+   agent runs on and the orchestrator's icon. Without a phrase the corner still sits at the right. */
+.queue-rail .fq-agent-tail { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.queue-rail .fq-agent-tail > .fq-agent-activity { flex: 1 1 auto; }
+.queue-rail .fq-agent-corner { flex: 0 0 auto; max-width: 60%; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.queue-rail .fq-agent-corner .fq-device { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fq-device-self { font-size: 11px; color: var(--fq-text-faint, var(--fq-text-muted)); }
 .queue-rail .fq-status-pill {
   display: inline-block; padding: 4px 10px; border-radius: 11px; font-size: 11px; line-height: 1.1;
   background: var(--fq-surface); border: 1px solid var(--fq-border); color: var(--fq-text-muted);
@@ -595,6 +621,16 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
 .fq-device-meta { grid-area: meta; font-size: 11.5px; color: var(--fq-text-muted); white-space: nowrap; }
 .fq-device-meta > span + span::before, .fq-task-fields-preview > span + span::before { content: " · "; }
 .fq-device-detail { grid-area: detail; font-size: 11px; color: var(--fq-text-muted); }
+/* KAI-191: cluster nodes, indented under the desktop they are behind, and the chosen node's screens. */
+.fq-device-heading { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px 0 9px; }
+.fq-device-heading .fq-dot { flex: none; }
+.fq-device-heading .fq-dot.online { background: var(--fq-sync-live); }
+.fq-device-heading .fq-device-name { flex: 1; }
+.fq-node-list { display: flex; flex-direction: column; gap: 4px; margin-left: 12px; padding-left: 10px; border-left: 1px solid var(--fq-border); }
+.fq-node-launch { font-size: 11.5px; }
+.fq-node-screens { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--fq-border); padding-top: 8px; min-width: 0; }
+.fq-node-screen { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name meta action" "detail detail detail"; align-items: center; column-gap: 10px; row-gap: 1px; }
+.fq-node-screen button { grid-area: action; }
 .fq-advanced { border-top: 1px solid var(--fq-border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .fq-advanced > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; user-select: none; }
 .fq-advanced[open] > summary { margin-bottom: 4px; }

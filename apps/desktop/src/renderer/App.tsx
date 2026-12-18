@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { BridgeContext, hostBridge, type DaemonStatus, type KairosBridge } from "./bridge.js";
 import { ListModel, type ListState } from "./load.js";
 import { joinDisplayParts } from "@kairos/domain/format-status";
+import { PlacementList } from "./queue/PlacementList.js";
 import { QueueRail } from "./queue/QueueRail.js";
 import { QChatSidePanel, type QChatDock, type QChatDockDrag } from "./qchat/QChatPanel.js"; // KAI-130 QChat port
 import { WorkbenchIntentsContext, type WorkbenchIntents } from "./workbench/intents.js";
@@ -26,12 +27,14 @@ import { useModelCatalog } from "./model-catalog.js"; // KAI-242
 import { projectProviders } from "./usage-limits/model.js";
 import { Inspector } from "./shell/Inspector.js";
 import { railForMode, railInMode, railOpened, railToggled, taskBadgeShownIn, type RailState } from "./shell/rail-visibility.js";
+import { PROJECT_REVIEW_CHAT_IDLE, inProjectReview, projectReviewChatClosed, projectReviewChatStep, qchatShownSide, type ProjectReviewChat } from "./shell/rail-visibility.js"; // KAI-298
 import { badgeProject, badgeTask, badgeTaskById } from "./shell/TaskBadge.js";
 import { ScopePicker } from "./shell/ScopePicker.js"; // KAI-241
 import { SELECTED_AGENT_KEY, WorkbenchController, type KeyValueStore } from "./workbench/controller.js";
 import { WorkbenchServicesContext, type WorkbenchServices } from "./workbench/services.js";
 import { ModeSwitcher, Workbench, useControllerSnapshot } from "./workbench/Workbench.js";
-import { MODE_LABELS, REVIEW_PLAN_PATH } from "./workbench/modes.js";
+import { MODE_LABELS, REVIEW_PLAN_PATH, resolveProjectPlan } from "./workbench/modes.js";
+import { hideOtherVaults } from "./vault/index.js"; // KAI-298
 import { statFiles } from "./api/files.js";
 import { awaitingCount, listCanvases } from "./canvas/model.js";
 import { SuperviseSummary, SuperviseViewMenu } from "./supervise/SupervisePanel.js";
@@ -42,6 +45,8 @@ import { chooseLayout, type Layout } from "./layout.js";
 import { MobileShell } from "./mobile/MobileShell.js";
 import type { ConnectionInfo } from "./mobile/SettingsScreen.js";
 import { isDemoBridge } from "./mobile/demo-bridge.js";
+import { allows, deviceAccess } from "./mobile/device-access.js";
+import { AppearanceSyncController } from "./theme/appearance-sync.js";
 import { demoDrafts } from "./mobile/demo-data.js";
 import type { DraftData } from "./mobile/draft-sources.js";
 import { RemotePanel } from "./remote/RemotePanel.js";
@@ -49,6 +54,7 @@ import { RemotePill } from "./remote/RemotePill.js";
 import { RemoteStore } from "./remote/store.js";
 import { SyncStore } from "./devices-sync/store.js"; // KAI-193 L4: Devices and sync
 import { SyncPill } from "./devices-sync/SyncPill.js";
+import { setThisDeviceLabel } from "./device-origin.js"; // KAI-300
 import { UpdatesStore } from "./updates/store.js"; // KAI-195: owed drains
 import { UpdatesPill } from "./updates/UpdatesCard.js";
 import { saveSettingsTab } from "./settings/model.js";
@@ -232,6 +238,11 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
         const [stat] = await statFiles(bridge, { kind: "task", task_id: taskId }, [REVIEW_PLAN_PATH]);
         return stat?.exists === true && stat.kind !== "dir";
       },
+      // KAI-298: entering Review's project view opens the project's central plan or master plan.
+      projectPlan: async (projectId) => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        return resolveProjectPlan(projectId, (root, paths) => statFiles(bridge, root, paths));
+      },
       // KAI-241: with no task picked, Review shows the rail's project; All has no repository to show.
       currentProject: () => {
         const { phase, selectedProjectId } = model.current;
@@ -246,6 +257,15 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // view follows the rail to another project.
   const railProject = listState.phase === "ready" && !isAppProject(listState.selectedProjectId) ? listState.selectedProjectId : null;
   useEffect(() => controller.projectShown(railProject), [controller, railProject]);
+  // KAI-298: a value revealed in another project's vault hides when the rail switches projects, and
+  // every revealed value hides when the window does.
+  useEffect(() => hideOtherVaults(bridge, railProject), [bridge, railProject]);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onHide = () => { if (document.visibilityState === "hidden") hideOtherVaults(bridge, null); };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [bridge]);
 
   // KAI-095 first-run walkthrough: starts once the first list load lands, so
   // its goal steps compare against real projects and tasks; the ? button
@@ -270,7 +290,23 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // KAI-231: one open flag; the qchatSide preference puts the chat over the queue rail or in the
   // inspector column, so changing it (Settings, a drag) moves an open chat.
   const [qchatOpen, setQChatOpen] = useState(false);
-  const qchatSide = useViewPrefs().qchatSide;
+  const qchatPreference = useViewPrefs().qchatSide;
+  // KAI-298: entering Project Review opens QChat's App Assistant / Orchestrator pane on the right-hand
+  // side whatever side the chat docks on; closing or dragging it holds until they leave Project Review.
+  const [projectChat, setProjectChat] = useState<ProjectReviewChat>(PROJECT_REVIEW_CHAT_IDLE);
+  const projectReview = inProjectReview(wb.mode, wb.shownProjectId);
+  if (projectChat.inReview !== projectReview) {
+    const step = projectReviewChatStep(projectChat, projectReview, qchatOpen);
+    setProjectChat(step.state);
+    if (step.openRail) setRailState(railOpened(rail, wb.mode));
+    if (step.chatOpen !== null) setQChatOpen(step.chatOpen);
+  }
+  const qchatSide = qchatShownSide(qchatPreference, projectChat);
+  /** Opening or closing QChat by the user: a close ends Project Review's right-side override. */
+  const setChatOpen = useCallback((open: boolean) => {
+    setQChatOpen(open);
+    if (!open) setProjectChat(projectReviewChatClosed);
+  }, []);
   const [seenQChatSide, setSeenQChatSide] = useState(qchatSide);
   if (seenQChatSide !== qchatSide) {
     setSeenQChatSide(qchatSide);
@@ -280,17 +316,26 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   const qchatRight = qchatOpen && qchatSide === "right";
   const qchatShown = qchatRight || (qchatOpen && sidebarVisible);
   const [qchatDrag, setQChatDrag] = useState<QChatDockDrag | null>(null);
-  const qchatDock: QChatDock = useMemo(() => ({ onDrag: setQChatDrag, onDock: (side) => { viewPrefs.update({ qchatSide: side }); setQChatOpen(true); } }), []);
+  // KAI-298: docking by drag is the user's choice of side, so it ends Project Review's right-side override.
+  const qchatDock: QChatDock = useMemo(() => ({
+    onDrag: setQChatDrag,
+    onDock: (side) => {
+      viewPrefs.update({ qchatSide: side });
+      setProjectChat(projectReviewChatClosed);
+      setQChatOpen(true);
+      if (side === "left") setRailState((state) => railOpened(state, controller.current.mode));
+    },
+  }), [controller]);
   const toggleSidebar = useCallback(() => setRailState((state) => railToggled(state, controller.current.mode)), [controller]);
   // With Queue chat beside the queue, the inspector button brings the task details back.
   const toggleInspector = useCallback(() => {
-    if (qchatRight) { setQChatOpen(false); setInspectorVisible(true); return; }
+    if (qchatRight) { setChatOpen(false); setInspectorVisible(true); return; }
     setInspectorVisible((v) => !v);
-  }, [qchatRight]);
+  }, [qchatRight, setChatOpen]);
   const toggleQChat = useCallback(() => {
-    setQChatOpen(!qchatShown);
+    setChatOpen(!qchatShown);
     if (!qchatShown && qchatSide === "left") setRailState((state) => railOpened(state, controller.current.mode));
-  }, [qchatShown, qchatSide, controller]);
+  }, [qchatShown, qchatSide, controller, setChatOpen]);
   // KAI-203: the usage meters show the open project's providers; null under All or no project.
   const usageProviders = useMemo(() => (listState.selectedProjectId == null || isAppProject(listState.selectedProjectId) ? null : projectProviders(listState.tasks)),
     [listState.selectedProjectId, listState.tasks]);
@@ -314,6 +359,18 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
 
   // KAI-128: the schedule model follows kairosd for the app's life (the header count, the page, the phone).
   useEffect(() => { if (daemonReady) schedule.attach(model); }, [schedule, model, daemonReady]);
+
+  // KAI-161: Desktop <-> Mobile Appearance sync through kairosd's settings.json and live settings.changed events.
+  useEffect(() => {
+    if (!daemonReady || isDemoBridge(bridge)) return;
+    const syncer = new AppearanceSyncController({
+      bridge,
+      role: layout === "mobile" ? "mobile" : "desktop",
+      canWrite: () => layout !== "mobile" || allows(deviceAccess(bridge), "operate"),
+    });
+    void syncer.start();
+    return () => syncer.dispose();
+  }, [bridge, daemonReady, layout]);
 
   // The Prototype tab's queue count: canvases whose agent is parked awaiting the user (canvas
   // presence "listening"). Event-driven, never clock-driven (F3): on load, on every task/agent
@@ -344,6 +401,11 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // KAI-094: one remote.status read once the daemon is ready, then remote.state pushes. The phone has no panel.
   useEffect(() => (daemonReady && layout !== "mobile" ? remote.start() : undefined), [remote, daemonReady, layout]);
   useEffect(() => (daemonReady && layout !== "mobile" ? sync.start() : undefined), [sync, daemonReady, layout]);
+  // KAI-300: this Mac's name for the device each agent runs on, from the same store's peer.list.
+  useEffect(() => {
+    setThisDeviceLabel(sync.current.peers?.label);
+    return sync.subscribe((view) => setThisDeviceLabel(view.peers?.label));
+  }, [sync]);
   // A matched join request (notification click or the host banner's Review) opens Settings › Devices.
   useEffect(() => (daemonReady && layout !== "mobile" ? updates.start() : undefined), [updates, daemonReady, layout]);
   useEffect(() => sync.setOpener(openDevices), [sync, openDevices]);
@@ -388,6 +450,8 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     // KAI-241: the project's own view in Review: its main branch, worktree and docs.
     selectProject: (projectId) => { setSettingsOpen(false); controller.selectProject(projectId); },
     openProject: (projectId) => { showWorkbench(); controller.openProject(projectId); },
+    // KAI-298: the project's full Vault Manager, beside Review's project tabs.
+    openProjectVault: (projectId) => { showWorkbench(); controller.openProjectVault(projectId); },
     // KAI-121: a selected task card highlights its agent in the multiplexer.
     selectTask: (taskId, agentId) => { setSettingsOpen(false); controller.selectTask(taskId, agentId); },
   }), [controller, showWorkbench]);
@@ -504,7 +568,8 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
               footer={<RemotePill store={remote} onOpen={openRemote} />}
               onOpenSettings={openSettings} taskMapView={taskMapView} onTaskMapView={openTaskMap}
               scheduleOpen={scheduleOpen} onToggleSchedule={toggleSchedule} onOpenSchedule={openSchedule} scheduledCount={scheduleSnap.scheduledCount}
-              qchatOpen={qchatOpen} onQChatOpen={setQChatOpen} qchatDock={qchatDock} onReviewJoin={(id) => sync.requestApproval(id)} />}
+              qchatOpen={qchatOpen} onQChatOpen={setChatOpen} qchatDock={qchatDock} onReviewJoin={(id) => sync.requestApproval(id)}
+              qchatSide={qchatSide} />}
             toolbar={
               <>
                 <ShellToolbar title={MODE_LABELS[wb.mode]}
@@ -540,7 +605,8 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
               </>
             }
             inspector={qchatRight
-              ? <QChatSidePanel bridge={bridge} projects={listState.projects} onSelectProject={(id) => { void model.selectProject(id); }} projectId={isAppProject(listState.selectedProjectId) ? null : listState.selectedProjectId ?? null} projectName={isAppProject(listState.selectedProjectId) ? null : shownProject?.name ?? null} onClose={() => setQChatOpen(false)} dock={qchatDock} onOpenAgent={openAgentAnywhere} />
+              ? <QChatSidePanel bridge={bridge} projects={listState.projects} onSelectProject={(id) => { void model.selectProject(id); }} projectId={isAppProject(listState.selectedProjectId) ? null : listState.selectedProjectId ?? null} projectName={isAppProject(listState.selectedProjectId) ? null : shownProject?.name ?? null} onClose={() => setChatOpen(false)} dock={qchatDock} onOpenAgent={openAgentAnywhere}
+                  {...(projectChat.rightChat ? { preferMode: "assistant" as const, preferSeq: projectChat.assistantSeq } : {})} />
               : inspectorVisible ? <Inspector /> : undefined}
             statusBar={<StatusBar left={coordinatorLine(listState)} center={daemonReady ? <UsageMeters bridge={bridge} events={model} activeProviders={usageProviders} /> : null} right={<span className="muted">{MODE_LABELS[wb.mode]} mode</span>} />}
           />
@@ -553,6 +619,8 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
         {daemonReady && layout !== "mobile" ? <CommandHost bridge={bridge} model={model} controller={controller} intents={intents} listState={listState} toggleRail={toggleSidebar} toggleInspector={toggleInspector} openSettings={openSettings} openTaskMap={openTaskMap}
           scheduleOpen={scheduleOpen} toggleSchedule={toggleSchedule} qchatSideOpen={qchatShown} toggleQChat={toggleQChat} /> : null}
         {daemonReady && layout !== "mobile" ? <RoleLayer /> : null}{/* KAI-236 */}
+        {/* KAI-239: with the queue rail hidden, launches still being placed show over the workbench. */}
+        {daemonReady && layout !== "mobile" && !sidebarVisible ? <PlacementList bridge={bridge} floating /> : null}
         {daemonReady && layout !== "mobile" && tourOpen ? <Walkthrough bridge={bridge} state={listState} storage={storage} onFinish={finishTour} /> : null}
       </div>
       </WorkbenchServicesContext.Provider>

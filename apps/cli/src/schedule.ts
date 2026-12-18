@@ -12,6 +12,7 @@ import { isAbsolute } from "node:path";
 import { isProviderPermissionMode, permissionModes } from "@kairos/domain/agent-permissions";
 import { buildJobs, buildStateText, buildTimesText, commandLine, processTimeZone, retimeFireAt, scheduleTimes, ScheduleFlagError, windowEndAt, SCHEDULE_WINDOW_MAX_MS, SCHEDULE_WINDOW_MIN_MS, type TimelineBuildInput } from "@kairos/domain/schedule";
 import { joinDisplayParts } from "@kairos/domain/format-status";
+import { isNodeName } from "@kairos/remote";
 import { UUID_V7 } from "@kairos/storage";
 import { UsageError } from "./args.js";
 import type { Connection } from "./connect.js";
@@ -23,7 +24,7 @@ import type { WorkspaceDeps } from "./workspace.js";
 export const SCHEDULE_USAGE = `  kairos schedule add <TASK> <title> <prompt> --in <minutes> | --at "<HH:mm|yyyy-MM-dd HH:mm|ISO 8601>"
                       [--every <minutes>] [--provider <claude|codex|kimi|copilot|gemini|antigravity>]
                       [--role engineering|orchestrator] [--permissions <mode>] [--codex-home <abs dir>]
-                      [--exit-when-idle <minutes, 0 = when its turn ends>]
+                      [--exit-when-idle <minutes, 0 = when its turn ends>] [--node <cluster node>]
                       [--window-end <time> [--on-late skip|next-day]] [-- <provider args...>]
   kairos schedule add <TASK> <title> --command [--cwd <abs dir>] --in|--at ... [--every <minutes>]
                       [--window-end <time> [--on-late skip|next-day]] -- <command> [args...]
@@ -53,18 +54,19 @@ export const SCHEDULE_LAUNCH_OPTIONS = Object.freeze({ argv: [] as string[] });
 /** What a launch with no --provider uses: the caller's provider is not in an agent's environment, and kairosd keeps no default provider. */
 export const DEFAULT_SCHEDULE_PROVIDER = "claude";
 /** Flags only a new agent's launch takes (KAI-156); a resume's agent keeps its own. */
-const LAUNCH_ONLY = ["role", "permissions", "codex-home", "exit-when-idle"] as const;
+const LAUNCH_ONLY = ["role", "permissions", "codex-home", "exit-when-idle", "node"] as const;
 /** The new flags a schedule add takes (KAI-156). */
-const ADD_FLAGS = ["role", "permissions", "codex-home", "exit-when-idle", "window-end", "on-late", "cwd"] as const;
+const ADD_FLAGS = ["role", "permissions", "codex-home", "exit-when-idle", "node", "window-end", "on-late", "cwd"] as const;
 
 /** The provider_options a launch stores: what `kairos session create --provider <p> [--role] [--codex-home] -- <args>` would send, plus --permissions, minus binary and start_args. */
-export function scheduleLaunchOptions(provider: string, input: { argv: string[]; role?: string | undefined; permissions?: string | undefined; codexHome?: string | undefined; exitWhenIdle?: string | undefined }): Record<string, unknown> {
+export function scheduleLaunchOptions(provider: string, input: { argv: string[]; role?: string | undefined; permissions?: string | undefined; codexHome?: string | undefined; exitWhenIdle?: string | undefined; node?: string | undefined }): Record<string, unknown> {
   if (input.role !== undefined && input.role !== "engineering" && input.role !== "orchestrator") throw new UsageError("--role must be engineering or orchestrator");
   if (input.permissions !== undefined && !isProviderPermissionMode(provider, input.permissions)) throw new UsageError(`--permissions for ${provider} must be one of ${permissionModes(provider).join(", ")}`);
   if (input.codexHome !== undefined && (provider !== "codex" || !isAbsolute(input.codexHome))) throw new UsageError("--codex-home needs --provider codex and an absolute path");
   // KAI-156 lane E: the launched session ends once its agent sat idle this long (0: after its first finished turn).
   const idle = input.exitWhenIdle === undefined ? undefined : Number(input.exitWhenIdle);
   if (input.exitWhenIdle !== undefined && (input.exitWhenIdle.trim() === "" || !Number.isInteger(idle) || idle! < 0 || idle! > 1440)) throw new UsageError(`--exit-when-idle must be an integer from 0 to 1440, got "${input.exitWhenIdle}"`);
+  if (input.node !== undefined && !isNodeName(input.node)) throw new UsageError("--node takes a Host name from ~/.ssh/config; kairos node list shows them");
   return {
     ...SCHEDULE_LAUNCH_OPTIONS,
     argv: [...input.argv],
@@ -72,6 +74,7 @@ export function scheduleLaunchOptions(provider: string, input: { argv: string[];
     ...(input.permissions === undefined ? {} : { permissions: input.permissions }),
     ...(input.role === undefined ? {} : { role: input.role }),
     ...(idle === undefined ? {} : { idle_exit_minutes: idle }),
+    ...(input.node === undefined ? {} : { node: input.node }),
   };
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -102,6 +105,7 @@ function optionsText(s: Schedule): string | null {
   if (typeof o["permissions"] === "string") parts.push(`permissions ${o["permissions"]}`);
   if (typeof o["codex_home"] === "string") parts.push(`codex home ${o["codex_home"]}`);
   if (typeof o["idle_exit_minutes"] === "number") parts.push(o["idle_exit_minutes"] === 0 ? "exit when done" : `exit after ${o["idle_exit_minutes"]} min idle`);
+  if (typeof o["node"] === "string") parts.push(`node ${o["node"]}`);
   if (Array.isArray(o["argv"]) && o["argv"].length > 0) parts.push(`args ${commandLine({ argv: o["argv"] as string[] })}`);
   return parts.length === 0 ? null : joinDisplayParts(parts);
 }
@@ -229,6 +233,8 @@ export async function scheduleCommand(verb: string | undefined, argv: string[], 
         if (rest[0]!.startsWith("-")) throw new UsageError("schedule add --command: the words after -- start with the command to run, not a flag");
         if (provider !== undefined && provider !== COMMAND_PROVIDER) throw new UsageError("--command takes no --provider (it runs a command, not an agent)");
         if (resumeAgent !== undefined) throw new UsageError("--command cannot be a --resume-agent");
+        // KAI-191: a command for a node is a `kairos node run` command line, which runs here and follows its job there.
+        if (args.has("node")) throw new UsageError(`a command for a node is scheduled as --command -- kairos node run --node ${args.value("node")} -- <command>`);
         for (const flag of LAUNCH_ONLY) if (args.has(flag)) throw new UsageError(`--${flag} is for an agent launch, not --command`);
         const cwd = args.value("cwd");
         if (cwd !== undefined && !isAbsolute(cwd)) throw new UsageError("--cwd takes an absolute directory");
@@ -277,7 +283,7 @@ export async function scheduleCommand(verb: string | undefined, argv: string[], 
       const providerOptions = command
         ? { argv: [...rest], ...(args.value("cwd") === undefined ? {} : { cwd: args.value("cwd") }) }
         : resumeAgent === undefined
-          ? scheduleLaunchOptions(chosen, { argv: rest, role: args.value("role"), permissions: args.value("permissions"), codexHome: args.value("codex-home"), exitWhenIdle: args.value("exit-when-idle") })
+          ? scheduleLaunchOptions(chosen, { argv: rest, role: args.value("role"), permissions: args.value("permissions"), codexHome: args.value("codex-home"), exitWhenIdle: args.value("exit-when-idle"), node: args.value("node") })
           : null;
       const ep = endpoint();
       const task = await resolveTask(deps, io, ep, taskRef);

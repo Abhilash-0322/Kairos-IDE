@@ -97,11 +97,47 @@ Mutation commands (`project create`, `project add-repository`, `task create`, `s
 | Code | Meaning |
 |---|---|
 | 0 | OK. |
-| 1 | The command ran and failed; the failure is receipted. |
+| 1 | The command ran and failed; the failure is receipted. Also: the Mac that runs the agent or session is offline (`E_OWNER_UNAVAILABLE`, nothing sent; see Across your Macs). |
 | 2 | Usage error (bad flags); nothing was sent. |
 | 3 | Refused before any effect (for example, no such session). |
 | 4 | Outcome unknown (answer lost); run `kairos retry <command_id>`. |
 | 5 | kairosd unreachable. |
+
+## Across your Macs (M21)
+
+When this Mac syncs with your other Macs (`kairos peer list`), the CLI still talks only to this
+Mac's kairosd. Agents and sessions another Mac runs show up here once sync brings them over, tagged
+with the Mac that runs them; kairosd forwards what you do to that Mac and passes its answer back.
+
+- Lists and gets that can show another Mac's record say which Mac runs it: `session list` prints
+  `on Mac Mini: running (Mac Mini's last report, 14:05 UTC)` in the status column (size `-`), and
+  `agent get` prints a `host` line. While that Mac is offline they add kairosd's reason, for example
+  `Mac Mini offline, last seen 14:02 UTC; actions on it are refused until it is back`. Rows of this
+  Mac print as before. `--json` passes kairosd's `host` object through unchanged (`host_id`,
+  `label`, `online`, `last_seen`, `state`, `state_at`, `disabled_reason`); rows of this Mac have none.
+- `kairos agent message`, `agent update` (including `--resolve` and `--reopen`), `session attach`,
+  `session terminate` and `session resume` work on another Mac's agent through this Mac. The message
+  answer adds `sent to     Mac Mini, which runs the agent`; an attach banner ends with
+  `on Mac Mini, through this Mac`.
+- When the Mac that runs it is offline, the command exits 1 at once, with no retry, and says so in
+  words: `schedule.add not sent: Mac Mini offline, last seen 14:02 UTC; that Mac runs it. Try again
+  once Mac Mini is online (kairos peer list shows it) (E_OWNER_UNAVAILABLE)`. If the link drops
+  after the command reached that Mac, the outcome is unknown, and the line says to check `kairos
+  agent get` or `session list` before trying again. An attach whose link drops says `lost the link to
+  Mac Mini`; typed input it refuses says the link to that Mac closed.
+- `kairos session list --host <host_id|label|this>` lists only one Mac's sessions. A label matches in
+  any case; `this` means this Mac. A name that matches none of your Macs, or several, is a usage
+  error (exit 2) that lists your Macs.
+- `kairos session create --task <key> --provider <name> --host <host_id|label> [--prompt <text>]`
+  launches on another of your Macs that has the project. kairosd sends the launch (and the first
+  prompt) there through `owner.request`, and the receipt is that Mac's. It is refused, exit 1 with
+  nothing sent, for the reason New Task's Device box gives (`launch.devices`), for example
+  `Kairos project isn't on Mac Mini` or `Offline`. `--host` needs `--task` and `--provider`, and does
+  not combine with `--node`.
+- `kairos peer list` adds a line under each Mac: `1 live agent, 0 open attention items`.
+  `--json` adds `activity`, keyed by host_id (`this` for this Mac).
+- Approval prompts are read from the screen on the Mac that runs the agent. `kairos agent approvals`
+  and `agent approve` name such agents and the Mac to run them on.
 
 ## project
 
@@ -297,6 +333,7 @@ creates a new agent; the text output prints its `agent` line. `--task` takes the
 | `--repository <id>` | Choose the repository when the project has several. |
 | `--base <ref>` | Base commit or ref for the worktree (default: the repository's integration ref). |
 | `--prompt <text>` | Claude, Codex, Copilot, Gemini and Antigravity: the new agent's first prompt, sent on this launch only (never on resume or relaunch). The task placement agent then names the agent and records its role, as the desktop's New Agent sheet does. |
+| `--host <host_id\|label>` | Launch on another of your Macs that has the project (M21): sent there through this Mac, refused with the Device box's reason when it cannot launch there. Needs `--task` and `--provider`; `--binary` and `--codex-home` then name paths on that Mac. See Across your Macs. |
 | `--role engineering\|orchestrator` | The project contract the agent gets. Omitted: the placement agent's recorded role, else orchestrator when the first prompt asks for other agents, else engineering. |
 | `--exit-when-idle <minutes>` | KAI-156: kairosd ends the session once the agent has been idle this long (0 to 1440). Idle means its turn ended (status `waiting_input`, not a question), no `kairos agent message` or other resume schedule for it is pending or being delivered, and nobody typed into it. A new turn, a delivered message, or typed input restarts the clock. kairosd types the provider's own quit (`/quit` for Codex, Gemini and Antigravity, `/exit` for Claude and Copilot; Kimi and generic commands have none), waits up to 15 s, then uses the terminate path. Stored as `provider_options.idle_exit_minutes`, so a resume of the session keeps it. `session list` and the agent pane then say the session ended for idle. |
 | `--exit-when-done` | `--exit-when-idle 0`: end after the first finished turn with nothing pending (typed input in the last minute still holds it). |
@@ -333,7 +370,7 @@ also names the user, project and task `data.md` files. With a nonblank prompt an
 matching task it creates `<PREFIX>-NNN` (turn that off with `--no-create`); a retry with the
 same `--command-id` replays it. Exit 1 on `blocked-conflict`: stop source edits.
 
-### `kairos session list [--task <task_id|key>] [--state <state>]... [--limit N] [--cursor C] [--all]`
+### `kairos session list [--task <task_id|key>] [--state <state>]... [--host <host_id|label|this>] [--limit N] [--cursor C] [--all]`
 
 Lists sessions with id, epoch, size, and live status (plus remediation when a launch failed, and an `ended: idle exit ...` line when kairosd ended the session because it sat idle; `--json` carries it as `end_cause`).
 
@@ -341,6 +378,7 @@ Lists sessions with id, epoch, size, and live status (plus remediation when a la
 |---|---|
 | `--task <task_id\|key>` | Only this task's sessions. Takes the task_id or its key in any case (`kai-7` finds `KAI-7`), as `kairos schedule` does; an unknown key exits 1. |
 | `--state <state>` | Filter; repeatable. States: `starting`, `running`, `terminating`, `exited`, `failed`, `orphaned`, `unmanaged`. |
+| `--host <host_id\|label\|this>` | Only the sessions one of your Macs runs (M21); `this` is this Mac. Another Mac's rows show `on <Mac>: <its last report>`; see Across your Macs. |
 | `--limit`, `--cursor`, `--all` | Paging, as in `project list`. |
 
 ### `kairos session attach <session_id> [--epoch N] [--read-only] [--takeover] [--view-id ID]`
@@ -357,6 +395,9 @@ ends the session; there is no shell layer underneath to fall back to).
 | `--read-only` | Watch output; input is not sent. |
 | `--takeover` | Take input control from another attached view. |
 | `--view-id ID` | Name this view; a random `cli-<uuid>` when omitted. |
+
+A session another of your Macs runs attaches through this Mac (M21); the banner names that Mac, and
+a dropped link to it ends the view with exit 1 and `lost the link to <Mac>`.
 
 ### `kairos session resume <session_id>`
 
@@ -440,7 +481,9 @@ Terminates a session's runtime.
 ### `kairos agent get <agent_id> [--json]`
 
 Prints one agent: id, title, task key and id, provider (with model and effort when known), role,
-state, revision, resolution, and current session (id, epoch, and its state). The role is the
+state, revision, resolution, and current session (id, epoch, and its state). An agent another of
+your Macs runs adds `host  on <Mac>` (or why that Mac is offline) and shows that Mac's last reported
+state (M21). The role is the
 contract role its current runtime launched with and where it came from: `appointed` (you gave it
 the role, below), `explicit` (`--role`),
 `placement` (the task placement model's answer), `prompt` (the first prompt asks for other

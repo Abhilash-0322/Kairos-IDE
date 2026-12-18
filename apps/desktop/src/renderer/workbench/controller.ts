@@ -4,6 +4,7 @@
 // persistence. Focus rules (M14 decision B): only user intents call into it,
 // so agent output and attention never open, move, or focus a panel.
 // Closing a panel only unmounts its view; nothing here terminates a session.
+import { isAppProject } from "@kairos/domain/project-rules";
 import type { FileRoot, WorkMode } from "./intents.js";
 import { CoalescedWriter, layoutStorageKey, restoreLayout, serializeLayout, realTimers, type Timers } from "./layout.js";
 import { CHANGES_LIST_WIDTH, DEFAULT_MODE, FILE_COLUMN_SHARE, FILE_KINDS, REVIEW_PLAN_PATH, SUPERVISE_KINDS, boundElsewhere, hierarchyPanel, modeTemplate, placementFor, prototypeKeepsFile, retargetsTo, shownAgent, shownProject, shownTask, showsAgentSlot, templateFocus, templateSlot, templateUsesTask, type ModeContext, type Placement, type Position } from "./modes.js";
@@ -110,6 +111,12 @@ export type ControllerOptions = {
    * All. Review shows it when no task is picked.
    */
   currentProject?: () => string | null;
+  /**
+   * KAI-298: the project's central plan or master plan (plan.md, technical-design-master-plan.md,
+   * master-plan.md in the project folder, else the repository's), null when it has none. Entering
+   * Review's project view opens it in the file column; without this option nothing opens.
+   */
+  projectPlan?: (projectId: string) => Promise<{ root: FileRoot; path: string } | null>;
   /** The last agent the user opened in an earlier run (legacy 1.9a preference). */
   initialAgentId?: string | null;
   timers?: Timers;
@@ -269,7 +276,23 @@ export class WorkbenchController {
       // KAI-241: the project's files are in the Docs tab, so it fronts the hierarchy beside the file.
       const docs = panelSpec({ kind: "docs", projectId }).id;
       if (this.surface?.panels().some((p) => p.id === docs) === true) this.surface.focusPanel(docs);
-      if (params !== null) this.open(params, title);
+      if (params === null) return;
+      // KAI-298: the file the user asked for wins over the project plan entering Review would open.
+      this.planEpoch += 1;
+      this.open(params, title);
+    });
+  }
+
+  /**
+   * KAI-298: the project's full Vault Manager, in the file column of Review's project view (beside
+   * the Main branch | Worktree | Docs | Vault group, where the project plan opens).
+   */
+  openProjectVault(projectId: string): void {
+    if (projectId === "" || isAppProject(projectId) || !this.valid({ kind: "vaultview", projectId })) return;
+    this.pickProject(projectId, this.pickedProjectId === projectId ? this.projectKept : false);
+    this.whenAttached(() => {
+      if (this.snapshot.mode !== "review" || this.snapshot.shownProjectId !== projectId) this.applyTemplate("review");
+      this.open({ kind: "vaultview", projectId });
     });
   }
 
@@ -456,7 +479,9 @@ export class WorkbenchController {
     this.whenAttached(() => {
       // KAI-122 lane F: the Review button while in Review keeps the layout and brings the plan forward.
       if (mode === this.snapshot.mode) {
-        if (mode === "review") this.revealPlan(this.snapshot.shownAgentId, this.snapshot.shownAgentId === null ? this.snapshot.shownTaskId : null);
+        // KAI-298: in the project view, the project's central plan comes forward instead.
+        if (mode === "review" && this.snapshot.shownProjectId !== null) this.revealProjectPlan(this.snapshot.shownProjectId);
+        else if (mode === "review") this.revealPlan(this.snapshot.shownAgentId, this.snapshot.shownAgentId === null ? this.snapshot.shownTaskId : null);
         return;
       }
       this.applyTemplate(mode);
@@ -850,27 +875,53 @@ export class WorkbenchController {
       const task = taskId ?? (agentId === null ? null : this.opts.taskForAgent(agentId) ?? this.knownTasks.get(agentId) ?? (await this.opts.resolveTask?.(agentId)) ?? null);
       if (task === null || !current()) return;
       if (!(await exists(task)) || !current()) return;
-      const params = documentParams({ kind: "task", task_id: task }, REVIEW_PLAN_PATH);
-      const spec = panelSpec(params);
-      const active = surface.activePanelId();
-      const front = active === entered || active === spec.id;
-      const before = surface.panels().filter((p) => p.kind !== "welcome");
-      if (before.some((p) => p.id === spec.id)) {
-        if (front) surface.focusPanel(spec.id);
-        return;
-      }
-      this.beginApply();
-      try {
-        const position = before.length > 0 ? placementFor(params.kind, before, active, "review") : undefined;
-        surface.addPanel(spec, position);
-        this.focusFileColumn(params.kind, spec.id, before, position);
-        surface.focusPanel(front || active === null ? spec.id : active);
-      } finally {
-        this.endApply();
-      }
-      this.writer.cancel();
-      this.persist();
+      this.placePlan(surface, documentParams({ kind: "task", task_id: task }, REVIEW_PLAN_PATH), entered);
     })().catch(() => { /* No plan opens; Review stays as it is. */ });
+  }
+
+  /**
+   * KAI-298: entering Review's project view (its template applied, the Review button while it is up)
+   * opens the project's central plan or master plan in the file column, by revealPlan's rules: never
+   * twice, never blocking the mode, applied only while Review still shows this project and no newer
+   * entry or an explicitly opened file superseded it; a panel the user made active meanwhile keeps the front.
+   */
+  private revealProjectPlan(projectId: string): void {
+    const find = this.opts.projectPlan;
+    const surface = this.surface;
+    if (find === undefined || surface === null || isAppProject(projectId)) return;
+    const epoch = ++this.planEpoch;
+    const entered = surface.activePanelId();
+    const current = () => epoch === this.planEpoch && this.surface === surface && this.snapshot.mode === "review" && this.snapshot.shownProjectId === projectId;
+    void (async () => {
+      const plan = await find(projectId);
+      if (plan === null || !current()) return;
+      const params = documentParams(plan.root, plan.path);
+      if (!this.valid(params)) return;
+      this.placePlan(surface, params, entered);
+    })().catch(() => { /* No plan opens; the project view stays as it is. */ });
+  }
+
+  /** Opens (or fronts) a plan in Review's file column; `entered` was active when the lookup began. */
+  private placePlan(surface: WorkbenchSurface, params: PanelParams, entered: string | null): void {
+    const spec = panelSpec(params);
+    const active = surface.activePanelId();
+    const front = active === entered || active === spec.id;
+    const before = surface.panels().filter((p) => p.kind !== "welcome");
+    if (before.some((p) => p.id === spec.id)) {
+      if (front) surface.focusPanel(spec.id);
+      return;
+    }
+    this.beginApply();
+    try {
+      const position = before.length > 0 ? placementFor(params.kind, before, active, "review") : undefined;
+      surface.addPanel(spec, position);
+      this.focusFileColumn(params.kind, spec.id, before, position);
+      surface.focusPanel(front || active === null ? spec.id : active);
+    } finally {
+      this.endApply();
+    }
+    this.writer.cancel();
+    this.persist();
   }
 
   private context(): ModeContext {
@@ -908,7 +959,8 @@ export class WorkbenchController {
     this.writer.cancel();
     this.persist();
     if (ctx.agentId !== null && ctx.taskId === null && templateUsesTask(mode)) this.completeTemplate(mode, ctx.agentId);
-    if (mode === "review") this.revealPlan(ctx.agentId, ctx.taskId);
+    if (mode === "review" && ctx.agentId === null && ctx.taskId === null && ctx.projectId != null) this.revealProjectPlan(ctx.projectId); // KAI-298
+    else if (mode === "review") this.revealPlan(ctx.agentId, ctx.taskId);
   }
 
   /**

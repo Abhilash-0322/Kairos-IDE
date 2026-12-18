@@ -138,13 +138,16 @@ export function installHint(name: string, platform: NodeJS.Platform = process.pl
 /** A provider whose program has another name. */
 const PROGRAM: Record<string, string> = { antigravity: "agy" };
 
+/** The CLI executable name for a provider id (e.g. `antigravity` -> `agy`). */
+export const providerProgram = (provider: string): string => PROGRAM[provider] ?? provider;
+
 /** The binary a launch uses: the explicit absolute one, else the installed CLI, else a clear refusal. */
 export function providerBinary(provider: string, given: unknown, env: Record<string, string | undefined>, shell?: ShellLookup, systemDirs?: readonly string[]): string {
   if (given !== undefined && given !== null && given !== "") {
     if (typeof given !== "string" || !isAbsolute(given)) throw new Error(`provider_options.binary must be the resolved absolute ${provider} binary, never a shell function`);
     return given;
   }
-  const found = resolveBinary(PROGRAM[provider] ?? provider, env, shell, systemDirs);
+  const found = resolveBinary(providerProgram(provider), env, shell, systemDirs);
   if (found === null) throw new Error(`${provider} is not installed on ${THIS_COMPUTER}. ${installHint(provider) ?? ""}`.trim());
   return found;
 }

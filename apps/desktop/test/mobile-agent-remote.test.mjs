@@ -288,7 +288,7 @@ test("the phone's Tasks screen offers New Agent on each task at Operate only, an
   assert.equal(count(render(bridge), /<span>New Agent<\/span>/g), 2, "the desktop's own bridge launches like its rail");
   // The sheet the button opens: the desktop's NewAgentSheet, with provider, model, and effort.
   const { NewAgentSheet } = await import("../dist/renderer/queue/Sheets.js");
-  const sheet = renderToStaticMarkup(createElement(NewAgentSheet, { bridge, task: empty, onClose() {}, onLaunched() {}, onPhase() {} }));
+  const sheet = renderToStaticMarkup(createElement(NewAgentSheet, { bridge, task: empty, onClose() {}, onLaunched() {} }));
   assert.match(sheet, /New agent on Empty task/);
   assert.match(sheet, /aria-label="Provider"/);
   assert.match(sheet, /Start the agent with this prompt|Kairos runs the installed CLI/);
