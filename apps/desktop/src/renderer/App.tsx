@@ -53,6 +53,7 @@ import { RemotePill } from "./remote/RemotePill.js";
 import { RemoteStore } from "./remote/store.js";
 import { SyncStore } from "./devices-sync/store.js"; // KAI-193 L4: Devices and sync
 import { SyncPill } from "./devices-sync/SyncPill.js";
+import { setThisDeviceLabel } from "./device-origin.js"; // KAI-300
 import { UpdatesStore } from "./updates/store.js"; // KAI-195: owed drains
 import { UpdatesPill } from "./updates/UpdatesCard.js";
 import { saveSettingsTab } from "./settings/model.js";
@@ -391,6 +392,11 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // KAI-094: one remote.status read once the daemon is ready, then remote.state pushes. The phone has no panel.
   useEffect(() => (daemonReady && layout !== "mobile" ? remote.start() : undefined), [remote, daemonReady, layout]);
   useEffect(() => (daemonReady && layout !== "mobile" ? sync.start() : undefined), [sync, daemonReady, layout]);
+  // KAI-300: this Mac's name for the device each agent runs on, from the same store's peer.list.
+  useEffect(() => {
+    setThisDeviceLabel(sync.current.peers?.label);
+    return sync.subscribe((view) => setThisDeviceLabel(view.peers?.label));
+  }, [sync]);
   // A matched join request (notification click or the host banner's Review) opens Settings › Devices.
   useEffect(() => (daemonReady && layout !== "mobile" ? updates.start() : undefined), [updates, daemonReady, layout]);
   useEffect(() => sync.setOpener(openDevices), [sync, openDevices]);

@@ -27,6 +27,7 @@ import { RUN_WORD, runAgent, runControl, runFailure, useRunState } from "../agen
 import { RoleBadge, isOrchestrator, roleMenuItems, useRoleDropClass } from "../agent-role.js"; // KAI-236
 import { pausedCause, pausedText } from "../session-end-cause.js";
 import { HostBadge, hostStateText, hostTagOf } from "../peer-host.js"; // KAI-193 L5
+import { agentDevice, DeviceTag, runsOnText, useThisDeviceLabel } from "../device-origin.js"; // KAI-300
 import { agentActivity, agentDisplayTitle, agentGlyphKey, agentLabel, agentLabelParts, agentScope, type AgentTaskContext } from "./agent-labels.js";
 
 /**
@@ -92,6 +93,8 @@ export function AgentRow(props: {
   // so they are off while it is offline (the badge says "<Mac> offline").
   const host = hostTagOf(agent);
   const canEdit = props.model !== undefined && (host === null || host.online);
+  // KAI-300: the computer the agent runs on. Minimal: in the status tooltip. Maximal: in the row's bottom right corner.
+  const device = agentDevice(agent, useThisDeviceLabel());
   const begin = (field: AgentEdit["field"]) => {
     if (!canEdit) return;
     finished.current = false;
@@ -285,7 +288,7 @@ export function AgentRow(props: {
           {host !== null ? <HostBadge tag={host} now={now} /> : null}
           <span
             className={`status fq-status-pill tone-${tone}`}
-            title={`${fullStatus}\nStatus, source, and age. Click to mark it wrong.`}
+            title={`${runsOnText(device)}\n${fullStatus}\nStatus, source, and age. Click to mark it wrong.`}
             onClick={(e) => {
               if (status === null) return;
               e.stopPropagation();
@@ -323,7 +326,6 @@ export function AgentRow(props: {
           ) : (
             <span className="agent-title" title={canEdit ? `${title}\nDouble-click to rename` : title} onDoubleClick={(e) => { e.stopPropagation(); begin("title"); }}>{title}</span>
           )}
-          {host !== null ? <HostBadge tag={host} now={now} /> : null}
           {stage !== undefined ? <span className="fq-badge stage" title={`Stage: ${stage}`}>{stage}</span> : null}
           {canEdit ? (
             <span className="fq-agent-more" onClick={(e) => e.stopPropagation()}>
@@ -349,19 +351,25 @@ export function AgentRow(props: {
             {scope.wholeTask ? <span className="fq-agent-scope-tag">Whole task: </span> : null}{scope.text}
           </div>
         ) : null}
-        {activity !== null ? (
-          <div className={`fq-agent-activity ${activity.live ? "live" : "idle"}`} title={activity.tooltip}>
-            <span className="fq-activity-dot" aria-hidden="true" />
-            <span className="fq-activity-text">{activity.text}</span>
-          </div>
-        ) : null}
+        {/* KAI-300: the last line ends in the bottom right corner: the device the agent runs on, then the orchestrator's icon. */}
+        <div className="fq-agent-tail">
+          {activity !== null ? (
+            <div className={`fq-agent-activity ${activity.live ? "live" : "idle"}`} title={activity.tooltip}>
+              <span className="fq-activity-dot" aria-hidden="true" />
+              <span className="fq-activity-text">{activity.text}</span>
+            </div>
+          ) : null}
+          <span className="fq-agent-corner">
+            <DeviceTag device={device} now={now} />
+            {roleBadge}
+          </span>
+        </div>
         {edit !== null && edit.conflict ? (
           <div className="fq-conflict-note" role="status">
             Changed elsewhere. Latest {edit.field === "title" ? "name" : "scope"}: “{(edit.field === "title" ? named.title : named.description) ?? "(none)"}”. Enter saves yours over it, Escape keeps the latest.
           </div>
         ) : editMessage !== null ? <div className="fq-card-message">{editMessage}</div> : null}
       </div>
-      {roleBadge}
       {popovers}
     </div>
   );

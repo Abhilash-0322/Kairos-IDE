@@ -34,4 +34,5 @@ import "./updates/updates.css"; // KAI-195: Settings › Updates and its title-b
 import "./agent-notices.css"; // KAI-240: why messages do not reach an agent, over its terminal
 import "./agent-role.css"; // KAI-236: the task orchestrator's icon, its drag, and its card
 import "./vault/vault.css"; // KAI-298: the Project Vault tab and Vault Manager
+import "./chat/chat.css"; // KAI-299: the Chat view of an agent (Settings › Appearance › Agent view)
 import "./theme/glass.css"; // KAI-223: Liquid Glass, last so it overrides the containers it clears
