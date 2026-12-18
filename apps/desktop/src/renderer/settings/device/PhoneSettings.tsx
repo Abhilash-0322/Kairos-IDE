@@ -100,7 +100,7 @@ export function PhoneSettings(props: {
   onStatus(saving: boolean, message: string | null): void; onShowThis(): void; openRemote?: (() => void) | undefined;
 }) {
   const { bridge, deviceId, label, connected, onStatus } = props;
-  const store = useMemo(() => new PhoneSettingsStore(bridge, deviceId), [bridge, deviceId]);
+  const store = useMemo(() => new PhoneSettingsStore(bridge, { deviceId, label }), [bridge, deviceId, label]);
   const read = () => store.current;
   const view = useSyncExternalStore((listener) => store.subscribe(listener), read, read);
   useEffect(() => store.start(), [store]);

@@ -60,6 +60,7 @@ import { UpdatesStore } from "./updates/store.js"; // KAI-195: owed drains
 import { UpdatesPill } from "./updates/UpdatesCard.js";
 import { saveSettingsTab } from "./settings/model.js";
 import { SettingsPage } from "./settings/SettingsPage.js"; // KAI-127
+import { LostSavesNotice } from "./settings/device/LostSavesNotice.js";
 import { TaskMapPage } from "./taskmap/TaskMapPage.js"; // KAI-130
 import type { TaskMapView } from "./taskmap/model.js";
 import { OsNotifier, clickTarget, noticeTarget } from "./notifications/os-notifier.js";
@@ -628,6 +629,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
         {daemonReady && layout !== "mobile" ? <CommandHost bridge={bridge} model={model} controller={controller} intents={intents} listState={listState} toggleRail={toggleSidebar} toggleInspector={toggleInspector} openSettings={openSettings} openTaskMap={openTaskMap}
           scheduleOpen={scheduleOpen} toggleSchedule={toggleSchedule} qchatSideOpen={qchatShown} toggleQChat={toggleQChat} /> : null}
         {daemonReady && layout !== "mobile" ? <RoleLayer /> : null}{/* KAI-236 */}
+        {layout !== "mobile" ? <LostSavesNotice /> : null}{/* KAI-306 */}
         {/* KAI-239: with the queue rail hidden, launches still being placed show over the workbench. */}
         {daemonReady && layout !== "mobile" && !sidebarVisible ? <PlacementList bridge={bridge} floating /> : null}
         {daemonReady && layout !== "mobile" && tourOpen ? <Walkthrough bridge={bridge} state={listState} storage={storage} onFinish={finishTour} /> : null}

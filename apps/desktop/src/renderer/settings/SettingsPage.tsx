@@ -8,7 +8,6 @@
 // device), so one device's late answer can never show under another. Settings opens on this computer.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { KairosBridge } from "../bridge.js";
-import { loadCoreSettings, saveCoreSettings, type CoreSettings } from "../api/core-agents.js";
 import type { ListModel } from "../load.js";
 import type { WorkbenchIntents } from "../workbench/intents.js";
 import { SyncStore } from "../devices-sync/store.js";
@@ -23,11 +22,10 @@ import { GeneralTab } from "./sections/GeneralTab.js";
 import { HarnessTab } from "./sections/HarnessTab.js";
 import { DevicesTab } from "../devices-sync/DevicesTab.js"; // KAI-193 L4
 import { parseLaunchDevices, type LaunchDevice } from "../queue/LaunchDevices.js";
+import { ComputerSettingsStore } from "./device/computer-store.js";
 import { DevicePicker } from "./device/DevicePicker.js";
 import { NodeSettings } from "./device/NodeSettings.js";
 import { OnlyThere } from "./device/OnlyThere.js";
-import { PatchQueue } from "./device/patch-queue.js";
-import { peerProblem, peerSettingsBridge } from "./device/peer-bridge.js";
 import { PhoneSettings } from "./device/PhoneSettings.js";
 import { goneText, settingsTargets, THIS_KEY, whoseSettings, type SettingsTarget } from "./device/targets.js";
 
@@ -51,65 +49,20 @@ function ComputerSettings(props: PageProps & { peer: Extract<SettingsTarget, { k
   const { model, intents, onClose, onStatus, peer } = props;
   const peerHost = peer?.hostId ?? null;
   const peerLabel = peer?.label ?? "";
-  const bridge = useMemo(() => (peerHost === null ? props.bridge : peerSettingsBridge(props.bridge, peerHost, peerLabel)), [props.bridge, peerHost, peerLabel]);
-  const explain = useCallback((error: unknown) => (peerHost === null ? (error as Error).message : peerProblem(error, peerLabel)), [peerHost, peerLabel]);
+  const store = useMemo(() => new ComputerSettingsStore(props.bridge, peerHost === null ? null : { hostId: peerHost, label: peerLabel }), [props.bridge, peerHost, peerLabel]);
+  const read = () => store.current;
+  const { settings, malformed, problem, saving, message } = useSyncExternalStore((listener) => store.subscribe(listener), read, read);
   const storage = useMemo(() => browserStorage(), []);
   const [tab, setTab] = useState<SettingsTabId>(() => readSettingsTab(storage));
-  const [settings, setSettings] = useState<CoreSettings | null>(null);
-  const [malformed, setMalformed] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   useEffect(() => { onStatus(saving, message); }, [onStatus, saving, message]);
-
-  const queue = useMemo(() => new PatchQueue<Partial<CoreSettings>>(async (changes) => {
-    try {
-      const view = await saveCoreSettings(bridge, changes);
-      setSettings(view.settings); setMalformed(view.malformed); setProblem(null); setMessage("Saved");
-    } catch (error) {
-      setMessage(`Not saved: ${explain(error)}`);
-      await loadCoreSettings(bridge).then((view) => setSettings(view.settings)).catch((again: unknown) => setProblem(explain(again)));
-    } finally { setSaving(false); }
-  }), [bridge, explain]);
-
+  useEffect(() => store.start(), [store]);
   useEffect(() => {
-    const run = { live: true };
-    const load = () => loadCoreSettings(bridge)
-      .then((view) => { if (run.live) { setSettings(view.settings); setMalformed(view.malformed); setProblem(null); } })
-      .catch((error: unknown) => {
-        if (!run.live) return;
-        if (peerHost === null) setMessage(`Settings did not load: ${explain(error)}`);
-        else setProblem(explain(error));
-      });
-    void load();
-    // KAI-161: follow live settings.changed events from a paired phone or CLI while Settings is open.
-    const off = bridge.ksp.onEvent((msg) => {
-      if (!run.live || msg.kind !== "event" || msg.event.type !== "settings.changed") return;
-      const body = msg.event.body as { settings?: CoreSettings; malformed?: boolean };
-      if (body.settings !== undefined) {
-        setSettings(body.settings);
-        if (typeof body.malformed === "boolean") setMalformed(body.malformed);
-      }
-    });
-    if (peerHost === null) return () => { run.live = false; off(); };
-    const again = () => { if (document.visibilityState === "visible") void load(); };
+    if (peerHost === null) return;
+    const again = () => { if (document.visibilityState === "visible") void store.load(); };
     const timer = setInterval(again, PEER_POLL_MS);
     window.addEventListener("focus", again);
-    return () => { run.live = false; off(); clearInterval(timer); window.removeEventListener("focus", again); void queue.flush(); };
-  }, [bridge, explain, peerHost, queue]);
-
-  const change = useCallback((changes: Partial<CoreSettings>) => {
-    setSettings((current) => (current === null ? current : { ...current, ...changes }));
-    setSaving(true);
-    if (peerHost !== null) { queue.add(changes); return; }
-    saveCoreSettings(bridge, changes)
-      .then((view) => { setSettings(view.settings); setMalformed(view.malformed); setMessage("Saved"); })
-      .catch((error: unknown) => {
-        setMessage(`Not saved: ${(error as Error).message}`);
-        loadCoreSettings(bridge).then((view) => setSettings(view.settings)).catch(() => undefined);
-      })
-      .finally(() => setSaving(false));
-  }, [bridge, peerHost, queue]);
+    return () => { clearInterval(timer); window.removeEventListener("focus", again); };
+  }, [store, peerHost]);
 
   const choose = (next: SettingsTabId) => { setTab(next); saveSettingsTab(storage, next); };
   const tabRefs = useRef(new Map<SettingsTabId, HTMLButtonElement>());
@@ -130,11 +83,9 @@ function ComputerSettings(props: PageProps & { peer: Extract<SettingsTarget, { k
   }
 
   const ctx: SettingsContext = {
-    bridge, model, intents, malformed,
-    // What is changed here shows at once, also while an older answer arrives.
-    settings: settings === null || peer === null ? settings : { ...settings, ...queue.unsaved },
+    bridge: store.bridge, model, intents, malformed, settings,
     disabled: settings === null || malformed || problem !== null,
-    change,
+    change: (changes) => store.change(changes),
     openAnalytics: props.openAnalytics,
     close: onClose,
     ...(peer !== null ? { otherDevice: peer.label } : {}),

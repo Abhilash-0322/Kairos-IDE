@@ -16,3 +16,10 @@
 .settings-line-breaks .settings-segmented { flex: none; max-width: none; }
 .settings-line-breaks .settings-segmented button { padding-inline: 12px; white-space: nowrap; }
 .settings-only-there { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+/* A change that was not saved, shown over any page after the user left that device's settings. */
+.lost-saves {
+  position: fixed; right: 16px; bottom: 40px; z-index: 60; max-width: 420px; padding: 10px 14px;
+  display: flex; align-items: flex-start; gap: 12px; font-size: 13px; color: var(--fq-text);
+  background: var(--fq-surface); border: 1px solid var(--fq-warning); border-radius: var(--fq-radius-card);
+}
+.lost-saves p { margin: 0 0 4px; }

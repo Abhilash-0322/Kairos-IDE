@@ -95,7 +95,8 @@ export class DeviceSettingsReporter {
   readonly #unreported: Map<DeviceSettingKey, number>;
   #last: DeviceSettingValues;
   #applying = false;
-  #online = false;
+  /** True while the link is up; a bridge without a link (tests, development) always is. */
+  #online = true;
   #running = false;
   #again = false;
   #disposed = false;
@@ -122,6 +123,7 @@ export class DeviceSettingsReporter {
     }));
     const control = controlOf(this.#bridge);
     if (control !== null) {
+      this.#online = false;
       this.#offs.push(control.onState((state) => {
         const online = (state as { state?: unknown }).state === "online";
         const connected = online && !this.#online;
@@ -163,9 +165,13 @@ export class DeviceSettingsReporter {
     this.#timer = setTimeout(() => { this.#timer = null; void this.report(); }, this.#delayMs);
   }
 
-  /** One exchange: report, apply what the Mac sent, and confirm it. Calls made meanwhile run once more after it. */
+  /**
+   * One exchange: report, apply what the Mac sent, and confirm it. Calls made meanwhile run once more after it.
+   * Nothing is sent while the link is down: the bridge would hold the call until it is back, and the ages in it
+   * would be too short by that wait. The report on connecting carries the same changes with their age then.
+   */
   async report(): Promise<void> {
-    if (this.#disposed) return;
+    if (this.#disposed || !this.#online) return;
     if (this.#running) { this.#again = true; return; }
     this.#running = true;
     try {
@@ -174,6 +180,7 @@ export class DeviceSettingsReporter {
         let applied: number | null = null;
         // Confirming can bring a change the Mac made meanwhile, so repeat until it has nothing newer.
         for (;;) {
+          if (!this.#online) return;
           const revision = await this.#send(applied);
           if (revision === null || (applied !== null && revision <= applied)) break;
           applied = revision;
@@ -184,6 +191,8 @@ export class DeviceSettingsReporter {
     } finally {
       this.#running = false;
     }
+    // Asked again while a report was failing: that one has not been sent.
+    if (this.#again) { this.#again = false; void this.report(); }
   }
 
   /** Returns the revision to confirm, or null when the Mac sent nothing to apply. */

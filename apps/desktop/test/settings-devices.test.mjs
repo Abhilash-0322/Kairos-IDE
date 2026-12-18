@@ -8,6 +8,8 @@ import { SettingsPage } from "../dist/renderer/settings/SettingsPage.js";
 import { styledSnapshot } from "../dist/renderer/settings/appearance-editor.js";
 import { DevicePicker } from "../dist/renderer/settings/device/DevicePicker.js";
 import { NodeSettings } from "../dist/renderer/settings/device/NodeSettings.js";
+import { ComputerSettingsStore } from "../dist/renderer/settings/device/computer-store.js";
+import { LostSaves } from "../dist/renderer/settings/device/saves.js";
 import { PatchQueue } from "../dist/renderer/settings/device/patch-queue.js";
 import { peerProblem, peerSettingsBridge } from "../dist/renderer/settings/device/peer-bridge.js";
 import { PhoneSettingsView, waitingText } from "../dist/renderer/settings/device/PhoneSettings.js";
@@ -126,7 +128,7 @@ test("the phone's record: quick changes go out as one save, show at once, and wa
   const bridge = new FakeBridge();
   bridge.on("settings.device.get", () => wire());
   bridge.on("settings.device.update", ({ changes }) => wire({ revision: 1, pending: Object.entries(changes).map(([key, value]) => ({ key, value, set_at: "2026-12-18T12:00:00.000Z" })) }));
-  const store = new PhoneSettingsStore(bridge, "a", 1);
+  const store = new PhoneSettingsStore(bridge, { deviceId: "a", label: "Phone A" }, { delayMs: 1, lost: new LostSaves() });
   const stop = store.start();
   await settle();
   store.change({ "terminal.text_size": 14 });
@@ -153,7 +155,7 @@ test("a refused change returns to the saved value with the reason", async () => 
   const bridge = new FakeBridge();
   bridge.on("settings.device.get", () => wire());
   bridge.on("settings.device.update", () => new Error("this phone was unpaired"));
-  const store = new PhoneSettingsStore(bridge, "a", 1);
+  const store = new PhoneSettingsStore(bridge, { deviceId: "a", label: "Phone A" }, { delayMs: 1, lost: new LostSaves() });
   store.start();
   await settle();
   store.change({ "terminal.gpu": false });
@@ -225,4 +227,81 @@ test("Style on another device changes what it changes here", () => {
 
 test("a node says it has no Kairos settings and whose its agents use", () => {
   assert.match(html(NodeSettings, { bridge: new FakeBridge(), node: "n1" }), /n1 has no settings of its own.*use its settings/s);
+});
+
+// ---------------------------------------------------------------- saves that fail
+
+const MINI = { hostId: "h1", label: "Mini" };
+const offline = () => Object.assign(new Error("Mini offline, last seen just now"), { code: "E_OWNER_UNAVAILABLE" });
+const held = () => { let release; const wait = new Promise((resolve) => { release = resolve; }); return { wait, release }; };
+
+test("another Mac: a save that fails, with a failed reread, shows what that Mac had when last read", async () => {
+  const bridge = new FakeBridge();
+  bridge.on("owner.request", () => ({ settings: { "permissions.claude": "ask" }, malformed: false }));
+  const store = new ComputerSettingsStore(bridge, MINI, { delayMs: 1, lost: new LostSaves() });
+  store.start();
+  await settle();
+  bridge.on("owner.request", offline);
+  store.change({ "permissions.claude": "bypass" });
+  assert.deepEqual([store.current.settings["permissions.claude"], store.current.saving], ["bypass", true], "shown at once while it is being saved");
+  await settle();
+  assert.deepEqual({ ...store.current, settings: store.current.settings["permissions.claude"] },
+    { settings: "ask", malformed: false, problem: "Mini offline, last seen just now", saving: false, message: "Not saved: Mini offline, last seen just now" });
+  // A change still being saved when a reread fails is not called that Mac's setting either.
+  bridge.on("owner.request", () => ({ settings: { "permissions.claude": "ask" }, malformed: false }));
+  await store.load();
+  const save = held();
+  bridge.on("owner.request", async ({ type }) => { if (type === "settings.update") await save.wait; return offline(); });
+  store.change({ "permissions.claude": "bypass" });
+  await settle();
+  await store.load();
+  assert.deepEqual([store.current.settings["permissions.claude"], store.current.saving], ["ask", true]);
+  save.release();
+  await settle();
+  assert.equal(store.current.saving, false);
+});
+
+test("Saved shows only when nothing is unsaved, and never hides a change that failed", async () => {
+  const bridge = new FakeBridge();
+  const saves = [held(), held()];
+  let n = 0;
+  let fail = false;
+  bridge.on("owner.request", async ({ type, body }) => {
+    if (type === "settings.get") return { settings: {}, malformed: false };
+    const first = n === 0;
+    await saves[n++]?.wait;
+    return first && fail ? new Error("refused") : { settings: body.changes, malformed: false };
+  });
+  const store = new ComputerSettingsStore(bridge, MINI, { delayMs: 1, lost: new LostSaves() });
+  store.start();
+  await settle();
+  for (const failing of [false, true]) {
+    fail = failing; n = 0; saves[0] = held(); saves[1] = held();
+    store.change({ "capture.enabled": true });
+    await settle();
+    store.change({ "activity.enabled": false });
+    saves[0].release();
+    await settle();
+    assert.deepEqual([store.current.saving, store.current.message], [true, null], "one of two is answered");
+    saves[1].release();
+    await settle();
+    assert.deepEqual([store.current.saving, store.current.message], [false, failing ? "Not saved: refused" : "Saved"]);
+  }
+});
+
+test("a save that fails after its page is left is reported with the device's name; one that works is not", async () => {
+  for (const works of [true, false]) {
+    const bridge = new FakeBridge();
+    bridge.on("settings.device.get", () => wire());
+    bridge.on("settings.device.update", () => (works ? wire({ revision: 1 }) : new Error("this phone was unpaired")));
+    const lost = new LostSaves();
+    const store = new PhoneSettingsStore(bridge, { deviceId: "a", label: "Phone A" }, { delayMs: 10_000, lost });
+    const leave = store.start();
+    await settle();
+    store.change({ "terminal.gpu": false });
+    leave();
+    await settle();
+    assert.equal(bridge.callsOf("settings.device.update").length, 1, "leaving sends it at once");
+    assert.deepEqual(lost.current, works ? [] : [{ device: "Phone A", reason: "this phone was unpaired" }]);
+  }
 });

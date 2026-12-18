@@ -82,6 +82,33 @@ test("a change made offline survives an app restart and goes out on the next con
   assert.deepEqual(again.reports()[0].changed, [{ key: "terminal.gpu", age_ms: 60_000 }]);
 });
 
+test("while the link is down nothing is sent, so a change is reported with its real age", async () => {
+  const p = phone();
+  await p.link("online");
+  await p.link("reconnecting");
+  // As createRemoteBridge does: a call made while the link is coming back waits for it, then goes out.
+  let up;
+  const online = new Promise((resolve) => { up = resolve; });
+  p.bridge.on("settings.device.report", async () => { await online; return { revision: 0, changes: {} }; });
+  p.port.change({ "terminal.text_size": 15 });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  await told(p, "update");
+  assert.equal(p.reports().length, 1, "no report waits in the bridge");
+  p.clock.now += 3_000;
+  up();
+  await p.link("online");
+  assert.deepEqual(p.reports().slice(1).map((r) => r.changed), [[{ key: "terminal.text_size", age_ms: 3_000 }]]);
+});
+
+test("a change made while a report is failing is still sent", async () => {
+  let p;
+  p = phone([() => { p.port.change({ "terminal.gpu": false }); return new Promise((_, reject) => setTimeout(() => reject(new Error("timed out")), 20)); }]);
+  await p.link("online");
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(p.reports().at(-1).changed.map((c) => c.key), ["terminal.gpu"]);
+  assert.equal(p.reports().length, 2);
+});
+
 test("what the Mac changed is applied, then confirmed; its own echo does not start another report", async () => {
   const p = phone([() => ({ revision: 3, changes: { "terminal.line_breaks": "mac" } })]);
   await p.link("online");

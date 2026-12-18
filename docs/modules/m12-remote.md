@@ -238,7 +238,7 @@ This is a closed list with one validator per setting (`packages/domain/src/devic
 
 **The record.** `kairosd` keeps one row per device, created by the phone's first report. Revoking the device, or the idle sweep, deletes it.
 
-1. The phone sends `settings.device.report` on every connection and after each change made on it: its values, and how long ago it changed each setting it has not reported yet. A change made offline stays marked until a report succeeds.
+1. The phone sends `settings.device.report` on every connection and after each change made on it: its values, and how long ago it changed each setting it has not reported yet. A change made offline stays marked until a report succeeds. Nothing is sent while the link is down: a report held until the link returns would carry ages that are too short.
 2. `settings.device.update` from the desktop stores the change as waiting. `settings.device.changed` with cause `update` tells that phone, which reports again.
 3. The report's answer carries every change still waiting. The phone checks each one, applies it, and reports once more with `applied_revision`, which ends the wait.
 
@@ -248,4 +248,4 @@ An offline phone takes the same path: step 3 happens on its next connection. Unt
 
 **Access.** A phone reports only its own record, at `observe` and up; the row takes no device ID. Reading or changing another device's record needs `operate`, as `settings.update` does. The event goes to that phone, the desktop and the CLI, never to another phone. Receipts and events hold setting names, never values.
 
-**In the app.** `apps/desktop/src/renderer/settings/device/`. A phone's page has its own settings as controls and names what it shares with the Mac. A phone whose app has not reported gets "Update the Kairos app", with no controls. The line under the header always says whose settings are shown, and Settings always opens on this Mac. A cluster node has no settings of its own: its page says that its agents use this Mac's.
+**In the app.** `apps/desktop/src/renderer/settings/device/`. A phone's page has its own settings as controls and names what it shares with the Mac. A phone whose app has not reported gets "Update the Kairos app", with no controls. The line under the header always says whose settings are shown, and Settings always opens on this Mac. "Saved" shows only when nothing is still being saved. A save that fails after you choose another device or leave Settings is reported over whatever page is open, with the device's name. A cluster node has no settings of its own: its page says that its agents use this Mac's.

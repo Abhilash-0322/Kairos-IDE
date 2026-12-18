@@ -4,7 +4,7 @@
 import { pickDeviceSettings, type DeviceSettingKey, type DeviceSettingValues } from "@kairos/domain/device-settings";
 import type { KairosBridge } from "../../bridge.js";
 import { uuidv7 } from "../../uuid.js";
-import { PatchQueue } from "./patch-queue.js";
+import { DeviceSaves, type SaveOptions } from "./saves.js";
 
 export type PhoneRecord = {
   connected: boolean;
@@ -31,16 +31,16 @@ export function parseRecord(body: unknown): PhoneRecord | null {
 export class PhoneSettingsStore {
   readonly #bridge: KairosBridge;
   readonly #deviceId: string;
-  readonly #queue: PatchQueue<DeviceSettingValues>;
+  readonly #saves: DeviceSaves<DeviceSettingValues>;
   readonly #listeners = new Set<() => void>();
   #view: PhoneView = { record: null, error: null, saving: false, message: null };
   /** Counts reads and saves, so an answer that a later one overtook is dropped. */
   #turn = 0;
 
-  constructor(bridge: KairosBridge, deviceId: string, delayMs?: number) {
+  constructor(bridge: KairosBridge, device: { deviceId: string; label: string }, options: SaveOptions = {}) {
     this.#bridge = bridge;
-    this.#deviceId = deviceId;
-    this.#queue = new PatchQueue((changes) => this.#save(changes), delayMs);
+    this.#deviceId = device.deviceId;
+    this.#saves = new DeviceSaves(device.label, (changes) => this.#save(changes), (error) => (error as Error).message, () => this.#patch(this.#saves.status), options);
   }
 
   get current(): PhoneView { return this.#view; }
@@ -54,12 +54,13 @@ export class PhoneSettingsStore {
   }
 
   start(): () => void {
+    this.#saves.enter();
     void this.load();
     const off = this.#bridge.ksp.onEvent((msg) => {
       if (msg.kind !== "event" || msg.event.type !== "settings.device.changed") return;
       if ((msg.event.body as { device_id?: unknown }).device_id === this.#deviceId) void this.load();
     });
-    return () => { off(); void this.#queue.flush(); };
+    return () => { off(); this.#saves.leave(); };
   }
 
   async load(): Promise<void> {
@@ -76,7 +77,7 @@ export class PhoneSettingsStore {
   /** The settings the phone will have once everything sent to it applies. */
   get wanted(): DeviceSettingValues {
     const record = this.#view.record;
-    return record === null ? {} : { ...record.values, ...record.pending, ...this.#queue.unsaved };
+    return record === null ? {} : { ...record.values, ...record.pending, ...this.#saves.unsaved };
   }
 
   /** The saved settings the phone does not use yet. One still being saved is not listed: the page calls these saved. */
@@ -84,22 +85,18 @@ export class PhoneSettingsStore {
     return Object.keys(this.#view.record?.pending ?? {}) as DeviceSettingKey[];
   }
 
-  change(changes: DeviceSettingValues): void {
-    this.#queue.add(changes);
-    this.#patch({ saving: true, message: null });
-  }
+  change(changes: DeviceSettingValues): void { this.#saves.add(changes); }
 
   async #save(changes: DeviceSettingValues): Promise<void> {
     const turn = ++this.#turn;
     try {
       const record = parseRecord(await this.#bridge.ksp.call("settings.device.update", { command_id: uuidv7(), device_id: this.#deviceId, changes }));
-      const next: Partial<PhoneView> = { saving: false, message: "Saved" };
-      if (record !== null && turn === this.#turn) next.record = record;
-      this.#patch(next);
-      if (turn !== this.#turn) void this.load();
+      if (record !== null) this.#patch({ record });
+      // A read started meanwhile may hold something newer, such as the phone's confirmation.
+      if (record === null || turn !== this.#turn) void this.load();
     } catch (error) {
-      this.#patch({ saving: false, message: `Not saved: ${(error as Error).message}` });
       void this.load();
+      throw error;
     }
   }
 }
