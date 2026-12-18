@@ -5,6 +5,7 @@
 // decide what they mean are in @kairos/domain/provider-accounts, shared with the cluster nodes (KAI-306).
 // This file turns a state into what its row shows.
 
+import { LINUX_CLI_INSTALL } from "@kairos/domain/cli-install";
 import { ACCOUNT_CLI as CLI, type AccountProvider, type AccountState, type CopilotCredential, type GeminiCredential } from "@kairos/domain/provider-accounts";
 export { ACCOUNT_LABEL, GITHUB_EXPIRED, accountState, type AccountProvider, type AccountState, type CopilotCredential, type GeminiCredential, type StatusResult } from "@kairos/domain/provider-accounts";
 
@@ -48,7 +49,7 @@ export const ANTIGRAVITY_SETUP = "Signed in, but Antigravity's first-run setup (
 export const ANTIGRAVITY_INSTALL = "The agy CLI isn't installed. Run: brew install --cask antigravity-cli";
 export const GITHUB_OFFLINE = "A sign-in is saved, but GitHub could not be reached to check it.";
 export type InstallPlatform = "mac" | "windows" | "linux";
-/** The computer the webview runs on, for the one command that installs the GitHub CLI there. */
+/** The computer the webview runs on, for the command that installs a missing CLI there. */
 export function installPlatform(nav: { platform?: string; userAgent?: string } | undefined = globalThis.navigator): InstallPlatform {
   const text = `${nav?.platform ?? ""} ${nav?.userAgent ?? ""}`;
   return /Mac|iPhone|iPad/i.test(text) ? "mac" : /Win/i.test(text) ? "windows" : "linux";
@@ -59,6 +60,13 @@ const GITHUB_INSTALL: Record<InstallPlatform, string> = {
   linux: "Install the gh package, such as: sudo apt install gh",
 };
 export const githubInstall = (platform: InstallPlatform = installPlatform()): string => `The GitHub CLI isn't installed. ${GITHUB_INSTALL[platform]}`;
+/** A missing CLI's row. On Linux it names the vendor's own installer. */
+export function cliInstall(provider: AccountProvider, platform: InstallPlatform = installPlatform()): string {
+  if (provider === "github") return githubInstall(platform);
+  const command = platform === "linux" ? LINUX_CLI_INSTALL[provider] : undefined;
+  if (command !== undefined) return `The ${CLI[provider]} CLI isn't installed. Run: ${command}`;
+  return provider === "antigravity" ? ANTIGRAVITY_INSTALL : `The ${CLI[provider]} CLI isn't installed`;
+}
 /** Gemini CLI's own sign-in guide (the URL its bundle cites), for paid or API-key access. */
 export const GEMINI_AUTH_DOCS = "https://geminicli.com/docs/get-started/authentication/";
 
@@ -84,17 +92,17 @@ export type AccountRow = {
 };
 
 /** What one provider's row shows. `waiting` is true while its sign-in window is open. */
-export function accountRow(provider: AccountProvider, state: AccountState | null, waiting: boolean): AccountRow {
+export function accountRow(provider: AccountProvider, state: AccountState | null, waiting: boolean, platform?: InstallPlatform): AccountRow {
   if (state === null) return { mark: "pending", detail: "Checking…", action: null };
-  const row = baseRow(provider, state, waiting);
+  const row = baseRow(provider, state, waiting, platform);
   if (provider !== "gemini") return row;
   return { ...row, ...(row.mark === "ok" ? { label: "Credentials found" } : {}), docs: GEMINI_AUTH_DOCS };
 }
 
-function baseRow(provider: AccountProvider, state: AccountState, waiting: boolean): AccountRow {
+function baseRow(provider: AccountProvider, state: AccountState, waiting: boolean, platform?: InstallPlatform): AccountRow {
   switch (state.kind) {
     case "signed-in": return { mark: "ok", detail: signedInDetail(provider, state.via), action: null };
-    case "not-installed": return { mark: "absent", detail: provider === "antigravity" ? ANTIGRAVITY_INSTALL : provider === "github" ? githubInstall() : `The ${CLI[provider]} CLI isn't installed`, action: null };
+    case "not-installed": return { mark: "absent", detail: cliInstall(provider, platform), action: null };
     // Nothing to sign in to again: Check again asks GitHub once the network is back.
     case "unverified": if (provider === "github" && !waiting) return { mark: "unverified", detail: GITHUB_OFFLINE, action: null, label: "Not checked" };
       return { mark: "unverified", detail: waiting ? "Finish signing in in the terminal window; sign-in remains unverified here." : `CLI installed; sign-in and ${PLAN[provider]} access unverified`, action: waiting ? "waiting" : "sign-in" };

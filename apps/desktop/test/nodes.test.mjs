@@ -17,6 +17,7 @@ import { AgentLaunchFields, NewAgentSheet, NewTaskSheet } from "../dist/renderer
 import { viewPrefs } from "../dist/renderer/shell/view-prefs.js";
 import { FakeBridge, taskView } from "./fake-bridge.mjs";
 import { settle } from "./workbench-fakes.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const node = (patch = {}) => ({ node: "build-2", gateway: true, host: "192.0.2.2", launchable: true, reason: null, ...patch });
 const DEVICES = {
@@ -63,10 +64,10 @@ test("the Device box: a gateway reads as a heading, its nodes as rows, and one l
   assert.match(html, /aria-checked="true" class="fq-device fq-node on" title="Launch for build-2" tabindex="0"/);
   assert.match(html, /disabled="" class="fq-device fq-node unavailable" title="SSH asks for a password"/);
   assert.match(html, /studio itself, over SSH/);
-  assert.match(html, /The agent runs on this Mac and sends its heavy work to build-2\./);
+  assert.match(html, new RegExp(String.raw`The agent runs on this ${THIS_HOST} and sends its heavy work to build-2\.`));
   const terminal = renderToStaticMarkup(createElement(LaunchDeviceField, { devices: choice(nodeKey("build-2")), terminal: true }));
   assert.match(terminal, /The terminal opens on build-2\./);
-  assert.doesNotMatch(terminal, /The agent runs on this Mac/);
+  assert.doesNotMatch(terminal, new RegExp(`The agent runs on this ${THIS_HOST}`));
   const here = renderToStaticMarkup(createElement(LaunchDeviceField, { devices: choice("n1"), bridge: new FakeBridge() }));
   assert.doesNotMatch(here, /fq-node-launch|fq-node-screens/, "nothing about nodes while a device is chosen");
   assert.equal(nodeLaunchText("build-2", true), "The terminal opens on build-2.");

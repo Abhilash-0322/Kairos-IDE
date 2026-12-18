@@ -84,7 +84,7 @@ export function createDemoDaemon(options = {}) {
   // ---------------------------------------------------------------- state
   let drainStarted = false;
   const notices = new Map(); // KAI-240: messages_waiting and hooks_off, on agent.get only, as in kairosd
-  const fixtures = createFixtures({ now, empty, hostAttention, sessions: sessionCount, tones, providers, allProject });
+  const fixtures = createFixtures({ now, empty, hostAttention, sessions: sessionCount, tones, providers, allProject, nodes });
   const projects = new Map(fixtures.projects.map((row) => [row.project_id, { ...row }]));
   const repositories = new Map(fixtures.repositories.map((row) => [row.project_id, { ...row }]));
   const tasks = new Map(fixtures.tasks.map((row) => [row.task_id, { ...row }]));
@@ -140,6 +140,7 @@ export function createDemoDaemon(options = {}) {
     ...(agent.runtime === null && agent.end_cause != null ? { end_cause: agent.end_cause } : {}), // KAI-220
     attention: openRecords((row) => row.agent_id === agent.agent_id), latest_completion: agent.latest_completion,
     title: agent.title ?? null, description: agent.description ?? null, revision: agent.revision ?? 0, ...agentLabels(agent),
+    ...(agent.host === undefined ? { node: agent.node ?? null } : { host: agent.host }), // KAI-307
   });
   /** KAI-104: launch labels and the activity line, as kairosd's AgentView carries them. */
   const agentLabels = (agent) => ({ cli: agent.cli ?? null, model: agent.model ?? null, effort: agent.effort ?? null, activity: agent.activity ?? null, activity_at: agent.activity_at ?? null });

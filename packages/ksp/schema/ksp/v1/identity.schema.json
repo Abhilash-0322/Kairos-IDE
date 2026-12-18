@@ -80,6 +80,16 @@
         },
         "host_link": {
           "$ref": "common.schema.json#/$defs/HostLink"
+        },
+        "host_os": {
+          "$comment": "The OS of kairosd's computer, so clients say Mac, PC or computer. Optional: older daemons, all on macOS, omit it.",
+          "type": "string",
+          "enum": [
+            "macos",
+            "windows",
+            "linux",
+            "other"
+          ]
         }
       },
       "required": [
@@ -347,6 +357,11 @@
           "$comment": "KAI-236: what the agent has not been told yet: appointed (it is the orchestrator now), stepped_down (it no longer is), follow (the task's orchestrator changed). null once told. kairosd types it when the agent next waits for input. Absent for another Mac's agent.",
           "type": ["string", "null"],
           "enum": ["appointed", "stepped_down", "follow", null]
+        },
+        "node": {
+          "$comment": "KAI-307: the cluster node (an ssh Host name) the agent's latest launch named (provider_options.node, KAI-191), or null when it works on this Mac. An agent runs on this Mac and sends its heavy work there; a generic terminal runs there. Absent from older daemons and for another Mac's agent.",
+          "type": ["string", "null"],
+          "minLength": 1
         },
         "end_cause": {
           "$ref": "common.schema.json#/$defs/SessionEndCause",

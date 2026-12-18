@@ -40,10 +40,17 @@ async fn blocking(work: impl FnOnce() -> DaemonStatus + Send + 'static) -> Daemo
 }
 
 /// M13 section 8 steps 1 and 2: probe kairosd with KSP `hello`. Starts nothing.
+/// On Windows kairosd is a logon task that may not be up yet when the window opens (logon, an
+/// update), so the window's first check starts it and waits, as Retry does.
 #[tauri::command]
 pub async fn daemon_status(webview: Webview) -> Result<DaemonStatus, IpcError> {
-    check_caller(&webview)?;
-    Ok(blocking(|| daemon::status(&support::endpoint())).await)
+    #[cfg(windows)]
+    return daemon_ensure_started(webview).await;
+    #[cfg(not(windows))]
+    {
+        check_caller(&webview)?;
+        Ok(blocking(|| daemon::status(&support::endpoint())).await)
+    }
 }
 
 /// M13 section 8 steps 1 to 5: probe, start the unit through the OS service

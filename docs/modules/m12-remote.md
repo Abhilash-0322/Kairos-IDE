@@ -243,4 +243,6 @@ No login needs a browser or a forwarded port on the node (from each CLI's own he
 
 A locked login keychain is the known limit. SSH cannot unlock it, so a CLI that stored its sign-in there in a desktop session can read as `unknown` over SSH, and an SSH session and a desktop session on one node can give different answers.
 
+**Tasks by device (KAI-307).** The task map's **Devices** view, beside Tree, Board and Grid, has one column for this Mac, each other Mac in the peer set, and each launchable node, with the tasks whose agents work there. `AgentView.node` names the node of the agent's latest launch, so a node's agent counts as the node's although it runs on this Mac. Another Mac's agent counts as that Mac's: its node is not mirrored.
+
 **Why not a Tailscale route.** A machine shared from another tailnet does not pass on its subnets, so a route needs an invitation into that tailnet. A Tailscale client inside a VM would join an isolated network to the user's tailnet, which is its owner's decision.

@@ -21,6 +21,7 @@ import { GroupHeading, Segmented, SettingCaption, SettingRow, SettingsSection, S
 import { ReportsSettings } from "./ReportsSettings.js";
 import { DataFullNotice } from "../../viewers/DataFullNotice.js";
 import { UpdatesCard } from "../../updates/UpdatesCard.js";
+import { capital, remoteHost } from "@kairos/domain/host";
 
 async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* The webview may refuse; fall back. */ }
@@ -64,7 +65,7 @@ function AboutCard(props: { ctx: SettingsContext }) {
     return () => { run.live = false; };
   }, [bridge, checks]);
   return (
-    <SettingsSection title="About Kairos" detail="The version this Mac runs and the coordinator it talks to.">
+    <SettingsSection title="About Kairos" detail={`The version this ${remoteHost()} runs and the coordinator it talks to.`}>
       <dl className="general-info">
         {aboutRows(status).map((row) => (
           <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>
@@ -112,7 +113,7 @@ function ProjectsCard(props: { ctx: SettingsContext; onWizard: () => void }) {
 
   return (
     <SettingsSection title="Projects" id="project-settings"
-      detail={mobile ? "Projects paired from your Mac. Add or edit project folders on your Mac under Settings › General › Projects." : "Choose a project to see its folder and files. Opening a file or view returns to the workbench to show it."}>
+      detail={mobile ? `Projects paired from your ${remoteHost()}. Add or edit project folders on your ${remoteHost()} under Settings › General › Projects.` : "Choose a project to see its folder and files. Opening a file or view returns to the workbench to show it."}>
       {project === null || root === null ? (
         <SettingCaption>Add a project to organize tasks by repository.</SettingCaption>
       ) : (
@@ -206,7 +207,7 @@ function SuperviseCard(props: { ctx: SettingsContext }) {
 export function RestartCard(props: { ctx: SettingsContext }) {
   const { ctx } = props;
   return (
-    <SettingsSection title="Mac restarts"
+    <SettingsSection title={`${capital(remoteHost())} restarts`}
       detail="Before macOS restarts, logs out, or shuts down, Kairos interrupts each agent, ends its CLI, and closes its terminal, so nothing is cut off mid-write.">
       <SettingToggle label="Resume agents after a restart" checked={resumeAfterRestart(ctx.settings)} disabled={ctx.disabled}
         detail="On: every agent a restart, logout, or lost terminal host ended comes back by itself, in its own pane and conversation. Work that was running is not replayed. Off: each one waits for you to press Resume."

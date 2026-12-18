@@ -36,7 +36,7 @@ import { PlacementList } from "./PlacementList.js"; // KAI-239
 import { TaskCard, type CardMove } from "./TaskCard.js";
 import { IconPlus, IconSearch, IconSort } from "./icons.js";
 // KAI-130: the task map views (dependency tree, Kanban board, grid list) open over the workbench.
-import { TASK_MAP_HINTS, TASK_MAP_LABELS, TASK_MAP_VIEWS, type TaskMapView } from "../taskmap/model.js";
+import { RAIL_MAP_VIEWS, TASK_MAP_HINTS, TASK_MAP_LABELS, type TaskMapView } from "../taskmap/model.js";
 import { VIEW_ICONS } from "../taskmap/parts.js";
 // KAI-128: Focus Queue's Schedule panel opens over the workbench too.
 import { IconSchedule, SCHEDULE_HELP } from "../schedule/entry.js";
@@ -301,12 +301,14 @@ export function QueueRail(props: QueueRailProps) {
       {props.onTaskMapView !== undefined || props.onToggleSchedule !== undefined ? (
         // KAI-130: views of the whole project that open in the larger pane; the open one again returns to the workbench.
         <div className="fq-map-views" role="tablist" aria-label="Task map views">
-          {props.onTaskMapView === undefined ? null : TASK_MAP_VIEWS.map((view) => {
+          {props.onTaskMapView === undefined ? null : RAIL_MAP_VIEWS.map((view) => {
             const Icon = VIEW_ICONS[view];
-            const on = props.taskMapView === view;
+            // KAI-307: Devices is a version of the board, so Board stays lit there and goes back to the status columns.
+            const open = props.taskMapView === view;
+            const on = open || (view === "board" && props.taskMapView === "devices");
             return (
-              <button key={view} type="button" role="tab" aria-selected={on} className={on ? "on" : ""} title={on ? "Back to the workbench" : TASK_MAP_HINTS[view]}
-                disabled={project === null} onClick={() => props.onTaskMapView!(on ? null : view)}>
+              <button key={view} type="button" role="tab" aria-selected={on} className={on ? "on" : ""} title={open ? "Back to the workbench" : TASK_MAP_HINTS[view]}
+                disabled={project === null} onClick={() => props.onTaskMapView!(open ? null : view)}>
                 <Icon /> {TASK_MAP_LABELS[view]}
               </button>
             );

@@ -4,6 +4,7 @@
 // equivalent. Focus Queue rules with no Kairos feature behind them (priority reviews, decision
 // trees, auto-decide) are left out. Pure and browser-safe.
 import type { AgentContractRole } from "./model.js";
+import { THIS_HOST } from "../host.js";
 
 export const KAIROS_ORCHESTRATOR_RULES_TITLE = "Kairos orchestrator rules:";
 
@@ -70,7 +71,7 @@ export function kairosBriefLines(input: { taskKey: string; agentId: string; task
  */
 export function kairosNodeLines(node: string): string[] {
   return [
-    `Node: you were launched for the cluster node ${node} (KAIROS_NODE). You run on this Mac; run builds, test suites and VMs on ${node}: \`kairos node run -- <command>\` shows the output and exits with the job's exit code. For a long job add \`--detach\`, then \`kairos node log <job> --follow\`. \`kairos node jobs\` lists them, \`kairos node cancel <job>\` ends one.`,
+    `Node: you were launched for the cluster node ${node} (KAIROS_NODE). You run on this ${THIS_HOST}; run builds, test suites and VMs on ${node}: \`kairos node run -- <command>\` shows the output and exits with the job's exit code. For a long job add \`--detach\`, then \`kairos node log <job> --follow\`. \`kairos node jobs\` lists them, \`kairos node cancel <job>\` ends one.`,
     `Node files: your worktree is not on ${node}. \`kairos node push <path>... [--exclude <pattern>]\` copies files to your work folder there, where jobs start, and \`kairos node pull <path> [--to <dir>]\` brings results back. Uploads are slow: send only what a job needs. ${node} may belong to someone else: put no credential, token or key on it.`,
   ];
 }
