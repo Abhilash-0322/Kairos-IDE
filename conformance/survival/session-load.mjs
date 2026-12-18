@@ -26,6 +26,8 @@ const { values: args } = parseArgs({ options: { "host-bin": { type: "string" }, 
 if (!args["host-bin"] || !args.out) { console.error("usage: session-load.mjs --host-bin <kairos-pty> --out <dir> [--steps 64,96,128,192,256]"); process.exit(2); }
 const steps = args.steps.split(",").map(Number);
 const batch = Number(args.batch);
+// 1 normal, 2 warning, 4 critical. A word here would turn the rule off.
+if (![1, 2, 4].includes(Number(args["pressure-limit"])) || !(Number(args["max-minutes"]) > 0)) { console.error("--pressure-limit must be 1, 2 or 4, and --max-minutes a positive number"); process.exit(2); }
 if (steps.some((n, i) => !Number.isInteger(n) || n < 1 || n <= (steps[i - 1] ?? 0)) || !Number.isInteger(batch) || batch < 1) { console.error("--steps must rise, and --batch must be a whole number"); process.exit(2); }
 // This may run inside a Kairos agent: none of that agent's identity may reach the scratch services.
 for (const key of Object.keys(process.env)) if (/^(KAIROS|CLAUDE|CODEX)/.test(key)) delete process.env[key];
@@ -84,9 +86,12 @@ const cleanup = () => (cleaning ??= (async () => {
   result.cleanup = { ...result.cleanup, fake_agents_left: left.length };
 })());
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { if (interrupted) return; interrupted = signal; say(`${signal}: cleaning up`); void cleanup(); });
+// The cleanup runs once, so nothing may start after it: checked after each wait that a process start follows.
+const halt = () => { if (interrupted) throw new Error(`interrupted by ${interrupted}`); };
 
 async function main() {
   const base = machine(await table());
+  halt();
   result.baseline = base;
   say(`start: ${JSON.stringify(base)}`);
   const files = scratch("kairos-session-load-");
@@ -106,12 +111,14 @@ async function main() {
   mkdirSync(run, { recursive: true, mode: 0o700 });
   mkdirSync(join(support, "logs"), { recursive: true, mode: 0o700 });
   writeFileSync(join(run, "pty.token"), randomBytes(32).toString("hex"), { mode: 0o600 });
+  halt();
   const host = spawn(resolve(args["host-bin"]), ["--endpoint", join(run, "pty.sock"), "--token-file", join(run, "pty.token"), "--model", "process", "--model-entry", join(import.meta.dirname, "../../services/kairos-term/main.mjs"), "--node-path", process.execPath, "--log-file", join(support, "logs", "kairos-pty.log")], { stdio: "ignore", env: { PATH: "/usr/bin:/bin", HOME: homedir(), TMPDIR: process.env.TMPDIR ?? "/tmp" } });
   const hostGone = new Promise((done) => host.once("exit", (code, signal) => done({ code, signal })));
   let stopping = false;
   hostGone.then((exit) => { if (!stopping) { result.host_died = exit; say(`THE HOST DIED ${JSON.stringify(exit)}`); } });
   t.after(async () => { stopping = true; host.kill("SIGTERM"); if (!(await Promise.race([hostGone, sleep(5_000, null)]))) { host.kill("SIGKILL"); await hostGone; } });
   for (const until = performance.now() + 10_000; !existsSync(join(run, "pty.sock")); await sleep(20)) if (result.host_died || performance.now() > until) throw new Error("the scratch host did not open its socket");
+  halt();
   const daemon = await startReady(t, support, ["--test-no-dialogs"]);
 
   let waiting = null;
@@ -142,7 +149,7 @@ async function main() {
   for (const target of steps) {
     const launchMs = [];
     while (sessions.length < target) {
-      if (interrupted) throw new Error(`interrupted by ${interrupted}`);
+      halt();
       const hostMax = (await slots()).host_max;
       const reason = hostMax < last ? `the host under test takes ${hostMax} sessions, below the last step ${last}` : overLimit(machine(await table()), base);
       if (reason) { result.stopped = { at: sessions.length, before_step: target, reason }; say(`stopped at ${sessions.length}: ${reason}`); break; }

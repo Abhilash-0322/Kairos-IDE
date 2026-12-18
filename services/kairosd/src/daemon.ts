@@ -1345,6 +1345,17 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     return null;
   }
 
+  /**
+   * KAI-178: a plain command's place under the agent cap. `moved` says whether another send of the same
+   * command started or ended while this one asked for room; then the caller joins that one, never refused.
+   */
+  async function placeForCommand(commandId: string, body: Record<string, unknown>, moved: () => boolean) {
+    try { return await launch?.pipeline.reserve(commandId, body); } catch (error) {
+      if (!moved()) throw error;
+      return undefined;
+    }
+  }
+
   async function sessionCreate(body: Record<string, unknown>, clientRole: string) {
     // D1 = A: a provider body takes pipeline P1 (outline 1.7); an argv body stays on the Phase 0 path.
     if (typeof body["provider"] === "string" && !("argv" in body)) {
@@ -1383,7 +1394,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     fullEnv["TERM"] ??= "xterm-256color";
     const opened = () => sessions.sessions.find((r) => r.intent?.kind === "create" && r.intent.command_id === commandId);
     // KAI-178: a plain command takes a slot under the same cap. An open intent already has its session.
-    const place = opened() === undefined ? await launch?.pipeline.reserve(commandId as string, body) : undefined;
+    const place = opened() === undefined ? await placeForCommand(commandId as string, body, () => fromReceipt() !== null || opened() !== undefined) : undefined;
     try {
       const since = fromReceipt(); // Another send of this command may have ended while this one asked for room.
       if (since) return since;
@@ -1609,23 +1620,34 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const done = fromReceipt();
     if (done) return done;
     const notAvailable = (why: string) => failWith(err("E_RESUME_NOT_AVAILABLE", why, false));
-    const runtimes = sessions.sessions.filter((r) => r.session_id === sessionId).sort((a, b) => a.runtime_epoch - b.runtime_epoch);
-    const latest = runtimes.at(-1) ?? notAvailable("no such session to resume");
-    let record = sessions.sessions.find((r) => r.intent?.kind === "resume" && r.intent.command_id === commandId);
-    let fresh = false;
-    if (!record) {
+    const opened = () => sessions.sessions.find((r) => r.intent?.kind === "resume" && r.intent.command_id === commandId);
+    /** The session's latest runtime, which a new one may follow only once it has ended. */
+    const ended = () => {
+      const latest = sessions.sessions.filter((r) => r.session_id === sessionId).sort((a, b) => a.runtime_epoch - b.runtime_epoch).at(-1) ?? notAvailable("no such session to resume");
       if (!latest.resume_argv || latest.resume_argv.length === 0) notAvailable("this session recorded no resume_argv");
       if (["starting", "running", "terminating"].includes(latest.state) || latest.intent) {
         notAvailable(`runtime ${latest.runtime_epoch} is still ${latest.intent ? "starting" : latest.state}; resume only follows a runtime that ended`);
       }
-    }
+      return latest;
+    };
+    if (opened() === undefined) ended();
     const connection = await ensureHost();
-    const place = record ? undefined : await launch?.pipeline.reserve(commandId as string, body); // KAI-178: the same cap as a create.
+    // KAI-178: the same cap as a create.
+    const place = opened() === undefined ? await placeForCommand(commandId as string, body, () => fromReceipt() !== null || opened() !== undefined) : undefined;
     try {
+      let record = opened();
+      let fresh = false;
+      // M4 section 6.3: an orphaned runtime the host still runs is live, so resuming past it would start a duplicate.
+      const listed = record ? undefined : hostOk(await connection.request("session.list", {}));
+      if (listed) {
+        // Another send of this command, or another resume of the session, may have started or ended during the waits above.
+        const since = fromReceipt();
+        if (since) return since;
+        record = opened();
+      }
       if (!record) {
-        // M4 section 6.3: an orphaned runtime the host still runs is live, so resuming past it would start a duplicate.
-        const listed = hostOk(await connection.request("session.list", {}));
-        const live = ((listed["sessions"] as HostSummary[]) ?? []).find((h) => h.session_id === sessionId && ["running", "terminating", "exiting"].includes(String(h.state)));
+        const latest = ended();
+        const live = ((listed?.["sessions"] as HostSummary[] | undefined) ?? []).find((h) => h.session_id === sessionId && ["running", "terminating", "exiting"].includes(String(h.state)));
         if (live) notAvailable(`the host still runs runtime ${live.runtime_epoch} of this session`);
         fresh = true;
         record = {
@@ -2895,7 +2917,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       },
       terminate: (body) => connection.request("pty.terminate", body),
       list: async () => {
-        const res = await connection.request("session.list", {});
+        const res = await connection.request("session.list", {}, hostRequestTimeoutMs); // KAI-178: every create asks this first.
         return res.ok ? (res.body["sessions"] as HostSummary[]) : null;
       },
       maxSessions: maxSessionsFrom(connection.welcome),

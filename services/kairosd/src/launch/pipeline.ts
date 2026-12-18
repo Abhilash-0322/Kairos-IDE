@@ -32,7 +32,7 @@ import { resumeMode, type ResumeSource } from "./lifecycle-module.js";
 import { launchUsageSeed, offerLaunchUsage, type LaunchUsageManifest, type LaunchUsagePort } from "./usage.js";
 import { RESUME_REFUSED } from "./restart-module.js";
 import { THIS_HOST } from "@kairos/domain/host";
-import { HOST_FULL_REMEDIATION, HOST_MAX_SESSIONS, hostFullMessage, sessionSlots, usedSlots, type FullFor, type MaxAgents, type SessionSlots } from "./slots.js";
+import { HOST_FULL_REMEDIATION, HOST_MAX_SESSIONS, MAX_AGENTS_CEILING, hostFullMessage, sessionSlots, usedSlots, type FullFor, type MaxAgents, type SessionSlots } from "./slots.js";
 
 export const IN_PROGRESS_WAIT_MS = 30_000;
 
@@ -424,16 +424,20 @@ export class LaunchPipeline {
    */
   async slots(): Promise<SessionSlots | null> {
     const reading = await this.#hostReading(null);
-    return reading === null ? null : sessionSlots(usedSlots(reading.rows), reading.hostMax, this.#deps.maxAgents?.());
+    return reading === null || !reading.attached ? null : sessionSlots(usedSlots(reading.rows), reading.hostMax, this.#deps.maxAgents?.());
   }
 
-  /** The host's session rows and its stated cap, or null when no host is attached. `reports` is a list just read. */
-  async #hostReading(reports: HostSummary[] | null): Promise<{ rows: HostSummary[]; hostMax: number } | null> {
+  /**
+   * The host's session rows and its stated cap. Null when an attached host does not answer. With no
+   * host attached nothing runs, and the host a launch starts states its cap later, so only the
+   * setting or Auto bounds the launches let in until then. `reports` is a list just read.
+   */
+  async #hostReading(reports: HostSummary[] | null): Promise<{ rows: HostSummary[]; hostMax: number; attached: boolean } | null> {
     let host: HostPort;
-    try { host = await this.#deps.host({ start: false }); } catch { return null; }
+    try { host = await this.#deps.host({ start: false }); } catch { return { rows: reports ?? [], hostMax: MAX_AGENTS_CEILING, attached: false }; }
     try {
       const rows = reports ?? await host.list();
-      return rows === null ? null : { rows, hostMax: host.maxSessions ?? HOST_MAX_SESSIONS };
+      return rows === null ? null : { rows, hostMax: host.maxSessions ?? HOST_MAX_SESSIONS, attached: true };
     } catch { return null; }
   }
 

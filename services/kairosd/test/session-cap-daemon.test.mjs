@@ -45,3 +45,26 @@ test("a plain command launch and its resume are refused at the working cap, with
   assert.equal(resumed.ok, true, JSON.stringify(resumed.error));
   assert.equal(resumed.body.runtime_epoch, 2);
 });
+
+test("the same plain command sent twice at once, at the last slot, starts one agent; so does its resume", { skip, timeout: 60_000 }, async (t) => {
+  const support = tempSupport(t);
+  const daemon = await startReady(t, support, ["--test-no-dialogs"], { hostBin: HOST_BIN });
+  const c = await client.connect(socketPath(support), { timeoutMs: 20_000 });
+  t.after(() => c.close());
+  assert.equal((await c.request("hello", client.helloBody(daemon.token, { role: "desktop" }))).ok, true);
+  assert.equal((await c.request("settings.update", { command_id: uuidv7(), changes: { "sessions.max_agents": 1 } })).ok, true);
+  const rows = async () => (await c.request("session.list")).body.sessions;
+  const twice = (type, body) => Promise.all([c.request(type, body), c.request(type, body)]);
+
+  const [first, second] = await twice("session.create", { command_id: uuidv7(), argv: ["/bin/cat"], cwd: "/tmp", env: { PATH: "/usr/bin:/bin" }, cols: 80, rows: 24, task_id: "KAI-178", agent_id: "twice", resume_argv: ["/bin/cat"] });
+  assert.equal(first.ok && second.ok, true, JSON.stringify([first.error, second.error]));
+  assert.equal(second.body.session_id, first.body.session_id);
+  assert.equal((await rows()).length, 1);
+
+  const key = { session_id: first.body.session_id, runtime_epoch: 1 };
+  assert.equal((await c.request("session.terminate", { command_id: uuidv7(), ...key, grace_ms: 500 })).ok, true);
+  for (const end = performance.now() + 10_000; (await rows()).at(-1).state !== "exited"; await new Promise((r) => setTimeout(r, 20))) assert.ok(performance.now() < end, "the agent did not end");
+  const resumed = await twice("session.resume", { command_id: uuidv7(), session_id: key.session_id });
+  for (const r of resumed) assert.equal(r.body?.runtime_epoch, 2, JSON.stringify(r.error));
+  assert.deepEqual((await rows()).map((r) => r.runtime_epoch).sort(), [1, 2], "one new runtime, recorded once");
+});

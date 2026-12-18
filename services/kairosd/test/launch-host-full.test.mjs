@@ -159,12 +159,27 @@ test("exited sessions on the host do not count; the host's own cap is honored", 
   assert.deepEqual(error.details, { used: 3, max: 3, computer: "Studio" });
 });
 
-test("no attached host: no check (nothing runs), and slots() is null", async (t) => {
+test("no attached host: nothing runs, so a launch goes on to start one, and slots() is null", async (t) => {
   const f = await fixture(t);
   f.host.reachable = false;
   assert.equal(await f.pipeline.slots(), null);
   // The launch goes on to start the host (here it cannot: E_HOST_LOST, not a cap refusal).
   assert.notEqual(await kspCode(f.pipeline.create(createBody(f.seeded), "desktop")), "E_LIMIT_SESSIONS");
+});
+
+test("KAI-178: with no host attached, launches sent together are still held to the cap; an attached host that does not answer is not", async (t) => {
+  const f = await fixture(t, { maxAgents: () => ({ setting: 2, auto: 64 }) });
+  const argv = { provider_options: { argv: ["/bin/cat"] } };
+  f.host.reachable = false;
+  const codes = await Promise.all(Array.from({ length: 4 }, () => kspCode(f.pipeline.create(createBody(f.seeded, argv), "desktop"))));
+  assert.equal(codes.filter((code) => code === "E_LIMIT_SESSIONS").length, 2, JSON.stringify(codes));
+  f.host.reachable = true;
+  fill(f.host, 2);
+  const { list } = f.host.port;
+  f.host.port.list = async () => { throw new Error("no answer"); };
+  assert.equal((await f.pipeline.create(createBody(f.seeded, argv), "desktop")).created, true, "the host's own ceiling decides");
+  f.host.port.list = list;
+  assert.equal(await kspCode(f.pipeline.create(createBody(f.seeded, argv), "desktop")), "E_LIMIT_SESSIONS");
 });
 
 test("a receipted launch replays at the cap; reserve refuses only new commands", async (t) => {
