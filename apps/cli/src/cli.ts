@@ -13,7 +13,7 @@ import { createBody, providerCreateBody } from "./bodies.js";
 import { open, type Connection, type RuntimeAuth } from "./connect.js";
 import { agentIdentity, contextText, ensureLines, placeBody, placementExit, placementLines, reportAuth, scopeOf, targetFor } from "./data.js";
 import { type Endpoint, EndpointError, readToken, resolveEndpoint } from "./endpoint.js";
-import { EXIT, OWNER_CODES, type ExitCode, KspRequestError, TransportError, describeError, explainError, ownerVerb } from "./errors.js";
+import { EXIT, OWNER_CODES, type ExitCode, KspRequestError, TransportError, explainError, ownerVerb } from "./errors.js";
 import { Journal, factRedacted, restore } from "./journal.js";
 import { type Io, journalDetail, journalRow, printResult, receiptLines } from "./render.js";
 import { DEFAULT_RETRIES, DEFAULT_TIMEOUT_MS, receiptOf, resendMutation, runMutation, type RunOptions, type RunResult } from "./runner.js";
