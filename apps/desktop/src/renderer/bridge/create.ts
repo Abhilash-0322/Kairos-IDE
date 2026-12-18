@@ -98,6 +98,8 @@ export type BridgeHost = {
   securityReport(): Promise<Record<string, unknown>>;
   /** The Rust `open_external` command (KAI-094 strategy section 6.5). */
   openExternal?(target: string): Promise<void>;
+  /** The local desktop picker returns null when the platform uses the coordinator picker. */
+  chooseProjectPath?(kind: "folder" | "documents", prompt: string): Promise<string[] | null>;
   /** KAI-102 walkthrough sign-in (provider_status, provider_sign_in); absent on hosts without it. */
   accounts?: KairosBridge["accounts"];
   /** KAI-118 native notifications (notification_show, notification_clicks); absent off the desktop shell. */
@@ -126,6 +128,14 @@ export function createBridge(host: BridgeHost): HostedBridge {
         if (!CALLABLE_TYPES.has(type)) return Promise.reject(new BridgeError("E_IPC_DENIED", `${type} is not on the desktop allowlist`));
         if (type === "attention.set" && (body as { op?: unknown }).op !== "acknowledge") {
           return Promise.reject(new BridgeError("E_IPC_DENIED", "attention.set allows only op acknowledge"));
+        }
+        if (type === "project.choose_path" && host.chooseProjectPath !== undefined) {
+          const { kind, prompt } = body as { kind?: unknown; prompt?: unknown };
+          if ((kind !== "folder" && kind !== "documents") || typeof prompt !== "string") {
+            return Promise.reject(new BridgeError("E_INVALID_ARGUMENT", "Invalid path chooser request"));
+          }
+          return host.chooseProjectPath(kind, prompt).then((paths) =>
+            paths === null ? control.call(type, body as Record<string, unknown>) : { paths });
         }
         return control.call(type, body as Record<string, unknown>);
       },

@@ -194,7 +194,8 @@ export class ControlConnection {
   async call(type: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
     const client = await this.ensureClient();
     let response: KspResponse;
-    try { response = await client.request(type, body, { timeoutMs: 30_000 }); }
+    // A native chooser waits for the user to finish selecting a path.
+    try { response = await client.request(type, body, { timeoutMs: type === "project.choose_path" ? 610_000 : 30_000 }); }
     catch (error) { throw new BridgeError("E_DAEMON_UNAVAILABLE", `${type}: ${(error as Error).message}`, true); }
     if (!response.ok) throw new BridgeError(response.error.code, response.error.message, response.error.retryable, response.error.details);
     return response.body;

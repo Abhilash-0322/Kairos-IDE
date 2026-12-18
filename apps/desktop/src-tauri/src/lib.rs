@@ -34,6 +34,8 @@ pub mod preview; // KAI-083: the M13 section 9.4 preview surface (candidate A); 
 #[cfg(feature = "preview")]
 pub mod preview_canvas; // KAI-116: M19 canvas content, editor channel, and workbench-only canvas commands.
 #[cfg(desktop)]
+mod project_picker;
+#[cfg(desktop)]
 mod restart_hold; // KAI-159 lane 4: hold a macOS restart while kairosd closes every agent safely.
 pub mod security;
 #[cfg(desktop)]
@@ -343,6 +345,7 @@ pub fn run() {
             commands::ksp_credit,
             commands::ksp_close,
             external::open_external,
+            project_picker::choose_project_path,
             accounts::provider_status,
             accounts::provider_sign_in,
             accounts::node_sign_in,
@@ -402,6 +405,7 @@ mod tests {
                 "allow-ksp-credit",
                 "allow-ksp-close",
                 "allow-open-external",
+                "allow-choose-project-path",
                 "allow-provider-status",
                 "allow-provider-sign-in",
                 "allow-node-sign-in",

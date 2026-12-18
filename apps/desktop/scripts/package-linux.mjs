@@ -33,7 +33,7 @@ const targetDir = () => process.env.CARGO_TARGET_DIR ?? join(process.env.XDG_CAC
  * is for the payload: the C and C++ runtimes of Node, better-sqlite3 and kairos-pty, Git for
  * worktrees, and ps (procps) for the runtime cleanup.
  */
-export const DEB_DEPENDS = ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libc6 (>= 2.39)", "libstdc++6", "libgcc-s1", "git", "procps"];
+export const DEB_DEPENDS = ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libc6 (>= 2.39)", "libstdc++6", "libgcc-s1", "git", "procps", "zenity"];
 
 /** The packaged `kairos` command: the CLI inside the installed payload. */
 export const CLI_WRAPPER = '#!/bin/sh\n# The Kairos command line, from the installed package.\nexec /usr/lib/Kairos/daemon/bin/kairos "$@"\n';
