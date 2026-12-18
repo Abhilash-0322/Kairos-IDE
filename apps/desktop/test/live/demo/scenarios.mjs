@@ -29,6 +29,7 @@ const openPalette = [{ eval: "window.dispatchEvent(new KeyboardEvent('keydown', 
 /** KAI-130 QChat port: the rail's QChat tab, the side panel, and the selected task's chat. */
 const skipTour = { clickText: "Skip" };
 const openSettings = { eval: "window.dispatchEvent(new KeyboardEvent('keydown', { key: ',', code: 'Comma', metaKey: true, bubbles: true, cancelable: true }))" };
+const cleanerRun = [skipTour, openSettings, { clickText: "Harness" }, { clickText: "Clean up tasks" }, { waitFor: "[aria-label='Archive KAI-241']" }, { eval: "document.querySelector(\"[aria-label='Task cleaner']\").scrollIntoView({ block: 'center' })" }];
 const qchatTab = [skipTour, { click: "[title^='Queue chat:']" }, { waitFor: ".qchat-msg" }];
 /** KAI-231: dock QChat on the right in Settings, then open it beside the queue from its tab. */
 const qchatSide = [skipTour, openSettings, { clickText: "Harness" }, { click: "[aria-label='QChat position'] [role=radio]:nth-child(2)" }, { click: ".settings-back" },
@@ -107,6 +108,10 @@ export const SCENARIOS = [
   { name: "supervise-orchestrator-looking", query: {}, needs: "step", steps: [...qchatSide, { waitFor: ".sv-tile.orchestrator .sv-orchestrator" }] },
   { name: "qchat-task", query: {}, needs: "step", steps: taskChat },
   { name: "qchat-light", query: {}, needs: "step", colorScheme: "light", steps: qchatSide },
+  // KAI-295: Settings › Task cleaner: the report after a run, then after one Archive and one Undo.
+  { name: "task-cleaner-report", query: {}, steps: cleanerRun },
+  { name: "task-cleaner-decided", query: {}, steps: [...cleanerRun, { click: "[aria-label='Archive KAI-241']" }, { eval: "document.querySelector('.settings-cleaner-group summary').click()" },
+    { waitFor: "[aria-label='Undo archiving KAI-241']" }, { click: "[aria-label='Undo archiving KAI-210']" }, { click: "[aria-label='Keep KAI-164']" }] },
   { name: "qchat-settings", query: {}, needs: "step", steps: [skipTour, openSettings, { clickText: "Harness" }, { waitFor: ".settings-qchat-clear" }, { eval: "document.querySelector('[aria-label=\"QChat Orchestrator\"]').scrollIntoView({ block: 'start' })" }] },
   { name: "host-attention", query: { host: "1" } },
   { name: "empty", query: { empty: "1" } },

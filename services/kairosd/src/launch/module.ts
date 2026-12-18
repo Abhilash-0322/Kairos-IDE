@@ -190,6 +190,12 @@ function launchIntent(tx: LaunchTx, raw: unknown): unknown {
       checkRelaunch(tx, agentId, args, resolved);
       if (holder !== undefined) refuse("E_SPAWN_CONFLICT", "another runtime holds this agent", { session_id: holder.id, runtime_epoch: holder.epoch, state: holder.state });
       options = { ...neverStartedOptions(tx, agentId), ...(options as Args) };
+      // KAI-191: a relaunch that names no node keeps the agent's own, so a node agent never comes back as a
+      // local one. `node: null` takes it away.
+      if (!("node" in (options as Args))) {
+        const saved = savedNode(tx, agentId);
+        if (saved !== null) options = { ...(options as Args), node: saved };
+      }
     }
   } else {
     if (!isId(args["new_agent_id"])) throw new Error("kairosd must mint new_agent_id for a new agent");
@@ -198,6 +204,10 @@ function launchIntent(tx: LaunchTx, raw: unknown): unknown {
   const open = tx.get(`SELECT id FROM operations WHERE resource_id = ? AND phase IN ('intended','applying','compensating','review')`, agentId) as { id: string } | undefined;
   if (open !== undefined) refuse("E_SPAWN_CONFLICT", "the agent has a launch in progress", { operation_id: open.id });
 
+  if ((options as Args)["node"] === null) {
+    const { node: _cleared, ...rest } = options as Args;
+    options = rest;
+  }
   const taskId = typeof args["task_id"] === "string" ? args["task_id"] : null;
   const parent = tx.openOperation(
     "agent.launch",
@@ -249,6 +259,12 @@ function neverStartedOptions(tx: LaunchTx, agentId: string): Args {
   if (tx.get("SELECT 1 FROM sessions WHERE agent_id = ? AND (epoch > 1 OR state <> 'failed' OR ended IS NOT 'launch_failed')", agentId) !== undefined) return {};
   const row = tx.get("SELECT json_extract(recovery_payload, '$.provider_options') AS options FROM operations WHERE kind = 'agent.launch' AND resource_id = ? ORDER BY created_at DESC, id DESC LIMIT 1", agentId) as { options: string | null } | undefined;
   return row?.options == null ? {} : JSON.parse(row.options) as Args;
+}
+
+/** KAI-191: the node of the agent's latest launch, or null. */
+function savedNode(tx: LaunchTx, agentId: string): string | null {
+  const row = tx.get("SELECT json_extract(recovery_payload, '$.provider_options.node') AS node FROM operations WHERE kind = 'agent.launch' AND resource_id = ? ORDER BY created_at DESC, id DESC LIMIT 1", agentId) as { node: unknown } | undefined;
+  return typeof row?.node === "string" ? row.node : null;
 }
 
 /**

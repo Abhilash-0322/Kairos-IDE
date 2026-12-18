@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MATCH_STRATEGIES, strategyById } from "@kairos/domain/task-matching";
 import { findTaskMatch, placedLaunchBody } from "../dist/renderer/launch-options.js";
-import { MatchQuestion } from "../dist/renderer/queue/Sheets.js";
+import { MatchQuestion } from "../dist/renderer/queue/PlacementList.js";
 import { movedProvider, ProviderOrderSection } from "../dist/renderer/settings/harness-provider-order.js";
 import { ruleSentence, TaskMatchingRows } from "../dist/renderer/settings/harness-matching.js";
 import { placementNote } from "../dist/renderer/launch-options.js";
@@ -53,10 +53,11 @@ test("Join at is a slider at 60% until it is moved", () => {
 test("Provider order lists the ticked providers in order, then the rest; the last ticked one stays", () => {
   const html = (order) => renderToStaticMarkup(createElement(ProviderOrderSection, { ctx: { ...ctx(), settings: order === undefined ? {} : { "models.provider_order": order } } }));
   const labels = (text) => [...text.matchAll(/<span>([^<]*)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(labels(html()), ["1. Claude", "2. Codex", "3. Copilot"]);
-  assert.deepEqual(labels(html(["codex"])), ["1. Codex", "Claude", "Copilot"]);
+  assert.deepEqual(labels(html()), ["1. Claude", "2. Codex", "3. Copilot", "Antigravity", "Kimi"]);
+  assert.deepEqual(labels(html(["codex", "antigravity", "kimi"])), ["1. Codex", "2. Antigravity", "3. Kimi", "Claude", "Copilot"]);
+  assert.deepEqual(labels(html(["codex"])), ["1. Codex", "Claude", "Copilot", "Antigravity", "Kimi"]);
   assert.match(html(["codex"]), /aria-label="Use Codex" disabled="" checked=""/);
-  assert.deepEqual(movedProvider(["claude", "codex", "copilot"], "codex", -1), ["codex", "claude", "copilot"]);
+  assert.deepEqual(movedProvider(["claude", "codex", "antigravity", "kimi"], "antigravity", -1), ["claude", "antigravity", "codex", "kimi"]);
   assert.deepEqual(movedProvider(["claude", "codex"], "codex", 1), ["claude", "codex"]);
 });
 

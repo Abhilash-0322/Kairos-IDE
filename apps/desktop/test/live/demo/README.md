@@ -47,6 +47,7 @@ open "http://127.0.0.1:5199/test/live/demo/index.html"
 | `tones=1` | KAI-127 status colors: an unread turn end (`idle`) and completion (`done`) read green until viewed, and `blocked` ends on a Claude API error (red) |
 | `providers=1` | KAI-203 usage meters: three agents use Claude, Kimi, and Copilot, so the status bar shows four providers (the default project's agents are Codex only, so it shows Codex) |
 | `pause=20000` | KAI-220: how long an agent's Pause takes, in ms (default 2000); `pause=fail` refuses it |
+| `nodes=1` | KAI-191: a gateway with three SSH nodes in the Device box (`build-2` answers, `build-3` is unreachable, `build-4` is off), the capacity panel on, and Open screen recorded in `window.__kairosDemo.opened` |
 | `drain=1` | KAI-195 Settings › Updates: two commits since the last drain need one (a migration and a kairos-pty change), so the title-bar pill and the card say Drain needed; Drain now starts a pretend job |
 
 State lives for one page load. In the browser console:

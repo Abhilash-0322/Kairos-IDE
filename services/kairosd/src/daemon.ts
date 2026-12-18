@@ -40,6 +40,7 @@ import type { TailscaleAdapter } from "./remote/adapter.js";
 import type { RemoteBinding } from "./ksp/server.js";
 import { registerContext } from "./context/register.js";
 import { registerCoreAgents } from "./core-agents/register.js";
+import { registerTaskCleaner, type TaskCleaner } from "./core-agents/cleaner.js";
 import { registerNotifications, startNotificationDispatcher, type NotificationDispatcher, type NotificationParts } from "./notifications/index.js"; // KAI-118
 import type { CoreAgents } from "./core-agents/index.js";
 import { registerFiles } from "./files-api/register.js";
@@ -49,6 +50,8 @@ import { registerLibrary } from "./library/register.js"; // KAI-115
 import type { LibraryService } from "./library/service.js";
 // KAI-116: the M19 canvas (canvas.*).
 import { registerCanvas } from "./canvas/register.js";
+import { registerVault } from "./vault/register.js"; // KAI-298
+import type { VaultService, VaultServiceOptions } from "./vault/service.js";
 import { CANVAS_HANDLER_MODULE } from "./canvas/store.js";
 import type { CanvasService } from "./canvas/service.js";
 // KAI-110 lane 3: the project wizard's methods (project.discover, github_check, setup, choose_path).
@@ -78,6 +81,9 @@ import { registerUsageLimits } from "./usage-limits.js";
 import { registerModelCatalog } from "./model-catalog.js";
 import { InstallMonitor, registerInstall } from "./install.js";
 import { registerLaunchDevices } from "./launch-devices.js";
+import { listJobs, listScreens, readNodeConfig } from "@kairos/remote"; // KAI-191
+import { NodeService, registerNodes } from "./nodes/service.js"; // KAI-191: cluster nodes over SSH
+import { registerNodeScreen } from "./nodes/screen.js"; // KAI-191
 import { installPeerAgents, NO_PEER_LINKS, PeerAgents, peerAwareResolver, PEER_AGENTS_QUERY_MODULE, type PeerLinksLike } from "./peer-agents/index.js"; // KAI-193 L5
 import { maxSessionsFrom } from "./launch/slots.js";
 // KAI-130: QChat, Focus Queue's orchestrator chat.
@@ -228,6 +234,8 @@ export type DaemonOptions = {
   peerTailnet?: import("./launch-devices.js").TailnetSource | undefined;
   peerProbe?: import("./remote/peer/discovery.js").WellKnownProbe | undefined;
   peerRouteFor?: ((origin: string) => import("./remote/peer/links.js").PeerRoute) | undefined;
+  /** Test hook (M21, KAI-193 L6): this Mac's label for its peers; default the host name. Two in-process Macs share one host name. */
+  peerLabel?: (() => string) | undefined;
   /** Test hook (M21): receives the peer service once storage is open. */
   testPeer?: ((service: import("./remote/peer/service.js").PeerService) => void) | undefined;
   /** Test hook (KAI-103): replaces the core agents' model call, so a test needs no provider CLI. */
@@ -256,6 +264,8 @@ export type DaemonOptions = {
   testBuildsDir?: string | undefined;
   /** KAI-190 test seam: the launch-device reader (no Tailscale CLI in tests). */
   testLaunchDevices?: import("./launch-devices.js").LaunchDevicesMonitor | undefined;
+  /** KAI-191 test seam: the cluster nodes (a fake ssh and SSH config in tests). */
+  testNodes?: NodeService | undefined;
   /** KAI-193 L5 seam: the other Macs connected now (L2's PeerLinks). Absent: none (sync off). */
   peerLinks?: (() => PeerLinksLike) | undefined;
   /** KAI-159 lane 2 test seam: the PTY host slot count auto-resume assumes, and the queue's retry period. */
@@ -268,6 +278,8 @@ export type DaemonOptions = {
   testDeliverPrompt?: ((deliver: DeliverPrompt) => void) | undefined;
   /** KAI-130 test seam: QChat's process runner and binary lookup (a fake provider), and its timers off. */
   testQChat?: Partial<Pick<import("./qchat/service.js").QChatServiceOptions, "runner" | "resolve" | "timers" | "now">> | undefined;
+  /** KAI-298 test hook (in-process only): a key store or login-password check that never touches the real Keychain or OpenDirectory. */
+  testVault?: Partial<Pick<VaultServiceOptions, "keyStore" | "verifySystemPassword" | "systemUser" | "now">> | undefined;
 };
 
 export type Daemon = { stopped: Promise<number>; stop(signal?: string): void };
@@ -493,6 +505,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   let coreAgents: CoreAgents | null = null;
   let resolveCoreAgents!: (agents: CoreAgents) => void;
   const coreAgentsReady = new Promise<CoreAgents>((resolve) => (resolveCoreAgents = resolve));
+  let resolveTaskCleaner!: (cleaner: TaskCleaner) => void;
+  const taskCleanerReady = new Promise<TaskCleaner>((resolve) => (resolveTaskCleaner = resolve));
   let stopContextWatch: (() => void) | null = null;
   let resolveIdentity!: (source: IdentitySource) => void;
   const identityReady = new Promise<IdentitySource>((resolve) => (resolveIdentity = resolve));
@@ -516,6 +530,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   let canvasRef: CanvasService | null = null;
   let canvasBrowser: import("./canvas/browser.js").CanvasBrowserServer | null = null; // KAI-119
   const canvasReady = new Promise<CanvasService>((resolve) => (resolveCanvas = resolve));
+  // KAI-298: the per-project vault, built at step 4 with storage. Its keys are zeroed at stop.
+  let resolveVault!: (service: VaultService) => void;
+  let vaultRef: VaultService | null = null;
+  const vaultReady = new Promise<VaultService>((resolve) => (resolveVault = resolve));
   // KAI-110 lane 3: the project wizard, built at step 4 with storage.
   let resolveProjectSetup!: (service: ProjectSetupKsp) => void;
   const projectSetupReady = new Promise<ProjectSetupKsp>((resolve) => (resolveProjectSetup = resolve));
@@ -2124,11 +2142,13 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerRemote(handlers, () => remoteReady);
   registerCleanup(handlers, () => cleanupKsp, () => state === "ready");
   registerContext(handlers, () => contextServiceReady);
-  registerCoreAgents(handlers, layout.support, () => coreAgentsReady);
+  registerCoreAgents(handlers, layout.support, () => coreAgentsReady, (body) => broadcast({ type: "settings.changed", body }));
+  registerTaskCleaner(handlers, () => taskCleanerReady); // KAI-295
   registerFiles(handlers, () => filesReady);
   registerLatex(handlers, () => latexReady); // KAI-122 lane I: file.compile_latex
   registerLibrary(handlers, () => libraryReady); // KAI-115
   registerCanvas(handlers, () => canvasReady); // KAI-116
+  registerVault(handlers, () => vaultReady); // KAI-298
   registerProjectSetup(handlers, () => projectSetupReady); // KAI-110 lane 3
   registerDevelopment(handlers, () => developmentReady); // KAI-110 lane 1
   registerDevelopmentFq(handlers, () => developmentFqReady); // KAI-110 lane 5
@@ -2139,15 +2159,23 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerSyncFiles(handlers, () => syncFilesReady); // KAI-193 L3
   registerQChat(handlers, () => qchatReady); // KAI-130
   registerApprovals(handlers, () => (state === "ready" && storage !== null && host && hostLink === "attached" ? approvals : null)); // ECX-030
+  // KAI-191: cluster nodes over SSH. A job list that fails (node down, broken nodes.json) reads as no jobs.
+  const nodes = registerNodes(handlers, options.testNodes ?? new NodeService({
+    listScreens,
+    listJobs: (runner, node) => listJobs(runner, node, readNodeConfig(layout.support, node), { timeoutMs: 8_000 }),
+  }));
+  const nodeScreens = registerNodeScreen(handlers);
   // KAI-129: the capacity panel. Live agents: those with a session runtimeFor would report.
   // KAI-166: plus the host's session slots, which the queue shows as "Agents N/64".
   registerCapacity(handlers, () => new Set(sessions.sessions
     .filter((r) => r.state === "starting" || r.state === "running" || r.state === "terminating")
-    .map((r) => r.agent_id)).size, undefined, async () => (launch === null ? null : await launch.pipeline.slots()));
+    .map((r) => r.agent_id)).size, undefined, async () => (launch === null ? null : await launch.pipeline.slots()), nodes);
   registerUsageLimits(handlers, options.testUsageLimits); // KAI-173: the status bar's provider usage-limit meters
   registerModelCatalog(handlers, options.testModelCatalog); // KAI-242: each CLI's own model list, for the launch menus
   registerInstall(handlers, options.testInstall ?? new InstallMonitor({ support: layout.support, builds: async () => (await builds?.list()) ?? [] })); // KAI-195: Settings › Updates
-  registerLaunchDevices(handlers, options.testLaunchDevices).usePeers(peerAgents); // KAI-190: New Task's Device box (Tailscale desktops); KAI-193 L5: peers
+  const launchDevices = registerLaunchDevices(handlers, options.testLaunchDevices); // KAI-190: New Task's Device box (Tailscale desktops)
+  launchDevices.usePeers(peerAgents); // KAI-193 L5
+  launchDevices.useNodes(nodes); // KAI-191
   registerUsage(handlers, () => usage, () => usageReady, {
     dropped: (rows, reason) => trace("analytics.dropped", { stream: "usage_events", rows, reason }),
   });
@@ -2217,7 +2245,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     builds?.close(); // KAI-246
     const schedulesClosing = schedules?.close().catch(() => {}) ?? Promise.resolve(); // KAI-128
     const syncFilesClosing = syncFiles?.close().catch(() => {}) ?? Promise.resolve(); // KAI-193 L3
+    const nodesClosing = Promise.all([nodes.stop(), nodeScreens.stop()]).catch(() => {}); // KAI-191: no ssh process outlives kairosd
     canvasRef?.close(); // KAI-116: parked canvas long polls answer now
+    vaultRef?.close(); // KAI-298: every vault locks and its cached keys are zeroed
     qchat?.close(); // KAI-130: parked QChat long polls answer now; running turns outlive kairosd
     void canvasBrowser?.close(); // KAI-119: the loopback browser editor stops with kairosd
     eventHub?.close();
@@ -2253,7 +2283,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       Promise.race([coreAgents?.settled() ?? Promise.resolve(), new Promise((resolve) => setTimeout(resolve, 5_000).unref())]),
       (captureFeed?.settled() ?? Promise.resolve()).then(() => service?.drain()),
     ]).catch((error: unknown) => trace("context.quiesce_failed", { message: (error as Error).message }));
-    const closing = Promise.all([quiesced, remoteClosing.catch(() => {}), syncEngineClosing, reportsClosing, schedulesClosing, syncFilesClosing]).then(() => (opened === null ? undefined : (usage?.close() ?? Promise.resolve()).catch(() => {}).then(() => opened.close())));
+    const closing = Promise.all([quiesced, remoteClosing.catch(() => {}), syncEngineClosing, reportsClosing, schedulesClosing, syncFilesClosing, nodesClosing]).then(() => (opened === null ? undefined : (usage?.close() ?? Promise.resolve()).catch(() => {}).then(() => opened.close())));
     void closing
       .catch((error: unknown) => trace("storage.close_failed", { message: (error as Error).message }))
       .finally(() => {
@@ -2451,6 +2481,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         trace,
         broadcast: (type: string, body: object) => ksp.broadcast(type, body),
         ...(options.peerRouteFor === undefined ? {} : { routeFor: options.peerRouteFor }),
+        ...(options.peerLabel === undefined ? {} : { label: options.peerLabel }),
       });
       options.testPeer?.(peerService);
       resolvePeer(peerService);
@@ -2520,6 +2551,29 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const diffGit = filesApi.cliDiffGit(new gitApi.Git({ gitPath: options.gitPath ?? process.env["KAIROS_GIT"] ?? locateGit(), env: gitApi.gitChildEnvironment(process.env, {}, null) }));
     // KAI-241: file.repo_status may fetch origin, so its Git reaches the SSH agent, as workspace.fetch's does.
     const repoGit = new gitApi.Git({ gitPath: options.gitPath ?? process.env["KAIROS_GIT"] ?? locateGit(), env: gitApi.gitChildEnvironment(process.env, {}, process.env["SSH_AUTH_SOCK"] ?? null) });
+    // KAI-295: the task cleaner. It reads each project's main branch for commits that name a task.
+    const { createTaskCleaner } = await import("./core-agents/cleaner.js");
+    resolveTaskCleaner(createTaskCleaner({
+      support: layout.support,
+      identity: storageIdentity(opened),
+      mutate: (type, body, role) => setupSource.mutate(type, body, role),
+      commits: async (projectId) => {
+        const root = await opened.query<{ repository?: { primary_path: string; integration_ref?: string } | null } | null>(filesApi.FILES_ROOT_QUERY, { kind: "repository", project_id: projectId, machine_id: installId });
+        if (root?.repository == null) return [];
+        const log = await repoGit.run(["log", "--max-count=4000", "--since=120.days", "--no-show-signature", "--format=%cs %s", root.repository.integration_ref ?? "refs/heads/main", "--"], { cwd: root.repository.primary_path, read: true, env: { ...filesApi.READ_ENV } });
+        return log.code === 0 ? log.stdout.split("\n").filter((line) => line !== "") : [];
+      },
+      scheduled: async (projectId) => {
+        const { schedules: rows } = await opened.query<{ schedules: { task_id: string; state: string }[] }>("schedule.list", { task_id: null, project_id: projectId, limit: 1000, runs_limit: 0, now: Date.now() });
+        return new Set(rows.filter((s) => s.state === "pending" || s.state === "claimed").map((s) => s.task_id));
+      },
+      newId: () => uuidv7(Date.now()),
+      env: process.env,
+      trace,
+      recordUsage: (event) => usage?.usage.record(event),
+      cooldowns,
+      ...(options.testCoreAgentCall === undefined ? {} : { call: options.testCoreAgentCall }),
+    }));
     resolveFiles(filesApi.createFilesService({ resolver: filesApi.storageRootResolver(opened, { support: layout.support, machineId: installId }), storage: opened, trace, git: diffGit, repoGit,
       // KAI-193 L3: a large synced file arrives when it is first opened.
       beforeRead: (path) => syncFiles?.ensureLocal(path) ?? Promise.resolve(),
@@ -2563,6 +2617,31 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     });
     canvasBrowser = new canvasApi.CanvasBrowserServer({ support: layout.support, service: canvasRef, dispatch: canvasDispatch, trace });
     resolveCanvas(canvasRef);
+    // KAI-298: the vault. Values live encrypted in <support>/vault, never in kairos.db; mutations
+    // reuse the generic files receipt with values and passwords left out of the input hash.
+    const vaultApi = await import("./vault/index.js");
+    vaultRef = vaultApi.createVaultService({
+      support: layout.support,
+      storage: opened,
+      keyStore: vaultApi.defaultKeyStore({ support: layout.support, supportOverridden: options.supportOverridden }),
+      receipted: createReceipted(opened),
+      machineId: installId,
+      trace,
+      notify: async ({ task_id, title, body, agent }) => {
+        const source = await attentionReady;
+        try {
+          await source.notify({ command_id: uuidv7(), task_id, title, body }, agent === null ? "desktop" : "hook", agent);
+        } catch (error) {
+          // An agent record that is gone (ended, cleaned up) still leaves the notice on its task.
+          if (agent === null || (error as KspFailure).error?.code !== "E_NOT_FOUND") throw error;
+          await source.notify({ command_id: uuidv7(), task_id, title, body }, "desktop", null);
+        }
+        eventHub?.notify();
+        return true;
+      },
+      ...(options.testVault === undefined ? {} : options.testVault),
+    });
+    resolveVault(vaultRef);
     // KAI-110 lane 1: the concept recorder and the development service, over the store built above.
     const { readBooleanSetting, STORE_PROMPTS_SETTING } = await import("./context/placement.js");
     conceptRecorder = developmentApi.createConceptRecorder({
@@ -2704,7 +2783,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       const qchatApi = await import("./qchat/service.js");
       const { processRunner } = await import("./qchat/runner.js");
       const { readCoreSettings, permissionDefault, qchatModel, qchatOrchestratorColor, qchatOrchestratorPermission } = await import("./core-agents/settings.js");
-      const { resolveBinary } = await import("./launch/resolve-binary.js");
+      const { resolveBinary, providerProgram } = await import("./launch/resolve-binary.js");
       const { sendEscalations } = await import("./notifications/index.js");
       const { QCHAT_WATCH } = await import("@kairos/domain/qchat");
       const tools = developmentTools;
@@ -2720,6 +2799,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           const orchestrator = qchatModel(current, "orchestrator");
           return {
             ...model, auto_clear_minutes: current["qchat.auto_clear_minutes"], permission: permissionDefault(current, model.provider),
+            provider_order: current["models.provider_order"],
+            permissionFor: (provider) => permissionDefault(current, provider),
             // KAI-154: the Orchestrator's own model and switches. KAI-165: its own permission mode, bypass by default.
             orchestrator: {
               ...orchestrator, permission: qchatOrchestratorPermission(current),
@@ -2727,6 +2808,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
             },
           };
         },
+        cooldowns,
         values: () => {
           const { malformed: _malformed, ...values } = readCoreSettings(layout.support);
           return values;
@@ -2747,8 +2829,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         approvals: async () => (state === "ready" && host && hostLink === "attached" ? approvals.list() : null),
         notify: (escalations) => { void sendEscalations(layout.support, escalations, trace); },
         runner: processRunner,
-        // KAI-154: turns run the CLI of this kairosd's own runtime when it has one, else PATH's.
-        resolve: (name) => (name === "kairos" ? qchatApi.runtimeCli(process.argv[1], executableFile) : null) ?? resolveBinary(name, process.env),
+        // KAI-154: turns run the CLI of this kairosd's own runtime when it has one, else PATH's. KAI-301: map antigravity -> agy.
+        resolve: (name) => (name === "kairos" ? qchatApi.runtimeCli(process.argv[1], executableFile) : null) ?? resolveBinary(providerProgram(name), process.env),
         env,
         trace,
         // KAI-180: each turn's prompt and reported tokens, for Token analytics' QChat section.

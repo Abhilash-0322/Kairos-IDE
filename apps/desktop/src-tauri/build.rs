@@ -73,8 +73,7 @@ fn main() {
     }
     // `AppManifest::commands` takes a `'static` slice; the build script runs once.
     let commands: &'static [&'static str] = Box::leak(commands.into_boxed_slice());
-    let mut attributes = tauri_build::Attributes::new()
-        .app_manifest(tauri_build::AppManifest::new().commands(commands));
+    let mut attributes = tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(commands));
     // The phone app compiles only its own capability (KAI-094 lane D): the
     // deep-link plugin exists only in phone builds, so the desktop build must
     // never see `capabilities-mobile/`, and the phone has no workbench webview.
@@ -83,5 +82,7 @@ fn main() {
         println!("cargo:rerun-if-changed=capabilities-mobile");
         attributes = attributes.capabilities_path_pattern("./capabilities-mobile/**/*");
     }
-    tauri_build::try_build(attributes).expect("tauri-build failed");
+    if let Err(error) = tauri_build::try_build(attributes) {
+        panic!("tauri-build failed: {error:#}");
+    }
 }

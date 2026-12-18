@@ -9,12 +9,19 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { TerminalSettings } from "../../queue/TerminalSettings.js";
 import { densityPrefs, type CardMode } from "../../queue/density-prefs.js";
 import { ACCENT_LABELS, ACCENT_STYLES, appearancePrefs, type AccentStyle, type ThemeChoice } from "../../theme/appearance-prefs.js";
+import { separateThemePrefs, useSeparateTheme } from "../../theme/appearance-sync.js";
+import {
+  TEXT_SIZE_MAX, TEXT_SIZE_MIN, readTerminalPrefs, saveTerminalPrefs,
+  type LineBreaks, type TerminalPrefs,
+} from "../../mobile/preferences.js";
+import { terminalColorVars, useTerminalTheme } from "../../mobile/terminal-theme.js";
 import type { SettingsContext } from "../model.js";
 import { BackgroundPicker } from "./BackgroundPicker.js";
 import { HighlightPicker } from "./HighlightPicker.js";
 import { useViewPrefs, viewPrefs, type ViewStyle } from "../../shell/view-prefs.js";
 import { applyViewStyle, customizeView } from "../../shell/view-style.js";
-import { Segmented, SettingRow, SettingsSection, SettingToggle } from "../primitives.js";
+import { Segmented, SettingCaption, SettingRow, SettingsSection, SettingToggle } from "../primitives.js";
+import { AgentViewSection } from "../../chat/AgentViewSettings.js"; // KAI-299
 
 const THEME_SEGMENTS: readonly { value: ThemeChoice; label: string; title: string }[] = [
   { value: "light", label: "☀︎ Light", title: "Always light" },
@@ -56,19 +63,62 @@ const current = () => appearancePrefs.current;
 const densitySubscribe = (listener: () => void) => densityPrefs.subscribe(listener);
 const densityCurrent = () => densityPrefs.current;
 
+const PHONE_LINE_BREAKS: readonly { value: LineBreaks; label: string }[] = [
+  { value: "wrap", label: "Wrap for this phone" },
+  { value: "mac", label: "Match the Mac" },
+];
+
+/** KAI-161: phone-only terminal wrapping & text size, shown alongside the synced Terminal settings on mobile. */
+function PhoneTerminalLayoutSection() {
+  const [prefs, setPrefs] = useState<TerminalPrefs>(() => readTerminalPrefs());
+  const theme = useTerminalTheme();
+  const update = (next: TerminalPrefs) => { setPrefs(next); saveTerminalPrefs(next); };
+  const wrap = prefs.lineBreaks === "wrap";
+  return (
+    <SettingsSection title="Phone terminal layout"
+      detail="Line wrapping and wrapped text size apply only to this phone and never resize your Mac's terminal.">
+      <SettingRow label="Line breaks">
+        <Segmented<LineBreaks> label="Line breaks" value={prefs.lineBreaks} choices={PHONE_LINE_BREAKS}
+          onChange={(lineBreaks) => update({ ...prefs, lineBreaks })} />
+      </SettingRow>
+      <SettingCaption>
+        {wrap
+          ? "Agent text wraps at this phone's width at the size below. The Mac's terminal keeps its own width."
+          : "Shows the Mac's lines as they are, scaled down to fit this phone."}
+      </SettingCaption>
+      <div className="m-set-row m-text-size">
+        <span className="m-set-label">Wrapped text size</span>
+        <button type="button" aria-label="Smaller text" disabled={!wrap || prefs.textSize <= TEXT_SIZE_MIN}
+          onClick={() => update({ ...prefs, textSize: prefs.textSize - 1 })}>A−</button>
+        <span className="m-set-value" aria-live="polite">{prefs.textSize} px</span>
+        <button type="button" aria-label="Larger text" disabled={!wrap || prefs.textSize >= TEXT_SIZE_MAX}
+          onClick={() => update({ ...prefs, textSize: prefs.textSize + 1 })}>A+</button>
+      </div>
+      {wrap ? <p className="m-text-sample" style={{ ...terminalColorVars(theme), fontSize: `${prefs.textSize}px` }}>⏺ The agent&apos;s reply reads like this.</p> : null}
+    </SettingsSection>
+  );
+}
+
 export function AppearanceTab(props: { ctx: SettingsContext }) {
-  void props.ctx;
+  const { ctx } = props;
+  const mobile = ctx.mobile === true;
+  const separateTheme = useSeparateTheme();
   const prefs = useSyncExternalStore(subscribe, current, current);
   const view = useViewPrefs();
   const density = useSyncExternalStore(densitySubscribe, densityCurrent, densityCurrent);
   // Another window may have changed the choice since this one read it.
-  useEffect(() => { appearancePrefs.refresh(); densityPrefs.refresh(); }, []);
+  useEffect(() => { appearancePrefs.refresh(); densityPrefs.refresh(); separateThemePrefs.refresh(); }, []);
   const [advanced, setAdvanced] = useState(prefs.opaque);
+  // On mobile, synced appearance writes go to the Mac (requiring Operate access); ticking
+  // "Separate theme on this device" decouples appearance so any phone can customize locally.
+  const syncedReadOnly = mobile && !separateTheme && ctx.canWrite === false;
 
-  return (
-    <>
+  const syncedBody = (
+    <div aria-disabled={syncedReadOnly || undefined} className={syncedReadOnly ? "m-set-readonly" : undefined}>
       <SettingsSection title="Appearance"
-        detail="System follows macOS. Background sets the window, card, and gray text colors. Highlight color sets buttons, selection, links, and focus rings. Accent colors change status, priority, attention, sync, and progress colors.">
+        detail={mobile && !separateTheme
+          ? "Synced with your Mac. System follows this device's OS appearance. Background, highlight color, accent colors, and opaque backgrounds stay in step with desktop."
+          : "System follows your OS appearance. Background sets the window, card, and gray text colors. Highlight color sets buttons, selection, links, and focus rings. Accent colors change status, priority, attention, sync, and progress colors."}>
         <Segmented<ThemeChoice> label="Appearance" value={prefs.theme} choices={THEME_SEGMENTS} onChange={(theme) => appearancePrefs.update({ theme })} />
         <BackgroundPicker />
         <HighlightPicker />
@@ -84,6 +134,8 @@ export function AppearanceTab(props: { ctx: SettingsContext }) {
             detail="Replace translucent surfaces, such as the toolbar and status bar, with solid dark gray or white backgrounds." />
         </details>
       </SettingsSection>
+      {/* KAI-299: Terminal or Chat for agent panes, and the Chat view's reading font. Desktop only for now. */}
+      {mobile ? null : <AgentViewSection />}
       {/* KAI-133: the queue's card defaults; a card's ⋯ menu overrides them for that card. */}
       <SettingsSection title="Task appearance"
         detail="How tasks look in the queue and in Supervise. A card's ⋯ menu changes its own layout and view; changing a default here applies it to every card again.">
@@ -111,6 +163,28 @@ export function AppearanceTab(props: { ctx: SettingsContext }) {
           onChange={(capacityPanel) => customizeView({ capacityPanel })} />
       </SettingsSection>
       <TerminalSettings />
+    </div>
+  );
+
+  return (
+    <>
+      {mobile ? (
+        <SettingsSection title="Desktop appearance sync"
+          detail="By default this device automatically matches your Mac's theme, background, colors, fonts, and terminal appearance. Tick below to keep an independent theme on this device.">
+          <SettingToggle label="Separate theme on this device" checked={separateTheme}
+            detail={separateTheme
+              ? "Independent: appearance changes stay on this device and stay out of sync with your Mac."
+              : "Synced: theme, background, highlight, accent, font, and appearance changes sync automatically with your Mac."}
+            onChange={(next) => separateThemePrefs.set(next)} />
+          {syncedReadOnly ? (
+            <SettingCaption tone="warning">
+              Synced with your Mac ({ctx.readOnlyReason ?? "Needs Operate access to change your Mac's theme"}). Tick Separate theme on this device to customize locally.
+            </SettingCaption>
+          ) : null}
+        </SettingsSection>
+      ) : null}
+      {syncedBody}
+      {mobile ? <PhoneTerminalLayoutSection /> : null}
     </>
   );
 }

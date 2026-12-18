@@ -49,13 +49,29 @@ export const INSTALL_READ_TIMEOUT_MS = 3_000;
  * A peer's own `sync.status` answer (L1) read for one project. Accepted shapes, so the Device box
  * does not depend on field order: `projects: [{ project_id, state | installed | repositories_cloned }]`
  * or `subscribed_projects: [project_id]`. Unknown shapes read as "unknown", never as installed.
+ * KAI-193 L6: L1's answer as built (sync.schema.json) is `projects: [{ project_id, cells: [{ host_id,
+ * state }] }]` with `host.subscriptions`; the peer's own cell (its `host_id`) says whether it keeps
+ * the project ("not_here", "data_only", or kept), else its subscriptions do.
  */
 export function installStateOf(status: unknown, projectId: string): PeerInstallState {
   if (typeof status !== "object" || status === null) return "unknown";
   const s = status as Record<string, unknown>;
   const projects = Array.isArray(s["projects"]) ? s["projects"] as Record<string, unknown>[] : null;
+  const host = typeof s["host"] === "object" && s["host"] !== null ? s["host"] as Record<string, unknown> : null;
+  const selfId = typeof s["host_id"] === "string" ? s["host_id"] : typeof host?.["host_id"] === "string" ? host["host_id"] : null;
+  const own = projects?.find((p) => typeof p === "object" && p !== null && p["project_id"] === projectId);
+  const cells = Array.isArray(own?.["cells"]) ? own["cells"] as Record<string, unknown>[] : null;
+  if (own !== undefined && own["state"] === undefined && own["installed"] === undefined && cells !== null && selfId !== null) {
+    const cell = cells.find((c) => typeof c === "object" && c !== null && c["host_id"] === selfId);
+    if (cell !== undefined && typeof cell["state"] === "string") {
+      return cell["state"] === "not_here" ? "not_installed" : cell["state"] === "data_only" ? "data_only" : "installed";
+    }
+  }
+  if (own?.["state"] === undefined && own?.["installed"] === undefined && Array.isArray(host?.["subscriptions"])) {
+    return (host["subscriptions"] as unknown[]).includes(projectId) ? "installed" : "not_installed";
+  }
   if (projects !== null) {
-    const row = projects.find((p) => typeof p === "object" && p !== null && p["project_id"] === projectId);
+    const row = own;
     if (row === undefined) return "not_installed";
     const state = row["state"];
     if (state === "data_only" || row["repositories_cloned"] === false) return "data_only";

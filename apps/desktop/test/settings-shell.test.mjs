@@ -16,7 +16,7 @@ import {
 } from "../dist/renderer/settings/harness-core-agents.js";
 import { NewAgentSheet } from "../dist/renderer/queue/Sheets.js";
 import { placedLaunchBody, profilePlan, rememberChoices, rememberedChoices, rememberedProfile, rememberProfile } from "../dist/renderer/launch-options.js";
-import { sessionCreateBody } from "../dist/renderer/queue/NewAgentButton.js";
+import { sessionCreateBody } from "../dist/renderer/queue/placements.js";
 import { appCommands, IDLE_CONTEXT } from "../dist/renderer/commands/app-commands.js";
 import { RESERVED_SHORTCUTS, formatShortcut, matches } from "../dist/renderer/commands/keyboard.js";
 import { FakeBridge, taskView } from "./fake-bridge.mjs";
@@ -104,7 +104,7 @@ test("Harness Configs keeps Focus Queue's order, has no Default agent, and shows
   // KAI-154: QChat's two modes, the Orchestrator first.
   // KAI-184: no Default agent section; Core agents heads the tab.
   // KAI-152 (the maintainer, 2026-12-16): the fallback order comes first; it serves every section below.
-  assert.deepEqual(titles, ["Provider order", "QChat Orchestrator", "QChat App assistant", "Task placement agent", "Data placement agent", "Development steward", "Structured output", "Prompt history", "Agent contracts", "Built-in agent prompts"]);
+  assert.deepEqual(titles, ["Provider order", "QChat Orchestrator", "QChat App assistant", "Task placement agent", "Data placement agent", "Development steward", "Task cleaner", "Structured output", "Prompt history", "Agent contracts", "Built-in agent prompts"]);
   assert.ok(html.indexOf("Core agents") < html.indexOf("QChat Orchestrator"), "the group heading comes first");
   assert.doesNotMatch(html, /Default agent|Default ·|Provider default|model"[^>]*><option value="">|effort"[^>]*><option value="">/, "no blank Default model or effort choice anywhere");
   assert.match(html, /aria-label="Claude placement model"[^>]*><option value="haiku" selected="">Haiku \(latest\)<\/option>/);

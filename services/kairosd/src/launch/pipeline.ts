@@ -13,6 +13,8 @@ import { launchPromptText } from "@kairos/providers";
 import { chmodSync, lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { GitError, RepoMutex, type Git } from "@kairos/git";
+import { isNodeName, readAliases } from "@kairos/remote";
+import { homedir } from "node:os";
 import { kspError, type KspErr } from "@kairos/ksp/ksp";
 import { gatedValue, isProviderPermissionMode, isRefusal, launchOptionWarnings, permissionModes, startArgsProblem, RELAUNCH_LABEL, resolveLaunch, storedArgv, type EnvValue, type HookHealthState, type LaunchSpec, type ManifestEntry, type PermissionMode, type ProviderAdapter } from "@kairos/providers";
 import type { CapturedStatusInputs } from "@kairos/domain";
@@ -130,7 +132,8 @@ export interface LaunchContextBlock {
  * `role` is the launch's `provider_options.role` (KAI-110 lane 2: it picks the agent contract), or null.
  * `prompt` is a fresh launch's first prompt (`start_args`), which can make it an orchestrator (KAI-124).
  */
-export type ContextSource = (input: { task_id: string; task_key: string; agent_id: string; project_id: string | null; role?: string | null; prompt?: string | null }) => Promise<LaunchContextBlock>;
+/** `node` (KAI-191): the cluster node an agent sends its heavy work to; its brief says how. */
+export type ContextSource = (input: { task_id: string; task_key: string; agent_id: string; project_id: string | null; role?: string | null; prompt?: string | null; node?: string | null }) => Promise<LaunchContextBlock>;
 export const EMPTY_CONTEXT: LaunchContextBlock = { text: "", characters: 0, estimated_tokens: 0 };
 
 export interface LaunchEvents {
@@ -168,6 +171,8 @@ export interface LaunchDeps {
   lifecycle?: LaunchLifecycle;
   /** Settings › Agent permissions: the mode a launch gets when provider_options names none (default "ask"). */
   permissionDefault?(provider: string): PermissionMode;
+  /** KAI-191: the Host aliases of the user's ~/.ssh/config, read at each launch; default readAliases of baseEnv HOME. */
+  nodeAliases?(): readonly string[];
   /** KAI-236: records the contract role a launch runs with (`agent.launch_role`); `told` says its context reached the agent. */
   recordRole?(launched: { agent_id: string; role: string; source: string; read_at: number; told: boolean }): Promise<void>;
 }
@@ -256,6 +261,11 @@ function validate(body: Record<string, unknown>): void {
   // KAI-156 lane E: end the session once its agent has been idle this many minutes (idle-exit.ts).
   const idleProblem = idleExitProblem((options as Record<string, unknown>)["idle_exit_minutes"]);
   if (idleProblem !== null) fail("E_INVALID_ARGUMENT", `session.create: provider_options.${idleProblem}`, { field: "provider_options.idle_exit_minutes" });
+  // KAI-191: a cluster node's ssh Host alias. A terminal there takes its command in argv only, never as a launch prompt.
+  const node = (options as Record<string, unknown>)["node"];
+  if (node !== undefined && node !== null && !isNodeName(node)) fail("E_INVALID_ARGUMENT", "session.create: provider_options.node must be a Host name from ~/.ssh/config", { field: "provider_options.node" });
+  const startArgs = (options as Record<string, unknown>)["start_args"];
+  if (typeof node === "string" && body["provider"] === "generic" && Array.isArray(startArgs) && startArgs.length > 0) fail("E_INVALID_ARGUMENT", "session.create: a terminal on a node takes its command in provider_options.argv, not start_args", { field: "provider_options.start_args" });
   if (!Number.isInteger(body["cols"])) bad("cols");
   if (!Number.isInteger(body["rows"])) bad("rows");
   if (body["repository_id"] !== undefined && body["repository_id"] !== null && typeof body["repository_id"] !== "string") bad("repository_id");
@@ -283,6 +293,12 @@ export class LaunchPipeline {
    */
   async create(body: Record<string, unknown>, clientRole = this.#deps.clientRole ?? "desktop", requestHash?: string): Promise<object> {
     validate(body);
+    // KAI-191: a node must be a Host the user's own ssh config names, so a launch never dials another host.
+    const node = (body["provider_options"] as Record<string, unknown>)["node"];
+    if (typeof node === "string") {
+      const problem = this.#unknownNode(node);
+      if (problem !== null) fail("E_NOT_FOUND", problem, { node, field: "provider_options.node" });
+    }
     const commandId = body["command_id"] as string;
     const extended = inputHash(body);
     const meta: CommandMeta = { command_id: commandId, command_type: "session.create", input_hash: requestHash ?? extended, client_role: clientRole };
@@ -306,6 +322,17 @@ export class LaunchPipeline {
     faultPoint("J1"); // M5 section 9: after the intended commit, before applying.
     this.#deps.trace("launch.intent", { operation_id: outcome.pending.operation_id, command_id: commandId });
     return this.#await(outcome.pending.operation_id, meta, false, legacy);
+  }
+
+  /** Why `node` cannot be launched for (no such Host now), or null. */
+  #unknownNode(node: string): string | null {
+    let aliases: readonly string[];
+    try {
+      aliases = this.#deps.nodeAliases?.() ?? readAliases(this.#deps.baseEnv["HOME"] ?? homedir());
+    } catch {
+      aliases = [];
+    }
+    return aliases.includes(node) ? null : `${node} is not a Host in ~/.ssh/config`;
   }
 
   /** Explicit provider resume or generic relaunch. Caller supplies no conversation, options or epoch. */
@@ -545,6 +572,12 @@ export class LaunchPipeline {
     const key = { session_id: session.session_id, runtime_epoch: session.runtime_epoch };
     const refused = (cause: Cause, remediation: string) => this.#finish(view, payload, { outcome: "failed", trigger: "launch_refused", cause, remediation });
 
+    // KAI-191: checked again for the node this launch actually uses: a relaunch or resume may carry a saved one.
+    const launchNode = payload.provider_options["node"];
+    if (typeof launchNode === "string") {
+      const problem = this.#unknownNode(launchNode);
+      if (problem !== null) return refused({ code: "E_NOT_FOUND", message: problem }, REMEDIATION.refused);
+    }
     const binding = this.#deps.provider(agent.provider);
     if (binding === null) return refused({ code: "E_INVALID_ARGUMENT", message: `no adapter for provider ${agent.provider}` }, REMEDIATION.refused);
     let prepared: Awaited<ReturnType<ProviderBinding["prepare"]>>;
@@ -564,7 +597,8 @@ export class LaunchPipeline {
       try {
         const launchRole = payload.provider_options["role"];
         const prompt = payload.resumed === true ? null : launchPromptText(agent.provider, payload.provider_options["start_args"]);
-        context = await this.#deps.context({ task_id: agent.task_id, task_key: view.task?.key ?? agent.task_id, agent_id: agent.id, project_id: view.task?.project_id ?? null, role: typeof launchRole === "string" ? launchRole : null, prompt });
+        const node = agent.provider !== "generic" && typeof payload.provider_options["node"] === "string" ? payload.provider_options["node"] : null;
+        context = await this.#deps.context({ task_id: agent.task_id, task_key: view.task?.key ?? agent.task_id, agent_id: agent.id, project_id: view.task?.project_id ?? null, role: typeof launchRole === "string" ? launchRole : null, prompt, ...(node === null ? {} : { node }) });
       } catch (error) {
         selectionBudget = (error as { selection_budget?: { x_tokens: number; cap_tokens: number } } | null)?.selection_budget;
         contextWarning = `launch context selection failed, so this launch has none: ${error instanceof Error ? error.message : "unknown selection failure"}`;
@@ -607,6 +641,13 @@ export class LaunchPipeline {
     spec.env["PWD"] = { literal: spec.cwd };
     spec.env["TERM"] ??= { literal: this.#deps.baseEnv["TERM"] ?? "xterm-256color" };
     spec.env["PATH"] ??= { literal: agentPath(this.#deps.baseEnv) };
+    // KAI-191: launched for a cluster node. `kairos node` reads KAIROS_NODE, and ssh needs the user's
+    // agent for a key with a passphrase; a terminal on the node runs ssh itself.
+    if (typeof options["node"] === "string") {
+      if (agent.provider !== "generic") spec.env["KAIROS_NODE"] = { literal: options["node"] };
+      const agentSocket = this.#deps.baseEnv["SSH_AUTH_SOCK"];
+      if (agentSocket !== undefined && agentSocket !== "") spec.env["SSH_AUTH_SOCK"] = { literal: agentSocket };
+    }
 
     // The host before the commit: an unreachable host leaves the launch open for a retry.
     let host: HostPort;

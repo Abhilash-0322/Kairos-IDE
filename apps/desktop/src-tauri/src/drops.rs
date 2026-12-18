@@ -102,10 +102,12 @@ impl Drops {
         if path.is_empty() || !Path::new(path).is_absolute() {
             return Err(IpcError { code: E_INVALID, message: "path must be an absolute dropped path".into() });
         }
-        self.state().grants.iter().find(|p| p.as_os_str() == path).cloned().ok_or_else(|| IpcError {
-            code: E_NOT_DROPPED,
-            message: format!("{path} was not dropped onto Kairos in this session; drop it again"),
-        })
+        self.state()
+            .grants
+            .iter()
+            .find(|p| p.as_os_str() == path)
+            .cloned()
+            .ok_or_else(|| IpcError { code: E_NOT_DROPPED, message: format!("{path} was not dropped onto Kairos in this session; drop it again") })
     }
 
     /// Turns one native event into the channel message, updating the drag state and grants.
@@ -116,7 +118,7 @@ impl Drops {
                 let files = !paths.is_empty();
                 self.state().files_in_drag = files;
                 let (x, y) = to_css(*position);
-                files.then(|| DropMessage::Enter { x, y, count: paths.len() })
+                files.then_some(DropMessage::Enter { x, y, count: paths.len() })
             }
             DragDropEvent::Over { position } => {
                 if !self.state().files_in_drag {
@@ -162,7 +164,7 @@ fn describe(path: &Path) -> DroppedFile {
         path: path.to_str().unwrap_or_default().to_string(),
         name: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
         kind,
-        size: meta.filter(|m| m.is_file()).map(|m| m.len()),
+        size: meta.filter(std::fs::Metadata::is_file).map(|m| m.len()),
     }
 }
 
@@ -194,7 +196,7 @@ fn page_offset<R: Runtime>(webview: &Webview<R>) -> (f64, f64) {
             _ => (0.0, 0.0),
         };
     }
-    webview.position().map(|p| (f64::from(p.x) / scale, f64::from(p.y) / scale)).unwrap_or((0.0, 0.0))
+    webview.position().map_or((0.0, 0.0), |p| (f64::from(p.x) / scale, f64::from(p.y) / scale))
 }
 
 fn forward_at<R: Runtime>(window: &Window<R>, event: &DragDropEvent, offset: (f64, f64)) {
@@ -246,8 +248,14 @@ pub fn stat(path: &Path) -> DroppedStat {
         Ok(meta) => DroppedStat {
             path: text,
             exists: true,
-            kind: Some(if meta.is_file() { "file" } else if meta.is_dir() { "dir" } else { "other" }),
-            size: meta.is_file().then(|| meta.len()),
+            kind: Some(if meta.is_file() {
+                "file"
+            } else if meta.is_dir() {
+                "dir"
+            } else {
+                "other"
+            }),
+            size: meta.is_file().then_some(meta.len()),
             mtime_ms: meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.0),
         },
         Err(_) => DroppedStat { path: text, exists: false, kind: None, size: None, mtime_ms: None },
@@ -256,7 +264,10 @@ pub fn stat(path: &Path) -> DroppedStat {
 
 /// Up to `length` bytes (at most READ_MAX) of a regular file from `offset`; fewer at its end.
 pub fn read(path: &Path, offset: u64, length: u64) -> Result<Vec<u8>, IpcError> {
-    let io = |e: std::io::Error| IpcError { code: if e.kind() == std::io::ErrorKind::NotFound { E_NOT_FOUND } else { E_IO }, message: format!("could not read {}: {e}", path.display()) };
+    let io = |e: std::io::Error| IpcError {
+        code: if e.kind() == std::io::ErrorKind::NotFound { E_NOT_FOUND } else { E_IO },
+        message: format!("could not read {}: {e}", path.display()),
+    };
     let mut file = std::fs::File::open(path).map_err(io)?;
     if !file.metadata().map_err(io)?.is_file() {
         return Err(IpcError { code: E_INVALID, message: format!("{} is not a file", path.display()) });
@@ -330,7 +341,7 @@ pub fn write(path: &Path, text: &[u8], expected: Option<Expected>) -> Result<Dro
     // A symlink keeps pointing at the file it names.
     let target = std::fs::canonicalize(path).map_err(failed)?;
     let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let nonce = std::time::SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let nonce = std::time::SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let copy = target.with_file_name(format!(".{name}.kairos-{}-{nonce}", std::process::id()));
     let staged = (|| {
         std::fs::copy(&target, &copy)?;
@@ -374,7 +385,13 @@ fn write_over(target: &Path, text: &[u8]) -> std::io::Result<()> {
 
 /// Saves a dropped text file in place (the editor of a file opened in Review or Prototype).
 #[tauri::command]
-pub async fn dropped_file_write(webview: Webview, drops: tauri::State<'_, Drops>, path: String, text: String, expected: Option<Expected>) -> Result<DroppedStat, IpcError> {
+pub async fn dropped_file_write(
+    webview: Webview,
+    drops: tauri::State<'_, Drops>,
+    path: String,
+    text: String,
+    expected: Option<Expected>,
+) -> Result<DroppedStat, IpcError> {
     crate::lifecycle::check_caller(&webview)?;
     write(&drops.granted(&path)?, text.as_bytes(), expected)
 }
@@ -398,7 +415,9 @@ pub mod probe {
     pub fn parse(line: &str) -> Option<DragDropEvent> {
         let value: serde_json::Value = serde_json::from_str(line).ok()?;
         let position = PhysicalPosition::new(value["x"].as_f64().unwrap_or(0.0), value["y"].as_f64().unwrap_or(0.0));
-        let paths = || -> Vec<PathBuf> { value["paths"].as_array().map(|list| list.iter().filter_map(|p| p.as_str().map(PathBuf::from)).collect()).unwrap_or_default() };
+        let paths = || -> Vec<PathBuf> {
+            value["paths"].as_array().map(|list| list.iter().filter_map(|p| p.as_str().map(PathBuf::from)).collect()).unwrap_or_default()
+        };
         match value["kind"].as_str()? {
             "enter" => Some(DragDropEvent::Enter { paths: paths(), position }),
             "over" => Some(DragDropEvent::Over { position }),
@@ -421,7 +440,10 @@ pub mod probe {
             loop {
                 std::thread::sleep(Duration::from_millis(50));
                 let Ok(text) = std::fs::read_to_string(&feed) else { continue };
-                let Some(fresh) = text.get(done..) else { done = 0; continue };
+                let Some(fresh) = text.get(done..) else {
+                    done = 0;
+                    continue;
+                };
                 let Some(end) = fresh.rfind('\n') else { continue };
                 for event in fresh[..end].lines().filter_map(parse) {
                     let target = window.clone();

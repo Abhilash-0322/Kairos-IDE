@@ -68,6 +68,14 @@
     "./task-matching": {
       "types": "./src/task-matching.ts",
       "default": "./dist/task-matching.js"
+    },
+    "./task-cleaner": {
+      "types": "./src/task-cleaner.ts",
+      "default": "./dist/task-cleaner.js"
+    },
+    "./vault": {
+      "types": "./src/vault.ts",
+      "default": "./dist/vault.js"
     }
   }
 }
