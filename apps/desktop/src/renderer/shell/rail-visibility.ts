@@ -42,3 +42,49 @@ export function railOpened(state: RailState, mode: WorkMode): RailState {
 export function taskBadgeShownIn(mode: WorkMode): boolean {
   return !railShownIn(mode);
 }
+
+/**
+ * KAI-298 (2026-12-17): Project Review (Review showing a project, not a task or agent) opens with
+ * QChat's App Assistant in the leftmost panel: entering it opens the rail and the chat there, even
+ * when the user docks QChat on the right, and asks the chat for its App Assistant once per entry.
+ * While Project Review lasts, the user's Back or Hide holds. Leaving it ends the override and gives
+ * the chat back the open state it had before the entry, unless the user already closed it.
+ */
+export type ProjectReviewChat = {
+  /** Review shows a project now (as of the last step). */
+  readonly inReview: boolean;
+  /** The chat shows in the left rail whatever the qchatSide preference says. */
+  readonly leftChat: boolean;
+  /** Whether QChat was open before the entry, restored on leaving. */
+  readonly openBefore: boolean;
+  /** Bumps on each entry: the chat selects its App Assistant once for each value. */
+  readonly assistantSeq: number;
+};
+
+export const PROJECT_REVIEW_CHAT_IDLE: ProjectReviewChat = { inReview: false, leftChat: false, openBefore: false, assistantSeq: 0 };
+
+/** Review shows a project: no agent or task panels, the project's tabs (controller shownProjectId). */
+export function inProjectReview(mode: WorkMode, shownProjectId: string | null): boolean {
+  return mode === "review" && shownProjectId !== null;
+}
+
+/**
+ * One render's step: the new state, and what to apply. `openRail` opens the rail (railOpened);
+ * `chatOpen` sets QChat's open flag (null leaves it).
+ */
+export function projectReviewChatStep(state: ProjectReviewChat, inReview: boolean, chatOpen: boolean): { state: ProjectReviewChat; openRail: boolean; chatOpen: boolean | null } {
+  if (inReview === state.inReview) return { state, openRail: false, chatOpen: null };
+  if (inReview) return { state: { inReview: true, leftChat: true, openBefore: chatOpen, assistantSeq: state.assistantSeq + 1 }, openRail: true, chatOpen: true };
+  const restore = state.leftChat && chatOpen !== state.openBefore ? state.openBefore : null;
+  return { state: { ...state, inReview: false, leftChat: false }, openRail: false, chatOpen: restore };
+}
+
+/** The user closed the chat (Back) in Project Review: the left override ends; their dock preference applies again. */
+export function projectReviewChatClosed(state: ProjectReviewChat): ProjectReviewChat {
+  return state.leftChat ? { ...state, leftChat: false } : state;
+}
+
+/** The side QChat shows on: left while Project Review's override holds, else the preference. */
+export function qchatShownSide(preference: "left" | "right", state: ProjectReviewChat): "left" | "right" {
+  return state.leftChat ? "left" : preference;
+}

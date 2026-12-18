@@ -83,6 +83,9 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   "file.compile_latex",
   // KAI-156 lane D: the task outputs view (list, read, reveal or open).
   "file.outputs.list", "file.outputs.read", "file.outputs.open",
+  // KAI-298: the Project Vault (Review's Vault tab and Vault Manager); mirrors policy.rs.
+  "vault.status", "vault.list", "vault.set", "vault.delete", "vault.reveal", "vault.import_env", "vault.configure",
+  "vault.unlock", "vault.lock", "vault.exec", "vault.request", "vault.dismiss_request", "vault.audit",
 ]);
 
 export type BridgeHost = {

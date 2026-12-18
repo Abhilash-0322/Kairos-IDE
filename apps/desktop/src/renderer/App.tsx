@@ -26,12 +26,14 @@ import { useModelCatalog } from "./model-catalog.js"; // KAI-242
 import { projectProviders } from "./usage-limits/model.js";
 import { Inspector } from "./shell/Inspector.js";
 import { railForMode, railInMode, railOpened, railToggled, taskBadgeShownIn, type RailState } from "./shell/rail-visibility.js";
+import { PROJECT_REVIEW_CHAT_IDLE, inProjectReview, projectReviewChatClosed, projectReviewChatStep, qchatShownSide, type ProjectReviewChat } from "./shell/rail-visibility.js"; // KAI-298
 import { badgeProject, badgeTask, badgeTaskById } from "./shell/TaskBadge.js";
 import { ScopePicker } from "./shell/ScopePicker.js"; // KAI-241
 import { SELECTED_AGENT_KEY, WorkbenchController, type KeyValueStore } from "./workbench/controller.js";
 import { WorkbenchServicesContext, type WorkbenchServices } from "./workbench/services.js";
 import { ModeSwitcher, Workbench, useControllerSnapshot } from "./workbench/Workbench.js";
-import { MODE_LABELS, REVIEW_PLAN_PATH } from "./workbench/modes.js";
+import { MODE_LABELS, REVIEW_PLAN_PATH, resolveProjectPlan } from "./workbench/modes.js";
+import { hideOtherVaults } from "./vault/index.js"; // KAI-298
 import { statFiles } from "./api/files.js";
 import { awaitingCount, listCanvases } from "./canvas/model.js";
 import { SuperviseSummary, SuperviseViewMenu } from "./supervise/SupervisePanel.js";
@@ -234,6 +236,11 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
         const [stat] = await statFiles(bridge, { kind: "task", task_id: taskId }, [REVIEW_PLAN_PATH]);
         return stat?.exists === true && stat.kind !== "dir";
       },
+      // KAI-298: entering Review's project view opens the project's central plan or master plan.
+      projectPlan: async (projectId) => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        return resolveProjectPlan(projectId, (root, paths) => statFiles(bridge, root, paths));
+      },
       // KAI-241: with no task picked, Review shows the rail's project; All has no repository to show.
       currentProject: () => {
         const { phase, selectedProjectId } = model.current;
@@ -248,6 +255,15 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // view follows the rail to another project.
   const railProject = listState.phase === "ready" && !isAppProject(listState.selectedProjectId) ? listState.selectedProjectId : null;
   useEffect(() => controller.projectShown(railProject), [controller, railProject]);
+  // KAI-298: a value revealed in another project's vault hides when the rail switches projects, and
+  // every revealed value hides when the window does.
+  useEffect(() => hideOtherVaults(bridge, railProject), [bridge, railProject]);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onHide = () => { if (document.visibilityState === "hidden") hideOtherVaults(bridge, null); };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [bridge]);
 
   // KAI-095 first-run walkthrough: starts once the first list load lands, so
   // its goal steps compare against real projects and tasks; the ? button
@@ -272,7 +288,23 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // KAI-231: one open flag; the qchatSide preference puts the chat over the queue rail or in the
   // inspector column, so changing it (Settings, a drag) moves an open chat.
   const [qchatOpen, setQChatOpen] = useState(false);
-  const qchatSide = useViewPrefs().qchatSide;
+  const qchatPreference = useViewPrefs().qchatSide;
+  // KAI-298: entering Project Review opens the rail with QChat's App Assistant in it, whatever side the
+  // chat docks on; the user's Back or Hide holds until they leave it (shell/rail-visibility.ts).
+  const [projectChat, setProjectChat] = useState<ProjectReviewChat>(PROJECT_REVIEW_CHAT_IDLE);
+  const projectReview = inProjectReview(wb.mode, wb.shownProjectId);
+  if (projectChat.inReview !== projectReview) {
+    const step = projectReviewChatStep(projectChat, projectReview, qchatOpen);
+    setProjectChat(step.state);
+    if (step.openRail) setRailState(railOpened(rail, wb.mode));
+    if (step.chatOpen !== null) setQChatOpen(step.chatOpen);
+  }
+  const qchatSide = qchatShownSide(qchatPreference, projectChat);
+  /** Opening or closing QChat by the user: a close ends Project Review's left override. */
+  const setChatOpen = useCallback((open: boolean) => {
+    setQChatOpen(open);
+    if (!open) setProjectChat(projectReviewChatClosed);
+  }, []);
   const [seenQChatSide, setSeenQChatSide] = useState(qchatSide);
   if (seenQChatSide !== qchatSide) {
     setSeenQChatSide(qchatSide);
@@ -282,17 +314,18 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   const qchatRight = qchatOpen && qchatSide === "right";
   const qchatShown = qchatRight || (qchatOpen && sidebarVisible);
   const [qchatDrag, setQChatDrag] = useState<QChatDockDrag | null>(null);
-  const qchatDock: QChatDock = useMemo(() => ({ onDrag: setQChatDrag, onDock: (side) => { viewPrefs.update({ qchatSide: side }); setQChatOpen(true); } }), []);
+  // KAI-298: docking by drag is the user's choice of side, so it ends Project Review's left override.
+  const qchatDock: QChatDock = useMemo(() => ({ onDrag: setQChatDrag, onDock: (side) => { viewPrefs.update({ qchatSide: side }); setProjectChat(projectReviewChatClosed); setQChatOpen(true); } }), []);
   const toggleSidebar = useCallback(() => setRailState((state) => railToggled(state, controller.current.mode)), [controller]);
   // With Queue chat beside the queue, the inspector button brings the task details back.
   const toggleInspector = useCallback(() => {
-    if (qchatRight) { setQChatOpen(false); setInspectorVisible(true); return; }
+    if (qchatRight) { setChatOpen(false); setInspectorVisible(true); return; }
     setInspectorVisible((v) => !v);
-  }, [qchatRight]);
+  }, [qchatRight, setChatOpen]);
   const toggleQChat = useCallback(() => {
-    setQChatOpen(!qchatShown);
+    setChatOpen(!qchatShown);
     if (!qchatShown && qchatSide === "left") setRailState((state) => railOpened(state, controller.current.mode));
-  }, [qchatShown, qchatSide, controller]);
+  }, [qchatShown, qchatSide, controller, setChatOpen]);
   // KAI-203: the usage meters show the open project's providers; null under All or no project.
   const usageProviders = useMemo(() => (listState.selectedProjectId == null || isAppProject(listState.selectedProjectId) ? null : projectProviders(listState.tasks)),
     [listState.selectedProjectId, listState.tasks]);
@@ -402,6 +435,8 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     // KAI-241: the project's own view in Review: its main branch, worktree and docs.
     selectProject: (projectId) => { setSettingsOpen(false); controller.selectProject(projectId); },
     openProject: (projectId) => { showWorkbench(); controller.openProject(projectId); },
+    // KAI-298: the project's full Vault Manager, beside Review's project tabs.
+    openProjectVault: (projectId) => { showWorkbench(); controller.openProjectVault(projectId); },
     // KAI-121: a selected task card highlights its agent in the multiplexer.
     selectTask: (taskId, agentId) => { setSettingsOpen(false); controller.selectTask(taskId, agentId); },
   }), [controller, showWorkbench]);
@@ -518,7 +553,8 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
               footer={<RemotePill store={remote} onOpen={openRemote} />}
               onOpenSettings={openSettings} taskMapView={taskMapView} onTaskMapView={openTaskMap}
               scheduleOpen={scheduleOpen} onToggleSchedule={toggleSchedule} onOpenSchedule={openSchedule} scheduledCount={scheduleSnap.scheduledCount}
-              qchatOpen={qchatOpen} onQChatOpen={setQChatOpen} qchatDock={qchatDock} onReviewJoin={(id) => sync.requestApproval(id)} />}
+              qchatOpen={qchatOpen} onQChatOpen={setChatOpen} qchatDock={qchatDock} onReviewJoin={(id) => sync.requestApproval(id)}
+              qchatSide={qchatSide} {...(projectChat.leftChat ? { qchatPreferMode: "assistant" as const, qchatPreferSeq: projectChat.assistantSeq } : {})} />}
             toolbar={
               <>
                 <ShellToolbar title={MODE_LABELS[wb.mode]}
@@ -554,7 +590,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
               </>
             }
             inspector={qchatRight
-              ? <QChatSidePanel bridge={bridge} projects={listState.projects} onSelectProject={(id) => { void model.selectProject(id); }} projectId={isAppProject(listState.selectedProjectId) ? null : listState.selectedProjectId ?? null} projectName={isAppProject(listState.selectedProjectId) ? null : shownProject?.name ?? null} onClose={() => setQChatOpen(false)} dock={qchatDock} onOpenAgent={openAgentAnywhere} />
+              ? <QChatSidePanel bridge={bridge} projects={listState.projects} onSelectProject={(id) => { void model.selectProject(id); }} projectId={isAppProject(listState.selectedProjectId) ? null : listState.selectedProjectId ?? null} projectName={isAppProject(listState.selectedProjectId) ? null : shownProject?.name ?? null} onClose={() => setChatOpen(false)} dock={qchatDock} onOpenAgent={openAgentAnywhere} />
               : inspectorVisible ? <Inspector /> : undefined}
             statusBar={<StatusBar left={coordinatorLine(listState)} center={daemonReady ? <UsageMeters bridge={bridge} events={model} activeProviders={usageProviders} /> : null} right={<span className="muted">{MODE_LABELS[wb.mode]} mode</span>} />}
           />
