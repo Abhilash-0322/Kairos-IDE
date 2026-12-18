@@ -297,6 +297,9 @@ export interface HeldPlace {
 const NO_PLACE: HeldPlace = { started() {}, release() {} };
 const isRow = (row: HostSummary, session: Place["session"]): boolean => session !== null && row.session_id === session.session_id && row.runtime_epoch === session.runtime_epoch;
 
+/** What a service unit may pass on to an agent so that it reaches the internet (scripts/service-manager/launchd.mjs). */
+export const PROXY_VARIABLES = ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"] as const;
+
 export class LaunchPipeline {
   readonly #deps: LaunchDeps;
   readonly #drives = new Map<string, Promise<boolean | void>>();
@@ -734,6 +737,11 @@ export class LaunchPipeline {
     spec.env["PWD"] = { literal: spec.cwd };
     spec.env["TERM"] ??= { literal: this.#deps.baseEnv["TERM"] ?? "xterm-256color" };
     spec.env["PATH"] ??= { literal: agentPath(this.#deps.baseEnv) };
+    // A Mac that reaches the internet only through a web proxy has it in kairosd's own unit (KAI-191).
+    for (const name of PROXY_VARIABLES) {
+      const value = this.#deps.baseEnv[name];
+      if (value !== undefined && value !== "") spec.env[name] ??= { literal: value };
+    }
     // KAI-191: launched for a cluster node. `kairos node` reads KAIROS_NODE, and ssh needs the user's
     // agent for a key with a passphrase; a terminal on the node runs ssh itself.
     if (typeof options["node"] === "string") {
