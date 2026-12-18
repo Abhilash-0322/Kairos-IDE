@@ -26,6 +26,7 @@ import {
   archiveRef,
   checkOwnership,
   pathExists,
+  samePath,
   slugOfWorktree,
   taskSlug,
   trashManifestPath,
@@ -369,14 +370,14 @@ export class CleanupRuntime {
     const failed = await this.#ownership(ws.id, repo, { path: ws.immutable_path, trashed: false, branch: ws.branch, head: null }, { list, dirs });
     if (failed.includes("O1") || failed.includes("O3")) return refused("R_MISSING");
     if (failed.length > 0) return refused("R_OWNERSHIP");
-    if (list.find((w) => w.path === ws.immutable_path)?.locked === true) return refused("R_LOCKED");
+    if (list.find((w) => samePath(w.path, ws.immutable_path))?.locked === true) return refused("R_LOCKED");
     if (await this.#o.git.hasSubmodules(ws.immutable_path, dirs)) return refused("R_SUBMODULES");
     const fp = await this.#o.git.fingerprint(ws.immutable_path);
     if (fp.head === null) return refused("R_OWNERSHIP");
     const targets = await this.#targets(repo);
     const integration = await this.#o.git.isIntegrated(repo.primary_path, fp.head, targets);
     const ref = ws.branch === null ? null : `refs/heads/${ws.branch}`;
-    const claimed = d.branch_claims.length > 0 || list.some((w) => w.path !== ws.immutable_path && ref !== null && w.branch === ref);
+    const claimed = d.branch_claims.length > 0 || list.some((w) => !samePath(w.path, ws.immutable_path) && ref !== null && w.branch === ref);
     const slug = slugOfWorktree(repo.primary_path, ws.immutable_path) ?? taskSlug(d.task?.key, ws.task_id ?? planId);
     // Archive anything a branch deletion could make unreachable: dirty work, and commits that are
     // integrated only by patch or tree (cherry, squash). Ancestor-merged clean work needs none.
@@ -592,7 +593,7 @@ export class CleanupRuntime {
 
   async #locate(p: { common_dir: string; path?: string; trash_path: string | null }): Promise<{ list: WorktreeEntry[]; src: WorktreeEntry | undefined; dst: WorktreeEntry | undefined }> {
     const list = await this.#o.git.worktreeList(p.common_dir);
-    return { list, src: p.path === undefined ? undefined : list.find((w) => w.path === p.path && pathExists(w.path)), dst: p.trash_path === null ? undefined : list.find((w) => w.path === p.trash_path && pathExists(w.path)) };
+    return { list, src: p.path === undefined ? undefined : list.find((w) => samePath(w.path, p.path!) && pathExists(w.path)), dst: p.trash_path === null ? undefined : list.find((w) => samePath(w.path, p.trash_path!) && pathExists(w.path)) };
   }
 
   /** Every step's first check (section 6.3 recovery row 1): ownership, then head and dirty hash unchanged. */
@@ -648,7 +649,7 @@ export class CleanupRuntime {
           return "done";
         }
         // Resumed after the removal: Git no longer lists it and nothing is at the path.
-        if (!pathExists(p.path) && !list.some((w) => w.path === p.path)) return "done";
+        if (!pathExists(p.path) && !list.some((w) => samePath(w.path, p.path))) return "done";
         return review("R_REVIEW", "the worktree is registered but gone, or present but unregistered");
       }
       case "move_to_trash": {
@@ -850,7 +851,7 @@ export class CleanupRuntime {
       return oid !== null && oid === p.archive_oid ? null : review("R_ARCHIVE_MISSING", "the archive ref is missing or moved; nothing is removed", { found: oid });
     }
     const { list, dst } = await this.#locate({ common_dir: p.common_dir, trash_path: p.trash_path });
-    const registered = list.some((w) => w.path === p.trash_path);
+    const registered = list.some((w) => samePath(w.path, p.trash_path));
     if (dst === undefined && !registered && !pathExists(p.trash_path)) return null;
     if (dst === undefined) return review("R_REVIEW", "the trash path is present but unregistered, or registered but gone");
     const dirs = await this.#o.git.gitDirs(p.trash_path);
