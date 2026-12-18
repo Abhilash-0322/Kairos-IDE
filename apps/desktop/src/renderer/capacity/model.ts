@@ -60,8 +60,8 @@ export function tokensFromUsage(rows: readonly UsageAggregate[]): number {
 
 const NODE_TIPS: Readonly<Record<LaunchReadiness, (node: string) => string>> = {
   comfortable: (node) => `${node} has room for more heavy work.`,
-  cautious: (node) => `${node} can take one more heavy job; a batch would slow it down.`,
-  strained: (node) => `${node} is saturated right now. Wait, or pick another computer.`,
+  cautious: (node) => `${node} can take one more job; avoid a batch.`,
+  strained: (node) => `${node} is saturated. Wait, or pick another.`,
 };
 /** launchAdvice worded for a node: its work is jobs, and `live_agent_count` counts the Kairos jobs running there. */
 export function nodeAdvice(node: string, snapshot: CapacitySnapshot, trend: CapacityTrend): LaunchAdvice {
