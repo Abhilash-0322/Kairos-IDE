@@ -51,6 +51,11 @@
 .dockview-theme-kairos .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab {
   box-shadow: inset 0 -1px 0 var(--fq-accent);
 }
+/* KAI-304: a group opened from zero width keeps Dockview's overflow menu, which then clips the one
+   tab it lists. A lone tab needs no menu. */
+.dockview-theme-kairos .dv-tabs-and-actions-container:has(.wb-worktree-toggle):has(.dv-tab:only-child) .dv-tabs-overflow-dropdown-root {
+  display: none;
+}
 /* KAI-304: a hidden group (Prototype's worktree) keeps its views in the page at zero width; this keeps
    the keyboard and screen readers out of it. */
 .dockview-theme-kairos .dv-view-container > .dv-view:not(.visible) > * {
