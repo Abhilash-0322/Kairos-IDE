@@ -170,10 +170,14 @@ Files: `~/Library/LaunchAgents/io.github.haelyra.kairos.kairosd.plist` and `io.g
 | `KeepAlive` | `{ SuccessfulExit: false }` | `false` |
 | `ThrottleInterval` | `5` | Default |
 | `ProcessType` | `Interactive` | `Interactive` |
-| `LimitLoadToSessionType` | `Aqua` | `Aqua` |
+| `LimitLoadToSessionType` | `Aqua`; `Background` without a desktop login | The same |
 | `AbandonProcessGroup` | Default, `false` | Default, `false` |
 
 Register with `launchctl bootstrap gui/<uid> <plist>`. Each unit is its own job, so launchd's group cleanup never crosses from one to the other. The payload manifest's `host_impl` picks the host's `ProgramArguments`: `portable-pty` (the selected Rust host, [conformance/pty/SELECTION.md](../../conformance/pty/SELECTION.md)) names its binary, and `node-pty` names Node and `main.js`. The flags include `--model process --model-entry <rt>/kairos-term/main.js --node-path <rt>/node/bin/node` either way.
+
+**Without a desktop login (KAI-191).** A Mac that is only reached over SSH, such as a cluster node, has no `gui/<uid>` domain, and launchd refuses an `Aqua` unit there. `scripts/service-manager/launchd.mjs` then writes `Background` units and loads them in `user/<uid>`, where they outlive the SSH connection. It does so only when `launchctl print` answers that `gui/<uid>` does not exist and `user/<uid>` does. An installed `Background` unit stays one after somebody logs in at the screen, so an upgrade never starts a second copy in the other domain. `kairosd` starts the PTY host in the same domain (`KAIROS_PTY_LAUNCHD_DOMAIN=user` in its unit). launchd does not load these units again by itself after a restart of the Mac while nobody logs in.
+
+No login shell sets an environment for such units, so `<support>/headless.json` (`{ "environment": { ... } }`) may name `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` (and their lowercase forms), `PATH`, and `KAIROS_MACOS_GIT`, the absolute path of a Git for a Mac without Apple's developer tools. Any other name, or a proxy with a user name or password, stops the install. Agents get the proxy variables from `kairosd`. `Aqua` units ignore the file.
 
 **Stable programs (KAI-113).** macOS privacy protection (TCC) records an unbundled program by its absolute path. An ad-hoc signature also pins the record to the binary's CDHash, so a program inside `<rt>` becomes a new System Settings → Files & Folders entry with every runtime. `scripts/install-cli.mjs` therefore runs each unit's program from a fixed path: `<support>/exec/kairosd`, which is a copy of `<rt>/node/bin/node`, and `<support>/exec/kairos-pty`. The remaining arguments still name `<rt>`. The installer replaces a stable program only while both units are stopped, and only when its bytes differ, by renaming a new file over it. A failed activation restores the previous file. Children such as Git, workers and the host's model inherit their launchd program's TCC identity, so they add no entries. The app's `kairos-services` still writes `<rt>` programs. It reads the runtime from `kairosd/main.js` or `--model-entry`, so it accepts either form.
 
