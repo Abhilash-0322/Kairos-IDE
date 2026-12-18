@@ -89,20 +89,22 @@ export const PAUSE_QUESTION_NOTE = "Kairos paused your session while you were wa
  * it only arms "Press Ctrl+C again to exit"), Claude Code 2.1 Esc (its status line: "esc to
  * interrupt"; at an idle prompt Esc does nothing). Gemini CLI 0.73 Esc (its spinner: "esc to cancel";
  * at an idle prompt Ctrl-C would only arm "Press Ctrl+C again to exit"; KAI-218 evidence), and
- * Antigravity CLI 1.5 the same.
+ * Antigravity CLI 1.5 and 1.6 the same, except at an edit approval, which Esc does not close.
  */
 export const INTERRUPT_KEYS: Readonly<Record<string, string>> = Object.freeze({ claude: "\u001b", codex: "\u001b", kimi: "\u0003", copilot: "\u0003", gemini: "\u001b", antigravity: "\u001b" });
 /**
  * Each provider's own quit, typed as a prompt. Claude asks "Background work is running" when a
  * background shell lives; its default choice is "Exit and stop tasks", so one more Enter confirms.
+ * Antigravity's edit approval ignores Esc, and the Enter after a typed quit would accept the edit (KAI-305,
+ * 1.5.30 and 1.6.0), so its quit is typed only once the agent is back at its prompt.
  */
-export const QUIT_KEYS: Readonly<Record<string, { text: string; confirm: boolean }>> = Object.freeze({
+export const QUIT_KEYS: Readonly<Record<string, { text: string; confirm: boolean; prompt_only?: true }>> = Object.freeze({
   claude: { text: "/exit", confirm: true },
   codex: { text: "/quit", confirm: false },
   kimi: { text: "/exit", confirm: false },
   copilot: { text: "/exit", confirm: false },
   gemini: { text: "/quit", confirm: false },
-  antigravity: { text: "/quit", confirm: false },
+  antigravity: { text: "/quit", confirm: false, prompt_only: true },
 });
 
 const SIGNAL_EXIT_CODES = new Set([129, 130, 137, 143]);
@@ -689,11 +691,12 @@ async function closeOne(ports: SuspendPorts, t: SuspendTarget, reason: SuspendRe
   const interrupt = INTERRUPT_KEYS[t.provider];
   const quit = QUIT_KEYS[t.provider];
   try {
+    let atPrompt = false;
     if (interrupt !== undefined) {
       await ports.keys(t, interrupt);
-      await until(ports, start + deadlineMs * PROMPT_SHARE, () => ports.atPrompt(t));
+      atPrompt = await until(ports, start + deadlineMs * PROMPT_SHARE, () => ports.atPrompt(t));
     }
-    if (quit !== undefined && !(await ports.ended(t).catch(() => false))) {
+    if (quit !== undefined && (atPrompt || quit.prompt_only !== true) && !(await ports.ended(t).catch(() => false))) {
       await ports.type(t, quit.text);
       const quitBy = start + deadlineMs * (PROMPT_SHARE + QUIT_SHARE);
       const confirmAt = Math.min(quitBy, ports.now() + 1_500);

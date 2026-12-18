@@ -14,7 +14,7 @@ import { agentTitle } from "../queue/AgentRow.js";
 import { qchatFeedFor, type QChatView } from "../qchat/model.js";
 import { noticeWords, useAgentNotices } from "../agent-notices.js";
 import type { ListModel } from "../load.js";
-import { TerminalView } from "../TerminalView.js";
+import { AgentTerminal } from "../chat/AgentTerminal.js"; // KAI-158: tiles follow Settings › Appearance › Agent view
 import { MarkdownView } from "../viewers/MarkdownView.js";
 import { Empty } from "./common.js";
 import { isDemoBridge } from "./demo-bridge.js";
@@ -151,7 +151,8 @@ function AgentTile(props: { bridge: KairosBridge; task: TaskView; tile: Extract<
       {live ? (
         <div className="m-terminal m-grid-term" style={terminalColorVars(termTheme)} aria-hidden="true">
           <div className="m-grid-scaled">
-            <TerminalView key={`${runtime.session_id}/${runtime.runtime_epoch}`} bridge={props.bridge} viewKey={runtime}
+            <AgentTerminal key={`${runtime.session_id}/${runtime.runtime_epoch}`} bridge={props.bridge} viewKey={runtime}
+              provider={agent.provider} busy={statusTone(status, records) === "working"} compact composer={false}
               leaseOnOpen={false} readOnly follow reflow={{ fontSize: 10 }} />
           </div>
         </div>

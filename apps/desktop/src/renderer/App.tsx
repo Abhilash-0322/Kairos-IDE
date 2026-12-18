@@ -47,6 +47,7 @@ import type { ConnectionInfo } from "./mobile/SettingsScreen.js";
 import { isDemoBridge } from "./mobile/demo-bridge.js";
 import { allows, deviceAccess } from "./mobile/device-access.js";
 import { AppearanceSyncController } from "./theme/appearance-sync.js";
+import { DeviceSettingsReporter } from "./mobile/device-settings.js";
 import { demoDrafts } from "./mobile/demo-data.js";
 import type { DraftData } from "./mobile/draft-sources.js";
 import { RemotePanel } from "./remote/RemotePanel.js";
@@ -59,6 +60,7 @@ import { UpdatesStore } from "./updates/store.js"; // KAI-195: owed drains
 import { UpdatesPill } from "./updates/UpdatesCard.js";
 import { saveSettingsTab } from "./settings/model.js";
 import { SettingsPage } from "./settings/SettingsPage.js"; // KAI-127
+import { LostSavesNotice } from "./settings/device/LostSavesNotice.js";
 import { TaskMapPage } from "./taskmap/TaskMapPage.js"; // KAI-130
 import type { TaskMapView } from "./taskmap/model.js";
 import { OsNotifier, clickTarget, noticeTarget } from "./notifications/os-notifier.js";
@@ -372,6 +374,14 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     return () => syncer.dispose();
   }, [bridge, daemonReady, layout]);
 
+  // KAI-306: a paired phone reports its own settings to the Mac and applies what the Mac changed.
+  useEffect(() => {
+    if (!daemonReady || deviceAccess(bridge).kind !== "remote") return;
+    const reporter = new DeviceSettingsReporter({ bridge });
+    reporter.start();
+    return () => reporter.dispose();
+  }, [bridge, daemonReady]);
+
   // The Prototype tab's queue count: canvases whose agent is parked awaiting the user (canvas
   // presence "listening"). Event-driven, never clock-driven (F3): on load, on every task/agent
   // event (an agent that just opened a canvas reports status right after), and on entering
@@ -619,6 +629,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
         {daemonReady && layout !== "mobile" ? <CommandHost bridge={bridge} model={model} controller={controller} intents={intents} listState={listState} toggleRail={toggleSidebar} toggleInspector={toggleInspector} openSettings={openSettings} openTaskMap={openTaskMap}
           scheduleOpen={scheduleOpen} toggleSchedule={toggleSchedule} qchatSideOpen={qchatShown} toggleQChat={toggleQChat} /> : null}
         {daemonReady && layout !== "mobile" ? <RoleLayer /> : null}{/* KAI-236 */}
+        {layout !== "mobile" ? <LostSavesNotice /> : null}{/* KAI-306 */}
         {/* KAI-239: with the queue rail hidden, launches still being placed show over the workbench. */}
         {daemonReady && layout !== "mobile" && !sidebarVisible ? <PlacementList bridge={bridge} floating /> : null}
         {daemonReady && layout !== "mobile" && tourOpen ? <Walkthrough bridge={bridge} state={listState} storage={storage} onFinish={finishTour} /> : null}

@@ -18,6 +18,7 @@ import { IDLE_SUSPEND_CHOICES, idleDurationText, idleSuspendMinutes, MAX_AGENTS_
 import { aboutRows, KAIROSD_LOG_PATH, SETTINGS_FILE_PATH, shortcutGroups } from "../general-model.js";
 import type { HostSlots } from "../../load.js";
 import type { SettingsContext } from "../model.js";
+import { OnlyThere } from "../device/OnlyThere.js"; // KAI-306
 import { GroupHeading, Segmented, SettingCaption, SettingRow, SettingsSection, SettingToggle } from "../primitives.js";
 import { ReportsSettings } from "./ReportsSettings.js";
 import { DataFullNotice } from "../../viewers/DataFullNotice.js";
@@ -285,6 +286,17 @@ function DiagnosticsCard(props: { ctx: SettingsContext }) {
 export function GeneralTab(props: { ctx: SettingsContext }) {
   const { ctx } = props;
   const [wizard, setWizard] = useState(false);
+  if (ctx.otherDevice !== undefined) {
+    return (
+      <>
+        <RestartCard ctx={ctx} />
+        <IdleAgentsCard ctx={ctx} />
+        <NotificationSettings device={ctx.otherDevice} settings={ctx.settings as Record<string, unknown> | null} disabled={ctx.disabled}
+          change={(changes) => ctx.change(changes as Partial<CoreSettings>)} />
+        <OnlyThere device={ctx.otherDevice} items={["Updates and the installed version", "Project folders", "Keyboard shortcuts", "Agent panes per page", "Reports", "Diagnostics"]} />
+      </>
+    );
+  }
   return (
     <>
       <UpdatesCard ctx={ctx} />

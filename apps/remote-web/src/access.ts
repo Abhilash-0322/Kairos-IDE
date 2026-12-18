@@ -18,6 +18,8 @@ const OBSERVE_CALLS = ["project.list", "task.list", "task.get", "agent.get", "at
   // KAI-161: full mobile Settings parity (settings.get returns all CoreSettings; plus Updates and Reports).
   "settings.get",
   "install.status", "report.schedules", "report.list", "report.get",
+  // KAI-306: this phone's own settings record (kairosd always uses the caller's device).
+  "settings.device.report",
   // KAI-242: the launch menus' model lists (no project data).
   "models.list",
   // KAI-186: the phone's Review tab (an agent's changed files and diffs, read-only Git) and the
@@ -30,7 +32,7 @@ const RESPOND_CALLS = ["attention.set", "status.feedback", "task.create", "promp
 // KAI-128: scheduling, cancelling, or retiming an agent launch or resume starts agents, so it is operate (messages.json remote_access).
 const OPERATE_CALLS = ["session.create", "session.resume", "session.terminate", "task.update", "schedule.add", "schedule.cancel", "schedule.retime",
   // KAI-161: operate devices may change any CoreSettings key, trigger updates drain, and manage reports.
-  "settings.update",
+  "settings.update", "settings.device.get", "settings.device.update",
   "install.drain", "report.generate", "report.cancel", "report.mark_read", "report.schedule_set", "report.schedule_delete"];
 
 const RANK: Record<Access, number> = { observe: 0, respond: 1, operate: 2 };

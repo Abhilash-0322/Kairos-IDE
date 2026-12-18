@@ -302,6 +302,10 @@ test("KAI-161: mobile Settings replicates all five desktop tabs, Separate theme 
   assert.match(appearance, /Task appearance/);
   assert.match(appearance, /Terminal/);
   assert.match(appearance, /Phone terminal layout/);
+  // KAI-158: the phone has the desktop's Agent view card, for its own agent screen.
+  assert.match(appearance, /Agent view/);
+  assert.match(appearance, /aria-label="Chat font"/);
+  assert.match(appearance, new RegExp(`Your ${THIS_HOST} keeps its own choice`));
 
   const devices = renderToStaticMarkup(createElement(SettingsScreen, { connection: conn, bridge: operateBridge, initialTab: "devices" }));
   assert.match(devices, /https:\/\/mac\.tail\.ts\.net:8443/);
@@ -324,4 +328,5 @@ test("KAI-161: mobile Settings replicates all five desktop tabs, Separate theme 
   const observeAppearance = renderToStaticMarkup(createElement(SettingsScreen, { connection: conn, bridge: observeBridge, initialTab: "appearance" }));
   assert.match(observeAppearance, /Separate theme on this device/);
   assert.match(observeAppearance, /m-set-readonly/);
+  assert.ok(observeAppearance.indexOf("Agent view") < observeAppearance.indexOf("m-set-readonly"), "Agent view is the phone's own, so Observe can change it");
 });

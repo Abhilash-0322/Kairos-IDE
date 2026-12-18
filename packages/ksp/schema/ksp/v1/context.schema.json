@@ -1878,6 +1878,374 @@
     },
     "cleaner.decide.response": {
       "$ref": "#/$defs/CleanerReport"
+    },
+    "DeviceSettingKey": {
+      "$comment": "KAI-306: the closed list of settings a paired phone may hold for itself (packages/domain/src/device-settings.ts).",
+      "enum": [
+        "terminal.line_breaks",
+        "terminal.text_size",
+        "terminal.gpu",
+        "appearance.separate",
+        "appearance.theme",
+        "appearance.accent",
+        "appearance.opaque",
+        "appearance.background",
+        "appearance.highlight",
+        "appearance.terminal",
+        "appearance.view_style",
+        "appearance.task_layout",
+        "appearance.task_view",
+        "appearance.supervise_panes",
+        "appearance.task_notices",
+        "appearance.capacity_panel"
+      ]
+    },
+    "DeviceSettings": {
+      "type": "object",
+      "$comment": "KAI-306: a paired phone's own settings. The appearance.* keys are the phone's own only while appearance.separate is true; a phone that follows its Mac leaves them out.",
+      "properties": {
+        "terminal.line_breaks": {
+          "enum": [
+            "wrap",
+            "mac"
+          ]
+        },
+        "terminal.text_size": {
+          "type": "integer",
+          "minimum": 11,
+          "maximum": 17,
+          "$comment": "Wrapped terminal text, in px."
+        },
+        "terminal.gpu": {
+          "type": "boolean"
+        },
+        "appearance.separate": {
+          "type": "boolean"
+        },
+        "appearance.theme": {
+          "enum": [
+            "system",
+            "light",
+            "dark",
+            null
+          ]
+        },
+        "appearance.accent": {
+          "enum": [
+            "muted",
+            "pastel",
+            "monochrome",
+            "vibrant",
+            null
+          ]
+        },
+        "appearance.opaque": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "appearance.background": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppearanceBackground"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "appearance.highlight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppearanceHighlight"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "appearance.terminal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppearanceTerminal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "appearance.view_style": {
+          "enum": [
+            "minimal",
+            "custom",
+            "maximal",
+            null
+          ]
+        },
+        "appearance.task_layout": {
+          "enum": [
+            "maximal",
+            "minimal",
+            null
+          ]
+        },
+        "appearance.task_view": {
+          "enum": [
+            "maximal",
+            "minimal",
+            null
+          ]
+        },
+        "appearance.supervise_panes": {
+          "enum": [
+            "maximal",
+            "minimal",
+            null
+          ]
+        },
+        "appearance.task_notices": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "appearance.capacity_panel": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "DeviceSettingsRecord": {
+      "type": "object",
+      "$comment": "KAI-306: what kairosd holds for one phone. reported_at null: that phone's app has never reported settings. pending lists changes the phone has not confirmed.",
+      "properties": {
+        "device_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "reported_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "values": {
+          "$ref": "#/$defs/DeviceSettings"
+        },
+        "pending": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/DeviceSettingKey"
+              },
+              "value": {},
+              "set_at": {
+                "$ref": "common.schema.json#/$defs/Timestamp"
+              }
+            },
+            "required": [
+              "key",
+              "value",
+              "set_at"
+            ]
+          }
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "device_id",
+        "connected",
+        "reported_at",
+        "values",
+        "pending",
+        "revision"
+      ]
+    },
+    "settings.device.get.request": {
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "device_id"
+      ]
+    },
+    "settings.device.get.response": {
+      "$ref": "#/$defs/DeviceSettingsRecord"
+    },
+    "settings.device.update.request": {
+      "type": "object",
+      "$comment": "KAI-306: kept until the phone confirms it. changes names at least one key, each one the phone reported (E_INVALID_ARGUMENT otherwise).",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "device_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "changes": {
+          "$ref": "#/$defs/DeviceSettings"
+        }
+      },
+      "required": [
+        "command_id",
+        "device_id",
+        "changes"
+      ]
+    },
+    "settings.device.update.response": {
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "reported_at": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "values": {
+          "$ref": "#/$defs/DeviceSettings"
+        },
+        "pending": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/DeviceSettingKey"
+              },
+              "value": {},
+              "set_at": {
+                "$ref": "common.schema.json#/$defs/Timestamp"
+              }
+            },
+            "required": [
+              "key",
+              "value",
+              "set_at"
+            ]
+          }
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "device_id",
+        "connected",
+        "reported_at",
+        "values",
+        "pending",
+        "revision",
+        "receipt"
+      ]
+    },
+    "settings.device.report.request": {
+      "type": "object",
+      "$comment": "KAI-306: a phone's own report; the record is always the caller's. changed: how long ago the user changed a setting on the phone, so the later change wins whatever the phone's clock says. applied_revision: the last answer's revision, once its changes are applied. Repeating a report changes nothing, so it carries no receipt.",
+      "properties": {
+        "command_id": {
+          "$ref": "common.schema.json#/$defs/CommandId"
+        },
+        "values": {
+          "$ref": "#/$defs/DeviceSettings"
+        },
+        "changed": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/DeviceSettingKey"
+              },
+              "age_ms": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "key",
+              "age_ms"
+            ]
+          }
+        },
+        "applied_revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "command_id",
+        "values",
+        "changed"
+      ]
+    },
+    "settings.device.report.response": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changes": {
+          "$ref": "#/$defs/DeviceSettings"
+        }
+      },
+      "required": [
+        "revision",
+        "changes"
+      ]
+    },
+    "settings.device.changed.event": {
+      "type": "object",
+      "$comment": "KAI-306: to desktop, cli, and that phone only. cause update: the phone reports and its answer carries the change. cause report: the phone reported something new.",
+      "properties": {
+        "device_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "cause": {
+          "enum": [
+            "update",
+            "report"
+          ]
+        }
+      },
+      "required": [
+        "device_id",
+        "cause"
+      ]
     }
   }
 }

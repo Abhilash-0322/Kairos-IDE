@@ -536,6 +536,18 @@ test("suspend: interrupt, wait for the prompt, quit, and the CLI ends on its own
   assert.equal(QUIT_KEYS.claude.text, "/exit");
 });
 
+test("suspend: Antigravity at an edit approval is terminated, never typed at: Esc does not close it and Enter would accept the edit (KAI-305)", async () => {
+  const targets = ["edit", "idle"].map((session_id) => ({ session_id, runtime_epoch: 1, provider: "antigravity" }));
+  const { ports, log, clock } = suspendPorts(targets, { edit: "stays", idle: "quits" });
+  const { atPrompt } = ports;
+  ports.atPrompt = async (t) => t.session_id !== "edit" && atPrompt(t);
+  assert.deepEqual(await suspendAll(ports, "pause", 10_000), { suspended: 1, forced: 1, already_ended: 0 });
+  assert.ok(clock() < 10_000, `answered at ${clock()} ms`);
+  const of = (id) => log.filter((e) => e[1] === id).map((e) => e[0]);
+  assert.deepEqual(of("edit"), ["record", "keys", "terminate"]);
+  assert.deepEqual(of("idle"), ["record", "keys", "type"]);
+});
+
 test("suspend: closures still running at the deadline count as forced and the answer still comes in time", async () => {
   const targets = [{ session_id: "slow", runtime_epoch: 1, provider: "codex" }];
   const { ports, clock } = suspendPorts(targets, { slow: "stays" });

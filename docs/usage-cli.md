@@ -328,7 +328,7 @@ creates a new agent; the text output prints its `agent` line. `--task` takes the
 | `--provider claude` | Claude Code agent (KAI-105). `--binary <absolute-path>` is optional; without it kairosd runs the installed `claude`. Status comes from Kairos-owned hooks and Claude's transcript. Resume is a labeled relaunch. |
 | `--provider copilot` | GitHub Copilot CLI (KAI-148), discovered automatically or selected with an absolute `--binary`. Managed worktree/context, version-qualified native status and exact conversation resume. |
 | `--provider gemini` | Google Gemini CLI 0.73 (KAI-218), discovered automatically or selected with an absolute `--binary`. Kairos context in its own `GEMINI.md` outside the worktree, status from Gemini's chat file, and exact conversation resume (`-r <uuid>`). Gemini CLI serves Code Assist Standard/Enterprise, Vertex AI and paid API keys, not personal Google accounts (free, AI Pro or Ultra), which Google moved to Antigravity. |
-| `--provider antigravity` | Google Antigravity CLI 1.5 (`agy`, KAI-218), discovered automatically or selected with an absolute `--binary`. It serves personal Google accounts; sign in once from the walkthrough. Kairos context in its own `AGENTS.md` outside the worktree, status from a per-run status line command and Antigravity's transcript, and exact conversation resume. |
+| `--provider antigravity` | Google Antigravity CLI 1.5.30 to 1.6.0 (`agy`, KAI-218, KAI-305), discovered automatically or selected with an absolute `--binary`. It serves personal Google accounts; sign in once from the walkthrough. Kairos context in its own `AGENTS.md` outside the worktree, status from a per-run status line command and Antigravity's transcript, and exact conversation resume. |
 | `--agent <id>` | Run as an existing agent instead of creating one. |
 | `--repository <id>` | Choose the repository when the project has several. |
 | `--base <ref>` | Base commit or ref for the worktree (default: the repository's integration ref). |
@@ -701,6 +701,26 @@ JSON. Inside an agent's tool shell (`KAIROS_REPORT_TOKEN`) `--task` defaults to 
 | `kairos canvas end <file.html> [--task <KEY>]` | Ends the canvas from the agent's side. |
 | `kairos canvas list \| pending [--task <KEY>]` | Lists canvases, or only those with feedback waiting. |
 | `kairos canvas browser <file.html> [--task <KEY>] [--no-open]` | Prints a `http://127.0.0.1:<port>/canvas/b/<token>/` link to the canvas editor that kairosd serves, and opens it in the default browser unless `--no-open`. The page keeps working while Kairos.app is quit. Its edits, viewport, and unsent message autosave to the canvas's draft, which the desktop panel and the phone restore too. The link is a 7-day capability for that canvas only; anyone on this Mac who has it can edit the canvas. |
+
+## node
+
+A **node** is a computer reached only over SSH: a `Host` in your `~/.ssh/config`. Name it with `--node <n>`, or set `KAIROS_NODE`. `kairos node --help` lists the job commands. Design: M12 section 13 (`docs/modules/m12-remote.md`).
+
+### `kairos node accounts [--node <n>] [--json]`
+
+Shows each agent CLI on the node: signed in, signed out, setup unfinished, not installed, or could not check with the reason, plus its version. It reads only. It never shows an account name.
+
+### `kairos node sign-in <codex|claude|kimi|copilot|antigravity> [--node <n>]`
+
+Runs that CLI's own login on the node, in this terminal. Open the link it shows on this computer, then do what it asks. Exit 0 means the CLI now reports that it is signed in.
+
+- The sign-in is stored on the node. Whoever administers that computer could use it.
+- It is for a person at a terminal. It refuses an agent's shell, a pipe, and `--json`.
+- Codex needs device codes turned on in ChatGPT's security settings.
+
+### `kairos node configure <n> [--queue <dir> | --no-queue] [--proxy http://<host>:<port> | --no-proxy]`
+
+`--queue` uses the job folder the node's owner set up. `--proxy` names the web proxy the node needs for sign-ins and their checks; your own shell profile there wins if it sets one. A proxy with a user name or password is refused.
 
 ## schedule
 

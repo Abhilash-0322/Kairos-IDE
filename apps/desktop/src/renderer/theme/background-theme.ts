@@ -361,6 +361,17 @@ export function readBackground(storage: Pick<Storage, "getItem"> | null): Backgr
   try { return parseBackground(storage?.getItem(BACKGROUND_KEY)); } catch { return DEFAULT_BACKGROUND; }
 }
 
+export type BackgroundPatch = { preset?: BackgroundChoice["preset"]; custom?: Partial<Record<Mode, string | null>>; glassOpacity?: number };
+
+/** `current` with the patch's parts changed, checked like a stored choice. */
+export function mergeBackground(current: BackgroundChoice, patch: BackgroundPatch): BackgroundChoice {
+  return parseBackground(JSON.stringify({
+    preset: patch.preset ?? current.preset,
+    custom: { ...current.custom, ...patch.custom },
+    glassOpacity: patch.glassOpacity ?? glassOpacityOf(current),
+  }));
+}
+
 /** One observable store per window, like AppearanceStore (appearance-prefs.ts). */
 export class BackgroundStore {
   #current: BackgroundChoice;
@@ -391,12 +402,8 @@ export class BackgroundStore {
       else this.#root?.setAttribute("data-glass-opacity", opacity);
     } catch { /* No document. */ }
   }
-  update(patch: { preset?: BackgroundChoice["preset"]; custom?: Partial<Record<Mode, string | null>>; glassOpacity?: number }): void {
-    const next = parseBackground(JSON.stringify({
-      preset: patch.preset ?? this.#current.preset,
-      custom: { ...this.#current.custom, ...patch.custom },
-      glassOpacity: patch.glassOpacity ?? glassOpacityOf(this.#current),
-    }));
+  update(patch: BackgroundPatch): void {
+    const next = mergeBackground(this.#current, patch);
     if (sameBackground(next, this.#current)) return;
     this.#current = next;
     try {

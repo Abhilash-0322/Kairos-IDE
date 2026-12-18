@@ -64,7 +64,12 @@ export type TerminalViewHandle = {
   sendText: (text: string) => void;
   /** Sends a person's message to `provider`'s agent (agent-message.ts). Returns why it was not sent, or null. */
   sendMessage: (text: string, provider: string) => string | null;
+  /** KAI-158: loads output from before the alternate screen's rows, where onEarlier says it is offered. */
+  showEarlier: () => void;
 };
+
+/** "Show earlier output": offered, being loaded, or null where it does not apply. */
+export type EarlierState = "offered" | "loading" | null;
 
 // @xterm/xterm ships ESM for the browser bundle and CJS for node (tests):
 // resolve the constructor across both shapes.
@@ -176,6 +181,8 @@ export function TerminalView(props: {
    */
   chat?: boolean;
   onChat?: (snapshot: ChatSnapshot) => void;
+  /** KAI-158: whether earlier output can be loaded now, for the Chat view's own button (earlierOutput). */
+  onEarlier?: (state: EarlierState) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const followRef = useRef<HTMLDivElement>(null);
@@ -404,7 +411,11 @@ export function TerminalView(props: {
     const onTermResize = follow ? term.onResize(() => { fitFont(); stickToBottom(); layer?.schedule(); }) : null;
     // KAI-158: the text layer keeps what scrolls off an alternate screen, so it reads every whole frame:
     // at the end of a synchronized one (?2026l), else once a write is parsed.
-    const captureFrame = () => { const by = layer?.capture() ?? 0; earlier?.frame(by); };
+    // The Chat view keeps its own history, so while it shows, its count is the one a request follows.
+    const captureFrame = () => {
+      const shown = layer?.capture() ?? 0;
+      earlier?.frame(chatOn ? chatSource.capture() : shown);
+    };
     const onParsed = layer === null ? null : term.onWriteParsed(() => {
       if (earlier?.running === true && !term.modes.synchronizedOutputMode) captureFrame();
       layer.schedule();
@@ -430,7 +441,7 @@ export function TerminalView(props: {
     const chatSource = new ChatSource(term as unknown as TerminalLike);
     const emitChat = () => {
       chatTimer = null;
-      if (!chatOn || disposed) return;
+      if (!chatOn || disposed || earlier?.running === true) return; // Scrolled for earlier output: read once it is back.
       chatLast = Date.now();
       callbacks.current.onChat?.(chatSource.snapshot());
     };
@@ -444,18 +455,26 @@ export function TerminalView(props: {
       term.buffer.onBufferChange(() => { chatSource.bufferChanged(); scheduleChat(); }),
       // A whole frame of the alternate screen ends (?2026l): keep the rows it scrolled off.
       term.parser.registerCsiHandler({ prefix: "?", final: "l" }, (params) => {
-        if (chatOn && params.includes(2026)) chatSource.capture();
+        if (chatOn && layer === null && params.includes(2026)) chatSource.capture(); // With a layer, captureFrame does it.
         return false;
       }),
     ];
     chatControl.current = (on) => {
       chatOn = on;
       if (on) { chatSource.capture(); scheduleChat(); }
+      placeEarlier();
     };
 
     // KAI-158: "Show earlier output", the first thing above the text.
+    const seen = () => (chatOn || layer === null ? chatSource.history : layer.history);
+    let earlierState: EarlierState = null;
     earlier = layer === null ? null : new EarlierOutput({
-      history: layer.history,
+      history: {
+        get length() { return seen().length; },
+        get height() { return seen().height; },
+        get complete() { return seen().complete; },
+        set complete(complete) { seen().complete = complete; },
+      },
       wheel: (up, ticks) => {
         if (leaseGen === null || disposed) return;
         sendBytes(wheelReport(up, Math.ceil(term.cols / 2), Math.ceil(term.rows / 3)).repeat(ticks));
@@ -464,12 +483,14 @@ export function TerminalView(props: {
     const earlierButton = layer === null || earlier === null ? null : document.createElement("button");
     function placeEarlier() {
       if (disposed || earlierButton === null || layer === null) return;
-      const offered = callbacks.current.earlierOutput === true && !ended && !layer.history.complete
+      const offered = callbacks.current.earlierOutput === true && !ended && !seen().complete
         && term.buffer.active.type === "alternate" && sgrMouse && term.modes.mouseTrackingMode !== "none";
       const busy = earlier?.running === true || leaseWaiter !== null;
       earlierButton.disabled = busy;
       earlierButton.textContent = busy ? "Loading earlier output…" : "Show earlier output";
       layer.setTop(offered ? earlierButton : null);
+      const state = !offered ? null : busy ? "loading" : "offered";
+      if (state !== earlierState) { earlierState = state; callbacks.current.onEarlier?.(state); }
     }
     earlierControl.current = placeEarlier;
     const showEarlier = async () => {
@@ -486,6 +507,7 @@ export function TerminalView(props: {
       placeEarlier();
       await loading;
       if (disposed) return;
+      emitChat();
       placeEarlier();
       layer.hold(false);
       // Taken only to scroll: given back, unless the person typed or took control meanwhile.
@@ -945,6 +967,7 @@ export function TerminalView(props: {
         if (plan.refused === null) queueText(plan.writes);
         return plan.refused;
       },
+      showEarlier: () => { void showEarlier(); },
     });
 
     // A launch prompt Kimi cannot take in argv (first-prompt.ts): while one waits for this exact

@@ -1,7 +1,7 @@
 // KAI-191 (M12 section 13): `kairos node ...` with a local shell standing in for ssh, and `--node` on
 // session create and schedule add against the scripted kairosd.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -21,7 +21,7 @@ function setup(t, options) {
   return { ...node, support };
 }
 
-async function cli(d, args, { env = {}, signal, cwd } = {}) {
+async function cli(d, args, { env = {}, signal, cwd, nodes = {} } = {}) {
   let out = "";
   let err = "";
   const chunks = [];
@@ -32,13 +32,13 @@ async function cli(d, args, { env = {}, signal, cwd } = {}) {
     io: { out: (s) => { out += s; }, err: (s) => { err += s; } },
     env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env },
     stdout, cwd: cwd ?? d.dir, ...(signal ? { signal } : {}),
-    nodes: { spawn: d.spawn, home: d.home, runner: d.runner },
+    nodes: { spawn: d.spawn, home: d.home, runner: d.runner, ...nodes },
   });
   return { code, out, err, stream: Buffer.concat(chunks).toString("utf8") };
 }
 
 test("kairos node: usage lists every node command", () => {
-  for (const line of ["kairos node list", "kairos node run", "kairos node jobs", "kairos node log", "kairos node cancel", "kairos node push", "kairos node pull", "kairos node configure"]) assert.ok(USAGE.includes(line), line);
+  for (const line of ["kairos node list", "kairos node run", "kairos node jobs", "kairos node log", "kairos node cancel", "kairos node push", "kairos node pull", "kairos node configure", "kairos node accounts", "kairos node sign-in"]) assert.ok(USAGE.includes(line), line);
 });
 
 test("node run: streams the job's output, exits with its exit code, and names the node from KAIROS_NODE", opts, async (t) => {
@@ -143,6 +143,107 @@ test("node push and pull: size first, then the files, relative to the work folde
   assert.equal(readFileSync(join(here, "out", "a b.txt"), "utf8"), "hello");
   const absent = await cli(d, ["node", "push", "nothing", "--node", "build-2"], { cwd: here });
   assert.equal(absent.code, EXIT.usage);
+});
+
+/** A fake node that is a Host in the SSH config, with its one CLI in ~/.local/bin and no Homebrew folder in reach. */
+function accountsNode(t) {
+  const d = setup(t, { shell: "/bin/sh" });
+  mkdirSync(join(d.home, ".ssh"));
+  writeFileSync(join(d.home, ".ssh", "config"), "Host build-2\n");
+  const bin = join(d.home, ".local", "bin");
+  mkdirSync(bin, { recursive: true });
+  const agy = (body) => { writeFileSync(join(bin, "agy"), `#!/bin/sh\n[ "$1" = --version ] && { echo 'agy 1.6.0'; exit 0; }\n${body}\n`); chmodSync(join(bin, "agy"), 0o755); };
+  const hermetic = (args) => {
+    const command = args.at(-1);
+    assert.equal(command.split("/opt/homebrew/bin /usr/local/bin").length, 2, "this computer's own CLIs must stay out of reach");
+    return [...args.slice(0, -1), command.replace("/opt/homebrew/bin /usr/local/bin", "")];
+  };
+  const started = [];
+  return {
+    ...d, agy, started,
+    runner: (file, args, o) => d.runner(file, hermetic(args), o),
+    // Stands in for the user's terminal: Return twice, and what the login shows goes nowhere near Kairos.
+    spawn: (file, args, o) => { started.push({ file, args, o }); const child = d.spawn(file, hermetic(args), { stdio: ["pipe", "ignore", "ignore"] }); child.stdin.on("error", () => {}); child.stdin.end("\n\n"); return child; },
+  };
+}
+
+test("node accounts: a state for each CLI, and no account name", opts, async (t) => {
+  const d = accountsNode(t);
+  d.agy("echo 'Signed in as someone@example.com'");
+  const shown = await cli(d, ["node", "accounts", "--node", "build-2"]);
+  assert.equal(shown.code, EXIT.ok, shown.err);
+  assert.match(shown.out, /^Codex +not installed$/m);
+  assert.match(shown.out, /^Antigravity +setup unfinished +1\.6\.0$/m);
+  d.agy("echo 'panic: someone@example.com' >&2; exit 3");
+  const json = await cli(d, ["node", "accounts", "--json"], { env: { KAIROS_NODE: "build-2" } });
+  assert.deepEqual(JSON.parse(json.out).accounts.at(-1), { provider: "antigravity", state: "unknown", reason: "Its status check failed (exit 1)", version: "1.6.0" });
+  assert.ok(!(shown.out + shown.err + json.out + json.err).includes("someone@example.com"));
+  const unknown = await cli(d, ["node", "accounts", "--node", "build-9"]);
+  assert.deepEqual([unknown.code, unknown.err], [EXIT.refused, "build-9 is not a Host in ~/.ssh/config\n"]);
+  writeFileSync(d.down, "");
+  const down = await cli(d, ["node", "accounts", "--node", "build-2"]);
+  assert.deepEqual([down.code, down.err], [EXIT.unavailable, "build-2: It did not answer over SSH in time\n"]);
+});
+
+test("node sign-in: the CLI's own login in ssh's own terminal, for a person only", opts, async (t) => {
+  const d = accountsNode(t);
+  const state = join(d.home, "signed-in");
+  d.agy(`case "$*" in 'login --status') [ -f '${state}' ] || { echo 'not signed in' >&2; exit 1; } ;; 'login --no-browser') echo 'code ABCD-1234'; : > '${state}' ;; esac`);
+  mkdirSync(join(d.home, ".gemini", "antigravity-cli", "cache"), { recursive: true });
+  writeFileSync(join(d.home, ".gemini", "antigravity-cli", "cache", "onboarding.json"), '{"consumerOnboardingComplete": true}');
+  const signIn = (args, o = {}) => cli(d, ["node", "sign-in", ...args], { nodes: { terminal: true }, ...o });
+  for (const [args, o, pattern] of [
+    [["antigravity", "--node", "build-2"], { env: { KAIROS_REPORT_TOKEN: "x" } }, /for a person at a terminal, not an agent/],
+    [["antigravity", "--node", "build-2"], { env: { KAIROS_QCHAT_CHILD: "1" } }, /for a person at a terminal, not an agent/],
+    [["antigravity", "--node", "build-2"], { nodes: { terminal: false } }, /needs a terminal/],
+    [["antigravity", "--node", "build-2", "--json"], {}, /no --json/],
+    [["gemini", "--node", "build-2"], {}, /needs one of codex, claude, kimi, copilot, antigravity/],
+    [["claude; id", "--node", "build-2"], {}, /needs one of/],
+    [["--node", "build-2"], {}, /needs one of/],
+    [["antigravity", "--node", "-oProxyCommand=x"], {}, /not a node name/],
+  ]) {
+    const bad = await signIn(args, o);
+    assert.equal(bad.code, EXIT.usage, `${args}: ${bad.err}`);
+    assert.match(bad.err, pattern);
+  }
+  assert.equal((await signIn(["antigravity", "--node", "build-9"])).code, EXIT.refused);
+  assert.equal(d.started.length, 0, "a refused sign-in starts nothing");
+
+  await cli(d, ["node", "configure", "build-2", "--proxy", "http://127.0.0.1:1"]);
+  const done = await signIn(["antigravity", "--node", "build-2"]);
+  assert.equal(done.code, EXIT.ok, done.err);
+  assert.match(done.err, /^build-2: Antigravity +signed in +1\.6\.0\n$/);
+  assert.equal(d.started.length, 1);
+  assert.deepEqual([d.started[0].file, d.started[0].o], ["/usr/bin/ssh", { stdio: "inherit" }], "the login's screen never passes through Kairos");
+  assert.ok(d.started[0].args.includes("-tt"));
+  assert.ok(d.started[0].args.at(-1).includes("http://127.0.0.1:1"));
+  assert.ok(!(done.out + done.err + done.stream).includes("ABCD-1234"));
+  rmSync(state);
+  d.agy("echo 'not signed in' >&2; exit 1");
+  const failed = await signIn(["antigravity", "--node", "build-2"]);
+  assert.equal(failed.code, EXIT.failed);
+  assert.match(failed.err, /Antigravity +signed out/);
+  writeFileSync(d.down, "");
+  assert.equal((await signIn(["antigravity", "--node", "build-2"])).code, EXIT.unavailable);
+});
+
+test("node configure: the queue and the proxy are set and cleared apart", opts, async (t) => {
+  const d = setup(t, { queue: true });
+  const stored = () => JSON.parse(readFileSync(join(d.support, "nodes.json"), "utf8")).nodes["build-2"];
+  const set = (...args) => cli(d, ["node", "configure", "build-2", ...args]);
+  assert.equal((await set("--queue", d.root)).code, EXIT.ok);
+  const proxied = await set("--proxy", "http://192.0.2.1:8888/");
+  assert.equal(proxied.out, "build-2 signs in through the web proxy http://192.0.2.1:8888\n");
+  assert.deepEqual(stored(), { queue: d.root, proxy: "http://192.0.2.1:8888" }, "a proxy keeps the queue");
+  assert.equal((await set("--no-queue")).out, "build-2 runs its jobs from ~/.kairos-node\n");
+  assert.deepEqual(stored(), { proxy: "http://192.0.2.1:8888" });
+  for (const bad of [["--proxy", "http://me:secret@192.0.2.1:8888"], ["--proxy", "192.0.2.1:8888"], ["--proxy", "http://a:1", "--no-proxy"], []]) {
+    const refused = await set(...bad);
+    assert.equal(refused.code, EXIT.usage, bad.join(" "));
+    assert.ok(!refused.err.includes("secret"));
+  }
+  assert.equal((await set("--no-proxy")).out, "build-2 signs in without a web proxy\n");
+  assert.equal(stored(), undefined);
 });
 
 test("node list: the nodes kairosd found, with their job folders", async (t) => {

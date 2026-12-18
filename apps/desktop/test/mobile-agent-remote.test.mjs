@@ -18,6 +18,7 @@ import { MOCK_IDS, startMockGateway } from "../../remote-web/dev/mock-gateway.mj
 import { AgentModel } from "../dist/renderer/agent-state.js";
 import { ListModel } from "../dist/renderer/load.js";
 import { noticeWords } from "../dist/renderer/agent-notices.js";
+import { chatPrefs, DEFAULT_CHAT_PREFS } from "../dist/renderer/chat/chat-prefs.js";
 import { AgentBody, SEND_LABEL, promptInputScale, promptTextSize } from "../dist/renderer/mobile/AgentScreen.js";
 import { DEFAULT_TERMINAL_PREFS, saveTerminalPrefs } from "../dist/renderer/mobile/preferences.js";
 import { demoBridge } from "../dist/renderer/mobile/demo-bridge.js";
@@ -364,4 +365,39 @@ test("KAI-240: the phone says over the terminal why messages do not reach the ag
   assert.match(html, /<div class="terminal-over"><div class="agent-notice-lines">.*data-hooks-off="after_turn">Messages may wait: run <code[^>]*>fix it<\/code>\.<\/div><\/div><button type="button" aria-expanded="false"/);
   assert.deepEqual(noticeWords({ messages_waiting: { count: 2, text }, hooks_off: off }), ["2 messages waiting", "messages may wait"]);
   assert.doesNotMatch(render({}), /agent-notice-lines/);
+});
+
+test("KAI-158: Chat on the phone follows Settings › Appearance › Agent view; only Operate gets the composer", (t) => {
+  t.after(() => chatPrefs.update(DEFAULT_CHAT_PREFS));
+  const render = (device, agent = {}, terminal = {}) => renderToStaticMarkup(createElement(AgentBody, {
+    bridge: new FakeBridge(), agentId: "a1", state: { vm: { agent: agentView({ status: statusView(), ...agent }), task: taskView() }, stale: false, error: null },
+    device, now: Date.now(), onBack() {}, onRetry() {},
+    terminal: { handle: null, leaseHeld: false, ended: false, handleRef() {}, onLeaseChange() {}, onExit() {}, ...terminal },
+  }));
+  const operate = { kind: "remote", access: "operate", projectScope: "all", online: true };
+  const observe = { ...operate, access: "observe" };
+  // Terminal stays the default, with the switch above it.
+  const terminal = render(operate, { provider: "claude" });
+  assert.match(terminal, /aria-pressed="false"[^>]*>Chat<\/button><button[^>]*aria-pressed="true"[^>]*>Terminal</);
+  assert.doesNotMatch(terminal, /class="chat/);
+  assert.match(terminal, />Take control<\/button>/);
+
+  chatPrefs.update({ view: "chat", size: 18 });
+  const chat = render(operate, { provider: "claude" });
+  assert.match(chat, /aria-pressed="true"[^>]*>Chat</);
+  assert.match(chat, /class="agent-surface chat-on"/);
+  assert.match(chat, /--chat-size:18px/);
+  assert.match(chat, /placeholder="Message the agent" aria-label="Message the agent"/);
+  assert.match(chat, /class="terminal-reflow"/, "the terminal stays mounted under the chat, at the Mac's size");
+  assert.doesNotMatch(chat, /Take control/, "raw keys belong to the terminal view");
+  assert.match(render(operate, { provider: "claude" }, { leaseHeld: true }), />Release<\/button>/, "the keyboard can be handed back");
+
+  const reader = render(observe, { provider: "claude" });
+  assert.match(reader, /role="log" aria-label="Conversation"/, "a phone that only reads sees the chat");
+  assert.doesNotMatch(reader, /chat-composer/);
+  assert.match(reader, /Read-only\. Needs Operate access/);
+
+  const plain = render(operate, { provider: "generic" });
+  assert.doesNotMatch(plain, /agent-view-switch|chat-on/, "a plain command always shows its terminal");
+  assert.match(plain, />Take control<\/button>/);
 });

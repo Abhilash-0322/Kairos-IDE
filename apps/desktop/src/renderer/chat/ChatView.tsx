@@ -9,6 +9,7 @@
 import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ApprovalDialog } from "@kairos/domain/approval-dialog";
 import { IconArrowUp, IconCopy, IconStopSquare } from "../queue/icons.js";
+import type { EarlierState } from "../TerminalView.js";
 import { chatText, type ChatEntry, type ChatLine, type ChatRun, type ChatTranscript } from "../terminal-chat.js";
 
 const LIST_ITEM = /^([-*•◦▪‣]|\d{1,3}[.)])\s+/u;
@@ -117,6 +118,15 @@ export type ChatViewProps = {
   /** Smaller paddings for Supervise tiles. */
   compact?: boolean;
   style?: Record<string, string>;
+  /** False: read only, without a composer, and a permission prompt's options are off (a phone below Operate, a preview tile). */
+  composer?: boolean;
+  /** The empty composer's hint; "Message the agent" when absent. */
+  placeholder?: string | undefined;
+  /** The person scrolled the conversation (touch or wheel); the phone expands the view. */
+  onUserScroll?: (() => void) | undefined;
+  /** An agent on the alternate screen has messages from before this view opened: offered, or loading. */
+  earlier?: EarlierState;
+  onEarlier?: () => void;
 };
 
 export function ChatView(props: ChatViewProps) {
@@ -125,11 +135,21 @@ export function ChatView(props: ChatViewProps) {
   const pinned = useRef(true);
   const [error, setError] = useState<string | null>(null);
   const { transcript, dialog, working } = props;
+  const readOnly = props.composer === false;
+  const earlier = props.earlier ?? null;
+  // The log's height when earlier messages were asked for: they come in above what the person reads.
+  const asked = useRef<number | null>(null);
 
   // Follow new text while the person is at the end; stay put while they read above it.
   useLayoutEffect(() => {
     const log = logRef.current;
-    if (log !== null && pinned.current) log.scrollTop = log.scrollHeight;
+    if (log === null) return;
+    if (asked.current !== null) {
+      if (earlier === "loading") return;
+      log.scrollTop += log.scrollHeight - asked.current;
+      asked.current = null;
+      pinned.current = log.scrollTop + log.clientHeight >= log.scrollHeight - PIN_SLACK;
+    } else if (pinned.current) log.scrollTop = log.scrollHeight;
   });
   const onScroll = () => {
     const log = logRef.current;
@@ -165,8 +185,14 @@ export function ChatView(props: ChatViewProps) {
   const entries = transcript.entries;
   return (
     <div className={`chat${props.compact === true ? " compact" : ""}`} style={props.style}>
-      <div ref={logRef} className="chat-log" onScroll={onScroll} role="log" aria-label="Conversation" aria-live="polite">
+      <div ref={logRef} className="chat-log" onScroll={onScroll} onTouchMove={props.onUserScroll} onWheel={props.onUserScroll} role="log" aria-label="Conversation" aria-live="polite">
         <div className="chat-column">
+          {earlier !== null ? (
+            <button type="button" className="chat-earlier" disabled={earlier === "loading"}
+              onClick={() => { asked.current = logRef.current?.scrollHeight ?? null; props.onEarlier?.(); }}>
+              {earlier === "loading" ? "Loading earlier messages…" : "Show earlier messages"}
+            </button>
+          ) : null}
           {entries.length === 0 && working === null && dialog === null ? <p className="chat-empty">{props.empty ?? "Nothing said yet. Messages you send and the agent's replies show here; its commands stay in Terminal."}</p> : null}
           {entries.map((entry, i) => (
             <Entry key={entry.key} entry={entry} agentName={props.agentName} showName={entry.role === "agent" && entries[i - 1]?.role !== "agent"} />
@@ -177,7 +203,7 @@ export function ChatView(props: ChatViewProps) {
               {dialog.detail.length > 0 ? <div className="chat-ask-detail">{dialog.detail.join("\n")}</div> : null}
               <div className="chat-ask-options">
                 {dialog.options.map((option, i) => (
-                  <button key={i} type="button" className={i === dialog.once ? "primary" : undefined} disabled={!props.canSend} onClick={() => props.onOption(i + 1)}>
+                  <button key={i} type="button" className={i === dialog.once ? "primary" : undefined} disabled={!props.canSend || readOnly} onClick={() => props.onOption(i + 1)}>
                     {i + 1}. {option}
                   </button>
                 ))}
@@ -189,10 +215,10 @@ export function ChatView(props: ChatViewProps) {
           ) : null}
         </div>
       </div>
-      <div className="chat-dock">
+      {readOnly ? null : <div className="chat-dock">
         <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
-          <textarea ref={inputRef} rows={1} value={props.draft} disabled={!props.canSend} spellCheck
-            placeholder={props.canSend ? "Message the agent" : "The session ended"} aria-label="Message the agent"
+          <textarea ref={inputRef} rows={1} value={props.draft} disabled={!props.canSend} spellCheck enterKeyHint="send"
+            placeholder={props.canSend ? props.placeholder ?? "Message the agent" : "The session ended"} aria-label="Message the agent"
             onChange={(e) => { setError(null); props.onDraft(e.target.value); }} onKeyDown={onKeyDown} />
           <button type="submit" className={`chat-send${stop ? " stop" : ""}`} disabled={!props.canSend || (!stop && text === "")}
             aria-label={stop ? "Stop the agent" : "Send"} title={stop ? "Stop (Esc)" : "Send (Return)"}>
@@ -200,7 +226,7 @@ export function ChatView(props: ChatViewProps) {
           </button>
         </form>
         {error !== null ? <div className="chat-error" role="alert">{error}</div> : null}
-      </div>
+      </div>}
     </div>
   );
 }
