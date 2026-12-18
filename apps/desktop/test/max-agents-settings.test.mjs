@@ -39,6 +39,16 @@ test("General shows it right after Idle agents, on Auto, and Auto says its numbe
   assert.match(html(null), /cluster node runs here too/);
 });
 
+test("another device's page sets that device's own limit, by name, and says nothing about this computer's", () => {
+  const page = (settings) => renderToStaticMarkup(createElement(GeneralTab, { ctx: fakeCtx({ otherDevice: "Studio", settings }) }));
+  const shown = page({ "sessions.max_agents": 128 });
+  assert.match(shown, /How many agents Studio runs at once\. An agent launched there for a cluster node runs on Studio too/);
+  assert.match(shown, /<option value="128" selected="">128<\/option>/);
+  assert.match(page({ "sessions.max_agents": null }), /<option value="auto" selected="">Auto<\/option>/, "Studio's Auto number is not known here");
+  assert.doesNotMatch(page({}), /Maximum agents/, "a Kairos from before KAI-178 does not have it");
+  assert.doesNotMatch(page(null), /Maximum agents/, "not read yet");
+});
+
 test("it says so while the running terminal host stops lower than the choice", () => {
   const note = /The terminal host running now stops at 64; the higher limit starts when an update restarts it\./;
   assert.match(html({ used: 3, max: 64, auto: 96, hostMax: 64 }), note, "Auto is 96 and the old host runs 64");

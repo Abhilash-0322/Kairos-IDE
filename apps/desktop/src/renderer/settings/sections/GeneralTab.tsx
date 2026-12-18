@@ -244,7 +244,8 @@ export function IdleAgentsCard(props: { ctx: SettingsContext }) {
 
 /**
  * KAI-178: Settings › Maximum agents (sessions.max_agents). Auto, the default, scales with the
- * computer's memory. `slots` is the queue's own reading, so this asks kairosd for nothing.
+ * computer's memory. `slots` is the queue's own reading, so this asks kairosd for nothing. It is about
+ * this computer, so another device's page (KAI-306) passes null and the card names that device.
  */
 export function MaxAgentsSetting(props: { ctx: SettingsContext; slots: HostSlots | null }) {
   const { ctx, slots } = props;
@@ -254,7 +255,9 @@ export function MaxAgentsSetting(props: { ctx: SettingsContext; slots: HostSlots
   // A host started before KAI-178 keeps its 64 until it restarts, whatever is chosen here.
   const held = slots?.hostMax !== undefined && wanted !== undefined && wanted > slots.hostMax ? slots.hostMax : null;
   return (
-    <SettingsSection title="Maximum agents" detail={`How many agents this ${remoteHost()} runs at once. An agent launched for a cluster node runs here too, so it counts.`}>
+    <SettingsSection title="Maximum agents" detail={ctx.otherDevice === undefined
+      ? `How many agents this ${remoteHost()} runs at once. An agent launched for a cluster node runs here too, so it counts.`
+      : `How many agents ${ctx.otherDevice} runs at once. An agent launched there for a cluster node runs on ${ctx.otherDevice} too, so it counts.`}>
       <SettingRow label="Run at most" detail={`Auto allows about 4 agents per GB of memory, and at least 64. A waiting agent holds roughly 115 MB; a working one holds more. Lowering this stops nothing that is running.${held === null ? "" : ` The terminal host running now stops at ${held}; the higher limit starts when an update restarts it.`}`}>
         <select aria-label="Maximum agents" value={current === null ? "auto" : String(current)} disabled={ctx.disabled}
           onChange={(e) => ctx.change({ "sessions.max_agents": e.target.value === "auto" ? null : Number(e.target.value) })}>
@@ -291,6 +294,8 @@ export function GeneralTab(props: { ctx: SettingsContext }) {
       <>
         <RestartCard ctx={ctx} />
         <IdleAgentsCard ctx={ctx} />
+        {/* Absent from a Kairos older than KAI-178, which would refuse the change. */}
+        {ctx.settings !== null && "sessions.max_agents" in ctx.settings ? <MaxAgentsSetting ctx={ctx} slots={null} /> : null}
         <NotificationSettings device={ctx.otherDevice} settings={ctx.settings as Record<string, unknown> | null} disabled={ctx.disabled}
           change={(changes) => ctx.change(changes as Partial<CoreSettings>)} />
         <OnlyThere device={ctx.otherDevice} items={["Updates and the installed version", "Project folders", "Keyboard shortcuts", "Agent panes per page", "Reports", "Diagnostics"]} />
