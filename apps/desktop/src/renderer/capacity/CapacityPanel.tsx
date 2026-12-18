@@ -61,7 +61,7 @@ export function CapacityPanelView(props: CapacityPanelViewProps) {
             {snapshot.swapUsedBytes > 0 ? <span><IconSwap />swap {gigabytes(snapshot.swapUsedBytes)} GB</span> : null}
           </div>
         ) : null}
-        {tip !== null ? <p className="capacity-tip" key={tip}>{tip}</p> : null}
+        {tip !== null ? <p className="capacity-tip" key={tip} title={tip}>{tip}</p> : null}
       </>
     );
   } else if (props.state.note !== null) {
