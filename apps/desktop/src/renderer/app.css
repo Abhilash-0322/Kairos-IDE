@@ -392,10 +392,12 @@ button.danger { border-color: var(--bad); }
 .cv-queue-file { grid-area: file; color: var(--fq-text-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-ended-stage { display: flex; align-items: center; justify-content: center; height: 100%; padding: 24px; color: var(--fq-text-muted); text-align: center; }
 
-/* The stage and its action row keep the center; the terminal holds the right. */
+/* The stage keeps the center, down to the bottom edge; the terminal holds the right. */
 .cv-center { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.cv-foot { border-top: 1px solid var(--fq-border); padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; }
-.cv-foot input { width: 100%; box-sizing: border-box; }
+/* The note and Save and Finish, above the stage. The list of edits and an error take their own line. */
+.cv-send { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 10px; border-bottom: 1px solid var(--fq-border); }
+.cv-send > input { flex: 1 1 200px; min-width: 0; box-sizing: border-box; }
+.cv-send > .cv-edits[open], .cv-send > .cv-error { flex: 1 1 100%; margin: 0; }
 .cv-side { width: 320px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--fq-border); }
 .cv-agent { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cv-agent-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--fq-border); font-size: 12px; }

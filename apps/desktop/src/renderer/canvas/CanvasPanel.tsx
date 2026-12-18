@@ -395,6 +395,25 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
         <span className={`cv-presence ${session?.presence ?? "waiting"}`}>{session === null ? "" : presenceLabel(session.presence, agent)}</span>
         {!ended ? <button type="button" className="cv-open-browser" disabled={busy !== null || ref === null} onClick={() => void openBrowser()}>Open in browser</button> : null}
       </div>
+      {!ended ? (
+        <div className="cv-send">
+          <input aria-label={`Note for ${agent}`} value={note} onChange={(e) => setNote(e.target.value)}
+            placeholder="Note sent with Apply edits or Save and Finish…" />
+          {busy !== null ? <span className="muted">{busy}…</span> : null}
+          <div className="cv-actions">
+            <button type="button" disabled={busy !== null || preview === undefined || editor.edits.length === 0} onClick={() => void act("Apply", "edits")}>Apply edits</button>
+            <button type="button" className="primary" disabled={busy !== null || artifact === null} onClick={() => void act("Save and Finish", "finish")}>Save and Finish</button>
+            <button type="button" disabled={busy !== null} onClick={() => void end()}>End</button>
+          </div>
+          {editor.edits.length > 0 ? (
+            <details className="cv-edits">
+              <summary>{editor.edits.length} edit{editor.edits.length === 1 ? "" : "s"} not yet sent</summary>
+              <ul>{editor.edits.map((edit, i) => <li key={i}>{summarizeEdit(edit)}</li>)}</ul>
+            </details>
+          ) : null}
+          {error !== null ? <p className="cv-error" role="alert">{error}</p> : null}
+        </div>
+      ) : null}
       {browserUrl !== null ? (
         <div className="cv-browser-url" role="status">
           <span>Opened in your browser. It keeps working while Kairos is closed.</span>
@@ -444,25 +463,6 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
               <iframe title={summary === null ? "Canvas" : displayTitle({ title: summary.title, file: summary.file })} sandbox="" srcDoc={artifact.html} style={{ width: Math.min(viewport.width, 1440), height: Math.min(viewport.height, 900) }} />
             ) : null}
           </div>
-          {!ended ? (
-            <div className="cv-foot">
-              {editor.edits.length > 0 ? (
-                <details className="cv-edits">
-                  <summary>{editor.edits.length} edit{editor.edits.length === 1 ? "" : "s"} not yet sent</summary>
-                  <ul>{editor.edits.map((edit, i) => <li key={i}>{summarizeEdit(edit)}</li>)}</ul>
-                </details>
-              ) : null}
-              <input aria-label={`Note for ${agent}`} value={note} onChange={(e) => setNote(e.target.value)}
-                placeholder="Note sent with Apply edits or Save and Finish…" />
-              <div className="cv-actions">
-                <button type="button" disabled={busy !== null || preview === undefined || editor.edits.length === 0} onClick={() => void act("Apply", "edits")}>Apply edits</button>
-                <button type="button" className="primary" disabled={busy !== null || artifact === null} onClick={() => void act("Save and Finish", "finish")}>Save and Finish</button>
-                <button type="button" disabled={busy !== null} onClick={() => void end()}>End</button>
-              </div>
-              {busy !== null ? <div className="muted">{busy}…</div> : null}
-              {error !== null ? <p className="cv-error" role="alert">{error}</p> : null}
-            </div>
-          ) : null}
         </div>
         {ref !== null && (preview !== undefined || props.renderAgentColumn !== undefined) ? (
           <aside className="cv-side">

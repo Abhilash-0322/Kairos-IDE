@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { BridgeContext } from "../dist/renderer/bridge.js";
 import { orderedPreview } from "../dist/renderer/bridge/ordered-preview.js";
 import { createBridge } from "../dist/renderer/bridge/create.js";
-import { CanvasModeSwitch } from "../dist/renderer/canvas/index.js";
+import { CanvasModeSwitch, CanvasPanel } from "../dist/renderer/canvas/index.js";
 import { WorkbenchController } from "../dist/renderer/workbench/controller.js";
 import { CHANGES_LIST_WIDTH, FILE_COLUMN_SHARE } from "../dist/renderer/workbench/modes.js";
 import { WorktreeToggle } from "../dist/renderer/workbench/Workbench.js";
@@ -163,6 +164,15 @@ function rustSurface() {
     },
   };
 }
+
+test("Save and Finish and the mode buttons sit above the mockup, and nothing sits below it", () => {
+  const preview = { show: async () => {}, place: async () => {}, send: async () => {}, hide: async () => {} };
+  const html = renderToStaticMarkup(createElement(BridgeContext.Provider, { value: { preview, ksp: { call: async () => ({}) } } }, createElement(CanvasPanel, { visible: true })));
+  const at = (text) => { const i = html.indexOf(text); assert.notEqual(i, -1, text); return i; };
+  const stage = at('class="cv-stage"');
+  for (const text of ["Note sent with", "Apply edits", "Save and Finish</button>", ">End<", ">Edit<", ">Interact<"]) assert.ok(at(text) < stage, `${text} is above the stage`);
+  assert.doesNotMatch(html.slice(stage), /<button|<input/);
+});
 
 test("a layout change while a page opens still moves it: the page never stays at its first bounds", async () => {
   // Without the ordering, the move is lost: what the user saw.

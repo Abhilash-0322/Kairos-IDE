@@ -249,6 +249,17 @@ impl Bounds {
     }
 }
 
+/// How much of the window's content the title bar covers, in points. Tauri's default title bar
+/// style lays the content under the title bar (tauri-runtime-wry: `Visible` sets the full size
+/// content view). `WebKit` then starts the workbench page below the bar, but a child webview is
+/// placed from the top of the content, so it sat that much too high: over the canvas's mode and
+/// edit buttons (KAI-304). 0 in full screen, where the bar is gone. `layout_top` is the top edge
+/// of the part the bar leaves free, measured like `AppKit` does from the bottom.
+pub fn title_bar_height(content_height: f64, layout_top: f64) -> f64 {
+    let covered = content_height - layout_top;
+    if covered.is_finite() { covered.max(0.0) } else { 0.0 }
+}
+
 #[cfg(desktop)]
 pub mod commands {
     //! The workbench-only canvas commands. Async: `Window::add_child` waits on
@@ -264,6 +275,30 @@ pub mod commands {
 
     fn failed(what: &str, e: impl std::fmt::Display) -> IpcError {
         IpcError { code: "E_PREVIEW", message: format!("{what}: {e}") }
+    }
+
+    /// The page's bounds as window bounds: the workbench page starts below the title bar.
+    #[cfg(target_os = "macos")]
+    fn in_window(workbench: &Webview, bounds: Bounds) -> Bounds {
+        use objc2_app_kit::NSWindow;
+        let (tx, rx) = std::sync::mpsc::channel();
+        let asked = workbench.with_webview(move |platform| {
+            // SAFETY: `ns_window()` is the live NSWindow of this webview, and `with_webview` runs
+            // this on the main thread; the reference does not outlive the closure.
+            let window = unsafe { platform.ns_window().cast::<NSWindow>().as_ref() };
+            let height = window.and_then(|window| {
+                let free = window.contentLayoutRect();
+                Some(super::title_bar_height(window.contentView()?.frame().size.height, free.origin.y + free.size.height))
+            });
+            let _ = tx.send(height.unwrap_or(0.0));
+        });
+        let top = if asked.is_ok() { rx.recv().unwrap_or(0.0) } else { 0.0 };
+        Bounds { y: bounds.y + top, ..bounds }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn in_window(_workbench: &Webview, bounds: Bounds) -> Bounds {
+        bounds
     }
 
     fn place(preview: &Webview, bounds: Bounds) -> Result<(), IpcError> {
@@ -300,6 +335,7 @@ pub mod commands {
             page_url(shown.insert(Shown { key, nonce, html: html.into_bytes(), channel: Some(channel) }))
         };
         let url = tauri::Url::parse(&url).map_err(|e| failed("url", e))?;
+        let bounds = in_window(&webview, bounds);
         let preview = match preview_webview(&webview) {
             Some(preview) => {
                 preview.navigate(url).map_err(|e| failed("navigate", e))?;
@@ -342,7 +378,7 @@ pub mod commands {
         if !visible {
             return preview.hide().map_err(|e| failed("hide", e));
         }
-        place(&preview, bounds)?;
+        place(&preview, in_window(&webview, bounds))?;
         preview.show().map_err(|e| failed("show", e))
     }
 
@@ -497,6 +533,15 @@ mod tests {
         for forbidden in ["__TAURI", "ipc://", "invoke(", "webkit.messageHandlers", "postMessage("] {
             assert!(!EDITOR_JS.contains(forbidden), "the editor must not use {forbidden}");
         }
+    }
+
+    #[test]
+    fn the_title_bar_pushes_the_page_down_and_full_screen_does_not() {
+        // A window 800 points tall whose page measured 768 (KAI-304's native run).
+        assert!((title_bar_height(800.0, 768.0) - 32.0).abs() < f64::EPSILON);
+        assert!(title_bar_height(800.0, 800.0).abs() < f64::EPSILON, "full screen: no title bar");
+        assert!(title_bar_height(800.0, 832.0).abs() < f64::EPSILON, "never above the window");
+        assert!(title_bar_height(f64::NAN, 768.0).abs() < f64::EPSILON);
     }
 
     #[test]
