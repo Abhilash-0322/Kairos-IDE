@@ -73,6 +73,14 @@
       "types": "./src/task-cleaner.ts",
       "default": "./dist/task-cleaner.js"
     },
+    "./appearance-settings": {
+      "types": "./src/appearance-settings.ts",
+      "default": "./dist/appearance-settings.js"
+    },
+    "./device-settings": {
+      "types": "./src/device-settings.ts",
+      "default": "./dist/device-settings.js"
+    },
     "./vault": {
       "types": "./src/vault.ts",
       "default": "./dist/vault.js"

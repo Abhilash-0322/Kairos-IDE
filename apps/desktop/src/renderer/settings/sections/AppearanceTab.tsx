@@ -11,7 +11,7 @@ import { densityPrefs, type CardMode } from "../../queue/density-prefs.js";
 import { ACCENT_LABELS, ACCENT_STYLES, appearancePrefs, type AccentStyle, type ThemeChoice } from "../../theme/appearance-prefs.js";
 import { separateThemePrefs, useSeparateTheme } from "../../theme/appearance-sync.js";
 import {
-  TEXT_SIZE_MAX, TEXT_SIZE_MIN, readTerminalPrefs, saveTerminalPrefs,
+  TEXT_SIZE_MAX, TEXT_SIZE_MIN, onTerminalPrefs, saveTerminalPrefs, terminalPrefsSnapshot,
   type LineBreaks, type TerminalPrefs,
 } from "../../mobile/preferences.js";
 import { terminalColorVars, useTerminalTheme } from "../../mobile/terminal-theme.js";
@@ -70,9 +70,10 @@ const PHONE_LINE_BREAKS: readonly { value: LineBreaks; label: string }[] = [
 
 /** KAI-161: phone-only terminal wrapping & text size, shown alongside the synced Terminal settings on mobile. */
 function PhoneTerminalLayoutSection() {
-  const [prefs, setPrefs] = useState<TerminalPrefs>(() => readTerminalPrefs());
+  // KAI-306: the Mac can change these too, so the card follows the store.
+  const prefs = useSyncExternalStore(onTerminalPrefs, terminalPrefsSnapshot, terminalPrefsSnapshot);
   const theme = useTerminalTheme();
-  const update = (next: TerminalPrefs) => { setPrefs(next); saveTerminalPrefs(next); };
+  const update = (next: TerminalPrefs) => saveTerminalPrefs(next);
   const wrap = prefs.lineBreaks === "wrap";
   return (
     <SettingsSection title="Phone terminal layout"

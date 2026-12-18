@@ -124,6 +124,18 @@ fn kai103_core_agent_entries_pass_on_control_and_stay_off_terminal() {
     assert_eq!(KAI103_CONTROL_REQUESTS, &["settings.get", "settings.update", "prompt.record"]);
 }
 
+#[test]
+fn kai306_device_settings_entries_pass_on_control_and_stay_off_terminal() {
+    for ty in KAI306_CONTROL_REQUESTS {
+        assert!(CONTROL_REQUESTS.contains(ty), "{ty} is in CONTROL_REQUESTS");
+        assert!(control().check_batch(&req(ty, json!({}))).is_ok(), "{ty} on control");
+        assert!(Policy::new(ConnKind::Terminal).check_batch(&req(ty, json!({}))).is_err(), "{ty} on terminal");
+        assert!(control().check_batch(&evt(ty, json!({}))).is_err(), "{ty} as an event");
+    }
+    // The phone's side never leaves the desktop.
+    assert!(control().check_batch(&req("settings.device.report", json!({}))).is_err());
+}
+
 // KAI-127: Settings › Reports and Token analytics. usage.record stays off: the desktop never records usage.
 #[test]
 fn kai127_reports_and_analytics_entries_pass_on_control_and_stay_off_terminal() {

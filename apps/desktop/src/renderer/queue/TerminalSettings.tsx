@@ -6,7 +6,7 @@
 // styles live in settings/sections/appearance.css.
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Segmented, SettingCaption, SettingRow, SettingsSection, SettingToggle } from "../settings/primitives.js";
-import { readForceDom, writeForceDom } from "../terminal-renderer.js";
+import { onForceDomChange, readForceDom, writeForceDom } from "../terminal-renderer.js";
 import {
   APPEARANCE_KEY, FONT_CHOICES, FONT_SIZE_MAX, FONT_SIZE_MIN, LINE_HEIGHT_MAX, LINE_HEIGHT_MIN, THEME_CHOICES,
   fontRenders, onAppearanceChange, primaryFontFamily, readAppTokens, readAppearance, resetAppearance, resolveTheme, unavailableFontChoices, watchAppTheme, writeAppearance,
@@ -86,6 +86,7 @@ export function TerminalSettings() {
   useEffect(() => {
     const watch = watchAppTheme(() => setTokens(readAppTokens()));
     const appearanceWatch = onAppearanceChange(setAppearance);
+    const rendererWatch = onForceDomChange(setForceDom); // KAI-306: the Mac can change a phone's renderer.
     const refresh = (event: StorageEvent) => {
       if (event.key === null || event.key === APPEARANCE_KEY) {
         const next = readAppearance();
@@ -95,7 +96,7 @@ export function TerminalSettings() {
       }
     };
     window.addEventListener("storage", refresh);
-    return () => { watch.dispose(); appearanceWatch.dispose(); window.removeEventListener("storage", refresh); };
+    return () => { watch.dispose(); appearanceWatch.dispose(); rendererWatch.dispose(); window.removeEventListener("storage", refresh); };
   }, []);
   const theme = resolveTheme(appearance, tokens);
   const base = resolveTheme({ ...appearance, colors: { background: null, foreground: null, cursor: null, selection: null } }, tokens);

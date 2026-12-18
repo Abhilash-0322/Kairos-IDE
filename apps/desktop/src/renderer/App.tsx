@@ -47,6 +47,7 @@ import type { ConnectionInfo } from "./mobile/SettingsScreen.js";
 import { isDemoBridge } from "./mobile/demo-bridge.js";
 import { allows, deviceAccess } from "./mobile/device-access.js";
 import { AppearanceSyncController } from "./theme/appearance-sync.js";
+import { DeviceSettingsReporter } from "./mobile/device-settings.js";
 import { demoDrafts } from "./mobile/demo-data.js";
 import type { DraftData } from "./mobile/draft-sources.js";
 import { RemotePanel } from "./remote/RemotePanel.js";
@@ -371,6 +372,14 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     void syncer.start();
     return () => syncer.dispose();
   }, [bridge, daemonReady, layout]);
+
+  // KAI-306: a paired phone reports its own settings to the Mac and applies what the Mac changed.
+  useEffect(() => {
+    if (!daemonReady || deviceAccess(bridge).kind !== "remote") return;
+    const reporter = new DeviceSettingsReporter({ bridge });
+    reporter.start();
+    return () => reporter.dispose();
+  }, [bridge, daemonReady]);
 
   // The Prototype tab's queue count: canvases whose agent is parked awaiting the user (canvas
   // presence "listening"). Event-driven, never clock-driven (F3): on load, on every task/agent
