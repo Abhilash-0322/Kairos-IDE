@@ -72,6 +72,19 @@ test("an agent for a node runs here, with KAIROS_NODE and its brief lines", asyn
   assert.equal(seen[1].node, undefined);
 });
 
+test("an agent's view names the node of its latest launch, and null for this Mac (KAI-307)", async (t) => {
+  const f = await fixture(t);
+  const argv = ["/bin/sh", "-c", "sleep 60"];
+  const there = await f.pipeline.create(createBody(f.seeded, { provider: "claude", provider_options: { argv, node: "build-2" } }), "cli");
+  const here = await f.pipeline.create(createBody(f.seeded, { provider: "claude", provider_options: { argv } }), "cli");
+  const view = (id) => f.store.query("agent.get", { agent_id: id });
+  assert.equal((await view(there.agent_id)).node, "build-2");
+  assert.equal((await view(here.agent_id)).node, null);
+  const { task_id } = await view(there.agent_id);
+  const task = await f.store.query("task.get", { task_id });
+  assert.equal(task.agents.find((a) => a.agent_id === there.agent_id).node, "build-2", "task.get carries it too");
+});
+
 test("session.create refuses a node name ssh could misread, and a launch prompt for a terminal there", async (t) => {
   const f = await fixture(t);
   for (const node of ["-oProxyCommand=x", "a b", "user@host", "", 7, false]) {
