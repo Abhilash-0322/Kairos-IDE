@@ -13,4 +13,6 @@
 .settings-whose.problem { color: var(--fq-warning); background: var(--fq-surface); }
 .settings-device-note { margin: 0; padding: 0 4px; font-size: 13px; color: var(--fq-text-muted); }
 .settings-device-note.waiting { color: var(--fq-text); font-weight: 600; }
+.settings-line-breaks .settings-segmented { flex: none; max-width: none; }
+.settings-line-breaks .settings-segmented button { padding-inline: 12px; white-space: nowrap; }
 .settings-only-there { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }

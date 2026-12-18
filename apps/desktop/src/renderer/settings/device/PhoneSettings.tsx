@@ -61,7 +61,7 @@ export function PhoneSettingsView(props: {
       <DeliveryNote label={label} connected={record.connected} waiting={waiting} />
       <SettingsSection title="Terminals on this phone" detail={`How agent terminals are drawn on ${label}. They never resize this ${host}'s terminals.`}>
         <SettingRow label="Line breaks" detail={wrap ? "Agent text wraps at the phone's width." : `Shows this ${host}'s lines as they are, scaled down to fit the phone.`}>
-          <Segmented<LineBreaks> label="Line breaks" value={wrap ? "wrap" : "mac"} choices={lineBreaks()} onChange={(next) => change({ "terminal.line_breaks": next })} />
+          <div className="settings-line-breaks"><Segmented<LineBreaks> label="Line breaks" value={wrap ? "wrap" : "mac"} choices={lineBreaks()} onChange={(next) => change({ "terminal.line_breaks": next })} /></div>
         </SettingRow>
         <SettingRow label="Wrapped text size" detail={wrap ? undefined : "Used only while lines wrap for the phone."}>
           <select aria-label="Wrapped text size" value={String(size)} disabled={!wrap} onChange={(e) => change({ "terminal.text_size": Number(e.target.value) })}>
