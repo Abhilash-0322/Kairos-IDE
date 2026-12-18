@@ -184,6 +184,8 @@ export function AppearanceTab(props: { ctx: SettingsContext }) {
           ) : null}
         </SettingsSection>
       ) : null}
+      {/* KAI-158: this phone's own choice, so it stays open to a phone that only reads. */}
+      {mobile ? <AgentViewSection mobile /> : null}
       {syncedBody}
       {mobile ? <PhoneTerminalLayoutSection /> : null}
     </>

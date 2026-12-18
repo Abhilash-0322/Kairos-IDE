@@ -12,6 +12,7 @@ import { parseApprovalDialog } from "@kairos/domain/approval-dialog";
 import { joinRows, rowFromText } from "../dist/renderer/terminal-reflow.js";
 import { ChatSource, chatText, chatTranscript, dialogRow } from "../dist/renderer/terminal-chat.js";
 import { CHAT_FONTS, ChatPrefsStore, DEFAULT_CHAT_PREFS, chatStyle, parseChatPrefs } from "../dist/renderer/chat/chat-prefs.js";
+import { sendChat } from "../dist/renderer/chat/AgentTerminal.js";
 import { ChatView, ReplyBody } from "../dist/renderer/chat/ChatView.js";
 
 const lines = (texts, cols = 80) => joinRows(texts.map((t) => rowFromText(t)), cols);
@@ -242,4 +243,37 @@ test("ReplyBody: bold and inline code from the terminal's styles", () => {
     { text: "- run tests", indent: 0, mono: false, runs: [{ text: "- run ", bold: false, italic: false, code: false }, { text: "tests", bold: false, italic: false, code: true }] },
   ] }));
   assert.equal(html, '<p>Use the <strong>fix</strong> now</p><div class="chat-li"><span class="chat-li-mark" aria-hidden="true">•</span><span>run <code>tests</code></span></div>');
+});
+
+test("KAI-158: a read-only chat has no composer and its permission options are off; earlier messages are offered", () => {
+  const base = { transcript: { entries: [], working: null }, agentName: "Codex", working: null, canSend: true, draft: "", onSend: () => null, onOption() {}, onStop() {}, onDraft() {} };
+  const dialog = { detail: ["Run it?"], options: ["Yes", "No"], selected: 0, once: 0 };
+  const reader = renderToStaticMarkup(createElement(ChatView, { ...base, dialog, composer: false }));
+  assert.doesNotMatch(reader, /<textarea/);
+  assert.equal([...reader.matchAll(/<button[^>]* disabled=""[^>]*>\d\. /g)].length, 2);
+  const writer = renderToStaticMarkup(createElement(ChatView, { ...base, dialog: null, earlier: "offered", placeholder: "On the Mac: half a line" }));
+  assert.match(writer, /Show earlier messages<\/button>/);
+  assert.match(writer, /placeholder="On the Mac: half a line"/);
+  assert.match(renderToStaticMarkup(createElement(ChatView, { ...base, dialog: null, earlier: "loading" })), /<button[^>]*disabled=""[^>]*>Loading earlier messages…/);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(ChatView, { ...base, dialog: null })), /chat-earlier/);
+});
+
+test("KAI-158: a reply that ends with a table keeps it, a last command with output stays out, and the input box still drops", () => {
+  const table = ["  ┌───────┬──────┐", "  │ build │ pass │", "  └───────┴──────┘"];
+  const rule = "─".repeat(60);
+  for (const top of [rule, `──── my session ${"─".repeat(20)}`, `╭${rule}╮`]) {
+    const rows = ["❯ Check it?", "", "⏺ All good.", "", ...table, "", top, "❯ "];
+    const read = chatTranscript(lines(rows), { inputRow: rows.length - 1 });
+    assert.deepEqual(said(read), ["user: Check it?", `agent: All good.\n\n${table.map((r) => r.slice(2)).join("\n")}`], top);
+  }
+  const codex = ["› Run it?", "", "• On it.", "", "• Ran step.sh", "  └ ok", "", "› "];
+  assert.deepEqual(said(chatTranscript(lines(codex), { inputRow: codex.length - 1 })), ["user: Run it?", "agent: On it."]);
+});
+
+test("KAI-158: a message that was sent is no error, so the composer clears", () => {
+  const typed = [];
+  assert.equal(sendChat({ sendMessage: (text, provider) => { typed.push([text, provider]); return null; } }, "hi", "claude"), null);
+  assert.deepEqual(typed, [["hi", "claude"]]);
+  assert.equal(sendChat({ sendMessage: () => "Not sent." }, "hi", "claude"), "Not sent.");
+  assert.match(sendChat(null, "hi", "claude"), /not connected/);
 });

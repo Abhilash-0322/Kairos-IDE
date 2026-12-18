@@ -189,6 +189,9 @@ function chatRuns(runs: readonly Run[], skip: number): ChatRun[] {
   return out;
 }
 
+/** The input box above the input: its top edge (a rule, maybe with a title in it) or an empty row between its sides. */
+const BOX_TOP = /^(?:[─━═▔▁▀▄╭┌┏][^┬┴┼└┘├┤│]*|[│┃]\s*[│┃]?)$/u;
+
 /** A block's lines as chat lines: the marker and the block's indent removed, tool rows and summaries dropped. */
 function chatLines(block: Block): ChatLine[] {
   const out: ChatLine[] = [];
@@ -226,8 +229,9 @@ export function chatTranscript(lines: readonly LogicalLine[], o: { inputRow?: nu
   };
   if (o.inputRow != null) cutAt(o.inputRow);
   if (o.dialogAt != null) cutAt(o.dialogAt);
-  // The box's top edge and the blank rows above the input go with it.
-  while (end > 0 && (lines[end - 1]!.art || lines[end - 1]!.text.trim() === "")) end -= 1;
+  // The box's top edge and the blank rows above the input go with it. Not every drawn row does: the
+  // reply may end with a table, and a command with its output ("└ ok").
+  while (end > 0 && (lines[end - 1]!.text.trim() === "" || BOX_TOP.test(lines[end - 1]!.text.trim()))) end -= 1;
 
   const blocks = blocksOf(lines.slice(0, end));
   const entries: ChatEntry[] = [];
@@ -236,8 +240,9 @@ export function chatTranscript(lines: readonly LogicalLine[], o: { inputRow?: nu
   for (const block of blocks) {
     const head = block.lines[0]!.text.slice(block.textAt).trim();
     let kind = block.kind;
+    // Codex "• Working (12s • esc to interrupt)", before the tool check: a "└ Tip: …" row may sit under it.
+    if (kind === "reply" && INTERRUPT.test(head) && !TOOL_HEADS.some((re) => re.test(head))) kind = "status";
     if (kind === "reply" && isToolCall(block)) kind = "tool";
-    if (kind === "reply" && INTERRUPT.test(head)) kind = "status"; // Codex "• Working (12s • esc to interrupt)"
     if (kind === "status") {
       working = INTERRUPT.test(head) ? cleanStatus(head) : null;
       continue;
@@ -297,10 +302,10 @@ export class ChatSource {
     this.terminal = terminal;
   }
 
-  /** A whole frame of the alternate screen: keep it, and the rows that scrolled off it. */
-  capture(): void {
+  /** A whole frame of the alternate screen: keep it, and the rows that scrolled off it. Returns the rows it scrolled by (AltHistory.update). */
+  capture(): number | null {
     const buffer = this.terminal.buffer.active;
-    if (buffer.type !== "alternate") return;
+    if (buffer.type !== "alternate") return 0;
     const cols = this.terminal.cols;
     const cell = (this.cell ??= buffer.getNullCell());
     const rows: Row[] = [];
@@ -311,7 +316,7 @@ export class ChatSource {
     const screen = withoutScrollbar(rows, cols);
     const input = findInputRow(buffer);
     this.shown = { rows: screen, cursor: buffer.cursorY, input: input === null ? null : { ...input, row: input.row - buffer.baseY } };
-    this.history.update(screen, cols);
+    return this.history.update(screen, cols);
   }
 
   /** The terminal switched screens: the alternate screen's history belongs to the one that ended. */

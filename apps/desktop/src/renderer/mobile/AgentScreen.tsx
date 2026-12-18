@@ -21,6 +21,9 @@
 // - KAI-122: the terminal follows the newest line unless scrolled up, and a
 //   scroll expands it over the task info until the person taps the strip.
 // - A control the device cannot use is hidden, leaving one line that says why.
+// - KAI-158: the Chat | Terminal switch shows the desktop's Chat view (KAI-299, chat/AgentTerminal.tsx)
+//   over the terminal; Settings › Appearance › Agent view sets this phone's default. Chat has its own
+//   composer in place of the prompt line, needs Operate to send, and never resizes the PTY.
 // - KAI-186: a two-finger pinch in (zoom out), or the grid button beside ‹ Tasks, shows every
 //   session of the task, Orchestrator included, as a grid of previews (SessionGrid.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -34,7 +37,9 @@ import { AgentModel, type AgentState } from "../agent-state.js";
 import { useNow } from "../hooks.js";
 import type { ListModel } from "../load.js";
 import { AgentNoticeLines } from "../agent-notices.js";
-import { TerminalView, type TerminalViewHandle } from "../TerminalView.js";
+import type { TerminalViewHandle } from "../TerminalView.js";
+import { AgentTerminal, AgentViewSwitch, chatSupported } from "../chat/AgentTerminal.js";
+import { useChatPrefs, type AgentView } from "../chat/chat-prefs.js";
 import { Empty } from "./common.js";
 import { accessReason, allows, controlOf, useDeviceAccess, type DeviceAccess } from "./device-access.js";
 import { TEXT_SIZE_DEFAULT, onTerminalPrefs, terminalPrefsSnapshot, type TerminalPrefs } from "./preferences.js";
@@ -159,12 +164,13 @@ function PromptLine(props: { handle: TerminalViewHandle | null; provider: string
 /** What became of the last message: its text once sent, else why it was not. */
 export type SendNote = { sent: boolean; text: string };
 
-/** Below the terminal: what was last sent, and Take control or Release. */
-function OperateBar(props: { handle: TerminalViewHandle | null; leaseHeld: boolean; ended: boolean; note: SendNote | null }) {
+/** Below the terminal: what was last sent, and Take control or Release. The Chat view shows both itself and takes no raw keys, so only Release is left. */
+function OperateBar(props: { handle: TerminalViewHandle | null; leaseHeld: boolean; ended: boolean; note: SendNote | null; chat: boolean }) {
   const { note } = props;
+  if (props.chat && !props.leaseHeld) return null;
   return (
     <div className="m-operate">
-      {note === null ? null : note.sent ? <p className="m-dim" role="status">Sent: {note.text.length > 60 ? `${note.text.slice(0, 60)}…` : note.text}</p>
+      {note === null || props.chat ? null : note.sent ? <p className="m-dim" role="status">Sent: {note.text.length > 60 ? `${note.text.slice(0, 60)}…` : note.text}</p>
         : <p className="m-native-error" role="alert">{note.text}</p>}
       <div className="m-control-row">
         {props.leaseHeld ? (
@@ -277,9 +283,16 @@ export function AgentBody(props: {
   const [macDraft, setMacDraft] = useState<string | null>(null);
   // KAI-176: the terminal and its prompt line take their colors from Settings › Appearance.
   const termTheme = useTerminalTheme();
+  // KAI-158: this agent's Chat or Terminal view; null follows Settings › Appearance › Agent view.
+  const chatDefault = useChatPrefs().view;
+  const [ownView, setOwnView] = useState<AgentView | null>(null);
+  const view = ownView ?? chatDefault;
+  const switchable = vm !== null && vm.agent.runtime !== null && chatSupported(vm.agent.provider);
+  const chat = switchable && view === "chat";
   const nav = (
     <div className="m-agent-nav">
       <button className="m-back" onClick={props.onBack}>‹ Tasks</button>
+      {switchable ? <AgentViewSwitch view={view} onChange={setOwnView} /> : null}
       {props.onZoomOut !== undefined ? (
         <button className="m-grid-open" onClick={props.onZoomOut} aria-label="All sessions of this task" title="All sessions (pinch to zoom out)"><GridIcon /><span>Sessions</span></button>
       ) : null}
@@ -349,10 +362,12 @@ export function AgentBody(props: {
       <section className="m-terminal" aria-label="Terminal" style={terminalColorVars(termTheme)}>
         {runtime === null && host !== null ? <p className="m-host-note">{blocked ?? `This agent runs on ${host.label}. Its terminal opens on ${host.label}, or on this phone once it is paired with ${host.label}.`}</p>
           : runtime === null ? <Empty>No terminal: this agent is not running.</Empty> : (
-          <TerminalView key={`${runtime.session_id}/${runtime.runtime_epoch}`} bridge={bridge} viewKey={runtime}
+          <AgentTerminal key={`${runtime.session_id}/${runtime.runtime_epoch}`} bridge={bridge} viewKey={runtime}
+            provider={agent.provider} view={view} busy={status !== null && statusTone(status, allRecords) === "working"} ended={terminal.ended}
+            composer={canOperate} placeholder={macDraft === null ? undefined : `On the ${remoteHost()}: ${macDraft}`}
             leaseOnOpen={device.kind === "local"} readOnly={!(canOperate && (terminal.leaseHeld || device.kind === "local"))}
             earlierOutput={canOperate} follow onUserScroll={() => setExpanded(true)}
-            reflow={termPrefs.lineBreaks === "wrap" ? { fontSize: termPrefs.textSize } : null}
+            reflow={chat || termPrefs.lineBreaks === "wrap" ? { fontSize: termPrefs.textSize } : null}
             handleRef={terminal.handleRef} onLeaseChange={terminal.onLeaseChange} onExit={terminal.onExit}
             inputSlot={promptAllowed(device)
               ? <PromptLine handle={terminal.handle} provider={agent.provider} ended={terminal.ended} size={promptTextSize(termPrefs)} macDraft={macDraft} onSent={setNote} />
@@ -361,7 +376,7 @@ export function AgentBody(props: {
         )}
       </section>
 
-      {runtime !== null ? <OperateSection device={device} handle={terminal.handle} leaseHeld={terminal.leaseHeld} ended={terminal.ended} note={note} /> : null}
+      {runtime !== null ? <OperateSection device={device} handle={terminal.handle} leaseHeld={terminal.leaseHeld} ended={terminal.ended} note={note} chat={chat} /> : null}
     </div>
   );
 }
@@ -371,9 +386,9 @@ function promptAllowed(device: DeviceAccess): boolean {
   return device.kind !== "local" && accessReason(device, "operate") === null;
 }
 
-function OperateSection(props: { device: DeviceAccess; handle: TerminalViewHandle | null; leaseHeld: boolean; ended: boolean; note: SendNote | null }) {
+function OperateSection(props: { device: DeviceAccess; handle: TerminalViewHandle | null; leaseHeld: boolean; ended: boolean; note: SendNote | null; chat: boolean }) {
   if (props.device.kind === "local") return null; // The desktop's own terminal already holds the keyboard.
   const reason = accessReason(props.device, "operate");
   if (reason !== null) return <p className="m-access-note">Read-only. {reason}</p>;
-  return <OperateBar handle={props.handle} leaseHeld={props.leaseHeld} ended={props.ended} note={props.note} />;
+  return <OperateBar handle={props.handle} leaseHeld={props.leaseHeld} ended={props.ended} note={props.note} chat={props.chat} />;
 }

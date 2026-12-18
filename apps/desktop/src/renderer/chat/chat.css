@@ -18,6 +18,12 @@
 .chat-column { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
 .chat-empty { margin: 40px auto 0; max-width: 420px; text-align: center; color: var(--fq-text-faint); font: 13px/1.5 var(--fq-font); }
 
+.chat-earlier {
+  align-self: center; border: 1px solid var(--fq-border-strong); border-radius: 18px; background: none; color: var(--fq-text-muted);
+  min-height: 36px; padding: 6px 14px; font: 13px var(--fq-font); cursor: pointer; touch-action: manipulation;
+}
+.chat-earlier:disabled { color: var(--fq-text-faint); cursor: default; }
+
 .chat-user {
   align-self: flex-end; max-width: 78%; padding: 10px 16px; border-radius: 20px; background: var(--fq-surface-2);
   font-size: var(--chat-size); line-height: var(--chat-leading); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;

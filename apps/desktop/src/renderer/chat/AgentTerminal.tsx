@@ -1,10 +1,11 @@
 // KAI-299: an agent's terminal with the Chat view over it. The terminal stays mounted and keeps its
 // size under the chat (hidden, its WebGL renderer released), so switching views never resizes the
 // agent's PTY, never reconnects, and never loses a line. In Terminal mode this is TerminalView alone.
-// Used by the agent pane (AgentPane.tsx) and the Supervise tiles (supervise/SupervisePanel.tsx).
+// Used by the agent pane (AgentPane.tsx), the Supervise tiles (supervise/SupervisePanel.tsx), and
+// (KAI-158) the phone's agent screen and Sessions grid (mobile/AgentScreen.tsx, mobile/SessionGrid.tsx).
 import { useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
 import { isApprovalProvider, parseApprovalDialog } from "@kairos/domain/approval-dialog";
-import { TerminalView, type TerminalViewHandle } from "../TerminalView.js";
+import { TerminalView, type EarlierState, type TerminalViewHandle } from "../TerminalView.js";
 import { chatTranscript, dialogRow, type ChatSnapshot } from "../terminal-chat.js";
 import { ChatView } from "./ChatView.js";
 import { chatStyle, useChatPrefs, type AgentView } from "./chat-prefs.js";
@@ -21,7 +22,25 @@ export const agentName = (provider: string): string => AGENT_NAMES[provider] ?? 
 /** Esc: Claude Code, Codex, Kimi, Copilot, Gemini and Antigravity all stop a running turn with it. */
 const INTERRUPT = "\u001b";
 
+/** Sends the composer's text; null once it is on its way, else why not. */
+export function sendChat(handle: Pick<TerminalViewHandle, "sendMessage"> | null, text: string, provider: string): string | null {
+  return handle === null ? "The terminal is not connected yet." : handle.sendMessage(text, provider);
+}
+
 type TerminalProps = ComponentProps<typeof TerminalView>;
+
+/** The Chat | Terminal switch of one agent's view. */
+export function AgentViewSwitch(props: { view: AgentView; onChange: (view: AgentView) => void }) {
+  return (
+    <span className="agent-view-switch" role="group" aria-label="Agent view">
+      {(["chat", "terminal"] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={props.view === v}
+          title={v === "chat" ? "Only what you and the agent say, in a reading font" : "The agent's terminal, commands and all"}
+          onClick={() => props.onChange(v)}>{v === "chat" ? "Chat" : "Terminal"}</button>
+      ))}
+    </span>
+  );
+}
 
 export function AgentTerminal(props: TerminalProps & {
   provider: string;
@@ -32,12 +51,17 @@ export function AgentTerminal(props: TerminalProps & {
   /** The session ended: the chat stays readable and the composer is off. */
   ended?: boolean;
   compact?: boolean;
+  /** False: the chat is read only (ChatView composer). */
+  composer?: boolean;
+  /** The empty composer's hint. */
+  placeholder?: string | undefined;
 }) {
-  const { provider, view, busy, ended, compact, handleRef, ...terminal } = props;
+  const { provider, view, busy, ended, compact, composer, placeholder, handleRef, ...terminal } = props;
   const prefs = useChatPrefs();
   const chat = chatSupported(provider) && (view ?? prefs.view) === "chat";
   const [snapshot, setSnapshot] = useState<ChatSnapshot | null>(null);
   const [draft, setDraft] = useState("");
+  const [earlier, setEarlier] = useState<EarlierState>(null);
   const handle = useRef<TerminalViewHandle | null>(null);
   const onHandle = useCallback((h: TerminalViewHandle | null) => {
     handle.current = h;
@@ -57,7 +81,7 @@ export function AgentTerminal(props: TerminalProps & {
 
   return (
     <div className={`agent-surface${chat ? " chat-on" : ""}`}>
-      <TerminalView {...terminal} visible={terminal.visible !== false && !chat} handleRef={onHandle} chat={chat} onChat={setSnapshot} />
+      <TerminalView {...terminal} visible={terminal.visible !== false && !chat} handleRef={onHandle} chat={chat} onChat={setSnapshot} onEarlier={setEarlier} />
       {chat ? (
         <ChatView
           transcript={transcript}
@@ -67,10 +91,15 @@ export function AgentTerminal(props: TerminalProps & {
           canSend={ended !== true}
           draft={draft}
           onDraft={setDraft}
-          onSend={(text) => handle.current?.sendMessage(text, provider) ?? "The terminal is not connected yet."}
+          onSend={(text) => sendChat(handle.current, text, provider)}
           onOption={(n) => { handle.current?.sendMessage(String(n), provider); }}
           onStop={() => handle.current?.sendText(INTERRUPT)}
           compact={compact === true}
+          composer={composer !== false}
+          placeholder={placeholder}
+          onUserScroll={terminal.onUserScroll}
+          earlier={earlier}
+          onEarlier={() => handle.current?.showEarlier()}
           style={chatStyle(prefs)}
         />
       ) : null}
