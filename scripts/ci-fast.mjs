@@ -181,7 +181,11 @@ async function main() {
     console.error(`ci:fast: stopped by ${signal}`);
     process.exit(1);
   });
-  const pnpm = (label, script) => job(label, "pnpm", ["--config.verify-deps-before-run=false", "run", "-s", script]);
+  // Windows has no `pnpm` program to spawn, only shims that need a shell (pnpm.cmd, pnpm.ps1). There
+  // pnpm's own script runs under this Node instead: `pnpm run` names it in npm_execpath.
+  const [pnpmCommand, ...pnpmPrefix] = process.platform === "win32" && process.env.npm_execpath ? [process.execPath, process.env.npm_execpath] : ["pnpm"];
+  const pnpmJob = (label, args) => job(label, pnpmCommand, [...pnpmPrefix, "--config.verify-deps-before-run=false", ...args]);
+  const pnpm = (label, script) => pnpmJob(label, ["run", "-s", script]);
 
   const statics = (async () => {
     await pnpm("pins", "check:pins");
@@ -202,7 +206,7 @@ async function main() {
       console.log(`ci:fast: remove ${orphan.slice(root.length)}: its source is gone`);
       rmSync(orphan, { force: true });
     }
-    const build = await job("build", "pnpm", ["--config.verify-deps-before-run=false", "exec", "tsc", "-b"]);
+    const build = await pnpmJob("build", ["exec", "tsc", "-b"]);
     if (!build.ok) return;
     const queue = [...run];
     const one = async (path) => {
