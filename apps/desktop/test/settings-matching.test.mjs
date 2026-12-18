@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MATCH_STRATEGIES, strategyById } from "@kairos/domain/task-matching";
 import { findTaskMatch, placedLaunchBody } from "../dist/renderer/launch-options.js";
-import { MatchQuestion } from "../dist/renderer/queue/Sheets.js";
+import { MatchQuestion } from "../dist/renderer/queue/PlacementList.js";
 import { movedProvider, ProviderOrderSection } from "../dist/renderer/settings/harness-provider-order.js";
 import { ruleSentence, TaskMatchingRows } from "../dist/renderer/settings/harness-matching.js";
 import { placementNote } from "../dist/renderer/launch-options.js";

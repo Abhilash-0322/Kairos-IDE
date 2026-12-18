@@ -34,7 +34,7 @@
 .fq-collapsed-count { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fq-text-muted); }
 
 /* Generic controls inside the rail. */
-.queue-rail button.primary, .fq-sheet button.primary {
+.queue-rail button.primary, .fq-sheet button.primary, .fq-placements button.primary {
   background: var(--fq-accent);
   border: 1px solid transparent;
   color: var(--fq-on-accent);
@@ -257,6 +257,25 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
 .fq-notice-file-pill .fq-icon { flex: none; }
 .fq-notice-file-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fq-notice-file { margin-top: 6px; padding: 6px 8px; max-height: 60vh; overflow: auto; background: var(--fq-surface); border-radius: var(--fq-radius-sm); }
+
+/* KAI-239: launches still being placed after their sheet closed (PlacementList.tsx). */
+.fq-placements { list-style: none; flex: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 38vh; overflow-y: auto; color: var(--fq-text); font: var(--fq-font-size)/1.4 var(--fq-font); }
+.rail-footer > .fq-placements { margin: 4px 0 8px; }
+.fq-placements.floating { position: fixed; top: 52px; right: 16px; z-index: 40; width: min(340px, calc(100vw - 32px)); box-shadow: var(--fq-shadow); border-radius: var(--fq-radius-sm); }
+.fq-placement { --placement-tone: var(--fq-text-muted); padding: 6px 10px; border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm); background: var(--fq-surface); font-size: 12px; }
+.fq-placement.tone-busy { --placement-tone: var(--fq-accent); }
+.fq-placement.tone-ok { --placement-tone: var(--fq-success); }
+.fq-placement.tone-warn { --placement-tone: var(--fq-warning); }
+.fq-placement.tone-bad { --placement-tone: var(--fq-danger); }
+.fq-placement-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fq-placement-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--placement-tone); }
+.fq-placement-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.fq-placement-close { display: inline-flex; padding: 2px; border: none; background: none; color: var(--fq-text-muted); cursor: pointer; }
+.fq-placement-close:hover { color: var(--fq-text); }
+.fq-placement-meta { display: flex; flex-wrap: wrap; gap: 0 8px; padding-left: 15px; color: var(--fq-text-muted); font-size: 11px; overflow-wrap: anywhere; }
+.fq-placement.tone-busy .fq-placement-state, .fq-placement.tone-bad .fq-placement-state, .fq-placement.tone-warn .fq-placement-state { color: var(--placement-tone); }
+.fq-placement .fq-match-question { margin-top: 6px; font-size: 12px; }
+.fq-placement .fq-match-question button { font: inherit; }
 
 /* View Context (the plan is the first row of the context tree, KAI-112). */
 .fq-card-actions { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 4px 12px 8px; }

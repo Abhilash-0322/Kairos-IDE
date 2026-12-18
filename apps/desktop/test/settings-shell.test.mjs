@@ -16,7 +16,7 @@ import {
 } from "../dist/renderer/settings/harness-core-agents.js";
 import { NewAgentSheet } from "../dist/renderer/queue/Sheets.js";
 import { placedLaunchBody, profilePlan, rememberChoices, rememberedChoices, rememberedProfile, rememberProfile } from "../dist/renderer/launch-options.js";
-import { sessionCreateBody } from "../dist/renderer/queue/NewAgentButton.js";
+import { sessionCreateBody } from "../dist/renderer/queue/placements.js";
 import { appCommands, IDLE_CONTEXT } from "../dist/renderer/commands/app-commands.js";
 import { RESERVED_SHORTCUTS, formatShortcut, matches } from "../dist/renderer/commands/keyboard.js";
 import { FakeBridge, taskView } from "./fake-bridge.mjs";

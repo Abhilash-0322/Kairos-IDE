@@ -32,6 +32,7 @@ import type { TaskPromptDraft } from "./task-drafts.js";
 import { runTaskUpdate } from "./task-commands.js";
 import { publishSelection } from "./selection.js";
 import { markTaskNoticesViewed } from "./NoticeList.js";
+import { PlacementList } from "./PlacementList.js"; // KAI-239
 import { TaskCard, type CardMove } from "./TaskCard.js";
 import { IconPlus, IconSearch, IconSort } from "./icons.js";
 // KAI-130: the task map views (dependency tree, Kanban board, grid list) open over the workbench.
@@ -389,7 +390,8 @@ export function QueueRail(props: QueueRailProps) {
         {state.phase === "loading" ? <div className="muted fq-loading">Loading…</div> : null}
       </div>
       </>}
-      {props.footer !== undefined ? <div className="rail-footer">{props.footer}</div> : null}
+      {/* KAI-239: the footer stays in view while the rail scrolls, so a launch's question or failure is never scrolled away, and its rows move none of the controls above. */}
+      {props.footer !== undefined ? <div className="rail-footer"><PlacementList bridge={bridge} />{props.footer}</div> : <PlacementList bridge={bridge} />}
       {sheet === "task" && project !== null ? <NewTaskSheet key={project.project_id} bridge={bridge} model={model} projectId={project.project_id} projectName={project.name} initialDraft={initialDraft} onClose={() => setSheet(null)} onLaunched={(id) => intents.openAgent(id)} dimensions={props.dimensions} scheduledCount={props.scheduledCount ?? 0} /> : null}
       {sheet === "project" ? <NewProjectSheet bridge={bridge} model={model} onClose={() => setSheet(null)} /> : null}
       {sheet === "repository" && project !== null ? <NewProjectSheet bridge={bridge} model={model} existing={project} onClose={() => setSheet(null)} /> : null}

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { BridgeContext, hostBridge, type DaemonStatus, type KairosBridge } from "./bridge.js";
 import { ListModel, type ListState } from "./load.js";
 import { joinDisplayParts } from "@kairos/domain/format-status";
+import { PlacementList } from "./queue/PlacementList.js";
 import { QueueRail } from "./queue/QueueRail.js";
 import { QChatSidePanel, type QChatDock, type QChatDockDrag } from "./qchat/QChatPanel.js"; // KAI-130 QChat port
 import { WorkbenchIntentsContext, type WorkbenchIntents } from "./workbench/intents.js";
@@ -618,6 +619,8 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
         {daemonReady && layout !== "mobile" ? <CommandHost bridge={bridge} model={model} controller={controller} intents={intents} listState={listState} toggleRail={toggleSidebar} toggleInspector={toggleInspector} openSettings={openSettings} openTaskMap={openTaskMap}
           scheduleOpen={scheduleOpen} toggleSchedule={toggleSchedule} qchatSideOpen={qchatShown} toggleQChat={toggleQChat} /> : null}
         {daemonReady && layout !== "mobile" ? <RoleLayer /> : null}{/* KAI-236 */}
+        {/* KAI-239: with the queue rail hidden, launches still being placed show over the workbench. */}
+        {daemonReady && layout !== "mobile" && !sidebarVisible ? <PlacementList bridge={bridge} floating /> : null}
         {daemonReady && layout !== "mobile" && tourOpen ? <Walkthrough bridge={bridge} state={listState} storage={storage} onFinish={finishTour} /> : null}
       </div>
       </WorkbenchServicesContext.Provider>
