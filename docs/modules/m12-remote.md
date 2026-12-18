@@ -214,4 +214,6 @@ A **node** is a computer Kairos reaches only over SSH. It usually sits behind a 
 
 **In the app.** New Task and New Agent list each desktop's nodes under it in the Device box, say under the box where the work runs, show the chosen node's load in the capacity panel under its name, and list its screens with an **Open screen** button each ([M16](m16-sidebar-tracker.md) New task row and section 13.1a).
 
+**Tasks by device (KAI-307).** The task map's **Devices** view, beside Tree, Board and Grid, has one column for this Mac, each other Mac in the peer set, and each launchable node, with the tasks whose agents work there. `AgentView.node` names the node of the agent's latest launch, so a node's agent counts as the node's although it runs on this Mac. Another Mac's agent counts as that Mac's: its node is not mirrored.
+
 **Why not a Tailscale route.** A machine shared from another tailnet does not pass on its subnets, so a route needs an invitation into that tailnet. A Tailscale client inside a VM would join an isolated network to the user's tailnet, which is its owner's decision.

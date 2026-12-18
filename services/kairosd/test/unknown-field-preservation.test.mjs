@@ -81,6 +81,11 @@ const WRITES = {
   "owner.request": "action",
   // KAI-193 L5: owner.agent_update runs agent.update's own handler for a peer.
   "owner.agent_update": "action",
+  // KAI-298 vault (services/kairosd/src/vault/service.ts): set keeps the kind, description and value a
+  // request omits, and configure the auto-lock minutes; import_env and request add records; the rest
+  // are transitions named by the project, key or request.
+  "vault.set": "patch", "vault.configure": "patch", "vault.import_env": "create", "vault.request": "create",
+  "vault.delete": "action", "vault.unlock": "action", "vault.lock": "action", "vault.dismiss_request": "action",
 };
 
 test("every Mutation row is classified as create, action, patch or whole, and whole rows are only the ones this suite tests", () => {
