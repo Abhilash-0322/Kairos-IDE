@@ -56,8 +56,8 @@ export interface HostPort {
   spawn(body: Record<string, unknown>): Promise<HostResponse>;
   /** Idempotent termination of an existing generation; optional for standalone launch fixtures. */
   terminate?(body: Record<string, unknown>): Promise<HostResponse>;
-  /** The host's sessions, or null when no host can be reached. */
-  list(): Promise<HostSummary[] | null>;
+  /** The host's sessions, or null when no host can be reached or it does not answer in time. */
+  list(timeoutMs?: number): Promise<HostSummary[] | null>;
   /** The host's live-session cap from its welcome (M2 `max_sessions`); HOST_MAX_SESSIONS when absent. */
   maxSessions?: number;
 }
@@ -429,14 +429,14 @@ export class LaunchPipeline {
 
   /**
    * The host's session rows and its stated cap. Null when an attached host does not answer. With no
-   * host attached nothing runs, and the host a launch starts states its cap later, so only the
-   * setting or Auto bounds the launches let in until then. `reports` is a list just read.
+   * host attached there is nothing to count: none runs yet, or kairosd is still reconnecting to one.
+   * Then only the setting or Auto bounds the launches let in. `reports` is a list just read.
    */
-  async #hostReading(reports: HostSummary[] | null): Promise<{ rows: HostSummary[]; hostMax: number; attached: boolean } | null> {
+  async #hostReading(reports: HostSummary[] | null, timeoutMs?: number): Promise<{ rows: HostSummary[]; hostMax: number; attached: boolean } | null> {
     let host: HostPort;
     try { host = await this.#deps.host({ start: false }); } catch { return { rows: reports ?? [], hostMax: MAX_AGENTS_CEILING, attached: false }; }
     try {
-      const rows = reports ?? await host.list();
+      const rows = reports ?? await host.list(timeoutMs);
       return rows === null ? null : { rows, hostMax: host.maxSessions ?? HOST_MAX_SESSIONS, attached: true };
     } catch { return null; }
   }
@@ -451,9 +451,10 @@ export class LaunchPipeline {
    * launch (New Task), so a full computer refuses before placement creates the task, and a plain
    * command launch, which `create` never sees. `create` with the same command_id joins the place.
    * A command that already has a receipt or an open operation is never refused. The caller releases.
+   * `timeoutMs` bounds the wait for the host's list; with no answer by then the launch goes on.
    */
-  async reserve(commandId: string, launch?: Record<string, unknown>): Promise<HeldPlace> {
-    return await this.#known(commandId) ? NO_PLACE : this.#takePlace(commandId, null, launch);
+  async reserve(commandId: string, launch?: Record<string, unknown>, timeoutMs?: number): Promise<HeldPlace> {
+    return await this.#known(commandId) ? NO_PLACE : this.#takePlace(commandId, null, launch, timeoutMs);
   }
 
   /**
@@ -462,8 +463,8 @@ export class LaunchPipeline {
    * code; `details` carry the count and the computer that is full. `launch` is the request, whose
    * node (KAI-191) the refusal explains.
    */
-  async #takePlace(commandId: string, reports: HostSummary[] | null, launch?: Record<string, unknown>): Promise<HeldPlace> {
-    const reading = await this.#hostReading(reports);
+  async #takePlace(commandId: string, reports: HostSummary[] | null, launch?: Record<string, unknown>, timeoutMs?: number): Promise<HeldPlace> {
+    const reading = await this.#hostReading(reports, timeoutMs);
     // No await from here to the place being recorded, so two launches cannot both take the last slot.
     let place = this.#places.get(commandId);
     if (place === undefined) {

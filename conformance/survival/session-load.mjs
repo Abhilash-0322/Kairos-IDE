@@ -107,11 +107,11 @@ async function main() {
   } finally { await store.close({ keep: true }); }
   // Started here and before kairosd, not by kairosd's development path, because that one leaves the model helper off and
   // the installed host runs it. kairosd connects to it as it does to the installed one.
+  halt();
   const run = join(support, "run");
   mkdirSync(run, { recursive: true, mode: 0o700 });
   mkdirSync(join(support, "logs"), { recursive: true, mode: 0o700 });
   writeFileSync(join(run, "pty.token"), randomBytes(32).toString("hex"), { mode: 0o600 });
-  halt();
   const host = spawn(resolve(args["host-bin"]), ["--endpoint", join(run, "pty.sock"), "--token-file", join(run, "pty.token"), "--model", "process", "--model-entry", join(import.meta.dirname, "../../services/kairos-term/main.mjs"), "--node-path", process.execPath, "--log-file", join(support, "logs", "kairos-pty.log")], { stdio: "ignore", env: { PATH: "/usr/bin:/bin", HOME: homedir(), TMPDIR: process.env.TMPDIR ?? "/tmp" } });
   const hostGone = new Promise((done) => host.once("exit", (code, signal) => done({ code, signal })));
   let stopping = false;

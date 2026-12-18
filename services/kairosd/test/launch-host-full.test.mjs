@@ -176,8 +176,11 @@ test("KAI-178: with no host attached, launches sent together are still held to t
   f.host.reachable = true;
   fill(f.host, 2);
   const { list } = f.host.port;
-  f.host.port.list = async () => { throw new Error("no answer"); };
+  const waits = [];
+  f.host.port.list = async (timeoutMs) => { waits.push(timeoutMs); throw new Error("no answer"); };
   assert.equal((await f.pipeline.create(createBody(f.seeded, argv), "desktop")).created, true, "the host's own ceiling decides");
+  (await f.pipeline.reserve(uuidv7(), {}, 5_000)).release();
+  assert.equal(waits.at(-1), 5_000, "a plain command's shorter wait reaches the host request");
   f.host.port.list = list;
   assert.equal(await kspCode(f.pipeline.create(createBody(f.seeded, argv), "desktop")), "E_LIMIT_SESSIONS");
 });

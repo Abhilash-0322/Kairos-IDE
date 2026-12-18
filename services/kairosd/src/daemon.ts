@@ -1348,9 +1348,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   /**
    * KAI-178: a plain command's place under the agent cap. `moved` says whether another send of the same
    * command started or ended while this one asked for room; then the caller joins that one, never refused.
+   * A host that does not answer costs 5 s here and 15 s at the spawn, inside the 30 s the desktop waits.
    */
   async function placeForCommand(commandId: string, body: Record<string, unknown>, moved: () => boolean) {
-    try { return await launch?.pipeline.reserve(commandId, body); } catch (error) {
+    try { return await launch?.pipeline.reserve(commandId, body, Math.min(5_000, hostRequestTimeoutMs)); } catch (error) {
       if (!moved()) throw error;
       return undefined;
     }
@@ -2916,8 +2917,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         }
       },
       terminate: (body) => connection.request("pty.terminate", body),
-      list: async () => {
-        const res = await connection.request("session.list", {}, hostRequestTimeoutMs); // KAI-178: every create asks this first.
+      list: async (timeoutMs = hostRequestTimeoutMs) => {
+        const res = await connection.request("session.list", {}, timeoutMs);
         return res.ok ? (res.body["sessions"] as HostSummary[]) : null;
       },
       maxSessions: maxSessionsFrom(connection.welcome),
