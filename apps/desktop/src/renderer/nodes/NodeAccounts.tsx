@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ACCOUNT_LABEL, type NodeAccountProvider } from "@kairos/domain/provider-accounts";
 import type { KairosBridge } from "../bridge.js";
 import { MARK_GLYPH, MARK_LABEL } from "../walkthrough/accounts.js";
-import { NODE_POLL_MS, NODE_SIGN_IN_EXPIRED, NODE_SIGN_IN_WAIT_MS, mergeAccount, nodeAccountRow, readNodeAccounts, signInDone, type NodeAccountsState } from "./node-accounts.js";
+import { NODE_POLL_MS, NODE_SIGN_IN_EXPIRED, NODE_SIGN_IN_WAIT_MS, mergeAccount, nodeAccountRow, readNodeAccounts, replaceAccounts, signInDone, type NodeAccountsState } from "./node-accounts.js";
 
 export function NodeAccountsView(props: {
   node: string; state: NodeAccountsState; checking: boolean; canSignIn: boolean;
@@ -51,6 +51,9 @@ export function NodeAccounts(props: { bridge: KairosBridge; node: string }) {
   const [problems, setProblems] = useState<ReadonlyMap<NodeAccountProvider, string>>(new Map());
   const [rounds, setRounds] = useState(0);
   const live = useRef(true);
+  /** Counts readings as they arrive, and which one each provider's own last reading was. */
+  const arrived = useRef(0);
+  const readAt = useRef(new Map<NodeAccountProvider, number>());
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
   const close = useCallback((provider: NodeAccountProvider, problem?: string) => {
@@ -58,9 +61,11 @@ export function NodeAccounts(props: { bridge: KairosBridge; node: string }) {
     if (problem !== undefined) setProblems((old) => new Map(old).set(provider, problem));
   }, []);
   const read = useCallback(async () => {
+    const asked = arrived.current;
     const next = await readNodeAccounts(bridge, node);
     if (!live.current) return;
-    setState(next);
+    const newer = new Set([...readAt.current].filter(([, at]) => at > asked).map(([provider]) => provider));
+    setState((old) => replaceAccounts(old, next, (provider) => newer.has(provider)));
     setProblems(new Map());
     setChecking(false);
   }, [bridge, node]);
@@ -74,6 +79,7 @@ export function NodeAccounts(props: { bridge: KairosBridge; node: string }) {
       void Promise.all([...waiting].map(async ([provider, since]) => {
         const next = await readNodeAccounts(bridge, node, provider);
         if (!live.current) return;
+        if (next.phase === "ready") readAt.current.set(provider, ++arrived.current);
         setState((old) => mergeAccount(old, next));
         if (next.phase === "ready" && signInDone(next.accounts[0])) close(provider);
         else if (Date.now() - since > NODE_SIGN_IN_WAIT_MS) close(provider, NODE_SIGN_IN_EXPIRED);

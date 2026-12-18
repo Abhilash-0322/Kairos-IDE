@@ -4,6 +4,7 @@
 // KAI-306 adds node.accounts: each agent CLI's sign-in state, for this Mac's own apps only.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -262,8 +263,9 @@ test("KAI-306: node.accounts is for this Mac's app and CLI: no phone and no agen
   const support = join(dir, "s");
   mkdirSync(support, { mode: 0o700 });
   const lines = [];
+  const tokens = new Map();
   let parts = null;
-  const daemon = await startDaemon({ support, supportOverridden: true, version: "test", strictKsp: true, testNoContextWatch: true, echo: (line) => lines.push(String(line)), testNodes: nodes, ...remoteOptions(support, (value) => { parts = value; }) });
+  const daemon = await startDaemon({ support, supportOverridden: true, version: "test", strictKsp: true, testNoContextWatch: true, echo: (line) => lines.push(String(line)), testNodes: nodes, runtimeTokens: { runtimeToken: (hash) => tokens.get(hash) ?? null }, ...remoteOptions(support, (value) => { parts = value; }) });
   const c = await ksp.KspClient.connect(socketPath(support), { strict: true });
   t.after(async () => { c.close(); daemon.stop(); await daemon.stopped; rmSync(dir, { recursive: true, force: true }); });
   assert.equal((await c.hello({ token: readFileSync(join(support, "run", "ksp.token"), "utf8"), role: "desktop", capabilities: [] })).ok, true);
@@ -271,6 +273,20 @@ test("KAI-306: node.accounts is for this Mac's app and CLI: no phone and no agen
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
   assert.equal(answer.body.accounts.length, 5);
   assert.equal((await c.request("node.accounts", { node: "not-configured" })).error.code, "E_NOT_FOUND");
+
+  const beforeAgents = seen.length;
+  for (const kind of ["hook", "report"]) {
+    const token = `node-accounts-${kind}`;
+    tokens.set(createHash("sha256").update(token).digest("hex"), { kind, task_id: uuidv7(), agent_id: uuidv7(), session_id: uuidv7(), runtime_epoch: 1 });
+    const agent = await ksp.KspClient.connect(socketPath(support), { strict: true });
+    assert.equal((await agent.hello({ token, role: "hook", capabilities: [] })).ok, true, kind);
+    assert.equal((await agent.request("node.accounts", { node: "build-2" })).error.code, "E_ROLE_FORBIDDEN", kind);
+    agent.close();
+    const posing = await ksp.KspClient.connect(socketPath(support), { strict: true });
+    assert.equal((await posing.hello({ token, role: "cli", capabilities: [] })).ok, false, `a ${kind} token is no CLI`);
+    posing.close();
+  }
+  assert.equal(seen.length, beforeAgents, "an agent's request reaches no node");
 
   const configured = await c.request("remote.configure", { command_id: uuidv7(), enabled: true });
   assert.equal(configured.ok, true, JSON.stringify(configured.error));

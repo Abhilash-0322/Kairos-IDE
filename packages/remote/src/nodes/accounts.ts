@@ -49,12 +49,13 @@ const MARKS = `"loggedIn" *: *(true|false)|not logged in|logged in|source=oauth|
 /**
  * $1 proxy, then for each provider its name, its CLI and its status script. For each it prints
  * `kairos-mark <provider> <fragment>` lines and one `kairos-account <provider> <exit> <why> <version>`.
- * perl keeps the time limits (macOS has no timeout(1)) and ends a check with everything it started.
+ * perl keeps the time limits (macOS has no timeout(1)) and ends a check with everything it started, also
+ * when the CLI itself is done: a helper it left behind would hold its output open past the limit.
  */
 const ACCOUNTS = `${ENVIRONMENT}
 limit() {
   if command -v perl >/dev/null 2>&1; then
-    perl -e 'my $s=shift; my $p=fork; defined $p or exit 125; if(!$p){setpgrp(0,0); exec @ARGV; exit 127} $SIG{ALRM}=sub{kill "KILL",-$p; waitpid $p,0; exit 124}; alarm $s; waitpid $p,0; exit($? & 127 ? 128+($? & 127) : $?>>8)' "$@"
+    perl -e 'my $s=shift; my $p=fork; defined $p or exit 125; if(!$p){setpgrp(0,0); exec @ARGV; exit 127} $SIG{ALRM}=sub{kill "KILL",-$p; waitpid $p,0; exit 124}; alarm $s; waitpid $p,0; my $r=$?; alarm 0; kill "KILL",-$p; exit($r & 127 ? 128+($r & 127) : $r>>8)' "$@"
   else shift; "$@"; fi
 }
 check() {
@@ -79,6 +80,8 @@ export const accountsCommand = (providers: readonly NodeAccountProvider[], proxy
   shLine(`echo ${REACHED}\n${IN_LOGIN_SHELL}`, [ACCOUNTS, proxy ?? "", ...providers.flatMap((p) => [p, ACCOUNT_CLI[p], statusScript(p)])]);
 
 const WHOLE_MARK = new RegExp(`^(?:${MARKS})$`, "i");
+/** A CLI saying that nobody is signed in. */
+const SAID_SIGNED_OUT = /^(?:not logged in|"loggedIn" *: *false)$/i;
 const NO_ANSWER = "Its status check did not finish in time";
 
 /** Each provider's state from ACCOUNTS's lines. Any other line is ignored, whatever it says. */
@@ -94,7 +97,10 @@ export function parseAccounts(node: string, providers: readonly NodeAccountProvi
     const found = accountState(provider, { exitCode, stdout: marks.join("\n"), stderr: "", timedOut: exitCode === 124 });
     if (found.kind === "not-installed") return { provider, state: "not_installed", reason: null, version: null };
     if (found.kind === "signed-in") return { provider, state: "signed_in", reason: null, version };
-    if (found.kind === "signed-out") return { provider, state: found.setup === true ? "setup_unfinished" : "signed_out", reason: null, version };
+    // A check that failed is "signed out" only when the CLI said so. The Codex rule takes any other failure
+    // for that too, which would tell someone with a locked keychain there to sign in again.
+    const said = exitCode === 0 || marks.some((mark) => SAID_SIGNED_OUT.test(mark));
+    if (found.kind === "signed-out" && said) return { provider, state: found.setup === true ? "setup_unfinished" : "signed_out", reason: null, version };
     // The rules' own reason quotes the CLI's output on the Mac; here it is one of these sentences.
     const reason = exitCode === 124 ? NO_ANSWER
       : end[3] === "locked" ? `The keychain on ${node} is locked, so the CLI could not read its sign-in over SSH`

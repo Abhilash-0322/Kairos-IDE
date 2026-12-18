@@ -52,6 +52,12 @@ export function mergeAccount(state: NodeAccountsState, next: NodeAccountsState):
   return { phase: "ready", accounts: state.accounts.map((a) => next.accounts.find((n) => n.provider === a.provider) ?? a) };
 }
 
+/** A whole new reading, except for providers that were read again while it was under way: those rows are newer. */
+export function replaceAccounts(state: NodeAccountsState, next: NodeAccountsState, newer: (provider: NodeAccountProvider) => boolean): NodeAccountsState {
+  if (state.phase !== "ready" || next.phase !== "ready") return next;
+  return { phase: "ready", accounts: next.accounts.map((a) => (newer(a.provider) ? state.accounts.find((s) => s.provider === a.provider) : undefined) ?? a) };
+}
+
 /** True when an open sign-in window has nothing left to do. */
 export const signInDone = (account: NodeAccount | undefined): boolean => account?.state === "signed_in" || account?.state === "not_installed";
 

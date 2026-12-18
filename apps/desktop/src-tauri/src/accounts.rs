@@ -100,6 +100,8 @@ impl Provider {
             Self::Github => "GitHub",
         }
     }
+    /// The status command without a script, for Windows; elsewhere the shared scripts name it.
+    #[cfg(windows)]
     pub fn status_args(self) -> &'static str {
         match self {
             Self::Claude => "auth status",
@@ -122,9 +124,11 @@ impl Provider {
 }
 
 /// The scripts this Mac and the cluster nodes share, one list of lines per provider.
+#[expect(clippy::expect_used, reason = "a file compiled into the app; a test parses it")]
 static SHARED_SCRIPTS: LazyLock<serde_json::Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../../../packages/domain/src/provider-scripts.json")).expect("provider-scripts.json is valid JSON"));
 
+#[expect(clippy::expect_used, reason = "a file compiled into the app; a test reads every script")]
 fn shared_script(kind: &str, provider: Provider) -> String {
     let lines = SHARED_SCRIPTS[kind][provider.id()].as_array().expect("provider-scripts.json has this script");
     lines.iter().filter_map(serde_json::Value::as_str).collect()

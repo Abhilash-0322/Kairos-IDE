@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NodeAccounts, NodeAccountsView } from "../dist/renderer/nodes/NodeAccounts.js";
-import { mergeAccount, nodeAccountRow, parseNodeAccounts, readNodeAccounts, signInDone } from "../dist/renderer/nodes/node-accounts.js";
+import { mergeAccount, nodeAccountRow, parseNodeAccounts, readNodeAccounts, replaceAccounts, signInDone } from "../dist/renderer/nodes/node-accounts.js";
 import { FakeBridge } from "./fake-bridge.mjs";
 
 const account = (provider, state, extra = {}) => ({ provider, state, reason: null, version: state === "not_installed" ? null : "1.6.0", ...extra });
@@ -58,6 +58,14 @@ test("node.accounts becomes the list, or one sentence; rows this version does no
   const ready = { phase: "ready", accounts: ALL };
   assert.equal(mergeAccount(ready, { phase: "ready", accounts: [account("antigravity", "signed_in")] }).accounts[4].state, "signed_in");
   assert.equal(mergeAccount(ready, { phase: "failed", note: "x" }), ready, "one failed reading does not blank the list");
+});
+
+test("a slow Refresh does not undo a sign-in that finished while it was under way", () => {
+  const now = { phase: "ready", accounts: [account("codex", "signed_out"), account("antigravity", "signed_in")] };
+  const late = { phase: "ready", accounts: [account("codex", "signed_in"), account("antigravity", "signed_out")] };
+  assert.deepEqual(replaceAccounts(now, late, (p) => p === "antigravity").accounts.map((a) => a.state), ["signed_in", "signed_in"]);
+  assert.deepEqual(replaceAccounts(now, late, () => false), late);
+  assert.deepEqual(replaceAccounts({ phase: "loading" }, late, () => true), late);
 });
 
 test("the component starts by checking, and offers no sign-in without the shell's command", () => {

@@ -89,6 +89,43 @@ test("a check that fails says why in Kairos's own words, and never quotes the CL
   }
 });
 
+test("a Codex check that fails is not a signed-out Codex", opts, async (t) => {
+  const d = setup(t);
+  for (const [body, reason] of [
+    ["echo 'Error checking login status: the login keychain is locked' >&2; exit 1", "The keychain on build-2 is locked, so the CLI could not read its sign-in over SSH"],
+    ["echo 'Error loading config.toml' >&2; exit 1", "Its status check failed (exit 1)"],
+    ["kill -9 $$", "Its status check failed (exit 137)"],
+  ]) {
+    d.cli("codex", body);
+    assert.deepEqual(await d.one("codex"), { provider: "codex", state: "unknown", reason, version: "1.2.3" }, body);
+  }
+});
+
+test("the time limit ends a hung CLI, and a helper left behind neither delays an answer nor stays", opts, async (t) => {
+  const d = setup(t);
+  d.cli("claude", `echo $$ > "${d.home}/hung"; sleep 45; echo '{"loggedIn":true}'`);
+  d.cli("codex", `echo 'Logged in using ChatGPT' >&2; sleep 45 & echo $! > "${d.home}/helper"`);
+  // The real limit, only shorter: 20 s of waiting would prove nothing more.
+  const runner = (file, args, o) => {
+    const command = args.at(-1);
+    assert.equal(command.split("limit 20 /bin/sh").length, 2);
+    return d.runner(file, [...args.slice(0, -1), command.replace("limit 20 /bin/sh", "limit 4 /bin/sh")], o);
+  };
+  const started = Date.now();
+  const { accounts } = await readNodeAccounts(runner, d.node, { home: d.dir, providers: ["claude", "codex"] });
+  assert.ok(Date.now() - started < 25_000, "neither sleep was waited for");
+  assert.deepEqual(accounts, [
+    { provider: "claude", state: "unknown", reason: "Its status check did not finish in time", version: "1.2.3" },
+    { provider: "codex", state: "signed_in", reason: null, version: "1.2.3" },
+  ]);
+  for (const name of ["hung", "helper"]) {
+    const pid = Number(readFileSync(join(d.home, name), "utf8"));
+    const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    for (let i = 0; alive() && i < 100; i += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(alive(), false, `${name} is gone`);
+  }
+});
+
 test("only fixed fragments leave the node: no account, token, code or other CLI output", opts, async (t) => {
   const d = setup(t);
   const noise = `printf '%s\\n' ${SECRETS.map((s) => `'${s}'`).join(" ")}; printf '%s\\n' ${SECRETS.map((s) => `'${s}'`).join(" ")} >&2`;
@@ -112,7 +149,7 @@ test("only fixed fragments leave the node: no account, token, code or other CLI 
   for (const secret of SECRETS) assert.ok(!JSON.stringify(parsed).includes(secret));
 });
 
-test("a check past its limit, a cut connection, and a profile that prints: each still gives plain answers", opts, async (t) => {
+test("an answer that says a check timed out, a cut connection, and a profile that prints: each still gives plain answers", opts, async (t) => {
   assert.deepEqual(parseAccounts("build-2", ["claude", "kimi"], "kairos-accounts\nkairos-account claude 124 - 2.1\n"), [
     { provider: "claude", state: "unknown", reason: "Its status check did not finish in time", version: "2.1" },
     { provider: "kimi", state: "unknown", reason: "Its status check did not finish in time", version: null },
