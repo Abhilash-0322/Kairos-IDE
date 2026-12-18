@@ -5,10 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { providerBinary, resolveBinary, resolveGenericArgv } from "../dist/launch/resolve-binary.js";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const tool = (dir, name) => { mkdirSync(dir, { recursive: true }); const p = join(dir, name); writeFileSync(p, "#!/bin/sh\n"); chmodSync(p, 0o755); return p; };
 const noShell = () => null;
-const HERE = process.platform === "darwin" ? "this Mac" : "this computer";
+const HERE = `this ${THIS_HOST}`;
 
 test("resolveBinary: ~/.local/bin, then ~/.kimi-code/bin for kimi, then PATH; never a non-executable", () => {
   const home = mkdtempSync(join(tmpdir(), "kres-"));

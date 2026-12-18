@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { EXIT, USAGE, describeError, packageName, run } from "@kairos/cli";
 import { ksp } from "@kairos/ksp";
 import { cli, startFake } from "./fake-kairosd.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const MAIN = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 
@@ -141,7 +142,7 @@ test("in a QChat turn, session create starts only an installed Claude, Codex, Co
     [[...base, "--provider", "generic", "--", "/bin/sh"], /only with --provider claude, codex, copilot, antigravity, kimi;/],
     [[...base, "--provider", "claude", "--binary", "/tmp/anything"], /cannot pass --binary/],
     // KAI-154: the Orchestrator hands work to Codex; the CLI runs the codex on PATH, never a named binary.
-    [[...base, "--provider", "codex", "--binary", "/opt/codex"], process.platform === "darwin" ? /Codex is not installed on this Mac/ : /Codex is not installed on this computer/],
+    [[...base, "--provider", "codex", "--binary", "/opt/codex"], new RegExp(`Codex is not installed on this ${THIS_HOST}`)],
     [[...base, "--provider", "claude", "--codex-home", "/tmp/h"], /cannot pass --codex-home/],
     [[...base, "--provider", "copilot", "--binary", "/tmp/anything"], /cannot pass --binary/],
     [[...base, "--provider", "copilot", "--permissions", "bypass"], /cannot override provider permissions/],

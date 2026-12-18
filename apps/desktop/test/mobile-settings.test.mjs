@@ -22,7 +22,7 @@ import { applyTheme, readTheme, saveCheckGateway, readCheckGateway } from "../di
 import { CheckSteps, ConnectionSection, linkLabel, SettingsScreen } from "../dist/renderer/mobile/SettingsScreen.js";
 import { NativeSession } from "../dist/renderer/mobile/native-session.js";
 import { PROTOTYPE_CSP } from "../scripts/serve-mobile.mjs";
-import { capital, THIS_HOST, THIS_HOST_PLURAL } from "@kairos/domain/host";
+import { capital, LOCAL_HOST, setRemoteHost, THIS_HOST, THIS_HOST_PLURAL } from "@kairos/domain/host";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const cssImports = (source) => [...source.matchAll(/^import "([^"]+\.css)";/gm)].map((m) => m[1]);
@@ -260,6 +260,7 @@ test("Check connection opens its own short socket, named -check, and leaves the 
 });
 
 test("KAI-161: mobile Settings replicates all five desktop tabs, Separate theme toggle, and Operate access gating", () => {
+  setRemoteHost(LOCAL_HOST); // Earlier tests paired with a mock gateway that sends no host_os, which reads as a Mac.
   const paired = { mac: "mac", gateway: "https://mac.tail.ts.net:8443", label: "iPhone", deviceId: "d1", pairedAt: "2026-12-17T18:00:00Z" };
   const makeRemoteBridge = (access) => ({
     control: {
