@@ -305,3 +305,32 @@ test("a save that fails after its page is left is reported with the device's nam
     assert.deepEqual(lost.current, works ? [] : [{ device: "Phone A", reason: "this phone was unpaired" }]);
   }
 });
+
+test("a failure is dropped once later saves cover every setting in it, on the page and in the notice", async () => {
+  for (const { left, later, kept } of [
+    { left: false, later: { "terminal.gpu": true, "terminal.text_size": 16 }, kept: false },
+    { left: true, later: { "terminal.gpu": true, "terminal.text_size": 16 }, kept: false },
+    { left: false, later: { "terminal.gpu": true }, kept: true },
+    { left: true, later: { "terminal.gpu": true }, kept: true },
+  ]) {
+    const bridge = new FakeBridge();
+    const first = held();
+    let n = 0;
+    bridge.on("settings.device.get", () => wire());
+    bridge.on("settings.device.update", async () => { if (n++ > 0) return wire({ revision: 1 }); await first.wait; return new Error("no answer"); });
+    const lost = new LostSaves();
+    const store = new PhoneSettingsStore(bridge, { deviceId: "a", label: "Phone A" }, { delayMs: 1, lost });
+    const leave = store.start();
+    await settle();
+    store.change({ "terminal.gpu": false, "terminal.text_size": 15 });
+    await settle();
+    store.change(later);
+    if (left) leave();
+    first.release();
+    await settle();
+    const what = JSON.stringify({ left, later });
+    assert.equal(n, 2, what);
+    assert.equal(store.current.message, kept ? "Not saved: no answer" : "Saved", what);
+    assert.deepEqual(lost.current, left && kept ? [{ device: "Phone A", reason: "no answer" }] : [], what);
+  }
+});

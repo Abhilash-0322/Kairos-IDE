@@ -4,14 +4,14 @@
 export class PatchQueue<T extends object> {
   readonly #send: (patch: T) => Promise<void>;
   readonly #delayMs: number;
-  readonly #settled: (failure: { error: unknown } | null, more: boolean) => void;
+  readonly #settled: (failure: { error: unknown } | null, more: boolean, patch: Partial<T>) => void;
   #waiting: Partial<T> = {};
   #sending: Partial<T> = {};
   #busy = false;
   #timer: ReturnType<typeof setTimeout> | null = null;
 
   /** `settled` hears how each batch ended once it no longer counts as unsaved, and whether more changes wait. */
-  constructor(send: (patch: T) => Promise<void>, delayMs = 150, settled: (failure: { error: unknown } | null, more: boolean) => void = () => undefined) {
+  constructor(send: (patch: T) => Promise<void>, delayMs = 150, settled: (failure: { error: unknown } | null, more: boolean, patch: Partial<T>) => void = () => undefined) {
     this.#send = send;
     this.#delayMs = delayMs;
     this.#settled = settled;
@@ -37,8 +37,9 @@ export class PatchQueue<T extends object> {
         this.#waiting = {};
         let failure: { error: unknown } | null = null;
         try { await this.#send(this.#sending as T); } catch (error) { failure = { error }; }
+        const patch = this.#sending;
         this.#sending = {};
-        this.#settled(failure, Object.keys(this.#waiting).length > 0);
+        this.#settled(failure, Object.keys(this.#waiting).length > 0, patch);
       }
     } finally { this.#busy = false; }
   }

@@ -39,6 +39,8 @@ async function open(t) {
   bridge.on("owner.request", ({ host_id: id, type, body }) => (type === "settings.update" ? save(id, body.changes) : refuse.get(id) ?? null) ?? computer(id));
   bridge.on("settings.device.get", ({ device_id: id }) => record(id));
   bridge.on("settings.device.update", ({ device_id: id, changes }) => save(id, changes) ?? record(id));
+  const node = { node: "n1", gateway: true, host: "n1", launchable: true, reason: null };
+  bridge.on("launch.devices", () => ({ devices: [{ device_id: "local", name: "Desk", dns_name: null, os: "macOS", online: true, self: true, last_seen: null, launchable: true, reason: null, nodes: [node] }], tailscale: { state: "running", note: null } }));
   saveSettingsTab(globalThis.localStorage, "agents");
   lostSaves.clear();
   const container = document.body.appendChild(document.createElement("div"));
@@ -107,4 +109,21 @@ test("another Mac: a change that fails with a failed reread leaves the page, and
   await s.pick(CLAUDE, "ask");
   s.leave();
   await s.says("A change to Laptop's settings was not saved: no answer");
+});
+
+test("one device's save status never shows on another's page, above all a cluster node's, which sets none", async (t) => {
+  const s = await open(t);
+  for (const [refusal, status] of [[null, "Saved"], [new Error("no answer"), "Not saved: no answer"]]) {
+    for (const [other, says] of [["node:n1", "n1 has no settings of its own"], ["phone:b", "These are Phone B's own settings"]]) {
+      s.refuse.clear();
+      await s.pick(TO, "phone:a");
+      await s.says("These are Phone A's own settings");
+      if (refusal !== null) s.refuse.set("a", refusal);
+      await s.pick(SIZE, s.settings.a["terminal.text_size"] === 15 ? "16" : "15");
+      await until(`Phone A's page says ${status}`, () => s.status() === status);
+      await s.pick(TO, other);
+      await s.says(says);
+      assert.equal(s.status(), "", `${status} on ${other}`);
+    }
+  }
 });
