@@ -18,8 +18,15 @@ case "$action" in
     limactl copy $here/guest-desktop.sh $vm:/tmp/guest-desktop.sh
     { cat $screens/$port.password; echo; } | limactl shell --workdir / $vm sh /tmp/guest-desktop.sh $geometry ||
       { rc=$?; echo "setting up the desktop inside $vm failed (exit $rc)"; exit $rc; }
-    for i in {1..30}; do [ "$( (sleep 1) | nc -w 2 127.0.0.1 $port 2>/dev/null | head -c 4)" = 'RFB ' ] && break; sleep 1; done
-    [ "$( (sleep 1) | nc -w 2 127.0.0.1 $port 2>/dev/null | head -c 4)" = 'RFB ' ] || { echo "the desktop does not answer on port $port"; exit 1; }
+    # guest-desktop.sh saw the VNC server listen inside the VM; wait for Lima to forward its port here.
+    # Never connect to check: TigerVNC counts every connection that does not log in toward blocking the
+    # address, and all of Kairos's connections arrive from the same one.
+    listening() {
+      if command -v lsof >/dev/null 2>&1; then lsof -nP -a -u "$(id -u)" -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1
+      else ss -Hltn "sport = :$port" 2>/dev/null | grep -q .; fi
+    }
+    for i in {1..30}; do listening && break; sleep 1; done
+    listening || { echo "the desktop's port $port is not forwarded to this node"; exit 1; }
     print -r -- "$vm desktop" > $screens/$port
     echo "desktop of $vm is on this node's port $port; the password is in $screens/$port.password" ;;
   stop) rm -f $screens/$port; limactl stop $vm ;;
