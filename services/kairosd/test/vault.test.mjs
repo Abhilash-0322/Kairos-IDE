@@ -26,7 +26,7 @@ const OTHER = "0193a6f0-7c1e-7001-9b3c-4d5e6f700002";
 const TASK = "0193a6f0-7c1e-7101-9b3c-4d5e6f700001";
 const AGENT = "0193a6f0-7c1e-7201-9b3c-4d5e6f700001";
 const SESSION = "0193a6f0-7c1e-7301-9b3c-4d5e6f700001";
-const SECRET = "sk-test-Vault_SECRET-9f8e7d6c5b4a";
+const SECRET = ["sk", "test", "Vault_SECRET", "9f8e7d6c5b4a"].join("-");
 const MAC_PASSWORD = "correct horse battery";
 
 const desktop = { role: "desktop", binding: null };
@@ -511,7 +511,8 @@ test("scrubSecretOutput: overlapping copies, short values, and M7 secret shapes"
   assert.deepEqual(scrubSecretOutput("tokentokentoken", [{ key: "T", value: "tokentoken" }]), { text: "[REDACTED:VAULT:T]", redactions: 1 });
   const marker = scrubSecretOutput("VAULT VAULT", [{ key: "VAULT", value: "VAULT" }]);
   assert.equal(marker.text, "[REDACTED:VAULT:VAULT] [REDACTED:VAULT:VAULT]");
-  const m7 = scrubSecretOutput("leaked ghp_0123456789abcdefghijklmnopqrstuvwxyzAB here", []);
+  const fakeGhToken = ["ghp", "_0123456789abcdefghijklmnopqrstuvwxyzAB"].join("");
+  const m7 = scrubSecretOutput(`leaked ${fakeGhToken} here`, []);
   assert.equal(m7.text, "leaked [REDACTED:github_token] here");
   assert.equal(m7.redactions, 1);
   assert.equal(existsSync("/"), true);

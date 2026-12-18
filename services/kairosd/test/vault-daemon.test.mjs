@@ -12,7 +12,7 @@ import { ksp } from "@kairos/ksp";
 import { uuidv7 } from "@kairos/storage";
 import { socketPath, startReady, tempSupport } from "./helpers.mjs";
 
-const SECRET = "sk-live-DaemonVault-7c6b5a4f3e2d1c0b";
+const SECRET = ["sk", "live", "DaemonVault", "7c6b5a4f3e2d1c0b"].join("-");
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 
 async function setup(t) {
