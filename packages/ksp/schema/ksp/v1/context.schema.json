@@ -633,12 +633,14 @@
             "enum": [
               "claude",
               "codex",
-              "copilot"
+              "copilot",
+              "antigravity",
+              "kimi"
             ]
           },
           "minItems": 1,
-          "maxItems": 3,
-          "$comment": "KAI-152: the providers Kairos's own small model calls may use, best first. Default claude, codex, copilot."
+          "maxItems": 5,
+          "$comment": "KAI-152 / KAI-301: the backup provider chain, best first. QChat, the Orchestrator watcher, and core agents follow this order when the active provider cannot answer. Default claude, codex, copilot."
         },
         "extraction.provider": {
           "enum": [
@@ -741,9 +743,11 @@
           "enum": [
             "claude",
             "codex",
-            "copilot"
+            "copilot",
+            "antigravity",
+            "kimi"
           ],
-          "$comment": "KAI-130: the QChat agent (Focus Queue's chat agent): its provider (default claude), model and effort (null: FQ's chat default, claude-sonnet-5 at low effort on Claude and the CLI's own default on Codex), and auto_clear_minutes (an idle QChat tab is cleared after this many minutes; null never). Optional so older daemons' answers stay valid."
+          "$comment": "KAI-130 / KAI-301: the QChat agent (Focus Queue's chat agent): its provider (default claude), model and effort (null: the provider's concrete default), and auto_clear_minutes (an idle QChat tab is cleared after this many minutes; null never). Optional so older daemons' answers stay valid."
         },
         "qchat.model": {
           "type": [
@@ -771,9 +775,11 @@
           "enum": [
             "claude",
             "codex",
-            "copilot"
+            "copilot",
+            "antigravity",
+            "kimi"
           ],
-          "$comment": "KAI-154: QChat's Orchestrator (the orchestrator tab and every task chat): its own provider (default claude), model and effort (null: claude-opus-5-5 at medium effort on Claude, the CLI's default on Codex). watch (default off) lets it act when supervised agents stop; quiet (default on) holds per-agent notices for records it handles; color (#rrggbb, null: #bf5af2) themes its panel. Optional so older daemons' answers stay valid."
+          "$comment": "KAI-154 / KAI-301: QChat's Orchestrator (the orchestrator tab and every task chat): its own provider (default claude), model and effort (null: the provider's concrete orchestrator default). watch (default off) lets it act when supervised agents stop; quiet (default on) holds per-agent notices for records it handles; color (#rrggbb, null: #bf5af2) themes its panel. Falls back through models.provider_order when unavailable or limited. Optional so older daemons' answers stay valid."
         },
         "qchat.orchestrator.model": {
           "type": [
@@ -1151,12 +1157,14 @@
                 "enum": [
                   "claude",
                   "codex",
-                  "copilot"
+                  "copilot",
+                  "antigravity",
+                  "kimi"
                 ]
               },
               "minItems": 1,
-              "maxItems": 3,
-              "$comment": "KAI-152: the providers Kairos's own small model calls may use, best first. Default claude, codex, copilot."
+              "maxItems": 5,
+              "$comment": "KAI-152 / KAI-301: the backup provider chain, best first. QChat, the Orchestrator watcher, and core agents follow this order when the active provider cannot answer. Default claude, codex, copilot."
             },
             "extraction.provider": {
               "enum": [
@@ -1266,7 +1274,9 @@
               "enum": [
                 "claude",
                 "codex",
-                "copilot"
+                "copilot",
+                "antigravity",
+                "kimi"
               ]
             },
             "qchat.model": {
@@ -1295,7 +1305,9 @@
               "enum": [
                 "claude",
                 "codex",
-                "copilot"
+                "copilot",
+                "antigravity",
+                "kimi"
               ]
             },
             "qchat.orchestrator.model": {

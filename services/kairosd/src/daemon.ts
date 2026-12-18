@@ -2783,7 +2783,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       const qchatApi = await import("./qchat/service.js");
       const { processRunner } = await import("./qchat/runner.js");
       const { readCoreSettings, permissionDefault, qchatModel, qchatOrchestratorColor, qchatOrchestratorPermission } = await import("./core-agents/settings.js");
-      const { resolveBinary } = await import("./launch/resolve-binary.js");
+      const { resolveBinary, providerProgram } = await import("./launch/resolve-binary.js");
       const { sendEscalations } = await import("./notifications/index.js");
       const { QCHAT_WATCH } = await import("@kairos/domain/qchat");
       const tools = developmentTools;
@@ -2799,6 +2799,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           const orchestrator = qchatModel(current, "orchestrator");
           return {
             ...model, auto_clear_minutes: current["qchat.auto_clear_minutes"], permission: permissionDefault(current, model.provider),
+            provider_order: current["models.provider_order"],
+            permissionFor: (provider) => permissionDefault(current, provider),
             // KAI-154: the Orchestrator's own model and switches. KAI-165: its own permission mode, bypass by default.
             orchestrator: {
               ...orchestrator, permission: qchatOrchestratorPermission(current),
@@ -2806,6 +2808,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
             },
           };
         },
+        cooldowns,
         values: () => {
           const { malformed: _malformed, ...values } = readCoreSettings(layout.support);
           return values;
@@ -2826,8 +2829,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         approvals: async () => (state === "ready" && host && hostLink === "attached" ? approvals.list() : null),
         notify: (escalations) => { void sendEscalations(layout.support, escalations, trace); },
         runner: processRunner,
-        // KAI-154: turns run the CLI of this kairosd's own runtime when it has one, else PATH's.
-        resolve: (name) => (name === "kairos" ? qchatApi.runtimeCli(process.argv[1], executableFile) : null) ?? resolveBinary(name, process.env),
+        // KAI-154: turns run the CLI of this kairosd's own runtime when it has one, else PATH's. KAI-301: map antigravity -> agy.
+        resolve: (name) => (name === "kairos" ? qchatApi.runtimeCli(process.argv[1], executableFile) : null) ?? resolveBinary(providerProgram(name), process.env),
         env,
         trace,
         // KAI-180: each turn's prompt and reported tokens, for Token analytics' QChat section.

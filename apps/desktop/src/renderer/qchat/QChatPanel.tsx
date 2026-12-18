@@ -21,7 +21,7 @@
 // each project's Orchestrator in a strip; a click shows that project's.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  QCHAT_ESCALATION_REASON_LABELS, QCHAT_LIMITS, QCHAT_MODE_LABELS, QCHAT_ORCHESTRATOR_TAB_ID, QCHAT_PROVIDER_LABELS, QCHAT_WATCH_REASON_LABELS,
+  QCHAT_ESCALATION_REASON_LABELS, QCHAT_LIMITS, QCHAT_MODE_LABELS, QCHAT_ORCHESTRATOR_TAB_ID, QCHAT_PROVIDER_LABELS, QCHAT_PROVIDERS, QCHAT_WATCH_REASON_LABELS,
   qchatModelDefaults, type QChatMode, type QChatProvider, type QChatWatchReason,
 } from "@kairos/domain/qchat";
 import { joinDisplayParts } from "@kairos/domain/format-status";
@@ -296,7 +296,7 @@ function SettingsBar(props: { state: QChatState; disabled: boolean; actions: QCh
   const save = (changes: Record<string, unknown>) => { void actions.saveSettings(changes); };
   const efforts = qchatEffortChoices(provider, state.model, mode);
   const effort = qchatEffortFor(provider, state.model, mode, state.effort);
-  const providerItems = (): MenuItem[] => (["claude", "codex", "copilot"] as const).map((p) => ({
+  const providerItems = (): MenuItem[] => QCHAT_PROVIDERS.map((p) => ({
     label: QCHAT_PROVIDER_LABELS[p], checked: p === provider,
     // A model or effort chosen for one provider means nothing to the other; kairosd runs the new provider's concrete defaults.
     onSelect: () => { if (p !== provider) save({ [keys.provider]: p, [keys.model]: null, [keys.effort]: null }); },

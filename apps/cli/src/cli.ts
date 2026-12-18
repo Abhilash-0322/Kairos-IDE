@@ -778,10 +778,10 @@ async function setupList(group: string, argv: string[], ctx: RunContext, env: No
 }
 
 /**
- * KAI-130: the providers a QChat turn may start an agent with. KAI-154: Codex too, so the Orchestrator can
- * hand work to Codex when Claude hits a usage limit; the CLI finds the installed codex on PATH itself.
+ * KAI-130: the providers a QChat turn may start an agent with. KAI-154 / KAI-301: Codex, Copilot,
+ * Antigravity, and Kimi too, so the Orchestrator can hand work across every installed provider.
  */
-const QCHAT_PROVIDERS = ["claude", "codex", "copilot"];
+const QCHAT_PROVIDERS = ["claude", "codex", "copilot", "antigravity", "kimi"];
 
 /** The first executable named `name` on PATH, or null. */
 function onPath(name: string, env: NodeJS.ProcessEnv): string | null {
@@ -839,9 +839,13 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
     if (args.rest.length > 0) throw new UsageError("QChat cannot pass provider arguments after --; the provider's Settings decide them");
   }
   let binary = args.value("binary");
-  if (env["KAIROS_QCHAT_CHILD"] === "1" && provider === "codex") {
-    binary = onPath("codex", env) ?? undefined;
-    if (binary === undefined) throw new UsageError(`Codex is not installed on ${process.platform === "darwin" ? "this Mac" : "this computer"} (no codex on PATH); hand the work to Claude, or ask the user to install Codex`);
+  if (env["KAIROS_QCHAT_CHILD"] === "1" && (provider === "codex" || provider === "kimi")) {
+    const kimiDefault = provider === "kimi" && env["HOME"] ? join(env["HOME"], ".kimi-code", "bin", "kimi") : null;
+    binary = onPath(provider, env) ?? (kimiDefault !== null && (() => { try { accessSync(kimiDefault, constants.X_OK); return statSync(kimiDefault).isFile(); } catch { return false; } })() ? kimiDefault : undefined);
+    if (binary === undefined) {
+      const label = provider === "codex" ? "Codex" : "Kimi";
+      throw new UsageError(`${label} is not installed on ${process.platform === "darwin" ? "this Mac" : "this computer"} (no ${provider} on PATH); hand the work to another provider, or ask the user to install ${label}`);
+    }
   }
   const tty = ctx.stdout as { columns?: number; rows?: number } | undefined;
   const dims = {
