@@ -16,7 +16,8 @@ case "$action" in
     fi
     [ "$(limactl list --format '{{.Status}}' $vm)" = Running ] || limactl start --tty=false --timeout 10m $vm
     limactl copy $here/guest-desktop.sh $vm:/tmp/guest-desktop.sh
-    { cat $screens/$port.password; echo; } | limactl shell --workdir / $vm sh /tmp/guest-desktop.sh $geometry
+    { cat $screens/$port.password; echo; } | limactl shell --workdir / $vm sh /tmp/guest-desktop.sh $geometry ||
+      { rc=$?; echo "setting up the desktop inside $vm failed (exit $rc)"; exit $rc; }
     for i in {1..30}; do [ "$( (sleep 1) | nc -w 2 127.0.0.1 $port 2>/dev/null | head -c 4)" = 'RFB ' ] && break; sleep 1; done
     [ "$( (sleep 1) | nc -w 2 127.0.0.1 $port 2>/dev/null | head -c 4)" = 'RFB ' ] || { echo "the desktop does not answer on port $port"; exit 1; }
     print -r -- "$vm desktop" > $screens/$port
