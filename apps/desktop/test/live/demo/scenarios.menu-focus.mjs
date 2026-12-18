@@ -28,7 +28,7 @@ const choose = (button, label, focused) => ({ eval: `(async () => {
   }
 })()` });
 
-const scenario = (name, steps, width = 1440) => ({ name: `menu-focus-${name}`, width, colorScheme: "dark", query: { fresh: 1 }, steps: [skipTour, ...steps] });
+const scenario = (name, steps, width = 1440, query = {}) => ({ name: `menu-focus-${name}`, width, colorScheme: "dark", query: { fresh: 1, ...query }, steps: [skipTour, ...steps] });
 const VIEW = "[aria-label^='View options']";
 const PRIORITY = ".fq-badge.priority";
 const TASK = "[aria-label^='More options for ']:not([aria-label^='More options for agent'])";
@@ -51,8 +51,10 @@ const WIDTHS = ["800px", "700px", "600px", "520px", "600px", "700px", "800px", "
 
 export const SCENARIOS = [
   scenario("view", [...openTask, wait(300), choose(VIEW, "2 panes", VIEW)]),
-  // Review leaves room for all three mode buttons, so the chosen one stands in for the menu's button.
-  scenario("mode", [...openTask, wait(300), choose(".wb-mode-menu button", "Review", ".wb-segmented [aria-checked=true]")], 900),
+  // An agent's Review leaves room for all three mode buttons, so the chosen one stands in for the menu's button.
+  scenario("mode", [...openTask, wait(300), choose(".wb-mode-menu button", "Review", ".wb-segmented [aria-checked=true]")], 900, { agent: "working" }),
+  // A project's Review docks QChat on the right (KAI-298): the bar stays narrow and the menu's button keeps the focus.
+  scenario("mode-project", [...openTask, wait(300), choose(".wb-mode-menu button", "Review", ".wb-mode-menu button")], 900),
   scenario("refit-view", [...openTask, wait(300), refit(VIEW, WIDTHS)]),
   scenario("refit-reset", [...openTask, wait(300), refit("[data-fit-hide=reset]", WIDTHS)]),
   scenario("refit-mode", [...openTask, wait(300), refit(".wb-segmented [aria-checked=true]", WIDTHS)]),
