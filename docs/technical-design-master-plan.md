@@ -377,7 +377,7 @@ tasks/<TASK-ID>/canvas/            # UI prototype sessions (M19)
     - sign-in presence, model choices and analytics
 
     Kairos core agents, QChat and a Gemini usage-limits source wait for a follow-up; the meter slot goes to the Antigravity reader. Gemini CLI is qualified against a local API stub, because the maintainer's consumer account can't use it. The [integration plan and evidence](evidence/gemini-native-integration-plan.md) tracks acceptance.
-  - **Antigravity native provider (KAI-218, the maintainer 2026-12-15):** Antigravity CLI 1.5 (`agy`) takes Gemini CLI's place in the walkthrough and the launch sheets. Gemini CLI stays a provider for the CLI, schedules, running agents and Code Assist, Vertex AI or API-key users. It covers:
+  - **Antigravity native provider (KAI-218, the maintainer 2026-12-15):** Antigravity CLI 1.5.30 to 1.6.0 (`agy`; 1.6.0 since KAI-305) takes Gemini CLI's place in the walkthrough and the launch sheets. Gemini CLI stays a provider for the CLI, schedules, running agents and Code Assist, Vertex AI or API-key users. It covers:
     - sign-in and first-run setup in a window opened from the walkthrough; Kairos never answers the setup's terms or data-use questions
     - context and signed contracts in Kairos-owned `AGENTS.md` folders outside the worktree, added with `--add-dir` and trusted for that run only through `--settings`
     - status from a per-run status line command that reports through the shared hook client, plus the conversation's transcript, which supplies turn ends, questions and prompt capture

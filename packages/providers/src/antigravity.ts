@@ -10,7 +10,7 @@ import { ANTIGRAVITY_CONTEXT_FILE, ANTIGRAVITY_CONTEXT_FOLDER, ANTIGRAVITY_RULE_
 import { makeObservation } from "@kairos/domain";
 import { PROBE_TIMEOUT_MS, reportEnvironment, startArgsProblem, type ArgPart, type LaunchRequest, type LaunchSpec, type ProviderAdapter, type Refusal, type ResumeRequest } from "./adapter.js";
 import { cmdHookProblem, codexHookCommand, DEFAULT_TMP_ROOTS, hookClientProblems, within } from "./codex-hooks.js";
-import { gatedValue, hookPolicy, loadManifest, selectEntry, stateMapFor, statusPolicyFor, unknownEntry, type ManifestEntry } from "./manifest.js";
+import { gatedValue, hookPolicy, loadManifest, reviewedVersions, selectEntry, stateMapFor, statusPolicyFor, unknownEntry, type ManifestEntry } from "./manifest.js";
 import { permissionPlan, type PermissionMode } from "./permissions.js";
 import { ANTIGRAVITY_CONVERSATION_ID, antigravityTranscriptSource } from "./antigravity-transcript.js";
 
@@ -18,8 +18,12 @@ const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const refuse = (code: Refusal["code"], reason: string): Refusal => ({ refused: true, code, reason });
 // These pick another conversation, replay a prompt, leave the interactive TUI, or override what Kairos's
 // own `--settings` and permission flags set.
-const FORBIDDEN = new Set(["-c", "--continue", "--conversation", "-r", "--resume", "-i", "--prompt-interactive", "-p", "--print", "--prompt", "--print-timeout", "--input-format", "--output-format", "--json-schema", "--mode", "--dangerously-skip-permissions", "--settings", "--add-dir", "--remote-agent", "--remote-control", "--new-project", "--project", "--log-file"]);
+const FORBIDDEN = new Set(["-c", "--continue", "--conversation", "-r", "--resume", "-i", "--prompt-interactive", "-p", "--print", "--prompt", "--print-timeout", "--input-format", "--output-format", "--json-schema", "--mode", "--dangerously-skip-permissions", "--settings", "--add-dir", "--remote-agent", "--remote-control", "--new-project", "--project", "--log-file", "--server", "--no-server", "--hub", "--hub-port"]);
 const VALUES = new Set(["--model", "--effort", "--agent"]);
+
+/** Why a version is refused; the supported versions come from the reviewed manifest entries. */
+const unsupported = (version: string | null): string =>
+  `Kairos supports Antigravity CLI ${reviewedVersions(loadManifest(), "antigravity", "macos")} on macOS; ${version === null ? "this binary's version could not be read" : `this one is ${version}`}.`;
 
 /**
  * Splits the Kairos context at line ends into parts agy reads whole: it cuts a rule file at 24,000
@@ -37,7 +41,7 @@ export function antigravityContextParts(text: string, max = ANTIGRAVITY_RULE_MAX
 }
 
 function check(req: LaunchRequest, m: ManifestEntry, fresh: boolean): Refusal | null {
-  if (m.adapter !== "full" || gatedValue(m.launch.supported) !== true) return refuse("E_LAUNCH_UNSUPPORTED", "Antigravity requires the qualified macOS Antigravity CLI 1.5; native identity and status are unknown for this binary.");
+  if (m.adapter !== "full" || gatedValue(m.launch.supported) !== true) return refuse("E_LAUNCH_UNSUPPORTED", unsupported(req.runtime_version ?? null));
   if (typeof req.binary !== "string" || !isAbsolute(req.binary) || req.binary.includes("\0") || typeof req.cwd !== "string" || req.cwd.includes("\0") || !isAbsolute(req.cwd) || !SESSION.test(req.session_id) || !Number.isSafeInteger(req.runtime_epoch) || req.runtime_epoch < 1) return refuse("E_INVALID_ARGUMENT", "Antigravity needs an absolute binary/cwd and a valid runtime identity");
   if (req.context && (typeof req.context.text !== "string" || typeof req.context.path !== "string" || !isAbsolute(req.context.path) || req.context.path.includes("\0"))) return refuse("E_INVALID_ARGUMENT", "Antigravity context must name an absolute owned file and text");
   if (req.context?.text && req.runtime_dir === undefined) return refuse("E_INVALID_ARGUMENT", "Antigravity context needs an owned runtime folder");
@@ -97,15 +101,16 @@ function spec(req: LaunchRequest, m: ManifestEntry, conversation: string | null)
   } else if (req.context?.text) notices.push("Scoped context injection is not verified for this Antigravity version.");
   const status = statusCommand(req, m);
   if (status.command === null) notices.push(`Kairos's status reports are off for this launch: ${status.problems.join("; ")}. Status comes from the transcript and the process.`);
+  const standalone = gatedValue(m.launch.standalone);
   // Trust covers the worktree and Kairos's own folders, for this run only.
-  const settings = JSON.stringify({ trustedWorkspaces: [req.cwd, ...dirs], ...modeSettings(permissions.mode),
+  const settings = JSON.stringify({ trustedWorkspaces: [req.cwd, ...dirs], ...modeSettings(permissions.mode), ...standalone?.settings,
     ...(status.command === null ? {} : { statusLine: { type: "command", command: status.command, stack_with_default: true } }) });
   const literal = (words: readonly string[]): ArgPart[] => words.map((word) => ({ literal: word }));
   return {
     argv: [
       ...literal([req.binary!, ...(conversation === null ? [] : ["--conversation", conversation]), "--settings"]),
       status.command === null ? { literal: settings } : { with_hook_token: settings },
-      ...literal([...dirs.flatMap((dir) => ["--add-dir", dir]), ...permissions.args, ...(req.argv ?? []), ...(conversation === null ? req.start_args ?? [] : [])]),
+      ...literal([...(standalone?.flags ?? []), ...dirs.flatMap((dir) => ["--add-dir", dir]), ...permissions.args, ...(req.argv ?? []), ...(conversation === null ? req.start_args ?? [] : [])]),
     ],
     cwd: req.cwd, env: reportEnvironment(req), files,
     expects: { identity: ["hook:status_line.conversation_id", "transcript:conversation_id"], status: [...(status.command === null ? [] : ["hook" as const]), "transcript", "process", "heuristic"] },
@@ -121,7 +126,7 @@ export const antigravityAdapter: ProviderAdapter = {
     const run = await ctx.run([ctx.binary, "--version"], { timeoutMs: PROBE_TIMEOUT_MS }).catch(() => null);
     const version = run?.code === 0 && !run.timedOut ? /^(\d+\.\d+\.\d+)\r?\n?$/.exec(run.stdout)?.[1] ?? null : null;
     const entry = selectEntry(loadManifest(), "antigravity", version, ctx.os);
-    return { version, entry: entry ?? unknownEntry("antigravity", version, ctx.os), matched: entry !== null, notice: entry ? null : `Antigravity CLI ${version ?? "version probe failed"}: native launch requires reviewed Antigravity CLI 1.5 (1.5.30 or later) on macOS.` };
+    return { version, entry: entry ?? unknownEntry("antigravity", version, ctx.os), matched: entry !== null, notice: entry ? null : unsupported(version) };
   },
   launchSpec(req, m) { return check(req, m, true) ?? spec(req, m, null); },
   resumeSpec(req: ResumeRequest, m) {
