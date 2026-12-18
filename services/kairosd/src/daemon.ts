@@ -2496,8 +2496,16 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       options.testRemote?.(remoteParts);
       resolveRemoteParts(remoteParts);
       // M21 (KAI-193 lane L2): sync with the user's other Macs rides this gateway (role peer).
-      const { PeerService, PeerStore, PeerDiscovery, GithubIdentity, ghGithubSource, cliTailnetSource } = remoteRuntime;
+      const { PeerService, PeerStore, PeerDiscovery, PeerSocket, GithubIdentity, ghGithubSource, cliTailnetSource } = remoteRuntime;
       const remoteService = service;
+      // KAI-191: the same peer surface on a private socket, for a Mac that SSH reaches and Tailscale does not.
+      const peerSocket = new PeerSocket({
+        dir: layout.run, environmentId, protocol: { major: KSP_PROTOCOL.major, minor: KSP_PROTOCOL.minor }, store, trace,
+        accept: (socket, binding) => ksp.accept(socket as unknown as Socket, binding),
+        hooks: () => peerService?.hooks ?? null,
+        hostId: () => (options.peerIdentity ?? (() => engineIdentity))()?.hostId() ?? null,
+        closeKsp: (id) => ksp.closeDevice(id),
+      });
       peerService = new PeerService({
         store: new PeerStore(opened),
         remote: {
@@ -2505,9 +2513,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           enable: async (role) => { await remoteService.configure({ command_id: uuidv7(Date.now()), enabled: true }, role); },
           attachPeer: (hooks) => remoteService.attachPeer(hooks),
           origin: () => remoteService.origin(),
-          closePeer: (hostId) => remoteService.closePeer(hostId),
-          connectedPeers: () => remoteService.connectedPeers(),
+          closePeer: (hostId) => Math.max(remoteService.closePeer(hostId), peerSocket.closePeer(hostId)),
+          connectedPeers: () => new Set([...remoteService.connectedPeers(), ...peerSocket.connectedPeers()]),
         },
+        socket: peerSocket,
         identity: options.peerIdentity ?? (() => engineIdentity),
         // The Keychain host key is read only when sync is on or turning on (never by a test daemon).
         ...(options.peerIdentity === undefined ? { loadIdentity: async () => {
@@ -2517,7 +2526,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           engineIdentity = { hostId: () => engine.hostId(), key: () => key, rotateKey: async () => (key = await engine.rotateHostKey()) };
         } } : {}),
         github: new GithubIdentity(options.peerGithub ?? ghGithubSource()),
-        discovery: new PeerDiscovery({ tailnet: options.peerTailnet ?? cliTailnetSource(), port: () => remoteService.status().https_port, ...(options.peerProbe === undefined ? {} : { probe: options.peerProbe }) }),
+        discovery: new PeerDiscovery({ tailnet: options.peerTailnet ?? cliTailnetSource(), port: () => remoteService.status().https_port, far: () => peerSocket.far(), ...(options.peerProbe === undefined ? {} : { probe: options.peerProbe }) }),
         syncProtocol: SYNC_PROTOCOL.major,
         newId: () => uuidv7(Date.now()),
         clientVersion: options.version,
