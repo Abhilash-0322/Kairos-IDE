@@ -329,9 +329,23 @@ test("the FSEvents watcher (not manual) records an editor's save within seconds"
     await service.close();
     await store.close();
   });
+  const reported = [];
+  const hint = service.hint.bind(service);
+  service.hint = (relative) => {
+    reported.push(relative);
+    hint(relative);
+  };
   mkdirSync(join(store.dir, "user"), { recursive: true });
   service.start();
   await service.idle(); // the start scan
+  // macOS may start listening a few milliseconds after start() returns, and reports nothing that was
+  // saved before. So save only once it has reported something: a temp file, which never syncs.
+  for (let i = 0; i < 100 && !reported.includes("user/.probe.tmp"); i += 1) {
+    writeFileSync(join(store.dir, "user", ".probe.tmp"), String(i));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.ok(reported.includes("user/.probe.tmp"), "the watcher listens within 5 seconds");
+  await service.idle(); // the temp file's own events
   writeFileSync(join(store.dir, "user", "data.md"), "- saved by an editor\n");
   const deadline = Date.now() + 10_000;
   let rows = [];
@@ -341,6 +355,7 @@ test("the FSEvents watcher (not manual) records an editor's save within seconds"
     rows = await store.all("SELECT path, size FROM sync_files");
   }
   assert.deepEqual(rows, [{ path: "data.md", size: 21 }]);
+  assert.ok(reported.includes("user/data.md"), "the watcher reported the save itself");
 });
 
 test("L2's onSettings: turning sync.enabled on starts the watcher and a first scan at once", async () => {
