@@ -10,6 +10,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { MAX_AGENTS_CEILING } from "../launch/slots.js";
 import { NOTIFY_DEFAULTS, NOTIFY_SETTING_KEYS, notifySettingProblem, type NotifySettings } from "@kairos/domain/notifications";
 import { AUTO_CLEAR_MAX_MINUTES, isQChatColor, isQChatProvider, qchatModelDefaults, QCHAT_ORCHESTRATOR_COLOR_DEFAULT, QCHAT_ORCHESTRATOR_PERMISSION_DEFAULT, QCHAT_PROVIDERS, type QChatMode, type QChatProvider } from "@kairos/domain/qchat";
 import { isPermissionMode, isProviderPermissionMode, PERMISSION_MODES, permissionModes, type PermissionMode } from "@kairos/providers";
@@ -147,6 +148,11 @@ export interface CoreSettings extends NotifySettings {
    * Null (the default) is off; an agent launched with its own idle_exit_minutes keeps that.
    */
   "sessions.idle_suspend_minutes": number | null;
+  /**
+   * KAI-178: Settings › Maximum agents: how many agent sessions this computer runs at once. Null (the
+   * default) is Auto, scaled to its memory (launch/slots.ts). Lowering it stops nothing that runs.
+   */
+  "sessions.max_agents": number | null;
   /** KAI-161: shared Appearance settings synced between Mac and paired phones unless the phone opts into a separate theme. */
   "appearance.theme": AppearanceTheme;
   "appearance.accent": AppearanceAccent;
@@ -213,6 +219,7 @@ export const SETTING_DEFAULTS: Readonly<CoreSettings> = {
   "qchat.orchestrator.permission": null,
   "sessions.resume_after_restart": true,
   "sessions.idle_suspend_minutes": null,
+  "sessions.max_agents": null,
   // KAI-161: shared Appearance defaults (match desktop theme/appearance-prefs, background-theme, highlight-color, view-prefs, density-prefs).
   "appearance.theme": "system",
   "appearance.accent": "vibrant",
@@ -336,6 +343,9 @@ export function settingProblem(key: string, value: unknown): string | null {
   if (k === "placement.strategy") return isStrategyId(value) ? null : `${key} must be one of ${STRATEGY_IDS.join(", ")}`;
   if (k === "sessions.idle_suspend_minutes") {
     return value === null || (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= IDLE_SUSPEND_MAX_MINUTES) ? null : `${key} must be whole minutes from 1 to ${IDLE_SUSPEND_MAX_MINUTES}, or null (off)`;
+  }
+  if (k === "sessions.max_agents") {
+    return value === null || (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_AGENTS_CEILING) ? null : `${key} must be a whole number from 1 to ${MAX_AGENTS_CEILING}, or null (Auto)`;
   }
   if (k === "qchat.auto_clear_minutes") {
     return value === null || (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= AUTO_CLEAR_MAX_MINUTES) ? null : `${key} must be whole minutes from 1 to ${AUTO_CLEAR_MAX_MINUTES}, or null`;

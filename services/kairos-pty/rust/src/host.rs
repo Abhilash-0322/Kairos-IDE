@@ -204,6 +204,7 @@ pub struct Host {
     started_at: String,
     started_mono: Instant,
     pub sessions: BTreeMap<u64, Session>,
+    max_sessions: usize,
     by_key: HashMap<String, u64>,
     ids: HashMap<String, IdEntry>,
     next_sid: u64,
@@ -274,6 +275,7 @@ impl Host {
             started_at: iso_now(),
             started_mono: Instant::now(),
             sessions: BTreeMap::new(),
+            max_sessions: config.max_sessions,
             by_key: HashMap::new(),
             ids: HashMap::new(),
             next_sid: 1,
@@ -806,7 +808,7 @@ impl Host {
                 "build": "rust-portable-pty-0.9.0",
             },
             "capabilities": [],
-            "limits": limits(),
+            "limits": limits(self.max_sessions),
             "highest_controller_epoch": self.highest_epoch,
             "model_state": self.model.state.name(),
         })))
@@ -913,7 +915,9 @@ impl Host {
     fn enforce_retention(&mut self) {
         let mut ended: Vec<(u64, u64)> = self.sessions.iter().filter(|(_, s)| !s.live()).map(|(&sid, s)| (s.ended_order, sid)).collect();
         ended.sort_unstable();
-        while ended.len() > MAX_RETAINED_EXITS {
+        // Fewer records while many sessions live, so session.list stays inside one frame (KAI-178).
+        let keep = retained_exits(self.live_count());
+        while ended.len() > keep {
             let (_, sid) = ended.remove(0);
             self.remove_row(sid, "evicted");
         }
@@ -997,8 +1001,8 @@ impl Host {
         if self.draining.is_some() || self.os_stopping {
             return Err(fail("E_DRAINING", "host is draining"));
         }
-        if self.live_count() >= MAX_SESSIONS {
-            return Err(fail("E_LIMIT_SESSIONS", format!("at max_sessions {MAX_SESSIONS}")));
+        if self.live_count() >= self.max_sessions {
+            return Err(fail("E_LIMIT_SESSIONS", format!("at max_sessions {}", self.max_sessions)));
         }
         if let Some(sid) = retry_failed {
             self.remove_row(sid, "retry_after_failed");
@@ -1043,6 +1047,7 @@ impl Host {
         let entry = self.ids.entry(session_id.clone()).or_insert_with(|| IdEntry { highest: 0, rows: HashMap::new() });
         entry.highest = entry.highest.max(epoch);
         entry.rows.insert(epoch, sid);
+        self.enforce_retention(); // One more live row may leave room for one exit record fewer.
         self.log.write("spawn", json!({ "session_id": session_id, "runtime_epoch": epoch, "cols": dims.cols, "rows": dims.rows, "argc": argv.len() }));
         // KAI-159 D3: a later generation's stream starts with the recorded history and a
         // divider, so every client's snapshot or replay shows it before the live output.

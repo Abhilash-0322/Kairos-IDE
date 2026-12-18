@@ -882,7 +882,7 @@ fn rule_8_a_refused_attach_unbinds_and_an_accepted_one_confirms() {
 #[test]
 fn a_webview_holds_at_most_its_terminal_cap() {
     let daemon = Daemon::start();
-    assert_eq!(daemon.bare_relay(CREDIT_BOUND).max_terminals, 64, "M2 max_sessions");
+    assert_eq!(daemon.bare_relay(CREDIT_BOUND).max_terminals, 64, "M4 max_connections");
     let relay = Arc::new(daemon.bare_relay(CREDIT_BOUND).with_max_terminals(3));
     let held: Vec<(Opened, Arc<Rec>)> = (0..3).map(|_| open(&relay, ConnKind::Terminal)).collect();
     let servers: Vec<Server> = (0..3).map(|_| daemon.server()).collect();

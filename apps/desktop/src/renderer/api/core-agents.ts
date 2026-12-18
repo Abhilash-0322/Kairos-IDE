@@ -86,6 +86,8 @@ export type CoreSettings = {
    * from a kairosd before KAI-166.
    */
   "sessions.idle_suspend_minutes"?: number | null;
+  /** KAI-178: Settings › Maximum agents (1 to 400); null or absent is Auto. Absent from a kairosd before KAI-178. */
+  "sessions.max_agents"?: number | null;
   /** KAI-161: shared Appearance settings synced between Mac and paired phones. Absent from an older kairosd. */
   "appearance.theme"?: ThemeChoice;
   "appearance.accent"?: AccentStyle;
@@ -133,6 +135,15 @@ export function idleDurationText(minutes: number | null): string {
   if (minutes >= 60 && minutes % 60 === 0) return minutes === 60 ? "1 hour" : `${String(minutes / 60)} hours`;
   return `${String(minutes)} min`;
 }
+/** KAI-178: the most Settings › Maximum agents takes (kairosd's MAX_AGENTS_CEILING, the terminal host's ceiling). */
+export const MAX_AGENTS_CEILING = 400;
+/** Settings › Maximum agents, or null for Auto (the default). */
+export const maxAgentsSetting = (settings: Partial<CoreSettings> | null | undefined): number | null => {
+  const value = settings?.["sessions.max_agents"];
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_AGENTS_CEILING ? value : null;
+};
+/** The choices the Settings control offers; null is Auto. A value set elsewhere is shown too. */
+export const MAX_AGENTS_CHOICES: readonly (number | null)[] = [null, 32, 64, 96, 128, 192, 256, MAX_AGENTS_CEILING];
 export type SettingsView = { settings: CoreSettings; malformed: boolean };
 
 /** Focus Queue's defaults for the core agents (focus_queue_placement.py DEFAULT_MODELS). */

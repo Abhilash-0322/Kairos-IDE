@@ -14,8 +14,9 @@ import { NotificationSettings } from "../../queue/NotificationSettings.js";
 import { ProjectWizard } from "../../queue/ProjectWizard.js";
 import { viewPrefs } from "../../shell/view-prefs.js";
 import { TILES_PER_PAGE_CHOICES } from "../../supervise/model.js";
-import { IDLE_SUSPEND_CHOICES, idleDurationText, idleSuspendMinutes, resumeAfterRestart, type CoreSettings } from "../../api/core-agents.js";
+import { IDLE_SUSPEND_CHOICES, idleDurationText, idleSuspendMinutes, MAX_AGENTS_CHOICES, maxAgentsSetting, resumeAfterRestart, type CoreSettings } from "../../api/core-agents.js";
 import { aboutRows, KAIROSD_LOG_PATH, SETTINGS_FILE_PATH, shortcutGroups } from "../general-model.js";
+import type { HostSlots } from "../../load.js";
 import type { SettingsContext } from "../model.js";
 import { GroupHeading, Segmented, SettingCaption, SettingRow, SettingsSection, SettingToggle } from "../primitives.js";
 import { ReportsSettings } from "./ReportsSettings.js";
@@ -240,6 +241,33 @@ export function IdleAgentsCard(props: { ctx: SettingsContext }) {
   );
 }
 
+/**
+ * KAI-178: Settings › Maximum agents (sessions.max_agents). Auto, the default, scales with the
+ * computer's memory. `slots` is the queue's own reading, so this asks kairosd for nothing.
+ */
+export function MaxAgentsSetting(props: { ctx: SettingsContext; slots: HostSlots | null }) {
+  const { ctx, slots } = props;
+  const current = maxAgentsSetting(ctx.settings);
+  const choices = MAX_AGENTS_CHOICES.includes(current) ? MAX_AGENTS_CHOICES : [...MAX_AGENTS_CHOICES, current];
+  const wanted = current ?? slots?.auto;
+  // A host started before KAI-178 keeps its 64 until it restarts, whatever is chosen here.
+  const held = slots?.hostMax !== undefined && wanted !== undefined && wanted > slots.hostMax ? slots.hostMax : null;
+  return (
+    <SettingsSection title="Maximum agents" detail={`How many agents this ${remoteHost()} runs at once. An agent launched for a cluster node runs here too, so it counts.`}>
+      <SettingRow label="Run at most" detail={`Auto allows about 4 agents per GB of memory, and at least 64. A waiting agent holds roughly 115 MB; a working one holds more. Lowering this stops nothing that is running.${held === null ? "" : ` The terminal host running now stops at ${held}; the higher limit starts when an update restarts it.`}`}>
+        <select aria-label="Maximum agents" value={current === null ? "auto" : String(current)} disabled={ctx.disabled}
+          onChange={(e) => ctx.change({ "sessions.max_agents": e.target.value === "auto" ? null : Number(e.target.value) })}>
+          {choices.map((n) => <option key={n ?? "auto"} value={n === null ? "auto" : String(n)}>{n === null ? slots?.auto === undefined ? "Auto" : `Auto (${slots.auto})` : String(n)}</option>)}
+        </select>
+      </SettingRow>
+    </SettingsSection>
+  );
+}
+
+function MaxAgentsCard(props: { ctx: SettingsContext }) {
+  return <MaxAgentsSetting ctx={props.ctx} slots={useListState(props.ctx.model).hostSlots} />;
+}
+
 function DiagnosticsCard(props: { ctx: SettingsContext }) {
   return (
     <SettingsSection title="Diagnostics" detail="Inspect token use, or find the configuration file for options that have no control here.">
@@ -266,6 +294,7 @@ export function GeneralTab(props: { ctx: SettingsContext }) {
       <SuperviseCard ctx={ctx} />
       <RestartCard ctx={ctx} />
       <IdleAgentsCard ctx={ctx} />
+      <MaxAgentsCard ctx={ctx} />
       <NotificationSettings settings={ctx.settings as Record<string, unknown> | null} disabled={ctx.disabled}
         change={(changes) => ctx.change(changes as Partial<CoreSettings>)} />
       <GroupHeading title="Reports" />

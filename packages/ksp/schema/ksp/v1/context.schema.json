@@ -833,6 +833,15 @@
           "maximum": 1440,
           "$comment": "KAI-166: Settings › Suspend idle agents. An agent waiting for input this many minutes is closed to free its session slot and memory; a resume continues its conversation. Only agents resumable into the same conversation; a launch's own idle_exit_minutes wins. Null (default): off. Optional so older daemons' answers stay valid."
         },
+        "sessions.max_agents": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 400,
+          "$comment": "KAI-178: Settings › Maximum agents: how many agent sessions this computer runs at once. Null (default): Auto, about 4 per GB of memory, 64 to 400 (capacity.get session_slots.auto). Never above the running host's own ceiling. Lowering it stops nothing that runs. Optional so older daemons' answers stay valid."
+        },
         "appearance.theme": {
           "enum": [
             "system",
@@ -1361,6 +1370,15 @@
               "minimum": 1,
               "maximum": 1440,
               "$comment": "KAI-166: whole minutes, or null to turn the setting off."
+            },
+            "sessions.max_agents": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 400,
+              "$comment": "KAI-178: a whole number from 1 to 400, or null for Auto."
             },
             "appearance.theme": {
               "enum": [

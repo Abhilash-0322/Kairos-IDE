@@ -26,9 +26,8 @@ import { THIS_HOST } from "@kairos/domain/host";
 export const RESTART_WINDOW_MS = 30_000;
 /** Pause between two auto-resumes, so 50 agents do not start in the same second. */
 /**
- * kairos-pty's live-session cap (services/kairos-pty/rust/src/limits.rs MAX_SESSIONS; the host's
- * hello limits answer it). Auto-resume never asks past it; what does not fit waits in a queue.
- * KAI-166: it lives in slots.ts, which the launch pipeline's room check shares.
+ * The cap when no host states one. Auto-resume never asks past the cap in force (slots.ts, which the
+ * launch pipeline's room check shares); what does not fit waits in a queue.
  */
 export { HOST_MAX_SESSIONS } from "./slots.js";
 /** A queued resume is retried this often while a slot may have freed. */
@@ -517,8 +516,8 @@ export interface AutoResumePorts {
   verified?(c: RestartCandidate): boolean;
   /** Live generations on the PTY host now; with `capacity`, a resume waits for a free slot. */
   liveCount?(): Promise<number>;
-  /** The host's live-session cap (default HOST_MAX_SESSIONS). */
-  capacity?: number;
+  /** The cap in force, read once a pass (KAI-178: it follows Settings › Maximum agents); default HOST_MAX_SESSIONS. */
+  capacity?: number | (() => Promise<number>);
 }
 
 /** A turn read by a pass, and the generation it belongs to: the one that ended, or our own refused resume of it. */
@@ -598,7 +597,7 @@ export async function runAutoResume(ports: AutoResumePorts, ctx: RestartContext,
     ready.push({ c, why, turn });
   }
   ready.sort((x, y) => TURN_PRIORITY[x.turn] - TURN_PRIORITY[y.turn] || y.c.updated_at - x.c.updated_at);
-  const capacity = ports.capacity ?? HOST_MAX_SESSIONS;
+  const capacity = typeof ports.capacity === "function" ? await ports.capacity().catch(() => HOST_MAX_SESSIONS) : ports.capacity ?? HOST_MAX_SESSIONS;
   /** `refusedEpoch`: the generation the refused resume of `ready[from]` wrote, when it wrote one. */
   const queue = (from: number, live: number | null, refusedEpoch?: unknown): void => {
     for (const [i, { c, why, turn }] of ready.slice(from).entries()) {

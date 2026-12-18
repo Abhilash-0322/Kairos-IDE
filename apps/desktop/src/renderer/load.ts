@@ -1,5 +1,7 @@
 // One subscribe-before-read boundary for the sidebar and agent header. Every
 // asynchronous read is fenced by its load generation, including queued reads.
+import { memoryStrained } from "@kairos/domain/capacity";
+import { parseCapacity } from "./capacity/model.js";
 import type { AttentionRecord, ProjectView } from "@kairos/ksp/ksp";
 import type { KairosBridge, LoadMessage } from "./bridge.js";
 import type { QueueAgent, QueueTask } from "./api/tasks.js";
@@ -30,8 +32,13 @@ const OPEN_STATUSES = ["backlog", "in-progress", "qa"];
 const CLOSED_STATUSES = ["resolved", "cancelled"];
 const byOrderKey = (a: TaskView, b: TaskView): number => a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0;
 export type ListPhase = "idle" | "loading" | "ready" | "failed";
-/** KAI-166: the PTY host's session slots (capacity.get `session_slots`): at used >= max no agent can start. */
-export type HostSlots = { used: number; max: number };
+/**
+ * KAI-166: the PTY host's session slots (capacity.get `session_slots`): at used >= max no agent can
+ * start. KAI-178: `max` is the cap in force, `auto` what Auto allows on that computer, and `hostMax`
+ * the running host's ceiling; both are absent from an older kairosd. `memoryStrained` is set when the
+ * same reading shows memory under pressure: a warning, never a refusal.
+ */
+export type HostSlots = { used: number; max: number; auto?: number; hostMax?: number; memoryStrained?: true };
 /**
  * Events after which the host's slot count may have changed: a generation began or ended, or its
  * spawn landed (starting to anything). Other session.state_changed rows are status changes.
@@ -46,7 +53,14 @@ export function parseHostSlots(body: unknown): HostSlots | null {
   const used = slots?.["used"];
   const max = slots?.["max"];
   if (typeof used !== "number" || typeof max !== "number" || !Number.isSafeInteger(used) || !Number.isSafeInteger(max) || used < 0 || max < 1) return null;
-  return { used, max };
+  const count = (value: unknown): number | undefined => (typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined);
+  const auto = count(slots?.["auto"]);
+  const hostMax = count(slots?.["host_max"]);
+  const memory = parseCapacity(body, 0);
+  return {
+    used, max, ...(auto === undefined ? {} : { auto }), ...(hostMax === undefined ? {} : { hostMax }),
+    ...(memory !== null && memoryStrained(memory.snapshot) ? { memoryStrained: true as const } : {}),
+  };
 }
 /** Codes that mean this connection never answers capacity.get (an older kairosd or app, or a phone): stop asking. */
 const SLOTS_UNSUPPORTED = new Set(["E_UNKNOWN_TYPE", "E_IPC_DENIED", "E_ROLE_FORBIDDEN", "E_ACCESS_LEVEL", "E_CAPABILITY_REQUIRED"]);
@@ -91,6 +105,8 @@ export class ListModel {
   };
   /** KAI-166: capacity.get answered a code that will not change on this connection. */
   private hostSlotsUnsupported = false;
+  /** The last `sessions.max_agents` a settings.changed event carried; undefined before the first. */
+  private maxAgents: unknown = undefined;
   private queue: LoadMessage[] = [];
   private overflow = false;
   private inFlight = 0;
@@ -227,6 +243,15 @@ export class ListModel {
   }
   handleMessage(msg: LoadMessage): void {
     if (this.disposed) return;
+    // KAI-178: a changed Settings › Maximum agents moves the cap with no session starting or ending.
+    if (msg.kind === "event" && msg.event.type === "settings.changed") {
+      const settings = (msg.event.body as { settings?: Record<string, unknown> } | null)?.settings;
+      const value = settings?.["sessions.max_agents"] ?? null;
+      if (settings !== undefined && value !== this.maxAgents && this.state.phase === "ready" && !this.hostSlotsUnsupported) {
+        this.maxAgents = value;
+        this.coalesce("host-slots", () => this.loadHostSlots(this.generation));
+      }
+    }
     if (this.state.phase === "failed" && this.state.loadId === null && msg.kind === "reload_required") {
       void this.load(); return;
     }

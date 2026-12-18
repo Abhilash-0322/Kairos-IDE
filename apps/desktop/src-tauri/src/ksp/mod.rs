@@ -48,7 +48,9 @@ pub const CREDIT_BOUND: usize = 4 * 1024 * 1024;
 /// connection closes with `limit`: kairosd stopped reading.
 pub const WRITE_QUEUE_BOUND: usize = 4 * 1024 * 1024;
 
-/// Terminal connections one webview may hold at once (M2 `max_sessions`).
+/// Terminal connections one webview may hold at once. A view opens one for each visible pane, not
+/// for each session (M15 section 3.1), so this does not follow M2's `max_sessions` (KAI-178); it is
+/// what kairosd accepts in all (M4 `max_connections`).
 pub const MAX_TERMINALS_PER_WEBVIEW: usize = 64;
 
 /// M2 `hello_timeout_ms`: one deadline for the whole `hello` exchange, from

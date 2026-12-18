@@ -1501,7 +1501,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       if (repo.kind === "one") input = { ...input, cwd: repo.primary_path };
     }
     // KAI-166: a full host refuses before placement creates the task, so nothing is left behind.
-    await launch!.pipeline.assertRoom(commandId as string);
+    await launch!.pipeline.assertRoom(commandId as string, body);
     const request = placementBody({ ...input, command_id: placementCommandId(commandId as string), create: true });
     const { record } = await (await placementReady).resolve(request, clientRole);
     const refused = (code: string) => failWith(err(code, `placement is ${record.status} (${record.reason}): ${record.message}${record.remediation === null ? "" : ` ${record.remediation}`} Nothing was started.`, false, {
@@ -3262,7 +3262,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
             authorize: async () => null, readyTimeoutMs: restart.NOTE_READY_TIMEOUT_MS, pollMs: 1_000 })).outcome,
           turnState: turnAtStop,
           liveCount: async () => await store.query<number>("restart.live_count"),
-          ...(options.testRestart?.capacity !== undefined ? { capacity: options.testRestart.capacity } : {}),
+          capacity: options.testRestart?.capacity ?? (async () => (await runtime.pipeline.slots())?.max ?? restart.HOST_MAX_SESSIONS),
           sleep: async (ms) => { await sleep(ms); },
           trace,
         },

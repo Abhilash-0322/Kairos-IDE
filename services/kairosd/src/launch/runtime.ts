@@ -3,7 +3,7 @@
 // lives in SQLite instead, so it is mirrored here, never written to spike-sessions.json, and every
 // state change the daemon makes to it becomes a section 6.2 runtime trigger in M5.
 import { realpathSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, totalmem } from "node:os";
 import { basename, join, win32 } from "node:path";
 import { resolveGenericArgv } from "./resolve-binary.js";
 import { DEFAULT_TMP_ROOTS, genericAdapter, hookClientProblems, inspectHookClient, kimiAdoptedStatusEntry, loadManifest, onLaunchOutput, selectEntry, startHookHealth, unknownEntry, type HookClientPaths, type HookHealthState, type LaunchSpec, type ManifestEntry, type ProviderAdapter } from "@kairos/providers";
@@ -26,6 +26,8 @@ import { effectiveLaunchEntry, LaunchPipeline, type ContextSource, type HostPort
 import { offerLaunchUsage, readLaunchUsage, type LaunchUsagePort, type LaunchUsageRef, type RecordedLaunchVersion } from "./usage.js";
 import { RuntimeTokenCache, type DurableTokenRow } from "./tokens.js";
 import { permissionDefault, readCoreSettings } from "../core-agents/settings.js";
+import { localComputerName } from "../launch-devices.js";
+import { autoMaxAgents } from "./slots.js";
 
 /** The storage handler module both workers load beside M8's (M5 section 5.1). */
 /** Until install records a Git path (M9 section 4.2): KAIROS_GIT, or what locateGit finds (the system Git on macOS). */
@@ -225,6 +227,9 @@ export class LaunchRuntime {
       ...(options.waitMs === undefined ? {} : { waitMs: options.waitMs }),
       // Settings › Agent permissions, read again at every launch (no restart). Unknown providers ask.
       permissionDefault: (provider) => permissionDefault(readCoreSettings(options.supportDir), provider),
+      // KAI-178: Settings › Maximum agents, read again at every check, and what Auto allows here.
+      maxAgents: () => ({ setting: readCoreSettings(options.supportDir)["sessions.max_agents"], auto: autoMaxAgents(totalmem()) }),
+      computerName: localComputerName,
       ...(options.recordRole === undefined ? {} : { recordRole: options.recordRole }),
     });
     this.terminator = new DurableTerminator({

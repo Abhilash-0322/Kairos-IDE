@@ -31,7 +31,8 @@ import { mintTokens, type RuntimeTokenCache } from "./tokens.js";
 import { resumeMode, type ResumeSource } from "./lifecycle-module.js";
 import { launchUsageSeed, offerLaunchUsage, type LaunchUsageManifest, type LaunchUsagePort } from "./usage.js";
 import { RESUME_REFUSED } from "./restart-module.js";
-import { HOST_FULL_REMEDIATION, HOST_MAX_SESSIONS, hostFullMessage, usedSlots, type SessionSlots } from "./slots.js";
+import { THIS_HOST } from "@kairos/domain/host";
+import { HOST_FULL_REMEDIATION, HOST_MAX_SESSIONS, hostFullMessage, sessionSlots, usedSlots, type FullFor, type MaxAgents, type SessionSlots } from "./slots.js";
 
 export const IN_PROGRESS_WAIT_MS = 30_000;
 
@@ -171,6 +172,10 @@ export interface LaunchDeps {
   lifecycle?: LaunchLifecycle;
   /** Settings › Agent permissions: the mode a launch gets when provider_options names none (default "ask"). */
   permissionDefault?(provider: string): PermissionMode;
+  /** KAI-178: Settings › Maximum agents and what Auto allows, read at each check. Absent: the host's own cap alone. */
+  maxAgents?(): MaxAgents;
+  /** KAI-308: this computer's name in the refusal while it is full; default "This Mac". */
+  computerName?(): string;
   /** KAI-191: the Host aliases of the user's ~/.ssh/config, read at each launch; default readAliases of baseEnv HOME. */
   nodeAliases?(): readonly string[];
   /** KAI-236: records the contract role a launch runs with (`agent.launch_role`); `told` says its context reached the agent. */
@@ -277,6 +282,8 @@ type Outcome = { outcome: "applied" | "failed"; trigger: string | null; cause: C
 export class LaunchPipeline {
   readonly #deps: LaunchDeps;
   readonly #drives = new Map<string, Promise<boolean | void>>();
+  /** KAI-178: launches let in but not settled yet. The host may not list them, so the room check counts them itself. */
+  #admitted = 0;
 
   constructor(deps: LaunchDeps) {
     this.#deps = deps;
@@ -310,18 +317,22 @@ export class LaunchPipeline {
       if (open.command_type !== meta.command_type || (open.input_hash !== meta.input_hash && open.input_hash !== legacy)) fail("E_IDEMPOTENCY_CONFLICT", `command_id ${commandId} was already used for a different request`);
       return this.#await(open.id, meta, false, legacy);
     }
-    await this.#assertRoom(null);
-    const resolved = await this.#preflight(body);
+    const release = await this.#takeSlot(null, body);
+    const resolved = await this.#preflight(body).catch((error: unknown) => { release(); throw error; });
     let outcome: CommandOutcome;
     try {
       outcome = await this.#deps.storage.command("launch.intent", { ...body, new_agent_id: this.#deps.newId(), resolved }, meta);
     } catch (error) {
+      release();
       return this.#refusal(error);
     }
-    if ("result" in outcome) return this.#answerReceipt((await this.#receipt(commandId))!, meta, true, legacy);
+    if ("result" in outcome) {
+      release();
+      return this.#answerReceipt((await this.#receipt(commandId))!, meta, true, legacy);
+    }
     faultPoint("J1"); // M5 section 9: after the intended commit, before applying.
     this.#deps.trace("launch.intent", { operation_id: outcome.pending.operation_id, command_id: commandId });
-    return this.#await(outcome.pending.operation_id, meta, false, legacy);
+    return this.#await(outcome.pending.operation_id, meta, false, legacy, release);
   }
 
   /** Why `node` cannot be launched for (no such Host now), or null. */
@@ -359,20 +370,21 @@ export class LaunchPipeline {
     let reports: HostSummary[] | null = null;
     try { reports = await (await this.#deps.host({ start: false })).list(); } catch { /* absent link: recheck after the durable intent, before spawn */ }
     if (reports?.some((row) => row.session_id === found.session.id && ["running", "spawning", "terminating", "exiting"].includes(row.state))) return fail("E_RESUME_NOT_AVAILABLE", "the host still runs this session");
-    await this.#assertRoom(reports);
+    const release = await this.#takeSlot(reports);
     let outcome: CommandOutcome;
     try {
       outcome = await this.#deps.storage.command("launch.resume_intent", { session_id: found.session.id, expected_epoch: found.session.epoch, source_operation_id: found.source?.operation_id ?? null }, meta);
-    } catch (error) { return this.#refusal(error); }
-    if ("result" in outcome) return this.#answerReceipt((await this.#receipt(meta.command_id))!, meta);
+    } catch (error) { release(); return this.#refusal(error); }
+    if ("result" in outcome) { release(); return this.#answerReceipt((await this.#receipt(meta.command_id))!, meta); }
     faultPoint("J1");
     this.#deps.tokens.drop(found.session.id);
-    return this.#await(outcome.pending.operation_id, meta, true);
+    return this.#await(outcome.pending.operation_id, meta, true, undefined, release);
   }
 
   /**
    * KAI-166: the PTY host's occupied session slots, or null when no host is attached (then
-   * nothing runs, and a launch starts the host). Never starts a host.
+   * nothing runs, and a launch starts the host). Never starts a host. KAI-178: `max` is the working
+   * cap, read afresh, so a changed setting holds from the next check.
    */
   async slots(reports?: HostSummary[] | null): Promise<SessionSlots | null> {
     let host: HostPort;
@@ -382,28 +394,45 @@ export class LaunchPipeline {
       try { listed = await host.list(); } catch { listed = null; }
     }
     if (listed === null) return null;
-    return { used: usedSlots(listed), max: host.maxSessions ?? HOST_MAX_SESSIONS };
+    return sessionSlots(usedSlots(listed), host.maxSessions ?? HOST_MAX_SESSIONS, this.#deps.maxAgents?.());
   }
 
   /**
    * KAI-166: a placed launch (New Task) asks before placement creates its task. A command that
    * already has a receipt or an open operation is never refused: its retry replays or joins it.
+   * `body` is the launch, whose node (KAI-191) the refusal explains.
    */
-  async assertRoom(commandId: string): Promise<void> {
+  async assertRoom(commandId: string, body?: Record<string, unknown>): Promise<void> {
     if (await this.#receipt(commandId) !== null) return;
     if (await this.#deps.storage.query("launch.by_command", { command_id: commandId }) !== null) return;
-    await this.#assertRoom(null);
+    await this.#assertRoom(null, body);
   }
 
   /**
    * Refuses a new launch or resume while every host slot is taken, before anything is written
-   * (M4 section 7.3 rule 7: no receipt). E_LIMIT_SESSIONS is M2's code; `details` carry the count.
+   * (M4 section 7.3 rule 7: no receipt). E_LIMIT_SESSIONS is M2's code; `details` carry the count
+   * and the computer that is full. Launches already let in count too, so a batch cannot pass the cap.
    */
-  async #assertRoom(reports: HostSummary[] | null): Promise<void> {
+  async #assertRoom(reports: HostSummary[] | null, body?: Record<string, unknown>): Promise<void> {
     const slots = await this.slots(reports);
-    if (slots === null || slots.used < slots.max) return;
-    this.#deps.trace("launch.host_full", { used: slots.used, max: slots.max });
-    fail("E_LIMIT_SESSIONS", hostFullMessage(slots), { used: slots.used, max: slots.max });
+    if (slots === null) return;
+    const used = slots.used + this.#admitted;
+    if (used < slots.max) return;
+    const node = (body?.["provider_options"] as Record<string, unknown> | undefined)?.["node"];
+    const full: FullFor = { computer: this.#deps.computerName?.() ?? `This ${THIS_HOST}`, node: typeof node === "string" ? node : null, terminal: body?.["provider"] === "generic" };
+    this.#deps.trace("launch.host_full", { used, max: slots.max });
+    fail("E_LIMIT_SESSIONS", hostFullMessage({ ...slots, used }, full), { used, max: slots.max, computer: full.computer });
+  }
+
+  /** The room check, then a place held until the launch settles; the answer gives it back, once. */
+  async #takeSlot(reports: HostSummary[] | null, body?: Record<string, unknown>): Promise<() => void> {
+    await this.#assertRoom(reports, body);
+    this.#admitted += 1; // No await since the check, so two launches cannot both take the last slot.
+    let held = true;
+    return () => {
+      if (held) this.#admitted -= 1;
+      held = false;
+    };
   }
 
   /** Startup step 5: every open launch is driven to an end, never re-spawned. Returns their IDs. */
@@ -446,9 +475,10 @@ export class LaunchPipeline {
   }
 
   /** Waits up to 30 s for the operation to end (M4 section 6.3); past that, E_IN_PROGRESS and the drive goes on. */
-  async #await(operationId: string, meta: CommandMeta, distinguishReplay = false, legacyHash?: string): Promise<object> {
+  async #await(operationId: string, meta: CommandMeta, distinguishReplay = false, legacyHash?: string, release?: () => void): Promise<object> {
     const joined = this.#drives.has(operationId);
     const drive = this.#start(operationId);
+    if (release !== undefined) void drive.then(release, release); // Settled: the host lists it now, or it never started.
     let timer: NodeJS.Timeout | undefined;
     let committed = false;
     const late = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), this.#deps.waitMs ?? IN_PROGRESS_WAIT_MS)));

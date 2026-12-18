@@ -243,37 +243,48 @@ describe("spawn", () => {
     }
   });
 
-  test("SP-07 [M2 §4.4 max_sessions] the 65th live session is E_LIMIT_SESSIONS, retryable", async () => {
-    const live = (await c.request("session.list", {})).sessions.filter((s) => ["spawning", "running", "terminating", "exiting"].includes(s.state));
-    for (const s of live) {
-      await c.request("pty.terminate", { session_id: s.session_id, runtime_epoch: s.runtime_epoch, grace_ms: 0 });
-    }
-    for (let i = 0; i < 100; i += 1) {
-      const sessions = (await c.request("session.list", {})).sessions;
-      if (!sessions.some((s) => ["spawning", "running", "terminating", "exiting"].includes(s.state))) {
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+  // KAI-178: the ceiling is 400 (HS checks the table). Filling it would take most of macOS's 511 PTYs,
+  // which every app on the computer shares, so a host started with a lower `--max-sessions` is filled
+  // instead: the check is the same one, and 70 is past the 64 this host used to stop at.
+  test("SP-07 [M2 §4.4 max_sessions] a host runs sessions up to its cap, past the old 64, and the next is E_LIMIT_SESSIONS, retryable", { skip: IS_WINDOWS, timeout: 120_000 }, async () => {
+    const cap = 70;
+    const capped = await startHost({ model: "none", args: ["--max-sessions", String(cap)] });
+    const cc = await capped.connect();
+    const sleeper = () => ({ ...childSpawn("sleep", [], { cwd: dir }), argv: ["/bin/sleep", "300"] });
     const keys = [];
-    for (let i = 0; i < 64; i += 1) {
-      const body = childSpawn("sleep", [], { cwd: dir });
-      await c.request("pty.spawn", body);
-      keys.push({ session_id: body.session_id, runtime_epoch: 1 });
-    }
-    const error = await c.expectError("pty.spawn", childSpawn("sleep", [], { cwd: dir }), "E_LIMIT_SESSIONS", "M2 §4.4 max_sessions");
-    assert.equal(error.retryable, true);
-    for (const key of keys) {
-      await c.request("pty.terminate", { ...key, grace_ms: 0 });
-    }
-    // Exited streams beyond max_retained_streams expire, so wait on the table, not on streams.
-    for (let i = 0; i < 400; i += 1) {
-      const sessions = (await c.request("session.list", {})).sessions;
-      if (!sessions.some((s) => keys.some((k) => k.session_id === s.session_id) && s.state !== "exited")) {
-        break;
+    try {
+      assert.equal(cc.welcome.limits.max_sessions, cap, "the welcome states the cap in force");
+      for (let i = 0; i < cap; i += 1) {
+        const body = sleeper();
+        assert.equal((await cc.request("pty.spawn", body)).created, true, `session ${i + 1} of ${cap} started`);
+        keys.push({ session_id: body.session_id, runtime_epoch: 1 });
       }
-      assert.ok(i < 399, "every session ended");
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      const error = await cc.expectError("pty.spawn", sleeper(), "E_LIMIT_SESSIONS", "M2 §4.4 max_sessions");
+      assert.equal(error.retryable, true);
+      // A slot that frees is usable again.
+      await cc.request("pty.terminate", { ...keys[0], grace_ms: 0 });
+      for (let i = 0; ; i += 1) {
+        const { sessions } = await cc.request("session.list", {});
+        if (sessions.some((s) => s.session_id === keys[0].session_id && s.state === "exited")) break;
+        assert.ok(i < 400, "the terminated session ended");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      const next = sleeper();
+      assert.equal((await cc.request("pty.spawn", next)).created, true, "the freed slot takes a new session");
+      keys.push({ session_id: next.session_id, runtime_epoch: 1 });
+    } finally {
+      for (const key of keys) await cc.request("pty.terminate", { ...key, grace_ms: 0 }).catch(() => {});
+      cc.close();
+      await capped.stop();
+    }
+  });
+
+  test("SP-07c [M2 §3 --max-sessions] the flag can only lower the ceiling; anything else exits 12", async () => {
+    for (const bad of ["0", "401", "-1", "many"]) {
+      const host = await startHost({ model: "none", args: ["--max-sessions", bad], wait: false });
+      const { code } = await host.exited;
+      await host.stop();
+      assert.equal(code, 12, `--max-sessions ${bad}`);
     }
   });
 

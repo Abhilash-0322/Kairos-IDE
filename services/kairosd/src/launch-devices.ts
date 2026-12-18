@@ -180,7 +180,7 @@ export class LaunchDevicesMonitor {
   readonly #localName: () => string;
   #peers: PeerLaunchSource = NO_PEER_TARGETS;
   #nodes: NodeSource = NO_NODES;
-  constructor(source: TailnetSource = cliTailnetSource(), now: () => number = Date.now, localName: () => string = defaultLocalName) {
+  constructor(source: TailnetSource = cliTailnetSource(), now: () => number = Date.now, localName: () => string = localComputerName) {
     this.#source = source;
     this.#now = now;
     this.#localName = localName;
@@ -222,7 +222,8 @@ export class LaunchDevicesMonitor {
   }
 }
 
-function defaultLocalName(): string {
+/** This computer's own name, without macOS's ".local". */
+export function localComputerName(): string {
   return hostname().replace(/\.local$/, "") || `This ${THIS_HOST}`;
 }
 

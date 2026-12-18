@@ -24,3 +24,15 @@ fn recordings_follow_the_support_layout_or_the_flag() {
     assert_eq!(with(&["--token-file", "/tmp/t", "--record-dir", "/R"]), Some("/R".into()));
     assert_eq!(with(&["--token-file", "/S/run/pty.token", "--record-dir", "none"]), None);
 }
+
+#[test]
+fn max_sessions_can_only_lower_the_ceiling() {
+    let base = ["--endpoint", ENDPOINT, "--token-file", "/t", "--model", "none"];
+    let with = |extra: &[&str]| parse(&args(&[&base[..], extra].concat())).map(|c| c.max_sessions);
+    assert_eq!(with(&[]), Ok(MAX_SESSIONS));
+    assert_eq!(with(&["--max-sessions", "70"]), Ok(70));
+    assert_eq!(with(&["--max-sessions", "400"]), Ok(400));
+    for bad in ["0", "401", "-1", "1.5", "many", ""] {
+        assert!(with(&["--max-sessions", bad]).is_err(), "{bad}");
+    }
+}

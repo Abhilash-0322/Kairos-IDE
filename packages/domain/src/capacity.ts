@@ -76,9 +76,13 @@ export function agentBudget(snapshot: CapacitySnapshot): number {
   return Math.max(0, Math.min(Math.floor(Math.min(cpuBudget, memoryBudget)), AGENT_BUDGET_CAP));
 }
 
+/** Memory alone makes the next launch likely to page-thrash. */
+export function memoryStrained(snapshot: Pick<CapacitySnapshot, "memoryUsedFraction" | "swapUsedBytes">): boolean {
+  return snapshot.memoryUsedFraction >= 0.9 || (snapshot.memoryUsedFraction >= 0.8 && snapshot.swapUsedBytes > HEAVY_SWAP_BYTES);
+}
+
 export function launchReadiness(snapshot: CapacitySnapshot): LaunchReadiness {
-  if (snapshot.cpuUsedFraction >= 0.9 || snapshot.memoryUsedFraction >= 0.9) return "strained";
-  if (snapshot.memoryUsedFraction >= 0.8 && snapshot.swapUsedBytes > HEAVY_SWAP_BYTES) return "strained";
+  if (snapshot.cpuUsedFraction >= 0.9 || memoryStrained(snapshot)) return "strained";
   if (snapshot.cpuUsedFraction >= 0.72 || snapshot.memoryUsedFraction >= 0.78) return "cautious";
   return "comfortable";
 }
