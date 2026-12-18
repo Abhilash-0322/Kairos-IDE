@@ -44,6 +44,7 @@ import { useMarkViewed } from "../viewed.js";
 import type { ListModel, ListState } from "../load.js";
 import type { QueueAgent } from "../api/tasks.js";
 import { agentTitle } from "../queue/AgentRow.js";
+import { agentDevice, DeviceTag, runsOnText, useThisDeviceLabel } from "../device-origin.js"; // KAI-300
 import { IconChevronDown, IconChevronRight, IconSearch, ProviderGlyph, RunIcon } from "../queue/icons.js";
 import { agentGlyphKey, agentLabel } from "../queue/agent-labels.js";
 import { MenuButton, type MenuItem } from "../queue/Menu.js";
@@ -252,6 +253,8 @@ function Tile(props: {
   const statusText = control?.note != null ? control.note : paused !== null ? pausedText(paused, now) : status === null ? "status unknown" : formatStateAge(status, now, tile.records);
   const fullStatus = status === null ? statusText : formatStatus(status, now, undefined, tile.records);
   const minimal = useViewPrefs().supervisePanes === "minimal";
+  // KAI-300: the computer the agent runs on. Minimal: on the state's tooltip and in the strip below. Maximal: beside the status.
+  const device = agentDevice(agent, useThisDeviceLabel());
   const glance = tileGlance(tile, props.stale);
   const name = agentTitle(agent);
   const agentId = agent.agent_id;
@@ -303,7 +306,7 @@ function Tile(props: {
           <>
             <span className="sv-min-name">{tile.key === task.task_id ? task.title : props.level === "tasks" ? `${task.title} › ${name}` : name}</span>
             {tile.agentCount !== null ? <span className="sv-count">{plural(tile.agentCount, "agent", "agents")}</span> : null}
-            <span className={`sv-state tone-${glance.tone}`}>{control?.note ?? joinDisplayParts([glance.word, ...(glance.since === null ? [] : [formatAge(now - glance.since)])])}</span>
+            <span className={`sv-state tone-${glance.tone}`} title={runsOnText(device)}>{control?.note ?? joinDisplayParts([glance.word, ...(glance.since === null ? [] : [formatAge(now - glance.since)])])}</span>
           </>
         ) : (
           <>
@@ -330,6 +333,7 @@ function Tile(props: {
             <span className="sv-tile-name">{name}</span>
           </span>
           {props.orchestrator !== null ? <span className="sv-orchestrator" title={`The Orchestrator is looking at this ${props.level === "tasks" ? "task" : "agent"}`}>Orchestrator</span> : null}
+          <DeviceTag device={device} now={now} className="sv-device" />
           <span className={`sv-status tone-${statusTone(status, tile.records)}`} title={fullStatus}>{statusText}</span>
           <ResolveButton control={control} onRun={toggleRun} plans={plans} roleItems={roleItems} name={name} othersLive={otherLiveAgents(task, agent as QueueAgent)} busy={props.resolving} onRequest={request} />
         </div>
@@ -371,6 +375,7 @@ function Tile(props: {
               </>
             )} /> : null}
           {minimal && props.resolving !== null ? <span className="sv-count">{props.resolving}</span> : null}
+          {minimal ? <DeviceTag device={device} now={now} className="sv-device sv-foot-device" /> : null}
           <RoleBadge bridge={props.bridge} model={props.model} agent={agent as QueueAgent} label />
         </footer>
       ) : null}

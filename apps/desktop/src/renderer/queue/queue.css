@@ -336,6 +336,13 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
 .queue-rail .fq-agent-activity.idle .fq-activity-text { color: var(--fq-text-muted); font-style: italic; }
 @keyframes fq-activity-pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .queue-rail .fq-agent-activity.live .fq-activity-dot { animation: none; } }
+/* KAI-300: a full row's last line. The activity phrase, then in the bottom right corner the device the
+   agent runs on and the orchestrator's icon. Without a phrase the corner still sits at the right. */
+.queue-rail .fq-agent-tail { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.queue-rail .fq-agent-tail > .fq-agent-activity { flex: 1 1 auto; }
+.queue-rail .fq-agent-corner { flex: 0 0 auto; max-width: 60%; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.queue-rail .fq-agent-corner .fq-device { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fq-device-self { font-size: 11px; color: var(--fq-text-faint, var(--fq-text-muted)); }
 .queue-rail .fq-status-pill {
   display: inline-block; padding: 4px 10px; border-radius: 11px; font-size: 11px; line-height: 1.1;
   background: var(--fq-surface); border: 1px solid var(--fq-border); color: var(--fq-text-muted);
