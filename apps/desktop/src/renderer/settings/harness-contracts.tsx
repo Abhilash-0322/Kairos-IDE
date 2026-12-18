@@ -10,6 +10,7 @@ import { contractChip, contractOpenPath, CONTRACT_TITLES } from "../development/
 import { useListState } from "../hooks.js";
 import type { SettingsContext } from "./model.js";
 import { SettingCaption, SettingRow, SettingsSection } from "./primitives.js";
+import { remoteHost } from "@kairos/domain/host";
 
 export const CONTRACTS_DETAIL = "The rules Kairos gives agents by role: engineering launches get the project's engineering contract (agent-contract.md), and orchestrators get its orchestration contract (orchestration.md). Only a signed-off contract reaches agents. Each generated contract ends with a Kairos CLI section: left as written it follows your installed version, and edited and signed it replaces the CLI instructions agents get.";
 
@@ -44,7 +45,7 @@ export function AgentContractsSection(props: { ctx: SettingsContext }) {
   return (
     <SettingsSection title="Agent contracts" badge="Experimental" detail={CONTRACTS_DETAIL}>
       {mobile ? (
-        <SettingCaption>Review, generate, and sign off project role contracts on your Mac under Settings › Harness Configs or in the Process view.</SettingCaption>
+        <SettingCaption>Review, generate, and sign off project role contracts on your {remoteHost()} under Settings › Harness Configs or in the Process view.</SettingCaption>
       ) : (
         <>
           {projectId === null ? <SettingCaption>Select a project in the queue to see its contracts.</SettingCaption> : null}

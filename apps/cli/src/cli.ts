@@ -20,6 +20,7 @@ import { DEFAULT_RETRIES, DEFAULT_TIMEOUT_MS, receiptOf, resendMutation, runMuta
 import { formatStatus, sessionStatusKey, type SessionStatusInput } from "./status.js";
 import { readTaskStatuses } from "./status-read.js";
 import { CLI_VERSION } from "./version.js";
+import { THIS_HOST, THIS_HOST_PLURAL } from "@kairos/domain/host";
 import { WORKSPACE_USAGE, configureRepository, workspaceCommand, workspaceLines, type WorkspaceDeps } from "./workspace.js";
 import { REMOTE_USAGE, remoteCommand, remoteLines } from "./remote.js";
 import { PEER_USAGE, peerCommand, peerLines } from "./peer.js";
@@ -132,7 +133,7 @@ ${ORCHESTRATOR_USAGE}
                         ends it after its first finished turn; --task also takes the task key;
                         --node <name> launches for a cluster node: an agent runs here and sends its
                         heavy work there, a generic command runs there, and none is a login shell;
-                        --host <host_id|label> launches on another of your Macs that has the project)
+                        --host <host_id|label> launches on another of your ${THIS_HOST_PLURAL} that has the project)
   kairos session create --provider <name> --prompt <text> [--provider-session <id>] ...
                         (no --task: kairosd places the launch from this directory and the prompt)
   kairos placement --prompt <text> [--task <id|key>] [--cwd <dir>] [--provider-session <id>]
@@ -182,9 +183,9 @@ its own. kairos cleanup execute --task cleans up at once, with no 48-hour hold.
 Resume requires a recorded resume target and a runtime that has ended.
 Remote access publishes Kairos to your own Tailscale devices only (never Funnel). pair prints
 a URL and a one-time code (10 minutes) and waits for the phone; the code is never journaled.
-Peer sync (M21) keeps your Macs in step over Tailscale. enable turns sync and remote access
-on; join asks a Mac on the same GitHub account; approve it on that Mac after both show the
-same six-digit code. revoke removes a Mac at once; rejoining needs a new approval.
+Peer sync (M21) keeps your ${THIS_HOST_PLURAL} in step over Tailscale. enable turns sync and remote access
+on; join asks a ${THIS_HOST} on the same GitHub account; approve it on that ${THIS_HOST} after both show the
+same six-digit code. revoke removes a ${THIS_HOST} at once; rejoining needs a new approval.
 ${ACROSS_MACS_HELP}
 Scope targets: user is "user", project is a project_id, task is a task key. In an
 agent's tool shell (KAIROS_REPORT_TOKEN set) the CLI connects with that token and
@@ -195,7 +196,7 @@ A lost answer is retried with the same command_id, so kairosd replays its
 receipt and the command never runs twice. Each command is journaled under
 <support>/cli/commands before it is sent; env values never are.
 
-Exit codes: 0 ok, 1 the command failed (receipted) or the Mac that runs it is offline, 2 usage,
+Exit codes: 0 ok, 1 the command failed (receipted) or the ${THIS_HOST} that runs it is offline, 2 usage,
 3 refused before any effect, 4 outcome unknown (run: kairos retry <command_id>), 5 kairosd unreachable.
 Detach from an attached session with Ctrl-b then d (Ctrl-] also works); the session keeps running.
 `;
@@ -822,10 +823,10 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
   // KAI-193 L6: --host launches on another of your Macs through this Mac's kairosd (owner.request).
   const hostName = args.value("host");
   if (hostName !== undefined) {
-    if (!hostName.trim()) throw new UsageError("--host takes a host_id, a Mac's label, or this");
-    if (placed) throw new UsageError("--host needs --task: a launch without one is placed from this Mac's folder");
-    if (provider === undefined) throw new UsageError("--host needs --provider: a command with --cwd and --env runs on this Mac");
-    if (args.has("node")) throw new UsageError("--host and --node contradict each other: --node names a cluster node of this Mac");
+    if (!hostName.trim()) throw new UsageError(`--host takes a host_id, a ${THIS_HOST}'s label, or this`);
+    if (placed) throw new UsageError(`--host needs --task: a launch without one is placed from this ${THIS_HOST}'s folder`);
+    if (provider === undefined) throw new UsageError(`--host needs --provider: a command with --cwd and --env runs on this ${THIS_HOST}`);
+    if (args.has("node")) throw new UsageError(`--host and --node contradict each other: --node names a cluster node of this ${THIS_HOST}`);
   }
   // KAI-130: a QChat turn (kairosd sets KAIROS_QCHAT_CHILD=1) may start an agent of an installed provider, never
   // a command, another binary, or extra provider arguments, which would run outside the turn's permission mode.
@@ -844,7 +845,7 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
     binary = onPath(provider, env) ?? (kimiDefault !== null && (() => { try { accessSync(kimiDefault, constants.X_OK); return statSync(kimiDefault).isFile(); } catch { return false; } })() ? kimiDefault : undefined);
     if (binary === undefined) {
       const label = provider === "codex" ? "Codex" : "Kimi";
-      throw new UsageError(`${label} is not installed on ${process.platform === "darwin" ? "this Mac" : "this computer"} (no ${provider} on PATH); hand the work to another provider, or ask the user to install ${label}`);
+      throw new UsageError(`${label} is not installed on this ${THIS_HOST} (no ${provider} on PATH); hand the work to another provider, or ask the user to install ${label}`);
     }
   }
   const tty = ctx.stdout as { columns?: number; rows?: number } | undefined;
@@ -936,7 +937,7 @@ async function remoteSessionCreate(host: { host_id: string; label: string }, bod
   const commandId = options.commandId ?? uuidv7(Date.now());
   const inner = { type: "session.create", body: { ...body, command_id: commandId } };
   const result = ownerResult(await runMutation("owner.request", { host_id: host.host_id, ...inner }, { ...options, commandId }), inner);
-  const code = printResult(ctx.io, result, args.has("json"), (b) => [...createdLines(b), `host        ${host.label} (the agent runs there; this Mac lists it once sync brings it over)`]);
+  const code = printResult(ctx.io, result, args.has("json"), (b) => [...createdLines(b), `host        ${host.label} (the agent runs there; this ${THIS_HOST} lists it once sync brings it over)`]);
   const created = result.status === "done" && result.response?.ok ? result.response.body : null;
   if (code === EXIT.ok && firstPrompt !== "" && created !== null && created["created"] === true && typeof created["agent_id"] === "string") {
     const recordId = uuidv7(Date.now());
@@ -1060,7 +1061,7 @@ export function endCauseLine(cause: unknown): string {
 async function sessionList(argv: string[], ctx: RunContext, env: NodeJS.ProcessEnv): Promise<ExitCode> {
   const args = parseArgs(argv, spec({ value: ["task", "limit", "cursor", "host"], boolean: ["all"], repeat: ["state"] }));
   if (args.positionals.length > 0) throw new UsageError(`unexpected ${args.positionals[0]}`);
-  if (args.has("host") && !args.value("host")?.trim()) throw new UsageError("--host takes a host_id, a Mac's label, or this");
+  if (args.has("host") && !args.value("host")?.trim()) throw new UsageError(`--host takes a host_id, a ${THIS_HOST}'s label, or this`);
   const endpoint = endpointOf(args, env);
   const filter: Record<string, unknown> = {};
   if (args.values("state").length > 0) filter["states"] = args.values("state");

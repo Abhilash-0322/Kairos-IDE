@@ -9,8 +9,10 @@
 // SyncStore reads it; until it has, or where it cannot (a phone's connection), the name is "This Mac".
 import { useSyncExternalStore } from "react";
 import { HostBadge, hostTagOf, type HostTag } from "./peer-host.js";
+import { remoteHost } from "@kairos/domain/host";
 
-export const THIS_MAC_LABEL = "This Mac";
+/** The fallback name, read at call time: a phone learns its host's OS from `hello`. */
+const thisHostLabel = (): string => `This ${remoteHost()}`;
 
 let selfLabel: string | null = null;
 const listeners = new Set<() => void>();
@@ -24,7 +26,7 @@ export function setThisDeviceLabel(label: string | null | undefined): void {
 }
 
 export function thisDeviceLabel(): string {
-  return selfLabel ?? THIS_MAC_LABEL;
+  return selfLabel ?? thisHostLabel();
 }
 
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };

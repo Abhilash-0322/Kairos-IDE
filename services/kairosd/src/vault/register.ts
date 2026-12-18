@@ -5,6 +5,7 @@
 import { kspError } from "@kairos/ksp/ksp";
 import { failWith, type HandlerRegistry, type RequestContext } from "../ksp/handlers.js";
 import type { VaultService } from "./service.js";
+import { THIS_HOST } from "@kairos/domain/host";
 
 /** Rows that change the vault file (exec and reveal append to its audit log). */
 const WRITES = new Set(["vault.set", "vault.delete", "vault.reveal", "vault.import_env", "vault.configure", "vault.unlock", "vault.lock", "vault.exec", "vault.request", "vault.dismiss_request"]);
@@ -44,7 +45,7 @@ export function registerVault(handlers: HandlerRegistry, service: () => Promise<
   for (const type of VAULT_TYPES) {
     const run = rows[type];
     handlers.register(type, async (request, body) => {
-      if (request.role === "remote" || request.role === "peer") return failWith(kspError("E_ROLE_FORBIDDEN", "the vault is never reachable from a paired device or another Mac"));
+      if (request.role === "remote" || request.role === "peer") return failWith(kspError("E_ROLE_FORBIDDEN", `the vault is never reachable from a paired device or another ${THIS_HOST}`));
       if (WRITES.has(type) && request.readonly) return failWith(kspError("E_PROTOCOL_MAJOR", `${type} requires a compatible writable connection`));
       return run(await service(), request, body);
     });

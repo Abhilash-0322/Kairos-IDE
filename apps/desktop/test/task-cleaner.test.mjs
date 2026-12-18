@@ -8,6 +8,7 @@ import { CALLABLE_TYPES } from "../dist/renderer/bridge/create.js";
 import { CleanerReportView } from "../dist/renderer/settings/harness-cleaner.js";
 import { HarnessTab } from "../dist/renderer/settings/sections/HarnessTab.js";
 import { FakeBridge } from "./fake-bridge.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const item = (key, outcome, reason = "A commit finished it.") => ({ task_id: `id-${key}`, key, title: `Title ${key}`, project_name: "Kairos", outcome, reason });
 const report = (over = {}) => ({ running: false, started_at: "2026-12-17T21:00:00.000Z", finished_at: "2026-12-17T21:01:00.000Z", model: "claude-sonnet-5-5", checked: 12, held_back: 0, error: null, items: [], ...over });
@@ -46,7 +47,7 @@ test("the card shows Sonnet 5.5 at medium until Settings says otherwise, and its
   assert.match(out, /Clean up tasks<\/button>/);
   const phone = renderToStaticMarkup(createElement(HarnessTab, { ctx: { ...ctx, mobile: true } }));
   assert.match(phone, /aria-label="Claude task cleaner model"/);
-  assert.match(phone, /Start the cleaner and answer its questions on your Mac/);
+  assert.match(phone, new RegExp(`Start the cleaner and answer its questions on your ${THIS_HOST}`));
   assert.doesNotMatch(phone, /Clean up tasks<\/button>/, "cleaner.* has no remote access, so the phone offers no button");
   for (const type of ["cleaner.run", "cleaner.report", "cleaner.decide"]) assert.ok(CALLABLE_TYPES.has(type), type);
   const sent = [];

@@ -20,6 +20,7 @@ import { wellKnownHost } from "../../../services/kairosd/dist/remote/peer/discov
 import { client, socketPath } from "../../../services/kairosd/test/helpers.mjs";
 import { OWNER, cmd, fakeAdapter, http, ownSupport, webDir } from "../../../services/kairosd/test/remote-helpers.mjs";
 import { engineBackedIdentity } from "../../../services/kairosd/test/peer-helpers.mjs";
+import { THIS_HOST, THIS_HOST_PLURAL } from "@kairos/domain/host";
 
 const NODE_HOST = fileURLToPath(new URL("../../../services/kairos-pty/dist/main.js", import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -222,7 +223,7 @@ test("KAI-193 L6: the CLI on one Mac lists, messages, resolves and launches on a
   assert.deepEqual(JSON.parse(byLabel.out).sessions, onBRows, "--host takes the Mac's label in any case");
   const unknown = await cli(a, ["session", "list", "--host", "Nobody's Mac"]);
   assert.equal(unknown.code, EXIT.usage);
-  assert.match(unknown.err, /names none of your Macs/);
+  assert.match(unknown.err, new RegExp(`names none of your ${THIS_HOST_PLURAL}`));
   assert.ok(unknown.err.includes(HOST_B), "an unknown host lists the members");
 
   const got = await cli(a, ["agent", "get", agentId]);
@@ -268,7 +269,7 @@ test("KAI-193 L6: the CLI on one Mac lists, messages, resolves and launches on a
   await until("A's link to B closed", () => !a.peer().links.peers().some((p) => p.hostId === HOST_B));
   const offline = await cli(a, ["agent", "message", agentId, "are you there?"]);
   assert.equal(offline.code, EXIT.failed, offline.err);
-  assert.match(offline.err, new RegExp(`schedule\\.add not sent: ${LABEL} offline, last seen .* UTC; that Mac runs it\\. Try again once ${LABEL} is online`));
+  assert.match(offline.err, new RegExp(`schedule\\.add not sent: ${LABEL} offline, last seen .* UTC; that ${THIS_HOST} runs it\\. Try again once ${LABEL} is online`));
   assert.match(offline.err, /attempts    1/, "an offline owner is not retried");
   const terminate = await cli(a, ["session", "terminate", created.session_id]);
   assert.equal(terminate.code, EXIT.failed, terminate.err);
