@@ -31,25 +31,25 @@ export type SaveOptions = { delayMs?: number | undefined; lost?: LostSaves | und
 
 export class DeviceSaves<T extends object> {
   readonly #queue: PatchQueue<T>;
-  readonly #device: string;
-  readonly #lost: LostSaves;
   readonly #changed: () => void;
   #status: SaveStatus = { saving: false, message: null };
-  /** Why a batch of the changes still being saved failed; "Saved" never replaces it. */
-  #failure: string | null = null;
+  /** Why the last failed batch failed. It counts while `#failed` names a setting; "Saved" never replaces it then. */
+  #failure = "";
+  /** The settings whose last save failed; a later save of one takes it out. */
+  readonly #failed = new Set<string>();
   #left = false;
 
   /** `send` updates the saved values before it resolves; `changed` asks the page to draw again. */
   constructor(device: string, send: (patch: T) => Promise<void>, explain: (error: unknown) => string, changed: () => void, options: SaveOptions = {}) {
-    this.#device = device;
-    this.#lost = options.lost ?? lostSaves;
+    const lost = options.lost ?? lostSaves;
     this.#changed = changed;
-    this.#queue = new PatchQueue<T>(send, options.delayMs, (failure, more) => {
-      if (failure !== null) {
-        this.#failure = explain(failure.error);
-        if (this.#left) this.#lost.add({ device, reason: this.#failure });
+    this.#queue = new PatchQueue<T>(send, options.delayMs, (failure, more, patch) => {
+      if (failure !== null) this.#failure = explain(failure.error);
+      for (const key of Object.keys(patch)) { if (failure === null) this.#failed.delete(key); else this.#failed.add(key); }
+      if (!more) {
+        this.#status = { saving: false, message: this.#failed.size === 0 ? "Saved" : `Not saved: ${this.#failure}` };
+        if (this.#left && this.#failed.size > 0) lost.add({ device, reason: this.#failure });
       }
-      if (!more) this.#status = { saving: false, message: this.#failure === null ? "Saved" : `Not saved: ${this.#failure}` };
       changed();
     });
   }
@@ -59,7 +59,7 @@ export class DeviceSaves<T extends object> {
   get unsaved(): Partial<T> { return this.#queue.unsaved; }
 
   add(patch: Partial<T>): void {
-    if (!this.#status.saving) this.#failure = null;
+    if (!this.#status.saving) this.#failed.clear();
     this.#status = { saving: true, message: null };
     this.#queue.add(patch);
     this.#changed();
@@ -68,11 +68,9 @@ export class DeviceSaves<T extends object> {
   /** The page is on screen. */
   enter(): void { this.#left = false; }
 
-  /** The page went away: what waits is sent now, and from here a failure is reported by the app. */
+  /** The page went away: what waits is sent now, and the app reports what is still not saved after the last answer. */
   leave(): void {
     this.#left = true;
-    // One batch failed while another was still going out, so the page never got to say so.
-    if (this.#status.saving && this.#failure !== null) this.#lost.add({ device: this.#device, reason: this.#failure });
     void this.#queue.flush();
   }
 }
