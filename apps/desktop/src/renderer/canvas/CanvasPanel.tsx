@@ -405,12 +405,12 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
       ) : null}
       {preview !== undefined && !ended ? (
         <div className="cv-edit-bar">
-          <button type="button" aria-pressed={editor.mode === "edit"} onClick={() => { const mode = editor.mode === "edit" ? "interact" : "edit"; modeRef.current = mode; setEditor((e) => ({ ...e, mode })); command({ type: "uc:set-mode", mode }); }}>{editor.mode === "edit" ? "Editing" : "Interacting"}</button>
+          <CanvasModeSwitch mode={editor.mode} onMode={(mode) => { modeRef.current = mode; setEditor((e) => ({ ...e, mode })); command({ type: "uc:set-mode", mode }); }} />
           <button type="button" disabled={!editor.canUndo} onClick={() => command({ type: "uc:undo" })}>Undo</button>
           <button type="button" disabled={!editor.canRedo} onClick={() => command({ type: "uc:redo" })}>Redo</button>
           <button type="button" disabled={selection === null} onClick={() => command({ type: "uc:remove" })}>Remove</button>
           <button type="button" disabled={editor.edits.length === 0} onClick={() => command({ type: "uc:reset" })}>Reset</button>
-          <span className="cv-status">{editor.status !== "" ? editor.status : selection !== null ? `${selection.tag} ${selection.selector}` : "Click to select, then drag to move; drag unselected space to box-select."}</span>
+          <span className="cv-status">{editor.status !== "" ? editor.status : selection !== null ? `${selection.tag} ${selection.selector}` : editor.mode === "edit" ? "Click to select, then drag to move; drag unselected space to box-select." : "Use the prototype as it will work. Choose Edit to change it."}</span>
         </div>
       ) : null}
       <div className="cv-body">
@@ -472,6 +472,16 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** KAI-304: both modes are always named, so it is clear which one is on and how to reach the other. */
+export function CanvasModeSwitch(props: { mode: "edit" | "interact"; onMode: (mode: "edit" | "interact") => void }) {
+  return (
+    <span className="wb-segmented cv-mode" role="group" aria-label="Canvas mode">
+      <button type="button" aria-pressed={props.mode === "edit"} title="Select, move and restyle parts of the prototype" onClick={() => props.onMode("edit")}>Edit</button>
+      <button type="button" aria-pressed={props.mode === "interact"} title="Use the prototype: its buttons, links and fields work" onClick={() => props.onMode("interact")}>Interact</button>
+    </span>
   );
 }
 
