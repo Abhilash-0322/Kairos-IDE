@@ -10,6 +10,7 @@ import { kairosNodeLines } from "@kairos/domain/development";
 import { adapterBinding, genericBinding } from "../dist/launch/runtime.js";
 import { withDevelopmentContract } from "../dist/development/tools/launch.js";
 import { createBody, fakeHost, kspCode, makePipeline, makeRepo, openLaunchStore, scratch, seedRepo } from "./launch-helpers.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 async function fixture(t, { context } = {}) {
   const store = await openLaunchStore();
@@ -84,7 +85,7 @@ test("the node's brief lines name the node and the commands, each within 450 byt
   const lines = kairosNodeLines("build-2.example");
   assert.equal(lines.length, 2);
   for (const line of lines) assert.ok(Buffer.byteLength(line) <= 450, `${Buffer.byteLength(line)} bytes: ${line}`);
-  assert.match(lines[0], /cluster node build-2\.example \(KAIROS_NODE\)\. You run on this Mac; run builds, test suites and VMs on build-2\.example: `kairos node run -- <command>`/);
+  assert.match(lines[0], new RegExp(`cluster node build-2\\.example \\(KAIROS_NODE\\)\\. You run on this ${THIS_HOST}; run builds, test suites and VMs on build-2\\.example: \`kairos node run -- <command>\``));
   assert.match(lines[1], /`kairos node push <path>\.\.\. \[--exclude <pattern>\]`.*`kairos node pull <path> \[--to <dir>\]`.*may belong to someone else: put no credential, token or key on it\.$/);
   assert.ok(Buffer.byteLength(kairosNodeLines("n".repeat(128))[0]) <= 700, "a 128-character name still keeps the line short");
 });

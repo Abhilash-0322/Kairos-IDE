@@ -8,6 +8,7 @@ import { CLEANER_DEFAULTS, coreModelPatch } from "./harness-core-agents.js";
 import { CoreModelRows, CoreProviderPicker } from "./harness-core-models.js";
 import type { SettingsContext } from "./model.js";
 import { SettingCaption, SettingRow, SettingsSection } from "./primitives.js";
+import { remoteHost } from "@kairos/domain/host";
 
 export const CLEANER_DETAIL = "One model call per project reads your open tasks, their agents' logs and the commits that name them. It archives the ones that are clearly finished or no longer relevant, and asks you about the doubtful ones. Pinned and scheduled tasks and tasks changed in the last hour are left alone, and a task with a running agent is never archived without your yes.";
 const POLL_MS = 2_000;
@@ -55,7 +56,7 @@ export function TaskCleanerSection(props: { ctx: SettingsContext }) {
       <CoreModelRows purpose="task cleaner" provider={provider} model={s?.["cleaner.model"] ?? null} effort={s?.["cleaner.effort"] ?? null}
         fallbackModel={defaults.model} fallbackEffort={defaults.effort} disabled={disabled}
         onModel={(model) => change(coreModelPatch("cleaner", provider, model, s?.["cleaner.effort"] ?? defaults.effort, defaults.model))} onEffort={(effort) => change({ "cleaner.effort": effort })} />
-      {mobile ? <SettingCaption>Start the cleaner and answer its questions on your Mac under Settings › Harness Configs.</SettingCaption> : (
+      {mobile ? <SettingCaption>Start the cleaner and answer its questions on your {remoteHost()} under Settings › Harness Configs.</SettingCaption> : (
         <>
           <SettingRow label="Clean up every project's open tasks" detail={<span role="status">{cleanerStatus(report)}</span>}>
             <button type="button" disabled={running || busy} onClick={() => void act(() => runCleaner(bridge))}>{running ? "Cleaning up…" : "Clean up tasks"}</button>

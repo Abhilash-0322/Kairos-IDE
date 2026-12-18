@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 import { Segmented, SettingCaption, SettingRow, SettingsSection } from "../settings/primitives.js";
 import { CHAT_FONTS, CHAT_LEADINGS, CHAT_SIZES, chatPrefs, chatStyle, useChatPrefs, type AgentView, type ChatFont } from "./chat-prefs.js";
+import { remoteHost } from "@kairos/domain/host";
 
 const VIEW_CHOICES: readonly { value: AgentView; label: string; title: string }[] = [
   { value: "terminal", label: "Terminal", title: "The agent's terminal as the CLI draws it: commands, output, and all" },
@@ -23,7 +24,7 @@ export function AgentViewSection() {
       <SettingRow label="View">
         <Segmented<AgentView> label="Agent view" value={prefs.view} choices={VIEW_CHOICES} onChange={(view) => chatPrefs.update({ view })} />
       </SettingRow>
-      <SettingRow label="Chat font" detail="System is your Mac's interface font, the one the Claude and Codex apps use.">
+      <SettingRow label="Chat font" detail={`System is your ${remoteHost()}'s interface font, the one the Claude and Codex apps use.`}>
         <Segmented<ChatFont> label="Chat font" value={prefs.font} choices={FONT_CHOICES} onChange={(font) => chatPrefs.update({ font })} />
       </SettingRow>
       <SettingRow label="Text size">

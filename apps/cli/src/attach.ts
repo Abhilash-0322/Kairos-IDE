@@ -18,6 +18,7 @@ import { open, type Connection } from "./connect.js";
 import { AttachOutput } from "./attach-output.js";
 import type { Endpoint } from "./endpoint.js";
 import { EXIT, OWNER_CODES, type ExitCode, KspRequestError, TransportError, describeError, explainError } from "./errors.js";
+import { THIS_HOST } from "@kairos/domain/host";
 
 export type Key = { session_id: string; runtime_epoch: number };
 
@@ -321,7 +322,7 @@ export async function attach(options: AttachOptions): Promise<ExitCode> {
     if (await output.drain() && !ended) finish(EXIT.ok, `session is ${state}; showed its retained output`);
     return done;
   }
-  err(`[kairos: attached to ${key.session_id} epoch ${key.runtime_epoch} (${state})${remote === null ? "" : ` on ${remote}, through this Mac`}; detach with Ctrl-b then d (or Ctrl-])]\r\n`);
+  err(`[kairos: attached to ${key.session_id} epoch ${key.runtime_epoch} (${state})${remote === null ? "" : ` on ${remote}, through this ${THIS_HOST}`}; detach with Ctrl-b then d (or Ctrl-])]\r\n`);
 
   if (!options.readOnly) {
     try {

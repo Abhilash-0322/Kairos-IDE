@@ -15,6 +15,7 @@ import {
   CopyButton, IconLock, IconShield, VaultEntryEditor, VaultEntryList, VaultFilterBar, VaultLockScreen, VaultNotice, VaultPendingRequests, VaultStatusPill, VaultUnavailable,
   editorForEntry, editorForNew, editorForRequest, useVaultStore, type VaultEditorState,
 } from "./VaultPanel.js";
+import { remoteHost } from "@kairos/domain/host";
 
 export type VaultManagerPanelProps = { bridge: KairosBridge; projectId: string; projectName: string | null; visible: boolean };
 
@@ -185,7 +186,7 @@ function SecuritySection(props: { snap: VaultSnapshot; store: VaultStore; status
               <input type="radio" name="vault-protection" value={c.mode} checked={draft.protection === c.mode} disabled={unavailable} onChange={() => set({ protection: c.mode, password: "", confirm: "" })} />
               <span className="vault-protection-text">
                 <span className="vault-protection-label">{c.label}{c.mode === status.protection ? <span className="vault-pill vault-pill-mode">Current</span> : null}</span>
-                <span className="vault-muted">{unavailable ? "Not available on this Mac." : c.detail}</span>
+                <span className="vault-muted">{unavailable ? `Not available on this ${remoteHost()}.` : c.detail}</span>
               </span>
             </label>
           );

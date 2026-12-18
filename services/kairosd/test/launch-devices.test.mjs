@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { ksp } from "@kairos/ksp";
 import { parseDevices } from "@kairos/remote";
-import { LaunchDevicesMonitor, LOCAL_DEVICE_ID, REMOTE_FOREIGN, REMOTE_NOT_READY, devicesView } from "../dist/launch-devices.js";
+import { LaunchDevicesMonitor, LOCAL_DEVICE_ID, LOCAL_OS, REMOTE_FOREIGN, REMOTE_NOT_READY, devicesView } from "../dist/launch-devices.js";
 import { startDaemon } from "../dist/daemon.js";
 import { socketPath } from "./helpers.mjs";
 
@@ -42,7 +42,8 @@ test("devicesView: a Mac shared from another Tailscale account says so instead o
 test("devicesView: without Tailscale the list is this Mac alone, still launchable", () => {
   const view = devicesView({ state: "not_installed", note: "Tailscale is not installed; only this Mac is listed", tailnet: null }, "studio", NOW);
   assert.equal(view.devices.length, 1);
-  assert.deepEqual(view.devices[0], { device_id: LOCAL_DEVICE_ID, name: "studio", dns_name: null, os: "macOS", online: true, self: true, last_seen: null, launchable: true, reason: null });
+  assert.deepEqual(view.devices[0], { device_id: LOCAL_DEVICE_ID, name: "studio", dns_name: null, os: LOCAL_OS, online: true, self: true, last_seen: null, launchable: true, reason: null });
+  assert.equal(LOCAL_OS, { darwin: "macOS", win32: "windows", linux: "linux" }[process.platform] ?? process.platform, "this machine's own OS, not always macOS");
   assert.equal(view.tailscale.state, "not_installed");
 });
 

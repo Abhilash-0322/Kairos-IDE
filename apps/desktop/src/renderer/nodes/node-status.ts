@@ -5,6 +5,7 @@
 import type { KairosBridge } from "../bridge.js";
 import { errorCode, isUnavailable } from "../api/analytics.js";
 import { uuidv7 } from "../uuid.js";
+import { remoteHost } from "@kairos/domain/host";
 
 export type NodeScreenView = { label: string; kind: "node" | "vm"; port: number; available: boolean; note: string | null };
 export type NodeScreensState =
@@ -47,7 +48,7 @@ export async function readNodeScreens(bridge: KairosBridge, node: string): Promi
 /** Opens the tunnel, then Screen Sharing. Null when it opened, else the sentence to show. */
 export async function openNodeScreen(bridge: KairosBridge, node: string, screen: NodeScreenView): Promise<string | null> {
   const shell = bridge.shell;
-  if (shell === undefined) return "Screens open only in the Kairos app on this Mac.";
+  if (shell === undefined) return `Screens open only in the Kairos app on this ${remoteHost()}.`;
   try {
     const body = await bridge.ksp.call("node.screen.open", { command_id: uuidv7(), node, port: screen.port }) as { url?: unknown };
     if (typeof body.url !== "string") return `Kairos could not open ${screen.label}.`;

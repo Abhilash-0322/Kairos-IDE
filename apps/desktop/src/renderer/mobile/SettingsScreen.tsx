@@ -32,6 +32,7 @@ import {
 import { readForceDom, writeForceDom } from "../terminal-renderer.js";
 import { densityPrefs, type CardMode } from "../queue/density-prefs.js";
 import { terminalColorVars, useTerminalTheme } from "./terminal-theme.js";
+import { capital, remoteHost, remoteHostPlural } from "@kairos/domain/host";
 
 export type PairedMac = { mac: string; gateway: string; label: string; deviceId: string; pairedAt: string };
 
@@ -57,7 +58,7 @@ export function linkLabel(link: LinkState | null, now: number = Date.now()): { t
     case "connecting": return { tone: "warn", text: "Connecting…" };
     case "reconnecting": {
       const wait = Math.max(0, Math.ceil((link.retry_at - now) / 1000));
-      return { tone: link.unreachable ? "bad" : "warn", text: `${link.unreachable ? "Mac unreachable" : "Reconnecting"}${wait > 0 ? ` · retry in ${wait} s` : ""}` };
+      return { tone: link.unreachable ? "bad" : "warn", text: `${link.unreachable ? `${capital(remoteHost())} unreachable` : "Reconnecting"}${wait > 0 ? ` · retry in ${wait} s` : ""}` };
     }
     case "revoked": return { tone: "bad", text: "Access removed" };
     case "stopped": return { tone: "warn", text: "Stopped" };
@@ -130,7 +131,7 @@ export function ConnectionSection(props: { connection: ConnectionInfo | null }) 
       {connection?.notice != null ? <p className="m-set-note warn">{connection.notice}</p> : null}
       {paired !== null ? (
         <div className="m-set-rows">
-          <Row label="Mac" value={paired.mac} />
+          <Row label={capital(remoteHost())} value={paired.mac} />
           <Row label="Address" value={paired.gateway} mono />
           <Row label="This phone" value={paired.label} />
           <Row label="Paired" value={formatPaired(paired.pairedAt)} />
@@ -139,13 +140,13 @@ export function ConnectionSection(props: { connection: ConnectionInfo | null }) 
         </div>
       ) : (
         <>
-          <p className="m-set-note">This phone is not paired, so it shows demo data. To pair, open Remote access in Kairos on the Mac, choose Pair a device, and scan the code with the iPhone Camera.</p>
+          <p className="m-set-note">This phone is not paired, so it shows demo data. To pair, open Remote access in Kairos on the {remoteHost()}, choose Pair a device, and scan the code with the iPhone Camera.</p>
           <label className="m-set-field">
-            <span>Mac address to check</span>
+            <span>{capital(remoteHost())} address to check</span>
             <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://your-mac.tailnet.ts.net:8443"
               inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
           </label>
-          {address.trim() !== "" && target === null ? <p className="m-set-note bad">Use the https://….ts.net:port address shown in Remote access on the Mac.</p> : null}
+          {address.trim() !== "" && target === null ? <p className="m-set-note bad">Use the https://….ts.net:port address shown in Remote access on the {remoteHost()}.</p> : null}
         </>
       )}
       <div className="m-set-actions">
@@ -162,7 +163,7 @@ export function ConnectionSection(props: { connection: ConnectionInfo | null }) 
             <button className="danger" onClick={() => { setConfirmForget(false); void connection.forget?.(); }}>Forget {paired.mac}</button>
             <button onClick={() => setConfirmForget(false)}>Keep</button>
           </div>
-        ) : <button className="m-set-quiet" onClick={() => setConfirmForget(true)}>Forget this Mac…</button>
+        ) : <button className="m-set-quiet" onClick={() => setConfirmForget(true)}>Forget this {remoteHost()}…</button>
       ) : null}
     </section>
   );
@@ -208,7 +209,7 @@ export function NotificationsSection() {
   return (
     <section className="m-card m-set" aria-labelledby="set-notifications">
       <h2 id="set-notifications" className="m-set-title">Notifications</h2>
-      <p className="m-set-note">Your Mac tells you when an agent finishes with evidence or waits on you. To get these on this phone, turn on Email or iMessage in Kairos on the Mac, under Settings › Notifications.</p>
+      <p className="m-set-note">Your {remoteHost()} tells you when an agent finishes with evidence or waits on you. To get these on this phone, turn on Email or iMessage in Kairos on the {remoteHost()}, under Settings › Notifications.</p>
       <div className="m-set-rows">
         {NOTIFY_CLASSES.map((cls) => <Row key={cls} label={NOTIFY_CLASS_LABELS[cls]} value={NOTIFY_CLASS_HELP[cls]} />)}
       </div>
@@ -217,7 +218,7 @@ export function NotificationsSection() {
   );
 }
 
-export const LINE_BREAK_LABELS: Record<LineBreaks, string> = { wrap: "Wrap for this phone", mac: "Match the Mac" };
+export const LINE_BREAK_LABELS: Record<LineBreaks, string> = { wrap: "Wrap for this phone", get mac() { return `Match the ${remoteHost()}`; } };
 
 /**
  * Line breaks and text size (KAI-094 lane D round 4) are this phone's alone:
@@ -238,8 +239,8 @@ export function TerminalSection() {
       <Segmented label="Line breaks" value={prefs.lineBreaks} onChange={(lineBreaks) => update({ ...prefs, lineBreaks })}
         options={[{ value: "wrap", label: LINE_BREAK_LABELS.wrap }, { value: "mac", label: LINE_BREAK_LABELS.mac }]} />
       <p className="m-set-note">{wrap
-        ? "Agent text wraps at this phone's width at the size below. The Mac's terminal keeps its own width."
-        : "Shows the Mac's lines as they are, scaled down to fit this phone."}</p>
+        ? `Agent text wraps at this phone's width at the size below. The ${remoteHost()}'s terminal keeps its own width.`
+        : `Shows the ${remoteHost()}'s lines as they are, scaled down to fit this phone.`}</p>
       <div className="m-set-row m-text-size">
         <span className="m-set-label">Text size</span>
         <button aria-label="Smaller text" disabled={!wrap || prefs.textSize <= TEXT_SIZE_MIN} onClick={() => update({ ...prefs, textSize: prefs.textSize - 1 })}>A−</button>
@@ -259,7 +260,7 @@ export type RestartSetting = { state: "loading" } | { state: "unavailable"; mess
 
 /** KAI-159: why the phone shows the setting read-only, or null when it can change it. */
 export function restartNote(setting: RestartSetting, writeReason: string | null): string | null {
-  if (setting.state === "unavailable") return `Kairos on the Mac did not share this setting (${setting.message}). Change it there, under Settings › General › Mac restarts.`;
+  if (setting.state === "unavailable") return `Kairos on the ${remoteHost()} did not share this setting (${setting.message}). Change it there, under Settings › General › ${capital(remoteHost())} restarts.`;
   if (setting.state === "ready" && setting.error !== null) return `Not saved: ${setting.error}`;
   return writeReason;
 }
@@ -270,7 +271,7 @@ export function restartNote(setting: RestartSetting, writeReason: string | null)
  */
 export function RestartSection(props: { bridge: KairosBridge | null; initial?: RestartSetting }) {
   const { bridge } = props;
-  const [setting, setSetting] = useState<RestartSetting>(props.initial ?? (bridge === null ? { state: "unavailable", message: "no Mac" } : { state: "loading" }));
+  const [setting, setSetting] = useState<RestartSetting>(props.initial ?? (bridge === null ? { state: "unavailable", message: `no ${remoteHost()}` } : { state: "loading" }));
   const device = useDeviceAccess(bridge ?? NO_BRIDGE);
   useEffect(() => {
     if (bridge === null || props.initial !== undefined) return;
@@ -295,7 +296,7 @@ export function RestartSection(props: { bridge: KairosBridge | null; initial?: R
   const note = restartNote(setting, writeReason);
   return (
     <section className="m-card m-set" aria-labelledby="set-restart">
-      <h2 id="set-restart" className="m-set-title">Mac restarts</h2>
+      <h2 id="set-restart" className="m-set-title">{capital(remoteHost())} restarts</h2>
       <span className="m-set-label">Resume agents after a restart</span>
       {setting.state === "loading" ? <p className="m-set-note">Loading…</p> : null}
       {setting.state === "ready" ? (
@@ -304,7 +305,7 @@ export function RestartSection(props: { bridge: KairosBridge | null; initial?: R
             options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
         </div>
       ) : null}
-      <p className="m-set-note">Before the Mac restarts, logs out, or shuts down, Kairos closes every agent safely. On: each one comes back by itself in its own conversation. Off: each waits for Resume.</p>
+      <p className="m-set-note">Before the {remoteHost()} restarts, logs out, or shuts down, Kairos closes every agent safely. On: each one comes back by itself in its own conversation. Off: each waits for Resume.</p>
       {note !== null ? <p className="m-set-note warn">{note}</p> : null}
     </section>
   );
@@ -312,8 +313,8 @@ export function RestartSection(props: { bridge: KairosBridge | null; initial?: R
 
 /** useDeviceAccess needs a bridge; with none the section is read-only anyway. */
 const NO_BRIDGE = {
-  daemon: { status: () => Promise.resolve({ state: "failed", remediation: "Not paired with a Mac." }), ensureStarted: () => Promise.resolve({ state: "failed", remediation: "Not paired with a Mac." }) },
-  ksp: { call: () => Promise.reject(new Error("no Mac")), beginLoad: () => Promise.reject(new Error("no Mac")), onEvent: () => () => {}, openTerminal: () => Promise.reject(new Error("no Mac")) },
+  daemon: { status: () => Promise.resolve({ state: "failed", remediation: `Not paired with a ${remoteHost()}.` }), ensureStarted: () => Promise.resolve({ state: "failed", remediation: `Not paired with a ${remoteHost()}.` }) },
+  ksp: { call: () => Promise.reject(new Error(`no ${remoteHost()}`)), beginLoad: () => Promise.reject(new Error(`no ${remoteHost()}`)), onEvent: () => () => {}, openTerminal: () => Promise.reject(new Error(`no ${remoteHost()}`)) },
   security: { report: () => Promise.resolve({}) },
 } as unknown as KairosBridge;
 
@@ -333,9 +334,9 @@ function MobileDevicesTab(props: { connection: ConnectionInfo | null }) {
   return (
     <>
       <ConnectionSection connection={props.connection} />
-      <SettingsSection title="Macs and paired phones"
-        detail="Device pairing, access levels, revocations, and Mac-to-Mac peer sync are managed from your Mac under Settings › Devices and Remote access for security.">
-        <p className="m-set-note">To raise or lower this phone&apos;s access level (Observe, Respond, Operate) or pair another device, open Kairos on your Mac.</p>
+      <SettingsSection title={`${capital(remoteHostPlural())} and paired phones`}
+        detail={`Device pairing, access levels, revocations, and ${remoteHost()}-to-${remoteHost()} peer sync are managed from your ${remoteHost()} under Settings › Devices and Remote access for security.`}>
+        <p className="m-set-note">To raise or lower this phone&apos;s access level (Observe, Respond, Operate) or pair another device, open Kairos on your {remoteHost()}.</p>
       </SettingsSection>
     </>
   );
@@ -356,8 +357,8 @@ export function SettingsScreen(props: {
   const device = useDeviceAccess(effectiveBridge);
   const canWrite = bridge !== null && allows(device, "operate");
   const readOnlyReason = bridge === null
-    ? "Demo data: pair with your Mac to change Mac settings."
-    : accessReason(device, "operate", "Changing Mac settings");
+    ? `Demo data: pair with your ${remoteHost()} to change ${remoteHost()} settings.`
+    : accessReason(device, "operate", `Changing ${remoteHost()} settings`);
 
   const [tab, setTab] = useState<SettingsTabId>(() => props.initialTab ?? readSettingsTab(storage));
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
@@ -448,7 +449,7 @@ export function SettingsScreen(props: {
           {saving ? "Saving…" : message}
         </div>
       ) : null}
-      {malformed ? <div className="fq-card-message" role="alert">settings.json in Kairos&apos;s support folder does not parse. Extraction is off until you fix or remove it on your Mac.</div> : null}
+      {malformed ? <div className="fq-card-message" role="alert">settings.json in Kairos&apos;s support folder does not parse. Extraction is off until you fix or remove it on your {remoteHost()}.</div> : null}
       {readOnlyReason !== null && tab !== "devices" && tab !== "appearance" ? (
         <p className="m-set-note warn m-settings-access">{readOnlyReason}</p>
       ) : null}
