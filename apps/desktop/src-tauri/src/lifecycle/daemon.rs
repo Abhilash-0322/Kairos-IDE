@@ -27,7 +27,12 @@ const MAX_BINARY_BODY: usize = 262_180;
 pub const FIRST_HELLO_TIMEOUT: Duration = Duration::from_millis(1000);
 pub const POLL_HELLO_TIMEOUT: Duration = Duration::from_millis(500);
 pub const POLL_INTERVAL: Duration = Duration::from_millis(100);
+/// Windows starts kairosd through schtasks and PowerShell process lists, which take seconds before
+/// kairosd itself starts.
+#[cfg(not(windows))]
 pub const START_DEADLINE: Duration = Duration::from_millis(5000);
+#[cfg(windows)]
+pub const START_DEADLINE: Duration = Duration::from_millis(30_000);
 /// `kairos-services ensure` and each `launchctl` call get 10 s, as in `daemon.ts`.
 const START_COMMAND_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -279,12 +284,21 @@ pub fn ensure_started(endpoint: &Endpoint, find_starter: impl FnOnce() -> Result
         return failed(error, Some(by));
     }
     let mut last = String::new();
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut recovering = None;
     while started.elapsed() < timings.deadline {
         std::thread::sleep(timings.poll_interval);
         match answered(hello(endpoint, timings.poll_hello), Some(by), started) {
+            // A kairosd started just now answers "recovering" until its startup ends; the window
+            // shows that state without asking again, so wait here for "ready" until the deadline.
+            #[cfg(windows)]
+            Ok(status) if status.state == DaemonState::Recovering => recovering = Some(status),
             Ok(status) => return status,
             Err(reason) => last = reason,
         }
+    }
+    if let Some(status) = recovering {
+        return status;
     }
     failed(
         format!(
