@@ -374,7 +374,7 @@ Focus Queue's QChat (`QueueChatComponents.swift`, `QueueChatTabs.swift`, and the
 - **The rail's QChat tab** (after Focus and Completed) shows the central chat in the rail.
 - **The side-panel button** beside the tabs opens the same chat as "Queue chat" in the inspector column (340 px, FQ's side panel). The palette's "Open Queue chat" or "Close Queue chat" toggles it.
 - **The inspector's Chat switch** shows the selected task's own orchestrator chat, labeled ORCHESTRATOR.
-- **Settings › Harness › QChat agent** sets the provider (Claude or Codex), model, effort, and auto-clear for idle tabs (never, or minutes, hours, or days). kairosd validates the `qchat.*` keys. The permission mode is the provider's harness default. KAI-154 renamed this section "QChat App assistant" and added "QChat Orchestrator" above it (13.1c); KAI-165 gave the Orchestrator its own permission mode, bypass by default (13.1d).
+- **Settings › Harness › QChat agent** sets the provider (`claude`, `codex`, `copilot`, `antigravity`, `kimi`), model, effort, and auto-clear for idle tabs (never, or minutes, hours, or days). kairosd validates the `qchat.*` keys. The permission mode is the provider's harness default. KAI-154 renamed this section "QChat App assistant" and added "QChat Orchestrator" above it (13.1c); KAI-165 gave the Orchestrator its own permission mode, bypass by default (13.1d); KAI-301 added Antigravity and Kimi and wired QChat / Orchestrator watcher turns to fall back through Settings › Provider order (`models.provider_order`) with shared `ProviderCooldowns` when a provider hits its limit or cannot answer.
 
 The panel follows FQ's look:
 

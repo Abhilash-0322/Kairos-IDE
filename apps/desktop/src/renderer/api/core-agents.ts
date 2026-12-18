@@ -6,6 +6,7 @@
 import { COPILOT_MODEL_CHOICES } from "../copilot-models.js";
 import type { KairosBridge } from "../bridge.js";
 import type { NotifySettings } from "@kairos/domain/notifications";
+import type { QChatProvider } from "@kairos/domain/qchat";
 import type { StrategyId } from "@kairos/domain/task-matching";
 import { uuidv7 } from "../uuid.js";
 import { orchestratorSettingsChanged } from "../qchat/model.js";
@@ -29,8 +30,8 @@ export type CoreSettings = {
   "placement.strategy"?: StrategyId;
   /** KAI-152: Settings › Join at, the confidence a match needs to join. Absent from an older kairosd. */
   "placement.match_confidence"?: number | null;
-  /** KAI-152: Settings › Provider order. Absent from an older kairosd, which has no fallback. */
-  "models.provider_order"?: CoreProvider[] | null;
+  /** KAI-152 / KAI-301: Settings › Provider order. Absent from an older kairosd, which has no fallback. */
+  "models.provider_order"?: QChatProvider[] | null;
   "extraction.provider": CoreProvider | null;
   "extraction.model": string | null;
   "extraction.effort": string | null;
@@ -56,18 +57,18 @@ export type CoreSettings = {
    * KAI-130 QChat port: the agent that answers in QChat and every task chat. Absent from a kairosd
    * before QChat; read as Claude on its default model and effort, auto-clear off.
    */
-  "qchat.provider"?: "claude" | "codex" | "copilot";
+  "qchat.provider"?: QChatProvider;
   "qchat.model"?: string | null;
   "qchat.effort"?: string | null;
   /** Minutes a QChat tab may idle before it is cleared; null never clears. */
   "qchat.auto_clear_minutes"?: number | null;
   /**
-   * KAI-154: QChat's Orchestrator (its first tab and every task chat): its own provider, model, and
-   * effort (null: Opus 5.5 at medium on Claude), Watch agents (it acts when supervised agents stop;
+   * KAI-154 / KAI-301: QChat's Orchestrator (its first tab and every task chat): its own provider, model, and
+   * effort (null: provider default), Watch agents (it acts when supervised agents stop;
    * default off), Quiet (it holds per-agent notices for records it handles; default on), and its
    * panel color (null: purple). Absent from a kairosd before KAI-154.
    */
-  "qchat.orchestrator.provider"?: "claude" | "codex" | "copilot";
+  "qchat.orchestrator.provider"?: QChatProvider;
   "qchat.orchestrator.model"?: string | null;
   "qchat.orchestrator.effort"?: string | null;
   "qchat.orchestrator.watch"?: boolean;
