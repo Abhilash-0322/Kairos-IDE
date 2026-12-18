@@ -9,6 +9,7 @@ import { EXIT, type ExitCode } from "./errors.js";
 import { type Activity, activityLine, readActivity } from "./hosts.js";
 import { type Io, printResult } from "./render.js";
 import { runMutation, type RunOptions } from "./runner.js";
+import { THIS_HOST } from "@kairos/domain/host";
 
 export const PEER_USAGE = `  kairos peer list [--refresh] [--json]
   kairos peer enable | disable
@@ -55,7 +56,7 @@ export function joinLines(j: Join): string[] {
 /** KAI-193 L6: `activity` (live agents and open attention per host_id, "" for this Mac) adds a line under each live member. */
 export function listLines(b: Record<string, unknown>, activity: ReadonlyMap<string, Activity> | null = null): string[] {
   const members = (b["members"] as Member[]).flatMap((m) => {
-    const line = `member      ${m.host_id}  ${m.label}${m.self ? " (this Mac)" : ""}  ${m.revoked_at !== null ? `revoked ${m.revoked_at}` : m.self ? "" : m.connected ? "connected" : m.online === false ? "offline" : "not connected"}`.trimEnd();
+    const line = `member      ${m.host_id}  ${m.label}${m.self ? ` (this ${THIS_HOST})` : ""}  ${m.revoked_at !== null ? `revoked ${m.revoked_at}` : m.self ? "" : m.connected ? "connected" : m.online === false ? "offline" : "not connected"}`.trimEnd();
     return activity === null || m.revoked_at !== null ? [line] : [line, activityLine(activity.get(m.self ? "" : m.host_id))];
   });
   const candidates = (b["candidates"] as Candidate[]).filter((c) => !c.member).map((c) => `candidate   ${c.host_id}  ${c.label}  ${c.dns_name}  ${c.same_account ? "same GitHub account" : "other GitHub account"}`);
@@ -67,7 +68,7 @@ export function peerLines(type: string, b: Record<string, unknown>): string[] {
   if (type === "peer.configure") return syncLines(b["sync"] as Sync);
   if (type === "peer.join_request" || type === "peer.join_approve" || type === "peer.join_deny") {
     const lines = joinLines(b["join"] as Join);
-    if (type === "peer.join_request" && (b["join"] as Join).state === "pending") lines.push("Check that the other Mac shows the same code, then approve it there.");
+    if (type === "peer.join_request" && (b["join"] as Join).state === "pending") lines.push(`Check that the other ${THIS_HOST} shows the same code, then approve it there.`);
     return lines;
   }
   if (type === "peer.revoke") {

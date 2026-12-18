@@ -1,5 +1,7 @@
 // KAI-191: cluster nodes in New Task and New Agent (run with `--scenarios`, next to scenarios.mjs).
 // `?nodes=1` fakes a gateway with SSH nodes; see demo-daemon.mjs.
+import { THIS_HOST } from "@kairos/domain/host";
+
 const open = [{ clickText: "Skip" }, { waitFor: "[aria-label='New task']" }, { click: "[aria-label='New task']" }, { waitFor: ".fq-node" }];
 const wait = (ms) => ({ eval: `new Promise((r) => setTimeout(r, ${ms}))` });
 const pick = (node) => ({ click: `.fq-node[title$='${node}']` });
@@ -18,7 +20,7 @@ const pickReading = { eval: `(async () => {
   if (panel.textContent !== "Reading build-2…" || panel.querySelector(".capacity-meter")) throw new Error("the panel reads: " + panel.textContent);
 })()` };
 const chosen = [...open, pickReading, { waitFor: ".fq-sheet .capacity-node" }, { waitFor: ".fq-node-screen" },
-  check(`${text(".fq-sheet .capacity-node")} === "build-2"`), check(`${text(".fq-node-launch")} === "The agent runs on this Mac and sends its heavy work to build-2."`)];
+  check(`${text(".fq-sheet .capacity-node")} === "build-2"`), check(`${text(".fq-node-launch")} === "The agent runs on this ${THIS_HOST} and sends its heavy work to build-2."`)];
 const overflow = check(`document.querySelector(".fq-sheet").scrollWidth <= document.querySelector(".fq-sheet").clientWidth`);
 
 export const SCENARIOS = ["dark", "light"].flatMap((colorScheme) => [1440, 620].flatMap((width) => {

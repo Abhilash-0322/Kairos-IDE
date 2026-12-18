@@ -82,7 +82,7 @@ function menuKeys(panel: HTMLDivElement | null, event: ReactKeyboardEvent<HTMLDi
 }
 
 /** The panel's rows: items, sections, notes, and separators. Choosing an item closes the menu first. */
-function menuRows(items: MenuItem[], close: () => void): ReactNode[] {
+function MenuRows({ items, close }: { items: MenuItem[]; close: () => void }): ReactNode {
   return items.map((item, i) =>
     item.kind === "separator" ? <div key={i} className="fq-menu-separator" role="separator" />
     : item.kind === "section" ? <div key={i} className="fq-menu-section">{item.label}</div>
@@ -120,7 +120,7 @@ export function ContextMenu(props: { x: number; y: number; items: () => MenuItem
     <div ref={panel} className="fq-menu" role="menu" aria-label={props.ariaLabel} style={{ left: at.left, top: at.top, width: MENU_WIDTH }}
       onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); }}
       onKeyDown={(event) => menuKeys(panel.current, event, props.onClose)}>
-      {menuRows(props.items(), props.onClose)}
+      <MenuRows items={props.items()} close={props.onClose} />
     </div>
   );
 }
@@ -143,6 +143,12 @@ export function MenuButton(props: { label: ReactNode; ariaLabel: string; classNa
     const rect = event.currentTarget.getBoundingClientRect();
     setAt({ ...menuPosition(rect, 0, { width: window.innerWidth, height: window.innerHeight }, props.align ?? "start"), trigger: rect, measured: false });
   };
+  // The focused item goes away with the menu, so the button gets the focus back first: a field or
+  // dialog that the choice opens can then still take it.
+  const closeForChoice = () => {
+    button.current?.focus();
+    setAt(null);
+  };
   // Measure once mounted, then place it so it fits the window, and put focus
   // on the first enabled item (the user opened it; arrows move from there).
   useLayoutEffect(() => {
@@ -160,7 +166,7 @@ export function MenuButton(props: { label: ReactNode; ariaLabel: string; classNa
       </button>
       {at !== null ? (
         <div ref={panel} className="fq-menu" role="menu" style={{ left: at.left, top: at.top, width: MENU_WIDTH }} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => menuKeys(panel.current, event, () => setAt(null))}>
-          {menuRows(props.items(), () => setAt(null))}
+          <MenuRows items={props.items()} close={closeForChoice} />
         </div>
       ) : null}
     </>

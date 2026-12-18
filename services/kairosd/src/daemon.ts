@@ -369,9 +369,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   if (process.platform === "win32") protectSupportFolder(layout.support);
   ensurePrivateDir(layout.logs);
   const log = openLog(layout.log);
+  // A core agent's model call can outlast the stop, which waits 5 s for it. The folder may be gone or
+  // belong to the next kairosd by then, so a stopped one leaves the file alone (KAI-240).
+  let logClosed = false;
   const trace = (event: string, fields: object) => {
     const line = JSON.stringify({ t: new Date().toISOString(), pid: process.pid, event, ...fields });
-    log(line);
+    if (!logClosed) log(line);
     options.echo?.(line);
   };
   const step = (n: number, name: string, outcome: string, detail?: object) => trace("startup.step", { step: n, name, outcome, ...detail });
@@ -2288,6 +2291,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       .catch((error: unknown) => trace("storage.close_failed", { message: (error as Error).message }))
       .finally(() => {
         markCleanStop(layout);
+        logClosed = true;
         lock.release();
         resolveStopped(EXIT.clean);
       });

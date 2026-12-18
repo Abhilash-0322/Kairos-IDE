@@ -2,6 +2,7 @@
 // board, grid list, and the KAI-307 board by device) that open over the workbench from the queue rail. No
 // React and no I/O beyond small remembered preferences (guarded
 // localStorage), so node tests cover it directly.
+import { remoteHost } from "@kairos/domain/host";
 import type { QueueAgent, QueueTask } from "../api/tasks.js";
 import { clockText, hostTagOf } from "../peer-host.js";
 import type { LaunchDevice } from "../queue/LaunchDevices.js";
@@ -263,11 +264,12 @@ export function agentsByDevice(task: QueueTask): Map<string, QueueAgent[]> {
 export function deviceColumns(tasks: readonly QueueTask[], known: readonly LaunchDevice[], thisMac: string, query: string, now: number): DeviceColumn[] {
   type Device = Pick<DeviceColumn, "id" | "kind" | "title" | "note" | "offline">;
   const devices = new Map<string, Device>();
+  const here = `This ${remoteHost()}`;
   const add = (device: Device) => { devices.set(device.id, device); };
-  add({ id: THIS_MAC_ID, kind: "this-mac", title: thisMac, note: thisMac === "This Mac" ? "" : "This Mac", offline: false });
+  add({ id: THIS_MAC_ID, kind: "this-mac", title: thisMac, note: thisMac === here ? "" : here, offline: false });
   const addNode = (node: string) => add({ id: `node:${node}`, kind: "node", title: node, note: "Cluster node", offline: false });
   const addMac = (hostId: string, title: string, online: boolean, lastSeen: string | null) =>
-    add({ id: `mac:${hostId}`, kind: "mac", title, note: online ? "Another Mac" : `Offline, last seen ${clockText(lastSeen, now) ?? "never"}`, offline: !online });
+    add({ id: `mac:${hostId}`, kind: "mac", title, note: online ? `Another ${remoteHost()}` : `Offline, last seen ${clockText(lastSeen, now) ?? "never"}`, offline: !online });
   for (const device of known) {
     const hostId = device.hostId ?? null;
     if (!device.self && hostId !== null) {
@@ -292,14 +294,14 @@ export function deviceColumns(tasks: readonly QueueTask[], known: readonly Launc
   return [...devices.values()]
     .sort((a, b) => rank[a.kind] - rank[b.kind] || a.title.localeCompare(b.title) || (a.id < b.id ? -1 : 1))
     .map((device) => {
-      const here = shown.filter(({ on }) => (device.kind === "none" ? on.size === 0 : on.has(device.id)));
+      const held = shown.filter(({ on }) => (device.kind === "none" ? on.size === 0 : on.has(device.id)));
       const elsewhere = (on: ReadonlyMap<string, unknown>) => [...on.keys()].filter((id) => id !== device.id).map((id) => devices.get(id)!.title);
       return {
         ...device,
-        groups: statusGroups(here.map(({ task }) => task)),
-        count: here.length,
-        agents: new Map(here.map(({ task, on }) => [task.task_id, on.get(device.id) ?? []])),
-        alsoOn: new Map(here.filter(({ on }) => on.size > 1).map(({ task, on }) => [task.task_id, elsewhere(on)])),
+        groups: statusGroups(held.map(({ task }) => task)),
+        count: held.length,
+        agents: new Map(held.map(({ task, on }) => [task.task_id, on.get(device.id) ?? []])),
+        alsoOn: new Map(held.filter(({ on }) => on.size > 1).map(({ task, on }) => [task.task_id, elsewhere(on)])),
       };
     });
 }

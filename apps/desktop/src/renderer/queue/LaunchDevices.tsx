@@ -12,6 +12,7 @@ import type { KairosBridge } from "../bridge.js";
 import { errorCode, isUnavailable } from "../api/analytics.js";
 import { NodeScreens } from "../nodes/NodeScreens.js";
 import { uuidv7 } from "../uuid.js";
+import { LOCAL_HOST, THIS_HOST, remoteHost } from "@kairos/domain/host";
 
 /** KAI-191: one SSH node. `gateway`: reached through the desktop it is listed under; false when it is that desktop. */
 export type ClusterNode = { node: string; gateway: boolean; host: string; launchable: boolean; reason: string | null };
@@ -34,7 +35,7 @@ export type LaunchDevicesState =
 
 export const DEVICE_KEY = "kairos.launch.device";
 /** The row shown before the first answer, and alone when kairosd cannot list devices. */
-export const THIS_MAC: LaunchDevice = { deviceId: "local", name: "This Mac", dnsName: null, os: "macOS", online: true, self: true, lastSeen: null, launchable: true, reason: null };
+export const THIS_MAC: LaunchDevice = { deviceId: "local", name: `This ${THIS_HOST}`, dnsName: null, os: LOCAL_HOST, online: true, self: true, lastSeen: null, launchable: true, reason: null };
 
 const str = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null);
 
@@ -202,7 +203,7 @@ function DeviceRow(props: { device: LaunchDevice; checked: boolean; disabled: bo
   const can = selectable(device);
   const seen = device.online ? null : lastSeenText(device.lastSeen, props.now);
   const facts = [OS_LABELS[device.os.toLowerCase()] ?? device.os, device.online ? "Online" : "Offline", seen === null ? null : `seen ${seen}`].filter((f): f is string => f !== null && f !== "");
-  const detail = device.self ? (device.name === THIS_MAC.name ? null : "This Mac") : can ? null : device.online ? device.reason : null;
+  const detail = device.self ? (device.name === THIS_MAC.name ? null : THIS_MAC.name) : can ? null : device.online ? device.reason : null;
   return (
     <button type="button" role="radio" aria-checked={props.checked} disabled={props.disabled || !can}
       className={`fq-device${props.checked ? " on" : ""}${can ? "" : " unavailable"}`} onClick={props.onSelect}
@@ -267,7 +268,7 @@ function moveChoice(event: KeyboardEvent<HTMLDivElement>): void {
 
 /** What a launch for the chosen node does: an agent needs this Mac's internet and sign-ins, a terminal does not. */
 export const nodeLaunchText = (node: string, terminal: boolean): string =>
-  (terminal ? `The terminal opens on ${node}.` : `The agent runs on this Mac and sends its heavy work to ${node}.`);
+  (terminal ? `The terminal opens on ${node}.` : `The agent runs on this ${remoteHost()} and sends its heavy work to ${node}.`);
 
 /** The Device box: one row per desktop with its Tailscale status, Refresh, and why a row is off. */
 export function LaunchDeviceField(props: {

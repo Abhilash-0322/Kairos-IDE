@@ -13,6 +13,7 @@ import {
   isVaultUnsupported, vaultAudit, vaultConfigure, vaultDelete, vaultDismissRequest, vaultErrorMessage, vaultImportEnv, vaultList, vaultLock, vaultReveal, vaultSet, vaultStatus, vaultUnlock,
   type VaultConfigureInput, type VaultImportItem, type VaultSetInput,
 } from "../api/vault.js";
+import { remoteHost } from "@kairos/domain/host";
 
 // ------------------------------------------------------------------ pure rules
 
@@ -153,7 +154,7 @@ export function securityDraftError(status: Pick<VaultStatus, "protection" | "aut
   if (!changing && draft.autoLockMinutes === status.auto_lock_minutes) return "Nothing to change.";
   if (draft.autoLockMinutes < 0 || draft.autoLockMinutes > VAULT_LIMITS.maxAutoLockMinutes) return "Pick an auto-lock time.";
   if (!changing) return null;
-  if (draft.protection === "system_password" && !status.system_password_supported) return "Mac login password protection is not available on this Mac.";
+  if (draft.protection === "system_password" && !status.system_password_supported) return `Mac login password protection is not available on this ${remoteHost()}.`;
   if (needsCurrentPassword(status, draft) && draft.currentPassword === "") return status.protection === "system_password" ? "Enter your current Mac login password." : "Enter the current vault password.";
   if (draft.protection === "passphrase") {
     if (draft.password.length < VAULT_LIMITS.minPassphraseLength) return `Vault passwords have at least ${VAULT_LIMITS.minPassphraseLength} characters.`;

@@ -18,6 +18,7 @@ import {
 import { HandlerRegistry, KspFailure, KspServer } from "@kairos/kairosd";
 import { ksp } from "@kairos/ksp";
 import { uuidv7 } from "@kairos/storage";
+import { THIS_HOST, THIS_HOST_PLURAL } from "@kairos/domain/host";
 
 const NOW = Date.parse("2026-12-17T14:30:00Z");
 const MINI = "01a28600-0000-7000-8000-00000000bbbb";
@@ -53,10 +54,10 @@ test("--host: this, this Mac's id, a host_id, or a label in any case; unknown an
   assert.deepEqual(pickHost(MINI, members, "MacBook"), { self: false, host_id: MINI, label: "Mac Mini", connected: true });
   assert.equal(pickHost("mac mini", members, "MacBook").host_id, MINI);
   assert.equal(pickHost("MacBook", members, "MacBook").self, true);
-  assert.throws(() => pickHost("Studio", members, "MacBook"), (e) => e instanceof UsageError && /names none of your Macs/.test(e.message) && e.message.includes(MINI) && e.message.includes("this  MacBook"));
-  assert.throws(() => pickHost("Studio", [], "MacBook"), /syncs with no other Mac/);
+  assert.throws(() => pickHost("Studio", members, "MacBook"), (e) => e instanceof UsageError && e.message.includes(`names none of your ${THIS_HOST_PLURAL}`) && e.message.includes(MINI) && e.message.includes("this  MacBook"));
+  assert.throws(() => pickHost("Studio", [], "MacBook"), new RegExp(`syncs with no other ${THIS_HOST}`));
   const twins = [...members, { host_id: "01a28600-0000-7000-8000-00000000cccc", label: "mac mini", self: false, revoked_at: null, online: false, connected: false }];
-  assert.throws(() => pickHost("Mac Mini", twins, "MacBook"), (e) => /2 of your Macs are named/.test(e.message) && e.message.includes("(not connected)"));
+  assert.throws(() => pickHost("Mac Mini", twins, "MacBook"), (e) => e.message.includes(`2 of your ${THIS_HOST_PLURAL} are named`) && e.message.includes("(not connected)"));
   assert.equal(pickHost("this", [], "This Mac").self, true, "this works without sync");
   const mine = { session_id: "a" };
   const theirs = { session_id: "b", host: online };
@@ -67,7 +68,7 @@ test("--host: this, this Mac's id, a host_id, or a label in any case; unknown an
 test("E_OWNER_UNAVAILABLE reads as words with the code last, exits 1, and is never retried", () => {
   const off = { code: "E_OWNER_UNAVAILABLE", message: "Mac Mini offline, last seen 14:02 UTC", retryable: false, details: { reason: "offline", host_id: MINI, label: "Mac Mini" } };
   assert.match(describeError(off), /^E_OWNER_UNAVAILABLE · not retryable · Mac Mini offline/, "describeError keeps its code-first line");
-  assert.equal(explainError(off), "Mac Mini offline, last seen 14:02 UTC; that Mac runs it. Try again once Mac Mini is online (kairos peer list shows it) (E_OWNER_UNAVAILABLE)");
+  assert.equal(explainError(off), `Mac Mini offline, last seen 14:02 UTC; that ${THIS_HOST} runs it. Try again once Mac Mini is online (kairos peer list shows it) (E_OWNER_UNAVAILABLE)`);
   const lost = { ...off, message: "Lost the connection to Mac Mini while it answered" };
   assert.match(explainError(lost), /it may have run there, so check with kairos agent get or kairos session list before you try again/);
   const relay = { ...off, message: "This agent runs on Mac Mini; open its terminal on Mac Mini until this Mac can relay it", details: { reason: "relay_unavailable", host_id: MINI, label: "Mac Mini" } };
@@ -78,9 +79,9 @@ test("E_OWNER_UNAVAILABLE reads as words with the code last, exits 1, and is nev
 });
 
 test("usage: the help explains the CLI across Macs, and session create --host refuses what cannot run on another Mac before connecting", async () => {
-  assert.match(USAGE, /Across your Macs \(M21\): the CLI always talks to this Mac's kairosd/);
+  assert.match(USAGE, new RegExp(String.raw`Across your ${THIS_HOST_PLURAL} \(M21\): the CLI always talks to this ${THIS_HOST}'s kairosd`));
   assert.match(USAGE, /session list .*--host <host_id\|label\|this>/s);
-  assert.match(USAGE, /--host <host_id\|label> launches on another of your Macs/);
+  assert.match(USAGE, new RegExp(String.raw`--host <host_id\|label> launches on another of your ${THIS_HOST_PLURAL}`));
   const support = join(tmpdir(), `kairos-l6-nothing-${randomUUID()}`); // never created: a usage error must not connect
   const cli = async (args) => {
     let err = "";
@@ -110,7 +111,7 @@ test("launch refusal: launch.devices' own reason for the Mac, or null when it ca
   assert.equal(await launchRefusal(conn(devices({ host_id: MINI, online: true, launchable: true, reason: null })), host, "p"), null);
   assert.equal(await launchRefusal(conn(devices({ host_id: MINI, online: true, launchable: false, reason: "Kairos project isn't on Mac Mini: Add it in Settings › Devices" })), host, "p"), "Kairos project isn't on Mac Mini: Add it in Settings › Devices");
   assert.equal(await launchRefusal(conn(devices({ host_id: MINI, online: false, launchable: false, reason: "Offline" })), host, "p"), "Offline");
-  assert.equal(await launchRefusal(conn(devices(null, { state: "stopped", note: "Tailscale is stopped; only this Mac is listed" })), host, "p"), "Tailscale on this Mac is stopped: Tailscale is stopped; only this Mac is listed");
+  assert.equal(await launchRefusal(conn(devices(null, { state: "stopped", note: "Tailscale is stopped; only this Mac is listed" })), host, "p"), `Tailscale on this ${THIS_HOST} is stopped: Tailscale is stopped; only this Mac is listed`);
   assert.equal(await launchRefusal(conn(devices(null)), { ...host, connected: false }, "p"), "Kairos on Mac Mini is not connected");
   assert.equal(await launchRefusal(conn({}), { ...host, connected: false }, "p"), "Kairos on Mac Mini is not connected", "an older kairosd: the live link decides");
   assert.equal(await launchRefusal(conn({}), host, "p"), null);
@@ -209,13 +210,13 @@ test("attach to another Mac's session: a dropped link says so, refused input nam
     if (Date.now() > deadline) throw new Error(`never attached: ${err}`);
     await new Promise((r) => setTimeout(r, 10));
   }
-  assert.match(err, /attached to .* \(running\) on Mac Mini, through this Mac/);
+  assert.match(err, new RegExp(String.raw`attached to .* \(running\) on Mac Mini, through this ${THIS_HOST}`));
   f.event("terminal.input_ack", { through_input_seq: 0, error: "E_HOST_LOST" });
   f.event("terminal.resync", { lost_from_seq: 1, lost_through_seq: 1, head_seq: 1 });
   const code = await running;
   assert.equal(code, EXIT.failed, err);
   assert.match(err, /input refused: the link to Mac Mini, which runs this session, closed/);
   assert.match(err, /output from Mac Mini stopped \(its link may have closed\); attaching again/);
-  assert.match(err, /lost the link to Mac Mini: Mac Mini offline, last seen 14:02 UTC; that Mac runs it/);
+  assert.match(err, new RegExp(`lost the link to Mac Mini: Mac Mini offline, last seen 14:02 UTC; that ${THIS_HOST} runs it`));
   assert.equal(f.attaches.length, 2, "one attach again, never a retry loop");
 });
