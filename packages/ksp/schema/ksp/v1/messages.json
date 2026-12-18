@@ -3446,7 +3446,8 @@
       "request": "sync.schema.json#/$defs/sync.status.request",
       "response": "sync.schema.json#/$defs/sync.status.response",
       "event": null,
-      "remote_access": null
+      "remote_access": null,
+      "peer": true
     },
     {
       "type": "sync.catalog",

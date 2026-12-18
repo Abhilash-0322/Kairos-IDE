@@ -234,6 +234,8 @@ export type DaemonOptions = {
   peerTailnet?: import("./launch-devices.js").TailnetSource | undefined;
   peerProbe?: import("./remote/peer/discovery.js").WellKnownProbe | undefined;
   peerRouteFor?: ((origin: string) => import("./remote/peer/links.js").PeerRoute) | undefined;
+  /** Test hook (M21, KAI-193 L6): this Mac's label for its peers; default the host name. Two in-process Macs share one host name. */
+  peerLabel?: (() => string) | undefined;
   /** Test hook (M21): receives the peer service once storage is open. */
   testPeer?: ((service: import("./remote/peer/service.js").PeerService) => void) | undefined;
   /** Test hook (KAI-103): replaces the core agents' model call, so a test needs no provider CLI. */
@@ -2479,6 +2481,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         trace,
         broadcast: (type: string, body: object) => ksp.broadcast(type, body),
         ...(options.peerRouteFor === undefined ? {} : { routeFor: options.peerRouteFor }),
+        ...(options.peerLabel === undefined ? {} : { label: options.peerLabel }),
       });
       options.testPeer?.(peerService);
       resolvePeer(peerService);

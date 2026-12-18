@@ -304,6 +304,17 @@ test("installStateOf reads a peer's sync.status and never guesses installed", ()
   assert.equal(installStateOf({ subscribed_projects: [p] }, p), "installed");
   assert.equal(installStateOf({ something: true }, p), "unknown");
   assert.equal(installStateOf(null, p), "unknown");
+  // KAI-193 L6: L1's sync.status as built: per-project cells per host, and this host's subscriptions.
+  const peer = "01a2bbbb-0000-7000-8000-00000000000b";
+  const other = "01a2cccc-0000-7000-8000-00000000000c";
+  const built = (state, subscriptions = []) => ({ host_id: peer, host: { host_id: peer, subscriptions }, projects: [{ project_id: p, cells: [{ host_id: peer, state }, { host_id: other, state: "up_to_date" }] }] });
+  assert.equal(installStateOf(built("up_to_date"), p), "installed");
+  assert.equal(installStateOf(built("syncing"), p), "installed");
+  assert.equal(installStateOf(built("offline"), p), "installed", "the peer answering keeps the project; offline is about another host");
+  assert.equal(installStateOf(built("data_only"), p), "data_only");
+  assert.equal(installStateOf(built("not_here", [p]), p), "not_installed", "the peer's own cell wins");
+  assert.equal(installStateOf({ host_id: peer, host: { host_id: peer, subscriptions: [p] }, projects: [] }, p), "installed");
+  assert.equal(installStateOf({ host_id: peer, host: { host_id: peer, subscriptions: [] }, projects: [] }, p), "not_installed");
 });
 
 test("Device box: a peer is selectable only online, connected, with the project installed; otherwise it says why", () => {
