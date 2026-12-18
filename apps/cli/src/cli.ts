@@ -13,7 +13,7 @@ import { createBody, providerCreateBody } from "./bodies.js";
 import { open, type Connection, type RuntimeAuth } from "./connect.js";
 import { agentIdentity, contextText, ensureLines, placeBody, placementExit, placementLines, reportAuth, scopeOf, targetFor } from "./data.js";
 import { type Endpoint, EndpointError, readToken, resolveEndpoint } from "./endpoint.js";
-import { EXIT, type ExitCode, KspRequestError, TransportError, describeError } from "./errors.js";
+import { EXIT, OWNER_CODES, type ExitCode, KspRequestError, TransportError, describeError, explainError, ownerVerb } from "./errors.js";
 import { Journal, factRedacted, restore } from "./journal.js";
 import { type Io, journalDetail, journalRow, printResult, receiptLines } from "./render.js";
 import { DEFAULT_RETRIES, DEFAULT_TIMEOUT_MS, receiptOf, resendMutation, runMutation, type RunOptions, type RunResult } from "./runner.js";
@@ -24,6 +24,8 @@ import { WORKSPACE_USAGE, configureRepository, workspaceCommand, workspaceLines,
 import { REMOTE_USAGE, remoteCommand, remoteLines } from "./remote.js";
 import { PEER_USAGE, peerCommand, peerLines } from "./peer.js";
 import { NODE_USAGE, nodeCommand, type NodeDeps } from "./node.js"; // KAI-191
+// KAI-193 L6: the CLI across your Macs (host tags, --host, plain owner errors).
+import { ACROSS_MACS_HELP, agentHostLine, hostOf, launchRefusal, mirroredSessionRow, onHost, ownerInner, ownerResult, pickHost, readMembers, reportedState, type HostTag, type ResolvedHost } from "./hosts.js";
 // KAI-110 lane 1: kairos development (Focus Queue's development command).
 import { DEVELOPMENT_USAGE, developmentCommand, developmentLines } from "./development.js";
 // KAI-117: kairos report (M11 Reports).
@@ -109,7 +111,8 @@ ${ORCHESTRATOR_USAGE}
   kairos cleanup purge
   kairos session create --task <id> --agent <id> [--cwd <dir>] [--cols N] [--rows N]
                         [--env NAME[=VALUE]]... [--resume-arg <arg>]... -- <command> [args...]
-  kairos session list [--task <task_id|key>] [--state <state>]... [--limit N] [--cursor C] [--all]
+  kairos session list [--task <task_id|key>] [--state <state>]... [--host <host_id|label|this>]
+                     [--limit N] [--cursor C] [--all]
   kairos session create --task <id> --provider generic [--agent <id>]
                         [--repository <id>] [--base <ref>] [--cols N] [--rows N] -- <command> [args...]
   kairos session create --task <id> --provider codex --binary <absolute-path>
@@ -128,7 +131,8 @@ ${ORCHESTRATOR_USAGE}
                         turn has ended and nothing was sent to it for that long; --exit-when-done
                         ends it after its first finished turn; --task also takes the task key;
                         --node <name> launches for a cluster node: an agent runs here and sends its
-                        heavy work there, a generic command runs there, and none is a login shell)
+                        heavy work there, a generic command runs there, and none is a login shell;
+                        --host <host_id|label> launches on another of your Macs that has the project)
   kairos session create --provider <name> --prompt <text> [--provider-session <id>] ...
                         (no --task: kairosd places the launch from this directory and the prompt)
   kairos placement --prompt <text> [--task <id|key>] [--cwd <dir>] [--provider-session <id>]
@@ -181,6 +185,7 @@ a URL and a one-time code (10 minutes) and waits for the phone; the code is neve
 Peer sync (M21) keeps your Macs in step over Tailscale. enable turns sync and remote access
 on; join asks a Mac on the same GitHub account; approve it on that Mac after both show the
 same six-digit code. revoke removes a Mac at once; rejoining needs a new approval.
+${ACROSS_MACS_HELP}
 Scope targets: user is "user", project is a project_id, task is a task key. In an
 agent's tool shell (KAIROS_REPORT_TOKEN set) the CLI connects with that token and
 --target defaults to the agent's own project or task; data ensure needs ksp.token.
@@ -190,8 +195,8 @@ A lost answer is retried with the same command_id, so kairosd replays its
 receipt and the command never runs twice. Each command is journaled under
 <support>/cli/commands before it is sent; env values never are.
 
-Exit codes: 0 ok, 1 the command failed (receipted), 2 usage, 3 refused before
-any effect, 4 outcome unknown (run: kairos retry <command_id>), 5 kairosd unreachable.
+Exit codes: 0 ok, 1 the command failed (receipted) or the Mac that runs it is offline, 2 usage,
+3 refused before any effect, 4 outcome unknown (run: kairos retry <command_id>), 5 kairosd unreachable.
 Detach from an attached session with Ctrl-b then d (Ctrl-] also works); the session keeps running.
 `;
 
@@ -301,7 +306,8 @@ async function query<T>(endpoint: Endpoint, io: Io, work: (c: Connection) => Pro
     return await work(connection);
   } catch (error) {
     if (error instanceof KspRequestError) {
-      io.err(`${error.message.split(":")[0]} refused: ${describeError(error.error)}\n`);
+      io.err(`${error.message.split(":")[0]} ${OWNER_CODES.has(error.error.code) ? ownerVerb(error.error) : "refused"}: ${explainError(error.error)}\n`);
+      if (OWNER_CODES.has(error.error.code)) return EXIT.failed; // KAI-193 L6
       return error.error.code === "E_AUTH" ? EXIT.unavailable : EXIT.refused;
     }
     if (error instanceof TransportError) {
@@ -314,31 +320,34 @@ async function query<T>(endpoint: Endpoint, io: Io, work: (c: Connection) => Pro
   }
 }
 
-/** The newest runtime_epoch kairosd holds for a session, paging through `session.list`. */
-async function latestEpoch(connection: Connection, sessionId: string): Promise<number | null> {
+/**
+ * The newest runtime_epoch kairosd holds for a session, paging through `session.list`, with its
+ * owner tag when another Mac runs it (KAI-193 L6).
+ */
+async function latestEpoch(connection: Connection, sessionId: string): Promise<{ epoch: number; host: HostTag | null } | null> {
   let cursor: string | null = null;
-  let best: number | null = null;
+  let best: { epoch: number; host: HostTag | null } | null = null;
   do {
     const page: Record<string, unknown> = await connection.call("session.list", cursor === null ? {} : { cursor });
-    for (const view of page["sessions"] as { session_id: string; runtime_epoch: number }[]) {
-      if (view.session_id === sessionId && (best === null || view.runtime_epoch > best)) best = view.runtime_epoch;
+    for (const view of page["sessions"] as (Record<string, unknown> & { session_id: string; runtime_epoch: number })[]) {
+      if (view.session_id === sessionId && (best === null || view.runtime_epoch > best.epoch)) best = { epoch: view.runtime_epoch, host: hostOf(view) };
     }
     cursor = (page["next_cursor"] as string | null) ?? null;
   } while (cursor !== null);
   return best;
 }
 
-async function keyFor(args: Parsed, endpoint: Endpoint, io: Io): Promise<{ session_id: string; runtime_epoch: number } | ExitCode> {
+async function keyFor(args: Parsed, endpoint: Endpoint, io: Io): Promise<{ session_id: string; runtime_epoch: number; host?: HostTag | null } | ExitCode> {
   const sessionId = args.positionals[0];
   if (sessionId === undefined || args.positionals.length > 1) throw new UsageError("name exactly one session_id");
   if (args.has("epoch")) return { session_id: sessionId, runtime_epoch: intFlag(args, "epoch", 1, 1, 2 ** 32 - 1) };
-  const found = await query(endpoint, io, async (c) => ({ epoch: await latestEpoch(c, sessionId) }));
+  const found = await query(endpoint, io, async (c) => ({ latest: await latestEpoch(c, sessionId) }));
   if (typeof found === "number") return found;
-  if (found.epoch === null) {
+  if (found.latest === null) {
     io.err(`no session ${sessionId} in kairosd\n`);
     return EXIT.refused;
   }
-  return { session_id: sessionId, runtime_epoch: found.epoch };
+  return { session_id: sessionId, runtime_epoch: found.latest.epoch, host: found.latest.host };
 }
 
 /** Composable first-project setup, using the same journal/receipt runner as sessions. */
@@ -524,8 +533,9 @@ const agentUpdateLines = (b: Record<string, unknown>) => {
 const AGENT_RESOLUTIONS = ["completed", "closed", "archived"] as const;
 
 /** KAI-156: `kairos agent get` lines; `revision` is what `kairos agent update --revision` takes. */
-export function agentGetLines(agent: Record<string, unknown>, taskKey: string | null, role: Record<string, unknown> | null, session: Record<string, unknown> | null): string[] {
+export function agentGetLines(agent: Record<string, unknown>, taskKey: string | null, role: Record<string, unknown> | null, session: Record<string, unknown> | null, now = Date.now()): string[] {
   const status = (agent["status"] ?? null) as Record<string, unknown> | null;
+  const host = hostOf(agent); // KAI-193 L6: another Mac runs it; kairosd sent its last report, never a live status.
   const runtime = (agent["runtime"] ?? null) as Record<string, unknown> | null;
   const hooksOff = agent["hooks_off"] as Record<string, unknown> | undefined; // KAI-240
   const waiting = (agent["messages_waiting"] ?? null) as Record<string, unknown> | null;
@@ -533,9 +543,10 @@ export function agentGetLines(agent: Record<string, unknown>, taskKey: string | 
     `agent       ${String(agent["agent_id"])}`,
     `title       ${agent["title"] == null ? "(none)" : String(agent["title"])}`,
     `task        ${taskKey ?? "(key unknown)"} ${String(agent["task_id"])}`,
+    ...(host === null ? [] : [agentHostLine(host, now)]),
     `provider    ${String(agent["provider"])}${agent["model"] ? ` ${String(agent["model"])}` : ""}${agent["effort"] ? ` (${String(agent["effort"])})` : ""}`,
     `role        ${role === null ? "(unknown: this kairosd does not report it)" : `${String(role["role"])} (${String(role["source"])})`}`,
-    `state       ${status === null ? "(no status)" : `${String(status["state"])}${status["since"] ? ` since ${String(status["since"])}` : ""}`}`,
+    `state       ${status === null ? (host === null ? "(no status)" : reportedState(host, null, now)) : `${String(status["state"])}${status["since"] ? ` since ${String(status["since"])}` : ""}`}`,
     ...(hooksOff == null ? [] : [`messages    ${String(hooksOff["text"])}`]),
     `revision    ${String(agent["revision"] ?? "(unknown)")}`,
     `resolution  ${agent["resolution"] == null ? "(open)" : String(agent["resolution"])}${agent["resolved_at"] == null ? "" : ` at ${String(agent["resolved_at"])}`}`,
@@ -679,7 +690,10 @@ async function agentMessage(argv: string[], ctx: RunContext, env: NodeJS.Process
     action: "resume", task_id: agent["task_id"], agent_id: agentId, title: "Message from QChat", prompt: text,
     fire_at: new Date(now).toISOString(), expires_at: new Date(now + grace * 60_000).toISOString(),
   };
-  return printResult(ctx.io, await runMutation("schedule.add", { schedule }, runOptions(args, endpoint, ctx)), args.has("json"), (b) => scheduleLines("schedule.add", b, ctx.timeZone));
+  // KAI-193 L6: another Mac's agent: kairosd sends the message to that Mac, which delivers it.
+  const host = hostOf(agent);
+  return printResult(ctx.io, await runMutation("schedule.add", { schedule }, runOptions(args, endpoint, ctx)), args.has("json"),
+    (b) => [...(host === null ? [] : [`sent to     ${host.label}, which runs the agent`]), ...scheduleLines("schedule.add", b, ctx.timeZone)]);
 }
 
 /** A `kairos settings set` value: JSON when it parses (true, false, null, numbers, quoted text), else the text itself. */
@@ -783,7 +797,7 @@ function onPath(name: string, env: NodeJS.ProcessEnv): string | null {
 }
 
 async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.ProcessEnv): Promise<ExitCode> {
-  const args = parseArgs(argv, spec({ value: ["task", "agent", "cwd", "cols", "rows", "provider", "repository", "base", "binary", "codex-home", "prompt", "provider-session", "role", "permissions", "exit-when-idle", "node", ...MUTATION.value], boolean: ["exit-when-done"], repeat: ["env", "resume-arg"] }));
+  const args = parseArgs(argv, spec({ value: ["task", "agent", "cwd", "cols", "rows", "provider", "repository", "base", "binary", "codex-home", "prompt", "provider-session", "role", "permissions", "exit-when-idle", "node", "host", ...MUTATION.value], boolean: ["exit-when-done"], repeat: ["env", "resume-arg"] }));
   if (args.positionals.length > 0) throw new UsageError(`unexpected ${args.positionals[0]}: put the command after --`);
   let task = args.value("task");
   const agent = args.value("agent");
@@ -805,6 +819,14 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
   const idleExitMinutes = args.has("exit-when-done") ? 0 : args.has("exit-when-idle") ? intFlag(args, "exit-when-idle", 0, 0, 1440) : undefined;
   if (idleExitMinutes !== undefined && provider === undefined) throw new UsageError(`--${args.has("exit-when-done") ? "exit-when-done" : "exit-when-idle"} needs --provider`);
   if ((!task && !placed) || (provider === undefined && !agent)) throw new UsageError("session create needs --task and --agent (or --provider for a new agent)");
+  // KAI-193 L6: --host launches on another of your Macs through this Mac's kairosd (owner.request).
+  const hostName = args.value("host");
+  if (hostName !== undefined) {
+    if (!hostName.trim()) throw new UsageError("--host takes a host_id, a Mac's label, or this");
+    if (placed) throw new UsageError("--host needs --task: a launch without one is placed from this Mac's folder");
+    if (provider === undefined) throw new UsageError("--host needs --provider: a command with --cwd and --env runs on this Mac");
+    if (args.has("node")) throw new UsageError("--host and --node contradict each other: --node names a cluster node of this Mac");
+  }
   // KAI-130: a QChat turn (kairosd sets KAIROS_QCHAT_CHILD=1) may start an agent of an installed provider, never
   // a command, another binary, or extra provider arguments, which would run outside the turn's permission mode.
   if (env["KAIROS_QCHAT_CHILD"] === "1") {
@@ -866,6 +888,23 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
     task = found["task_id"] as string;
     body["task_id"] = task;
   }
+  if (hostName !== undefined) {
+    const target = await query(endpoint, ctx.io, async (c) => {
+      const { members, selfLabel } = await readMembers(c);
+      const host = pickHost(hostName, members, selfLabel);
+      if (host.self) return { host, refusal: null };
+      const taskRow = await findTask(c, task!);
+      return { host, refusal: await launchRefusal(c, host, String(taskRow["project_id"])) };
+    });
+    if (typeof target === "number") return target;
+    if (!target.host.self) {
+      if (target.refusal !== null) {
+        ctx.io.err(`session.create not sent to ${target.host.label}: ${target.refusal}\n`);
+        return EXIT.failed;
+      }
+      return remoteSessionCreate(target.host, body, firstPrompt, task!, args, endpoint, ctx);
+    }
+  }
   const result = await runMutation("session.create", body, runOptions(args, endpoint, ctx));
   const code = printResult(ctx.io, result, args.has("json"), (b) => [...keyLines(b), ...(typeof b["agent_id"] === "string" ? [`agent       ${b["agent_id"]}`] : []), ...(b["placement"] ? placementSummary(b["placement"] as Record<string, unknown>) : [])]);
   // KAI-124: like the desktop's New Agent sheet, the first prompt goes to the task placement agent,
@@ -874,6 +913,32 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
   if (code === EXIT.ok && firstPrompt !== "" && created !== null && created["created"] === true && typeof created["agent_id"] === "string") {
     const recorded = await query(endpoint, { out: () => {}, err: (text: string) => ctx.io.err(`kairos did not record the prompt for naming: ${text}`) }, (c) => c.call("prompt.record", {
       command_id: uuidv7(Date.now()), task_id: task, agent_id: created["agent_id"], prompt: firstPrompt, task_created: false, name_agent: ["title", "description"],
+    }));
+    if (typeof recorded === "number") ctx.io.err("The agent runs; name it with kairos agent update.\n");
+  }
+  return code;
+}
+
+/** A session.create answer's lines, also for one another Mac ran (KAI-193 L6). */
+const createdLines = (b: Record<string, unknown>): string[] => [...keyLines(b), ...(typeof b["agent_id"] === "string" ? [`agent       ${b["agent_id"]}`] : [])];
+
+/**
+ * KAI-193 L6: `session create --host`: the launch, then the first prompt's record, run on the Mac
+ * `host` names, sent through this Mac's kairosd (owner.request) as New Task does. The inner body
+ * carries the same command_id, so a retry replays the owner's receipt and never launches twice.
+ */
+async function remoteSessionCreate(host: { host_id: string; label: string }, body: Record<string, unknown>, firstPrompt: string, taskId: string, args: Parsed, endpoint: Endpoint, ctx: RunContext): Promise<ExitCode> {
+  const options = runOptions(args, endpoint, ctx);
+  const commandId = options.commandId ?? uuidv7(Date.now());
+  const inner = { type: "session.create", body: { ...body, command_id: commandId } };
+  const result = ownerResult(await runMutation("owner.request", { host_id: host.host_id, ...inner }, { ...options, commandId }), inner);
+  const code = printResult(ctx.io, result, args.has("json"), (b) => [...createdLines(b), `host        ${host.label} (the agent runs there; this Mac lists it once sync brings it over)`]);
+  const created = result.status === "done" && result.response?.ok ? result.response.body : null;
+  if (code === EXIT.ok && firstPrompt !== "" && created !== null && created["created"] === true && typeof created["agent_id"] === "string") {
+    const recordId = uuidv7(Date.now());
+    const recorded = await query(endpoint, { out: () => {}, err: (text: string) => ctx.io.err(`kairos did not record the prompt for naming on ${host.label}: ${text}`) }, (c) => c.call("owner.request", {
+      command_id: recordId, host_id: host.host_id, type: "prompt.record",
+      body: { command_id: recordId, task_id: taskId, agent_id: created["agent_id"], prompt: firstPrompt, task_created: false, name_agent: ["title", "description"] },
     }));
     if (typeof recorded === "number") ctx.io.err("The agent runs; name it with kairos agent update.\n");
   }
@@ -970,11 +1035,13 @@ async function sessionResumePaused(argv: string[], ctx: RunContext, env: NodeJS.
 async function sessionTerminate(argv: string[], ctx: RunContext, env: NodeJS.ProcessEnv): Promise<ExitCode> {
   const args = parseArgs(argv, spec({ value: ["epoch", "grace-ms", ...MUTATION.value] }));
   const endpoint = endpointOf(args, env);
-  const key = await keyFor(args, endpoint, ctx.io);
-  if (typeof key === "number") return key;
+  const found = await keyFor(args, endpoint, ctx.io);
+  if (typeof found === "number") return found;
+  const { host, ...key } = found;
   const body = { ...key, grace_ms: intFlag(args, "grace-ms", 1_000, 0, 30_000) };
   const result = await runMutation("session.terminate", body, runOptions(args, endpoint, ctx));
-  return printResult(ctx.io, result, args.has("json"), (b) => [`session     ${key.session_id} epoch ${key.runtime_epoch}`, `state       ${String(b["state"])}`]);
+  // KAI-193 L6: another Mac's session: kairosd sends the terminate to that Mac, which runs it.
+  return printResult(ctx.io, result, args.has("json"), (b) => [`session     ${key.session_id} epoch ${key.runtime_epoch}`, ...(host ? [`host        ${host.label}`] : []), `state       ${String(b["state"])}`]);
 }
 
 /** KAI-156: why kairosd ended a session itself (SessionView.end_cause), as one indented line. */
@@ -987,13 +1054,20 @@ export function endCauseLine(cause: unknown): string {
 }
 
 async function sessionList(argv: string[], ctx: RunContext, env: NodeJS.ProcessEnv): Promise<ExitCode> {
-  const args = parseArgs(argv, spec({ value: ["task", "limit", "cursor"], boolean: ["all"], repeat: ["state"] }));
+  const args = parseArgs(argv, spec({ value: ["task", "limit", "cursor", "host"], boolean: ["all"], repeat: ["state"] }));
   if (args.positionals.length > 0) throw new UsageError(`unexpected ${args.positionals[0]}`);
+  if (args.has("host") && !args.value("host")?.trim()) throw new UsageError("--host takes a host_id, a Mac's label, or this");
   const endpoint = endpointOf(args, env);
   const filter: Record<string, unknown> = {};
   if (args.values("state").length > 0) filter["states"] = args.values("state");
   if (args.has("limit")) filter["limit"] = intFlag(args, "limit", 100, 1, 500);
   const outcome = await query(endpoint, ctx.io, async (c) => {
+    // KAI-193 L6: --host keeps one Mac's rows; an unknown Mac is a usage error naming the members.
+    let host: ResolvedHost | null = null;
+    if (args.has("host")) {
+      const { members, selfLabel } = await readMembers(c);
+      host = pickHost(args.value("host")!, members, selfLabel);
+    }
     // KAI-156: --task takes a key (any case) or a task_id, as `kairos schedule` does.
     if (args.has("task")) {
       const taskId = await taskIdFor(c, args.value("task") ?? "");
@@ -1005,7 +1079,7 @@ async function sessionList(argv: string[], ctx: RunContext, env: NodeJS.ProcessE
     let next: string | null = null;
     do {
       const page: Record<string, unknown> = await c.call("session.list", { ...filter, ...(cursor === null ? {} : { cursor }) });
-      sessions.push(...(page["sessions"] as Record<string, unknown>[]));
+      sessions.push(...(page["sessions"] as Record<string, unknown>[]).filter((s) => host === null || onHost(s, host)));
       next = (page["next_cursor"] as string | null) ?? null;
       cursor = next;
     } while (args.has("all") && next !== null);
@@ -1022,10 +1096,13 @@ async function sessionList(argv: string[], ctx: RunContext, env: NodeJS.ProcessE
     return EXIT.ok;
   }
   const now = Date.now();
-  const rows = outcome.sessions.map((s) =>
-    [String(s["session_id"]), String(s["runtime_epoch"]).padStart(5), `${String(s["cols"])}x${String(s["rows"])}`.padEnd(7), formatStatus(s as SessionStatusInput, now, outcome.statuses?.get(sessionStatusKey(s as Record<string, unknown> & Key)))].join("  ") +
-    (s["remediation"] ? `\n    remediation: ${String(s["remediation"])}` : "") + endCauseLine(s["end_cause"]),
-  );
+  const rows = outcome.sessions.map((s) => {
+    // KAI-193 L6: another Mac's session shows that Mac and its last report, never a live status of its own.
+    const host = hostOf(s);
+    if (host !== null) return mirroredSessionRow(s, host, now);
+    return [String(s["session_id"]), String(s["runtime_epoch"]).padStart(5), `${String(s["cols"])}x${String(s["rows"])}`.padEnd(7), formatStatus(s as SessionStatusInput, now, outcome.statuses?.get(sessionStatusKey(s as Record<string, unknown> & Key)))].join("  ") +
+    (s["remediation"] ? `\n    remediation: ${String(s["remediation"])}` : "") + endCauseLine(s["end_cause"]);
+  });
   ctx.io.out(`${["session_id                            epoch  size     status", ...rows].join("\n")}\n`);
   if (outcome.next_cursor) ctx.io.out(`more: kairos session list --cursor ${outcome.next_cursor} (or --all)\n`);
   return EXIT.ok;
@@ -1035,11 +1112,13 @@ async function sessionAttach(argv: string[], ctx: RunContext, env: NodeJS.Proces
   const args = parseArgs(argv, spec({ value: ["epoch", "view-id"], boolean: ["read-only", "takeover"] }));
   if (args.has("read-only") && args.has("takeover")) throw new UsageError("--read-only and --takeover contradict each other");
   const endpoint = endpointOf(args, env);
-  const key = await keyFor(args, endpoint, ctx.io);
-  if (typeof key === "number") return key;
+  const found = await keyFor(args, endpoint, ctx.io);
+  if (typeof found === "number") return found;
+  const { host, ...key } = found;
   return attach({
     endpoint,
     key,
+    ...(host ? { host: { label: host.label } } : {}), // KAI-193 L6: kairosd relays another Mac's terminal.
     viewId: args.value("view-id") ?? `cli-${randomUUID()}`,
     readOnly: args.has("read-only"),
     takeover: args.has("takeover"),
@@ -1162,7 +1241,8 @@ async function retry(argv: string[], ctx: RunContext, env: NodeJS.ProcessEnv): P
     ctx.io.err(`cannot retry ${id}: ${(error as Error).message}\n`);
     return EXIT.refused;
   }
-  const result = await resendMutation(entry, body, options);
+  const sent = await resendMutation(entry, body, options);
+  const result = entry.type === "owner.request" ? ownerResult(sent, ownerInner(body)) : sent; // KAI-193 L6
   if (entry.type === "data.place") return printPlacement(ctx.io, result, args.has("json"));
   return printResult(ctx.io, result, args.has("json"), (b) => {
     if (entry.type === "project.create") return [`project     ${String(b["project_id"])}`, `name        ${String(b["name"])}`];
@@ -1173,6 +1253,7 @@ async function retry(argv: string[], ctx: RunContext, env: NodeJS.ProcessEnv): P
     if (entry.type.startsWith("workspace.") || entry.type === "repository.configure") return workspaceLines(entry.type, b);
     if (entry.type.startsWith("remote.") || entry.type.startsWith("device.")) return remoteLines(entry.type, b);
     if (entry.type.startsWith("peer.")) return peerLines(entry.type, b); // KAI-193 lane L2
+    if (entry.type === "owner.request") return ownerInner(body).type === "session.create" ? createdLines(b) : []; // KAI-193 L6
     if (/^development\.(sync|map|contract_[a-z_]+)$/.test(entry.type)) return developmentToolsLines(entry.type, b); // KAI-110 lane 2
     if (entry.type === "task.create") return taskCreateLines(b, endpoint.support);
     if (entry.type === "task.update") return taskUpdateLines(b);
