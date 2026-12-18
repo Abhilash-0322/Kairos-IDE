@@ -23,6 +23,7 @@ Check 'every Windows processor has a Node checksum' ([bool](Get-DependencyList).
 $shell = (Get-Process -Id $PID).Path
 Check 'a program''s exit code comes back alone' ((Invoke-Program $shell @('-NoProfile', '-Command', 'Write-Output out; [Console]::Error.WriteLine("err"); exit 5')) -eq 5)
 Check 'a command that fails to start is a failure' ((& { $Yes = $true; Invoke-Agreed 'Testing:' 'no-such-program-here' }) -ne 0)
+if ($env:OS -eq 'Windows_NT') { Check 'native stderr does not fail a successful agreed command' ((& { $Yes = $true; Invoke-Agreed 'Testing:' 'cmd.exe /d /c "echo native-stderr 1>&2"' }) -eq 0) }
 
 # Stand-ins: record each program, answer from a table.
 $script:calls = @(); $script:codes = @{}; $script:reads = @{}; $script:reports = @()
