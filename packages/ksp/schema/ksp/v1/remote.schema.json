@@ -745,6 +745,61 @@
         "note"
       ]
     },
+    "NodeAccount": {
+      "type": "object",
+      "$comment": "KAI-306: one agent CLI on a node. It never carries an account, an email address, a token, a code or the CLI's own text.",
+      "properties": {
+        "provider": {
+          "enum": [
+            "codex",
+            "claude",
+            "kimi",
+            "copilot",
+            "antigravity"
+          ]
+        },
+        "state": {
+          "enum": [
+            "signed_in",
+            "signed_out",
+            "setup_unfinished",
+            "not_installed",
+            "unknown"
+          ],
+          "$comment": "setup_unfinished: signed in, but the CLI's first-run setup would stop every agent. unknown: it could not be checked; reason says why."
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 300
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "One of Kairos's own sentences, for unknown only."
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[0-9]+(\\.[0-9]+)+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "state",
+        "reason",
+        "version"
+      ]
+    },
     "LaunchDevice": {
       "type": "object",
       "$comment": "KAI-190: one desktop on the tailnet (macOS, Linux, Windows; phones and tablets are never listed). This Mac is first, self true, always online and launchable. KAI-193 L5: another Mac is launchable when it is online, in the peer set (host_id), and has the request's project installed; otherwise launchable is false with a reason.",
@@ -1010,6 +1065,66 @@
         "disk_free_bytes",
         "jobs",
         "screens",
+        "observed_at"
+      ]
+    },
+    "node.accounts.request": {
+      "type": "object",
+      "$comment": "KAI-306. One SSH round trip on request, never on a timer. Without provider it checks them all. Signing in is no request: the user does it in a terminal window (kairos node sign-in).",
+      "properties": {
+        "node": {
+          "$ref": "#/$defs/NodeName"
+        },
+        "provider": {
+          "enum": [
+            "codex",
+            "claude",
+            "kimi",
+            "copilot",
+            "antigravity"
+          ]
+        }
+      },
+      "required": [
+        "node"
+      ]
+    },
+    "node.accounts.response": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "$ref": "#/$defs/NodeName"
+        },
+        "reachable": {
+          "type": "boolean"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 300
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NodeAccount"
+          },
+          "maxItems": 8
+        },
+        "observed_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "node",
+        "reachable",
+        "note",
+        "accounts",
         "observed_at"
       ]
     },

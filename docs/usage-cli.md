@@ -700,6 +700,26 @@ JSON. Inside an agent's tool shell (`KAIROS_REPORT_TOKEN`) `--task` defaults to 
 | `kairos canvas list \| pending [--task <KEY>]` | Lists canvases, or only those with feedback waiting. |
 | `kairos canvas browser <file.html> [--task <KEY>] [--no-open]` | Prints a `http://127.0.0.1:<port>/canvas/b/<token>/` link to the canvas editor that kairosd serves, and opens it in the default browser unless `--no-open`. The page keeps working while Kairos.app is quit. Its edits, viewport, and unsent message autosave to the canvas's draft, which the desktop panel and the phone restore too. The link is a 7-day capability for that canvas only; anyone on this Mac who has it can edit the canvas. |
 
+## node
+
+A **node** is a computer reached only over SSH: a `Host` in your `~/.ssh/config`. Name it with `--node <n>`, or set `KAIROS_NODE`. `kairos node --help` lists the job commands. Design: M12 section 13 (`docs/modules/m12-remote.md`).
+
+### `kairos node accounts [--node <n>] [--json]`
+
+Shows each agent CLI on the node: signed in, signed out, setup unfinished, not installed, or could not check with the reason, plus its version. It reads only. It never shows an account name.
+
+### `kairos node sign-in <codex|claude|kimi|copilot|antigravity> [--node <n>]`
+
+Runs that CLI's own login on the node, in this terminal. Open the link it shows on this computer, then do what it asks. Exit 0 means the CLI now reports that it is signed in.
+
+- The sign-in is stored on the node. Whoever administers that computer could use it.
+- It is for a person at a terminal. It refuses an agent's shell, a pipe, and `--json`.
+- Codex needs device codes turned on in ChatGPT's security settings.
+
+### `kairos node configure <n> [--queue <dir> | --no-queue] [--proxy http://<host>:<port> | --no-proxy]`
+
+`--queue` uses the job folder the node's owner set up. `--proxy` names the web proxy the node needs for sign-ins and their checks; your own shell profile there wins if it sets one. A proxy with a user name or password is refused.
+
 ## schedule
 
 A schedule runs something at a time you pick. It is one of three kinds:

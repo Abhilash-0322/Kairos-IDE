@@ -341,6 +341,12 @@ export function createDemoDaemon(options = {}) {
           { label: "ubuntu", kind: "vm", port: 5901, available: true, note: null },
         ], observed_at: new Date().toISOString() };
       },
+      // KAI-306: one row per state.
+      "node.accounts": async (body) => {
+        await new Promise((done) => later(done, 600));
+        const rows = [["codex", "signed_in", null, "0.177.4"], ["claude", "unknown", "The keychain on build-2 is locked, so the CLI could not read its sign-in over SSH", "2.1.352"], ["kimi", "not_installed", null, null], ["copilot", "signed_out", null, "1.0.121"], ["antigravity", "setup_unfinished", null, "1.6.0"]];
+        return { node: body.node, reachable: true, note: null, accounts: rows.filter(([p]) => body.provider === undefined || body.provider === p).map(([provider, state, reason, version]) => ({ provider, state, reason, version })), observed_at: new Date().toISOString() };
+      },
       "node.screen.open": () => ({ url: "vnc://127.0.0.1:52291", local_port: 52291, reused: false }),
     } : {}),
     "event.subscribe": (body, connection) => {

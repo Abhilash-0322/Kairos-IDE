@@ -133,6 +133,7 @@ export const TABLE_CLASSES: Readonly<Record<string, SyncClass>> = {
   command_receipts: "local",
   events: "local",
   devices: "local",
+  device_settings: "local",
   pairing_offers: "local",
   remote_settings: "local",
   user_prompts: "local",

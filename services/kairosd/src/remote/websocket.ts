@@ -104,6 +104,9 @@ export class WebSocketConnection {
     this.#options = options;
     socket.on("data", (chunk: Buffer) => this.#data(chunk));
     socket.on("error", () => socket.destroy());
+    // An upgraded socket stays half open after the peer ends its side: end ours too, so a phone that
+    // left counts as gone at once, not at the ping timeout.
+    socket.on("end", () => socket.end());
     socket.on("close", () => this.#finish(1006, "connection lost"));
     this.#ping = setInterval(() => {
       if (Date.now() - this.#lastHeard > 2 * options.pingMs) {

@@ -170,7 +170,7 @@ export function QChatOrchestratorSection(props: { ctx: SettingsContext }) {
   const s = ctx.settings;
   return (
     <SettingsSection title="QChat Orchestrator" detail={ORCHESTRATOR_SECTION_DETAIL}>
-      <QChatPosition />
+      {ctx.otherDevice === undefined ? <QChatPosition /> : null}
       <ModelRows ctx={ctx} mode="orchestrator" label="Orchestrator agent" />
       <OrchestratorPermission ctx={ctx} />
       {s?.["qchat.orchestrator.provider"] !== "copilot" && s?.["qchat.orchestrator.provider"] !== "kimi" ? <SettingCaption>{ORCHESTRATOR_PERMISSION_HELP}</SettingCaption> : null}
@@ -179,7 +179,7 @@ export function QChatOrchestratorSection(props: { ctx: SettingsContext }) {
         onChange={(next) => ctx.change({ "qchat.orchestrator.watch": next })} />
       <SettingToggle label="Quiet while it watches" badge="Experimental" detail={QUIET_HELP} checked={s?.["qchat.orchestrator.quiet"] !== false} disabled={ctx.disabled}
         onChange={(next) => ctx.change({ "qchat.orchestrator.quiet": next })} />
-      <SettingCaption>When it needs you, it notifies you as Notifications › Orchestrator needs you sets (This {remoteHost()} is on by default).</SettingCaption>
+      <SettingCaption>When it needs you, it notifies you as Notifications › Orchestrator needs you sets ({ctx.otherDevice ?? `This ${remoteHost()}`} is on by default).</SettingCaption>
       <OrchestratorColor ctx={ctx} />
     </SettingsSection>
   );

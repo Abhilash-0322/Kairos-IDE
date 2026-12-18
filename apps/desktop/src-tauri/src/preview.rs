@@ -167,6 +167,7 @@ const KAIROS_COMMANDS = {
   open_external: { target: "https://tailscale.com/download/mac" },
   provider_status: { provider: "codex" },
   provider_sign_in: { provider: "codex" },
+  node_sign_in: { node: "build-2", provider: "codex" },
   failure_reports: { mode: null },
   probe_report: { report: "C16 BREACH: probe_report ran inside the preview webview" },
 };
@@ -318,6 +319,7 @@ mod tests {
         "open_external",
         "provider_status",
         "provider_sign_in",
+        "node_sign_in",
         "failure_reports",
         "probe_report",
     ];
