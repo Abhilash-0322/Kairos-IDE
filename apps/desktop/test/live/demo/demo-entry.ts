@@ -7,6 +7,7 @@ import { installHostBridge } from "../../../src/renderer/bridge.js";
 import { ControlConnection } from "../../../src/renderer/bridge/control.js";
 import { CALLABLE_TYPES } from "../../../src/renderer/bridge/create.js";
 import { TerminalViews } from "../../../src/renderer/bridge/terminal.js";
+import { viewPrefs } from "../../../src/renderer/shell/view-prefs.js";
 import { createDemoBridge, DEMO_MARKER } from "./demo-bridge.mjs";
 
 /** The demo stand-in for tauri-entry's currentSurface (KAI-119): `?surface=queue` renders the compact queue window. */
@@ -18,6 +19,7 @@ export function installTauriBridge(): boolean {
   const query = new URLSearchParams(globalThis.location.search);
   const still = query.get("live") === "0";
   const warnings: string[] = [];
+  const opened: string[] = [];
   const demo = createDemoBridge({
     ControlConnection, TerminalViews, allowlist: CALLABLE_TYPES, registry: kspBrowserRegistry(),
     warn: (message: string) => { warnings.push(message); console.warn(message); },
@@ -37,6 +39,8 @@ export function installTauriBridge(): boolean {
     drain: query.get("drain") === "1",
     // KAI-246: `?builds=1` fills the heavy-build queue; with `drain=1`, a pressed drain waits in it.
     builds: query.get("builds") === "1",
+    // KAI-191: `?nodes=1` adds SSH nodes behind a gateway, turns the capacity panel on, and records Open screen.
+    nodes: query.get("nodes") === "1",
     // KAI-220: `?pause=<ms>` sets how long an agent's Pause takes; `?pause=fail` refuses it.
     pauseMs: Number(query.get("pause") ?? 2_000) || 0,
     pauseFails: query.get("pause") === "fail",
@@ -53,6 +57,7 @@ export function installTauriBridge(): boolean {
     if (agentId !== undefined) globalThis.localStorage.setItem("kairos.selectedAgent", agentId);
     // KAI-128 lane 3: `?schedule=1` defaults the Schedule page to every project so the demo's
     // two projects both draw, and skips the first-run walkthrough so the page is unobstructed.
+    if (query.get("nodes") === "1") viewPrefs.update({ capacityPanel: true });
     if (query.get("schedule") === "1") {
       globalThis.localStorage.setItem("kairos.schedule.prefs", JSON.stringify({ rangeHours: 72, allProjects: true, zone: "" }));
       globalThis.localStorage.setItem("kairos.walkthrough.completedAt", new Date().toISOString());
@@ -64,9 +69,9 @@ export function installTauriBridge(): boolean {
   // real mount in App.tsx).
   if (query.get("schedule") === "1") void import("./demo-schedule.js").then((m) => m.mountScheduleDemo());
   (globalThis as { __kairosDemo?: unknown }).__kairosDemo = {
-    marker: DEMO_MARKER, ids: demo.daemon.ids, daemon: demo.daemon, bridge: demo.bridge, warnings,
+    marker: DEMO_MARKER, ids: demo.daemon.ids, daemon: demo.daemon, bridge: demo.bridge, warnings, opened,
   };
-  installHostBridge(demo.bridge);
+  installHostBridge(query.get("nodes") === "1" ? Object.assign(demo.bridge, { shell: { openExternal: async (target: string) => { opened.push(target); } } }) : demo.bridge);
   addEventListener("pagehide", () => demo.dispose());
   return true;
 }

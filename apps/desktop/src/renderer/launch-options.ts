@@ -454,6 +454,11 @@ export function profilePlan(profile: LaunchProfile, choices: LaunchChoices, prom
   }
 }
 
+/** KAI-191: the plan for a cluster node. kairosd runs an agent here with the node named in its brief, and a terminal on the node. */
+export function nodePlan<P extends { options: Record<string, unknown> }>(plan: P, node: string | undefined): P {
+  return node === undefined ? plan : { ...plan, options: { ...plan.options, node } };
+}
+
 /** What New Task tells the user about where the launch went. */
 export function placementNote(placement: Record<string, unknown> | undefined): string | null {
   if (placement === undefined) return null;

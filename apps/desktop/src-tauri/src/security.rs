@@ -56,11 +56,7 @@ pub fn app_origins(dev: bool, dev_url: Option<&Url>) -> Vec<String> {
     if dev {
         return dev_url.map(origin_of).into_iter().collect();
     }
-    if cfg!(windows) {
-        vec!["http://tauri.localhost".into(), "https://tauri.localhost".into()]
-    } else {
-        vec!["tauri://localhost".into()]
-    }
+    if cfg!(windows) { vec!["http://tauri.localhost".into(), "https://tauri.localhost".into()] } else { vec!["tauri://localhost".into()] }
 }
 
 pub fn is_app_origin(origin: &str, app_origins: &[String]) -> bool {
@@ -116,12 +112,7 @@ pub fn canvas_frame_url(url: &Url) -> bool {
 /// the frame that sent the call for its ACL only and gives commands no way to
 /// read it, so the per-call origin gate is the ACL (no remote capability)
 /// plus `workbench_may_navigate`. M13 section 9.3 rule 3 records the limit.
-pub fn check_caller(
-    webview_label: &str,
-    window_label: &str,
-    origin: &str,
-    app_origins: &[String],
-) -> Result<(), IpcError> {
+pub fn check_caller(webview_label: &str, window_label: &str, origin: &str, app_origins: &[String]) -> Result<(), IpcError> {
     if webview_label != WORKBENCH {
         return Err(IpcError::sender(format!("webview {webview_label:?} is not the workbench webview")));
     }
@@ -137,12 +128,7 @@ pub fn check_caller(
 /// Relay rule 3 for the KSP relay commands: the workbench (as `check_caller`)
 /// or the compact queue webview `queue` in the `queue` window, on the app
 /// origin. The relay then gives a queue connection the read-only allowlist.
-pub fn check_relay_caller(
-    webview_label: &str,
-    window_label: &str,
-    origin: &str,
-    app_origins: &[String],
-) -> Result<Surface, IpcError> {
+pub fn check_relay_caller(webview_label: &str, window_label: &str, origin: &str, app_origins: &[String]) -> Result<Surface, IpcError> {
     if webview_label == QUEUE || window_label == QUEUE {
         if webview_label != QUEUE || window_label != QUEUE {
             return Err(IpcError::sender(format!("webview {webview_label:?} in window {window_label:?} is not the compact queue webview")));
@@ -278,10 +264,7 @@ mod tests {
         ];
         let security = security_config();
         for key in ["csp", "devCsp"] {
-            let mut want: Vec<(String, Vec<String>)> = expected
-                .iter()
-                .map(|(n, s)| (n.to_string(), s.iter().map(|v| v.to_string()).collect()))
-                .collect();
+            let mut want: Vec<(String, Vec<String>)> = expected.iter().map(|(n, s)| ((*n).to_string(), s.iter().map(ToString::to_string).collect())).collect();
             if key == "devCsp" {
                 // Dev adds only the Vite HMR socket.
                 want[2].1.push("ws://localhost:5173".into());
@@ -366,7 +349,10 @@ mod tests {
         );
         // KAI-119: both app windows go through that one guard.
         assert!(lib.contains("guarded(WebviewWindowBuilder::from_config(app.handle(), &window_config)?, app_origins)"), "the workbench window is guarded");
-        assert!(lib.contains("WebviewWindowBuilder::new(app, QUEUE,") && lib.contains("guarded(builder, shell.app_origins.clone())"), "the compact queue window is guarded");
+        assert!(
+            lib.contains("WebviewWindowBuilder::new(app, QUEUE,") && lib.contains("guarded(builder, shell.app_origins.clone())"),
+            "the compact queue window is guarded"
+        );
         assert_eq!(lib.matches("WebviewWindowBuilder::").count(), 2, "every app window is built where the guard is checked");
     }
 
@@ -414,7 +400,7 @@ mod tests {
             format!("https://mac.tail1234.ts.net:8443/canvas/b/{token}/"),
             format!("https://mac.tail1234.ts.net:8443/canvas/frame/{}/index.html", &token[1..]),
             format!("https://mac.tail1234.ts.net:8443/canvas/frame/{}!/index.html", &token[1..]),
-            format!("https://mac.tail1234.ts.net:8443/"),
+            "https://mac.tail1234.ts.net:8443/".to_string(),
             format!("https://ts.net/canvas/frame/{token}/index.html"),
             format!("https://mac.ts.net.evil.example/canvas/frame/{token}/index.html"),
             format!("https://evil-ts.net/canvas/frame/{token}/index.html"),

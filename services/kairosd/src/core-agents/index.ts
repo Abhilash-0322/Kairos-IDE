@@ -206,7 +206,7 @@ export function createCoreAgents(options: CoreAgentsOptions): CoreAgents {
       const page = await options.identity.tasksAfter(null, after, PAGE);
       for (const t of page) {
         if (t.task_id === taskId) current = t.key.toUpperCase();
-        if (OPEN_STATUSES.has(t.status)) tasks.push({ id: t.key.toUpperCase(), project_id: t.project_id, title: t.title, summary: t.summary ?? "" });
+        if (OPEN_STATUSES.has(t.status) && !t.archived) tasks.push({ id: t.key.toUpperCase(), project_id: t.project_id, title: t.title, summary: t.summary ?? "" });
       }
       if (page.length < PAGE) break;
       after = page[page.length - 1]!.task_id;
@@ -217,12 +217,12 @@ export function createCoreAgents(options: CoreAgentsOptions): CoreAgents {
   /** Deferred-task creation, one at a time: two agents' prompts often defer the same work at once. */
   let creating: Promise<unknown> = Promise.resolve();
 
-  /** Creates a deferred task, or answers the open task in the project that already describes it. */
+  /** Creates a deferred task, or answers the open task in the project that already describes it (never an archived one: the request would be lost). */
   function deferTask(atom: Atom): Promise<{ task_id: string | null; duplicate: boolean }> {
     const work = creating.catch(() => undefined).then(async () => {
       for (let after: string | null = null; ;) {
         const page = await options.identity.tasksAfter(atom.target_id, after, PAGE);
-        const same = page.find((t) => OPEN_STATUSES.has(t.status) && sameWork(t.summary ?? "", atom.text));
+        const same = page.find((t) => OPEN_STATUSES.has(t.status) && !t.archived && sameWork(t.summary ?? "", atom.text));
         if (same !== undefined) return { task_id: same.task_id, duplicate: true };
         if (page.length < PAGE) break;
         after = page[page.length - 1]!.task_id;

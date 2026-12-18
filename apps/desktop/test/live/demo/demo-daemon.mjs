@@ -69,6 +69,7 @@ export function createDemoDaemon(options = {}) {
     providers = false,
     drain = false,
     builds = false, // KAI-246
+    nodes = false, // KAI-191
     pauseMs = 2_000,
     pauseFails = false,
     registry = null,
@@ -249,6 +250,10 @@ export function createDemoDaemon(options = {}) {
     return refuse("E_NOT_FOUND", `no ${root.kind} root for that id`, { root_kind: root.kind, ...missing });
   }
 
+  // KAI-295: the task cleaner. A run lasts one poll; it archives nothing in the demo's queue.
+  let cleaner = { running: false, started_at: null, finished_at: null, model: null, checked: 0, held_back: 0, error: null, items: [] };
+  const cleaned = (n, key, title, outcome, reason) => ({ task_id: `0193a6f0-7c1e-7d2a-9b3c-4d5e6f70c0${n}`, key, title, project_name: "Kairos", outcome, reason });
+
   // ---------------------------------------------------------------- request handlers
   const handlers = {
     // KAI-173: the status bar's usage-limit meters. Claude's 5-hour window resets 2 page minutes
@@ -262,6 +267,20 @@ export function createDemoDaemon(options = {}) {
         { model: "gpt-6.1-terra", label: "GPT-6.1 Terra", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"] },
       ], observed_at: new Date().toISOString(), stale: false },
     ], unread: [] }),
+    "cleaner.report": () => {
+      const now = cleaner;
+      if (cleaner.running) cleaner = { ...cleaner, running: false, finished_at: new Date().toISOString(), model: "claude-sonnet-5-5", checked: 92, held_back: 3, items: [
+        cleaned("01", "KAI-254", "Add DCO and CLA", "archived", "Commit \"docs: add the DCO, a CLA and a contributing guide\" does what this asks."),
+        cleaned("02", "KAI-210", "Push L1 B2", "archived", "Repeats KAI-206: push L1 B2 after the freeze."),
+        cleaned("03", "KAI-241", "Add project-wide review scope", "ask", "Its log says \"task delivered\" and installed; only your click-through of the Review tabs remains."),
+        cleaned("04", "KAI-164", "Schedule phone access change", "ask", "The 2 a.m. slot on December 8 has long passed, but nothing shows the access change was scheduled."),
+      ] };
+      return now;
+    },
+    "cleaner.run": () => (cleaner = { ...cleaner, running: true, started_at: new Date().toISOString(), finished_at: null, checked: 0, held_back: 0, items: [] }),
+    "cleaner.decide": (body) => (cleaner = { ...cleaner, items: body.archive
+      ? cleaner.items.map((i) => (body.task_ids.includes(i.task_id) ? { ...i, outcome: "archived" } : i))
+      : cleaner.items.filter((i) => !body.task_ids.includes(i.task_id)) }),
     "usage.limits": () => {
       const at = (hours) => new Date(Date.now() + hours * 3_600_000).toISOString();
       return { providers: [
@@ -295,9 +314,34 @@ export function createDemoDaemon(options = {}) {
         { device_id: "nDemo1CNTRL", name: "demo-mac", dns_name: "demo-mac.example-tailnet.ts.net", os: "macOS", online: true, self: true, last_seen: null, launchable: true, reason: null },
         { device_id: "nDemo2CNTRL", name: "Mac mini", dns_name: "mac-mini.example-tailnet.ts.net", os: "macOS", online: true, self: false, last_seen: null, launchable: false, reason: "Kairos cannot launch on another device yet" },
         { device_id: "nDemo3CNTRL", name: "linux-tower", dns_name: "linux-tower.example-tailnet.ts.net", os: "linux", online: false, self: false, last_seen: new Date(Date.now() - 3 * 86_400_000).toISOString(), launchable: false, reason: "Offline" },
+        // KAI-191: `?nodes=1` adds a gateway that cannot launch itself, with SSH nodes behind it.
+        ...(nodes ? [{ device_id: "nDemo4CNTRL", name: "Gateway MacBook Pro", dns_name: "gateway.example-tailnet.ts.net", os: "macOS", online: true, self: false, last_seen: null, launchable: false, reason: "Shared from another Tailscale account: Kairos launches only on your own devices", nodes: [
+          { node: "build-2", gateway: true, host: "192.0.2.2", launchable: true, reason: null },
+          { node: "build-3", gateway: true, host: "192.0.2.3", launchable: true, reason: null },
+          { node: "build-4", gateway: true, host: "192.0.2.4", launchable: false, reason: "SSH asks for a password" },
+        ] }] : []),
       ],
       observed_at: new Date().toISOString(),
     }),
+    // KAI-191: build-2 answers after a second, build-3 never does.
+    ...(nodes ? {
+      "capacity.get": async (body) => {
+        if (body.node !== undefined) await new Promise((done) => later(done, 1_000));
+        if (body.node === "build-3") refuse("E_NODE_UNREACHABLE", "build-3 did not answer over SSH");
+        const there = body.node !== undefined;
+        return { sampled_at: new Date().toISOString(), cpu_used_fraction: there ? 0.34 : 0.81, cpu_core_count: there ? 12 : 10, memory_used_fraction: there ? 0.41 : 0.79,
+          memory_used_bytes: there ? 14_100_000_000 : 20_300_000_000, memory_total_bytes: there ? 34_400_000_000 : 25_800_000_000, swap_used_bytes: there ? 0 : 1_200_000_000, live_agent_count: there ? 1 : 6, trend: "steady" };
+      },
+      "node.status": async (body) => {
+        await new Promise((done) => later(done, 600));
+        if (body.node === "build-3") refuse("E_NODE_UNREACHABLE", "build-3 did not answer over SSH");
+        return { node: body.node, reachable: true, note: null, model: "Mac18,5", os: "macOS 27.2.1", arch: "arm64", disk_free_bytes: 196_353_306_624, jobs: [], screens: [
+          { label: body.node, kind: "node", port: 5900, available: false, note: "Screen Sharing allows admins only" },
+          { label: "ubuntu", kind: "vm", port: 5901, available: true, note: null },
+        ], observed_at: new Date().toISOString() };
+      },
+      "node.screen.open": () => ({ url: "vnc://127.0.0.1:52291", local_port: 52291, reused: false }),
+    } : {}),
     "event.subscribe": (body, connection) => {
       connection.subscription = uuidv7();
       return { subscription_id: connection.subscription, cursor: `demo-cursor-${eventSeq}` };

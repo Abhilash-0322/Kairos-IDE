@@ -39,6 +39,7 @@ import { Empty } from "./common.js";
 import { accessReason, allows, controlOf, useDeviceAccess, type DeviceAccess } from "./device-access.js";
 import { TEXT_SIZE_DEFAULT, onTerminalPrefs, terminalPrefsSnapshot, type TerminalPrefs } from "./preferences.js";
 import { terminalColorVars, useTerminalTheme } from "./terminal-theme.js";
+import { cliLabel } from "../queue/agent-labels.js";
 import { useMarkViewed } from "../viewed.js";
 import { GridIcon, usePinch } from "./SessionGrid.js";
 import { hostBadge, hostStateText, hostTagOf, ownerBlocked } from "../peer-host.js"; // KAI-193 L5
@@ -114,9 +115,9 @@ const IOS_NO_ZOOM_PX = 16;
  * row (Claude Code's ❯), so it scrolls with the terminal and the lines below that row (the
  * permission mode, status) stay visible; with no such row it is the terminal's last line. It
  * stays a native text field so autocorrect, dictation, and paste work. A draft typed on the Mac
- * shows as the placeholder. Sending types the message and then Enter as a separate write (KAI-122).
+ * shows as the placeholder. Sending writes the message and then Enter on its own (agent-message.ts).
  */
-function PromptLine(props: { handle: TerminalViewHandle | null; ended: boolean; size: number; macDraft?: string | null; onSent: (message: string | null) => void }) {
+function PromptLine(props: { handle: TerminalViewHandle | null; provider: string; ended: boolean; size: number; macDraft?: string | null; onSent: (note: SendNote | null) => void }) {
   const [text, setText] = useState("");
   const boxRef = useRef<HTMLSpanElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -136,13 +137,9 @@ function PromptLine(props: { handle: TerminalViewHandle | null; ended: boolean; 
     event.preventDefault();
     const message = text.trim();
     if (message === "" || props.handle === null || props.ended) return;
-    // The agent's prompt reads a line: the text, then Enter (a carriage return,
-    // as a keyboard sends) as its own write, so the TUI does not take the pair
-    // for a paste and keep the Enter as a newline (KAI-122).
-    props.handle.sendText(message);
-    props.handle.sendText("\r");
-    setText("");
-    props.onSent(message);
+    const refused = props.handle.sendMessage(message, props.provider);
+    props.onSent({ sent: refused === null, text: refused ?? message });
+    if (refused === null) setText("");
   };
   return (
     <form className="m-send" onSubmit={send} style={{ fontSize: `${props.size}px` }}>
@@ -159,12 +156,16 @@ function PromptLine(props: { handle: TerminalViewHandle | null; ended: boolean; 
   );
 }
 
+/** What became of the last message: its text once sent, else why it was not. */
+export type SendNote = { sent: boolean; text: string };
+
 /** Below the terminal: what was last sent, and Take control or Release. */
-function OperateBar(props: { handle: TerminalViewHandle | null; leaseHeld: boolean; ended: boolean; sent: string | null }) {
-  const { sent } = props;
+function OperateBar(props: { handle: TerminalViewHandle | null; leaseHeld: boolean; ended: boolean; note: SendNote | null }) {
+  const { note } = props;
   return (
     <div className="m-operate">
-      {sent !== null ? <p className="m-dim" role="status">Sent: {sent.length > 60 ? `${sent.slice(0, 60)}…` : sent}</p> : null}
+      {note === null ? null : note.sent ? <p className="m-dim" role="status">Sent: {note.text.length > 60 ? `${note.text.slice(0, 60)}…` : note.text}</p>
+        : <p className="m-native-error" role="alert">{note.text}</p>}
       <div className="m-control-row">
         {props.leaseHeld ? (
           <>
@@ -271,7 +272,7 @@ export function AgentBody(props: {
   const [expanded, setExpanded] = useState(false);
   // Round 4: Settings › Terminal line breaks and text size, followed live.
   const termPrefs = useSyncExternalStore(onTerminalPrefs, terminalPrefsSnapshot, terminalPrefsSnapshot);
-  const [sent, setSent] = useState<string | null>(null);
+  const [note, setNote] = useState<SendNote | null>(null);
   // KAI-176: text typed on the Mac sits in the agent's input row, which the prompt line covers.
   const [macDraft, setMacDraft] = useState<string | null>(null);
   // KAI-176: the terminal and its prompt line take their colors from Settings › Appearance.
@@ -326,7 +327,7 @@ export function AgentBody(props: {
       ) : nav}
       <header className="m-agent-head">
         <h2>{title}</h2>
-        <p className="m-dim">{joinDisplayParts([agent.provider, ...(agent.title != null ? [task.title] : [])])}</p>
+        <p className="m-dim">{joinDisplayParts([cliLabel(agent), ...(agent.title != null ? [task.title] : [])])}</p>
         {badge !== null ? <p><span className={`m-host-badge${badge.offline ? " offline" : ""}`} title={badge.title} data-testid="agent-host">{badge.text}</span></p> : null}
         <p className={`m-status tone-${statusTone(status, allRecords)}`} data-testid="agent-status">{statusText ?? (host === null ? "status unknown" : `last reported: ${hostStateText(host, now) ?? "nothing yet"}`)}</p>
         {latest !== null ? (
@@ -350,17 +351,17 @@ export function AgentBody(props: {
           : runtime === null ? <Empty>No terminal: this agent is not running.</Empty> : (
           <TerminalView key={`${runtime.session_id}/${runtime.runtime_epoch}`} bridge={bridge} viewKey={runtime}
             leaseOnOpen={device.kind === "local"} readOnly={!(canOperate && (terminal.leaseHeld || device.kind === "local"))}
-            follow onUserScroll={() => setExpanded(true)}
+            earlierOutput={canOperate} follow onUserScroll={() => setExpanded(true)}
             reflow={termPrefs.lineBreaks === "wrap" ? { fontSize: termPrefs.textSize } : null}
             handleRef={terminal.handleRef} onLeaseChange={terminal.onLeaseChange} onExit={terminal.onExit}
             inputSlot={promptAllowed(device)
-              ? <PromptLine handle={terminal.handle} ended={terminal.ended} size={promptTextSize(termPrefs)} macDraft={macDraft} onSent={setSent} />
+              ? <PromptLine handle={terminal.handle} provider={agent.provider} ended={terminal.ended} size={promptTextSize(termPrefs)} macDraft={macDraft} onSent={setNote} />
               : undefined}
             onInputDraft={setMacDraft} over={<AgentNoticeLines agent={agent} />} />
         )}
       </section>
 
-      {runtime !== null ? <OperateSection device={device} handle={terminal.handle} leaseHeld={terminal.leaseHeld} ended={terminal.ended} sent={sent} /> : null}
+      {runtime !== null ? <OperateSection device={device} handle={terminal.handle} leaseHeld={terminal.leaseHeld} ended={terminal.ended} note={note} /> : null}
     </div>
   );
 }
@@ -370,9 +371,9 @@ function promptAllowed(device: DeviceAccess): boolean {
   return device.kind !== "local" && accessReason(device, "operate") === null;
 }
 
-function OperateSection(props: { device: DeviceAccess; handle: TerminalViewHandle | null; leaseHeld: boolean; ended: boolean; sent: string | null }) {
+function OperateSection(props: { device: DeviceAccess; handle: TerminalViewHandle | null; leaseHeld: boolean; ended: boolean; note: SendNote | null }) {
   if (props.device.kind === "local") return null; // The desktop's own terminal already holds the keyboard.
   const reason = accessReason(props.device, "operate");
   if (reason !== null) return <p className="m-access-note">Read-only. {reason}</p>;
-  return <OperateBar handle={props.handle} leaseHeld={props.leaseHeld} ended={props.ended} sent={props.sent} />;
+  return <OperateBar handle={props.handle} leaseHeld={props.leaseHeld} ended={props.ended} note={props.note} />;
 }

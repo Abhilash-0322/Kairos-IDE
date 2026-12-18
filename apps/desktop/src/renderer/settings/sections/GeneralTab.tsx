@@ -89,14 +89,15 @@ function ProjectsCard(props: { ctx: SettingsContext; onWizard: () => void }) {
   const [folder, setFolder] = useState<{ projectId: string; path: string | null; error: string | null } | null>(null);
   // KAI-187: All has no project folder or process; its folder is the user scope.
   const appScope = isAppProject(projectId);
+  const mobile = ctx.mobile === true;
   useEffect(() => {
-    if (projectId === null || isAppProject(projectId)) return;
+    if (mobile || projectId === null || isAppProject(projectId)) return;
     const run = { live: true };
     getDevelopment(ctx.bridge, projectId)
       .then((view) => { if (run.live) setFolder({ projectId, path: typeof view.project_dir === "string" ? view.project_dir : null, error: null }); })
       .catch((error: unknown) => { if (run.live) setFolder({ projectId, path: null, error: (error as Error).message }); });
     return () => { run.live = false; };
-  }, [ctx.bridge, projectId]);
+  }, [ctx.bridge, projectId, mobile]);
   const shownFolder = folder !== null && folder.projectId === projectId ? folder : null;
 
   /** Settings covers the workbench, so opening something returns to it. */
@@ -112,7 +113,7 @@ function ProjectsCard(props: { ctx: SettingsContext; onWizard: () => void }) {
 
   return (
     <SettingsSection title="Projects" id="project-settings"
-      detail="Choose a project to see its folder and files. Opening a file or view returns to the workbench to show it.">
+      detail={mobile ? `Projects paired from your ${remoteHost()}. Add or edit project folders on your ${remoteHost()} under Settings › General › Projects.` : "Choose a project to see its folder and files. Opening a file or view returns to the workbench to show it."}>
       {project === null || root === null ? (
         <SettingCaption>Add a project to organize tasks by repository.</SettingCaption>
       ) : (
@@ -121,38 +122,42 @@ function ProjectsCard(props: { ctx: SettingsContext; onWizard: () => void }) {
             <select aria-label={`Project: ${project.name}`} value={project.project_id} onChange={(e) => setChosen(e.target.value)}>
               {projects.map((p) => <option key={p.project_id} value={p.project_id}>{p.name}</option>)}
             </select>
-            <button type="button" onClick={props.onWizard} title="Create a project with the setup wizard">Add project</button>
+            {mobile ? null : <button type="button" onClick={props.onWizard} title="Create a project with the setup wizard">Add project</button>}
           </div>
           <div className="general-project-facts">
             {project.task_prefix !== undefined && project.task_prefix !== null && project.task_prefix !== "" ? <span>Task IDs: {project.task_prefix}-###</span> : null}
-            {appScope ? <span className="general-project-folder">All shows every project's tasks and holds tasks that belong to no project. Its data.md is your user preferences, read by every agent in every project.</span> : <span className="general-project-folder">
+            {appScope ? <span className="general-project-folder">All shows every project's tasks and holds tasks that belong to no project. Its data.md is your user preferences, read by every agent in every project.</span> : mobile ? null : <span className="general-project-folder">
               {shownFolder === null ? "Project folder: loading…"
                 : shownFolder.path !== null ? <>Project folder: <code className="general-code">{shownFolder.path}</code></>
                 : `Project folder unavailable: ${shownFolder.error ?? "kairosd did not report it"}`}
             </span>}
             {project.project_id === list.selectedProjectId ? <span className="general-active">✓ Active in the queue</span> : null}
           </div>
-          <DataFullNotice bridge={ctx.bridge} root={root} />{/* KAI-240 */}
-          <div className="settings-actions" role="group" aria-label="Open project files">
-            <button type="button" onClick={() => open(() => openProjectFile(null, `${project.name} files`))} title="The project folder: plan, data, and documents">Files</button>
-            {appScope ? null : <button type="button" onClick={() => open(() => openProjectFile("plan.md", `${project.name} plan`))} title="plan.md in the project folder">Plan</button>}
-            <button type="button" onClick={() => open(() => openProjectFile("data.md", appScope ? "All data · user preferences" : `${project.name} data`))}
-              title={appScope ? "data.md: your preferences, read by every agent in every project" : "data.md: durable facts saved from prompts"}>Data</button>
-            {appScope ? null : <button type="button" onClick={() => open(() => ctx.intents.openFiles({ kind: "repository", project_id: project.project_id }, `${project.name} repository`))} title="The project's repository, read-only">Repository</button>}
-            {ctx.intents.openDevelopment !== undefined && !appScope ? (
-              <button type="button" title="The project's development process, full screen (experimental)"
-                onClick={() => open(() => {
-                  if (project.project_id !== list.selectedProjectId) void ctx.model.selectProject(project.project_id);
-                  ctx.intents.openDevelopment?.();
-                })}>Process view</button>
-            ) : null}
-          </div>
-          {project.project_id !== list.selectedProjectId && !appScope ? <SettingCaption>Process view makes this project active in the queue; the other buttons do not.</SettingCaption> : null}
+          {mobile ? null : <DataFullNotice bridge={ctx.bridge} root={root} />}{/* KAI-240 */}
+          {mobile ? null : (
+            <div className="settings-actions" role="group" aria-label="Open project files">
+              <button type="button" onClick={() => open(() => openProjectFile(null, `${project.name} files`))} title="The project folder: plan, data, and documents">Files</button>
+              {appScope ? null : <button type="button" onClick={() => open(() => openProjectFile("plan.md", `${project.name} plan`))} title="plan.md in the project folder">Plan</button>}
+              <button type="button" onClick={() => open(() => openProjectFile("data.md", appScope ? "All data · user preferences" : `${project.name} data`))}
+                title={appScope ? "data.md: your preferences, read by every agent in every project" : "data.md: durable facts saved from prompts"}>Data</button>
+              {appScope ? null : <button type="button" onClick={() => open(() => ctx.intents.openFiles({ kind: "repository", project_id: project.project_id }, `${project.name} repository`))} title="The project's repository, read-only">Repository</button>}
+              {ctx.intents.openDevelopment !== undefined && !appScope ? (
+                <button type="button" title="The project's development process, full screen (experimental)"
+                  onClick={() => open(() => {
+                    if (project.project_id !== list.selectedProjectId) void ctx.model.selectProject(project.project_id);
+                    ctx.intents.openDevelopment?.();
+                  })}>Process view</button>
+              ) : null}
+            </div>
+          )}
+          {!mobile && project.project_id !== list.selectedProjectId && !appScope ? <SettingCaption>Process view makes this project active in the queue; the other buttons do not.</SettingCaption> : null}
         </>
       )}
-      <div className="settings-actions">
-        <button type="button" onClick={props.onWizard}>Open setup wizard</button>
-      </div>
+      {mobile ? null : (
+        <div className="settings-actions">
+          <button type="button" onClick={props.onWizard}>Open setup wizard</button>
+        </div>
+      )}
     </SettingsSection>
   );
 }
@@ -186,9 +191,11 @@ function SuperviseCard(props: { ctx: SettingsContext }) {
         <Segmented<string> label="Agent panes per page" value={String(prefs.panesPerPage)} choices={PANES_CHOICES}
           onChange={(next) => viewPrefs.update({ panesPerPage: Number(next) })} />
       </SettingRow>
-      <div className="settings-actions">
-        <button type="button" title="Every task's agents, a page at a time" onClick={() => { props.ctx.intents.setMode("supervise"); props.ctx.close(); }}>Browse sessions</button>
-      </div>
+      {props.ctx.mobile === true ? null : (
+        <div className="settings-actions">
+          <button type="button" title="Every task's agents, a page at a time" onClick={() => { props.ctx.intents.setMode("supervise"); props.ctx.close(); }}>Browse sessions</button>
+        </div>
+      )}
     </SettingsSection>
   );
 }

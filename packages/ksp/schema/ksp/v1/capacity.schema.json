@@ -106,6 +106,10 @@
           "minimum": 0,
           "maximum": 60000,
           "$comment": "Reuse a sample at most this old; default 1000. 0 always samples."
+        },
+        "node": {
+          "$ref": "remote.schema.json#/$defs/NodeName",
+          "$comment": "KAI-191: read this SSH node instead of this Mac. live_agent_count is then the node's running Kairos jobs, and session_slots is absent. An unreachable node refuses with E_NODE_UNREACHABLE (retryable)."
         }
       }
     },

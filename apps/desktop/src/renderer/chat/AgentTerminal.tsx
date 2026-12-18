@@ -1,0 +1,79 @@
+// KAI-299: an agent's terminal with the Chat view over it. The terminal stays mounted and keeps its
+// size under the chat (hidden, its WebGL renderer released), so switching views never resizes the
+// agent's PTY, never reconnects, and never loses a line. In Terminal mode this is TerminalView alone.
+// Used by the agent pane (AgentPane.tsx) and the Supervise tiles (supervise/SupervisePanel.tsx).
+import { useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
+import { isApprovalProvider, parseApprovalDialog } from "@kairos/domain/approval-dialog";
+import { TerminalView, type TerminalViewHandle } from "../TerminalView.js";
+import { chatTranscript, dialogRow, type ChatSnapshot } from "../terminal-chat.js";
+import { ChatView } from "./ChatView.js";
+import { chatStyle, useChatPrefs, type AgentView } from "./chat-prefs.js";
+
+/** Providers whose screens the chat reads (terminal-chat.ts); a plain command stays a terminal. */
+export const CHAT_PROVIDERS: ReadonlySet<string> = new Set(["claude", "codex", "kimi", "copilot", "gemini", "antigravity"]);
+export const chatSupported = (provider: string): boolean => CHAT_PROVIDERS.has(provider);
+
+const AGENT_NAMES: Readonly<Record<string, string>> = {
+  claude: "Claude", codex: "Codex", kimi: "Kimi", copilot: "Copilot", gemini: "Gemini", antigravity: "Antigravity",
+};
+export const agentName = (provider: string): string => AGENT_NAMES[provider] ?? "Agent";
+
+/** Esc: Claude Code, Codex, Kimi, Copilot, Gemini and Antigravity all stop a running turn with it. */
+const INTERRUPT = "\u001b";
+
+type TerminalProps = ComponentProps<typeof TerminalView>;
+
+export function AgentTerminal(props: TerminalProps & {
+  provider: string;
+  /** This pane's view; the Settings default when absent. */
+  view?: AgentView;
+  /** The agent works now, by its status (the chat also reads the CLI's own spinner). */
+  busy?: boolean;
+  /** The session ended: the chat stays readable and the composer is off. */
+  ended?: boolean;
+  compact?: boolean;
+}) {
+  const { provider, view, busy, ended, compact, handleRef, ...terminal } = props;
+  const prefs = useChatPrefs();
+  const chat = chatSupported(provider) && (view ?? prefs.view) === "chat";
+  const [snapshot, setSnapshot] = useState<ChatSnapshot | null>(null);
+  const [draft, setDraft] = useState("");
+  const handle = useRef<TerminalViewHandle | null>(null);
+  const onHandle = useCallback((h: TerminalViewHandle | null) => {
+    handle.current = h;
+    handleRef?.(h);
+  }, [handleRef]);
+
+  const dialog = useMemo(() => (snapshot !== null && isApprovalProvider(provider) ? parseApprovalDialog(provider, snapshot.screen) : null), [snapshot, provider]);
+  const transcript = useMemo(() => {
+    if (snapshot === null) return { entries: [], working: null };
+    return chatTranscript(snapshot.lines, {
+      inputRow: snapshot.inputRow,
+      dialogAt: dialog === null ? null : dialogRow(snapshot, dialog.detail),
+      fromStart: snapshot.fromStart,
+    });
+  }, [snapshot, dialog]);
+  const working = transcript.working ?? (busy === true ? "Working…" : null);
+
+  return (
+    <div className={`agent-surface${chat ? " chat-on" : ""}`}>
+      <TerminalView {...terminal} visible={terminal.visible !== false && !chat} handleRef={onHandle} chat={chat} onChat={setSnapshot} />
+      {chat ? (
+        <ChatView
+          transcript={transcript}
+          agentName={agentName(provider)}
+          dialog={dialog}
+          working={ended === true ? null : working}
+          canSend={ended !== true}
+          draft={draft}
+          onDraft={setDraft}
+          onSend={(text) => handle.current?.sendMessage(text, provider) ?? "The terminal is not connected yet."}
+          onOption={(n) => { handle.current?.sendMessage(String(n), provider); }}
+          onStop={() => handle.current?.sendText(INTERRUPT)}
+          compact={compact === true}
+          style={chatStyle(prefs)}
+        />
+      ) : null}
+    </div>
+  );
+}

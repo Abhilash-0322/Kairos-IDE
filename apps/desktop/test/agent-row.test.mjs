@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { agentActivity, agentDisplayTitle, agentGlyphKey, agentLabel, agentScope, cliLabel, modelLabel } from "../dist/renderer/queue/agent-labels.js";
 import { AgentRow } from "../dist/renderer/queue/AgentRow.js";
 import { FakeBridge, agentView, statusView } from "./fake-bridge.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const lone = { title: "Label agents in task cards", summary: "Show each agent's CLI,\n model, and scope.", agentCount: 1 };
 const pair = { title: "Event pipeline rework", summary: "Split filtering from processing.", agentCount: 2 };
@@ -131,4 +132,36 @@ test("the title keeps at least 60% of the title line; the pill and stage badge s
   const css = await readFile(new URL("../src/renderer/queue/queue.css", import.meta.url), "utf8");
   assert.match(css, /\.fq-agent-line \.agent-title \{ flex: 1 1 auto; min-width: 60%; \}/);
   assert.match(css, /\.fq-agent-line \.fq-status-pill, \.queue-rail \.fq-agent-line \.fq-badge\.stage \{ flex: 0 1 auto; min-width: 0;[^}]*text-overflow: ellipsis; \}/);
+});
+
+// KAI-300: the computer each agent runs on. Minimal (the one-line row): the status pill's tooltip.
+// Maximal (the full row): shown in the row's bottom right corner, beside the orchestrator's icon, not in the tooltip.
+test("KAI-300: a full row shows the device in its bottom right corner; a one-line row puts it on the status tooltip", async (t) => {
+  const { agentDevice, setThisDeviceLabel, thisDeviceLabel } = await import("../dist/renderer/device-origin.js");
+  t.after(() => setThisDeviceLabel(null));
+  const row = (agent, compact) => renderToStaticMarkup(createElement(AgentRow, { bridge: new FakeBridge(), agent, selected: false, onOpen() {}, task: lone, compact }));
+  const pillTitle = (html) => /class="status fq-status-pill[^"]*" title="([^"]*)"/.exec(html)?.[1];
+
+  assert.equal(thisDeviceLabel(), `This ${THIS_HOST}`, "before kairosd names this Mac");
+  setThisDeviceLabel("  Mac Studio ");
+  assert.equal(thisDeviceLabel(), "Mac Studio");
+  setThisDeviceLabel("");
+  assert.equal(thisDeviceLabel(), `This ${THIS_HOST}`, "a blank name keeps the fallback");
+  setThisDeviceLabel("Mac Studio");
+  const far = agentView({ cli: "claude", host: { host_id: "h2", label: "MacBook", online: true } });
+  assert.deepEqual(agentDevice(agentView({}), "Mac Studio"), { label: "Mac Studio", host: null });
+  assert.equal(agentDevice(far, "Mac Studio").label, "MacBook", "another Mac's agent runs on its owner");
+
+  const full = row(agentView({ cli: "claude", role: "orchestrator", role_source: "appointed" }), false);
+  assert.match(full, /<div class="fq-agent-tail">[\s\S]*<span class="fq-agent-corner"><span class="fq-device fq-device-self" title="Runs on Mac Studio.">Mac Studio<\/span><span class="role-badge"/,
+    "the device, then the orchestrator's icon, in the corner");
+  assert.doesNotMatch(pillTitle(full), /Runs on/, "Maximal: not on the status hover");
+  const fullFar = row(far, false);
+  assert.match(fullFar, /<span class="fq-agent-corner"><span class="fq-badge fq-host-badge fq-device"[^>]*>on MacBook<\/span>/, "another Mac's badge moves to the corner");
+  assert.doesNotMatch(fullFar.match(/<div class="fq-agent-line">[\s\S]*?<\/div>/)[0], /fq-host-badge/, "and leaves the title line");
+
+  const compact = row(agentView({ cli: "claude" }), true);
+  assert.match(pillTitle(compact), /^Runs on Mac Studio\n/, "Minimal: the status hover names the device first");
+  assert.doesNotMatch(compact, /fq-agent-corner|fq-device/);
+  assert.match(pillTitle(row(far, true)), /^Runs on MacBook\n/);
 });

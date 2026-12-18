@@ -20,6 +20,7 @@ import { WorkbenchServicesContext } from "../dist/renderer/workbench/services.js
 import { BridgeContext } from "../dist/renderer/bridge.js";
 import { FakeBridge, agentView, statusView, taskView } from "./fake-bridge.mjs";
 import { FakeTimers, MemoryStore } from "./workbench-fakes.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const ended = (id, task) => agentView({ agent_id: id, task_id: task, status: { ...statusView(), state: "completed", ended: "exited" } });
 const live = (id, task, extra = {}) => agentView({ agent_id: id, task_id: task, runtime: { session_id: `s-${id}`, runtime_epoch: 1 }, ...extra });
@@ -282,7 +283,7 @@ test("KAI-231: the minimal pane is the name, agent count, and state; its icon si
   const pausable = live("a1", "t1", { provider: "claude", cli: "claude", title: "Pipeline filter", provider_session_id: "c1" });
   const list = [taskView({ task_id: "t1", title: "One", agents: [pausable, live("a2", "t1")] })];
   const out = render(list);
-  assert.match(out, /<header class="sv-tile-head minimal[^>]*><span class="sv-min-name">One<\/span><span class="sv-count">2 agents<\/span><span class="sv-state tone-working">running · [^<]+<\/span><\/header>/);
+  assert.match(out, new RegExp(String.raw`<header class="sv-tile-head minimal[^>]*><span class="sv-min-name">One</span><span class="sv-count">2 agents</span><span class="sv-state tone-working" title="Runs on This ${THIS_HOST}">running · [^<]+</span></header>`));
   assert.doesNotMatch(out, /sv-resolve|sv-attention|sv-grip|sv-tile-name|sv-status|· hook/);
   assert.match(out, /<\/div><footer class="sv-tile-foot"><button type="button" class="fq-menu-button sv-run sv-run-icon" aria-label="Pause agent Pipeline filter"/);
   const inside = render(list, { taskId: "t1", page: 0, reveal: null });
@@ -525,4 +526,21 @@ test("KAI-231: minimal pane header lets the title fill all free space up to agen
   assert.match(css, /\.sv-min-name\s*\{[^}]*flex:\s*1 1 0%;/);
   assert.match(css, /\.sv-count\s*\{[^}]*flex:\s*none;/);
   assert.match(css, /\.sv-state\s*\{[^}]*margin-left:\s*0;/);
+});
+
+test("KAI-300: a Maximal pane shows the device beside its status; a Minimal pane on the state's hover and in its bottom strip", async (t) => {
+  const { setThisDeviceLabel } = await import("../dist/renderer/device-origin.js");
+  t.after(() => { setThisDeviceLabel(null); viewPrefs.update({ supervisePanes: "maximal" }); });
+  setThisDeviceLabel("Mac Studio");
+  const list = [taskView({ task_id: "t1", title: "One", agents: [live("a1", "t1", { role: "orchestrator", role_source: "appointed" }), live("a2", "t1", { host: { host_id: "h2", label: "MacBook", online: true } })] })];
+  const inside = { taskId: "t1", page: 0, reveal: null };
+  const maximal = render(list, inside);
+  assert.match(maximal, /<span class="fq-device fq-device-self sv-device" title="Runs on Mac Studio.">Mac Studio<\/span><span class="sv-status/);
+  assert.match(maximal, /<span class="fq-badge fq-host-badge fq-device sv-device"[^>]*>on MacBook<\/span><span class="sv-status/);
+  assert.doesNotMatch(maximal, /sv-foot-device/);
+  viewPrefs.update({ supervisePanes: "minimal" });
+  const minimal = render(list, inside);
+  assert.match(minimal, /<span class="sv-state[^"]*" title="Runs on Mac Studio">/);
+  assert.match(minimal, /<span class="fq-device fq-device-self sv-device sv-foot-device" title="Runs on Mac Studio.">Mac Studio<\/span><span class="role-badge-slot">/, "the device, then the orchestrator's icon, bottom right");
+  assert.match(minimal, /<span class="sv-state[^"]*" title="Runs on MacBook">/);
 });

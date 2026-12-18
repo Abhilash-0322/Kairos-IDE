@@ -731,3 +731,10 @@ test("R3 L4-m3: a user-scope conflict copy says where it is (no file root reache
   assert.match(html, /<code class="ds-path" title="In the Kairos support folder">user\/notes\.conflict\.md<\/code>/);
   assert.doesNotMatch(html, /Open copy/);
 });
+
+test("KAI-300: peer.list's sync.label is this Mac's name; a peer.state push without one keeps it", () => {
+  const first = parsePeerState({ sync: { enabled: false, label: "Mac Studio" } }, null);
+  assert.equal(first.label, "Mac Studio");
+  assert.equal(parsePeerState({ sync: { enabled: true } }, first).label, "Mac Studio");
+  assert.equal(parsePeerState({}, null).label, null);
+});

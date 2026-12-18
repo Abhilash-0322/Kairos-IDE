@@ -102,7 +102,7 @@ export function MobileShell(props: {
   const title = settings ? "Settings" : schedule ? "Schedule" : shownSessions !== null ? "Sessions" : MOBILE_TABS.find((t) => t.tab === tab)?.label ?? "";
 
   let screen;
-  if (settings) screen = <SettingsScreen connection={props.connection ?? null} bridge={props.demo ? null : props.bridge} />;
+  if (settings) screen = <SettingsScreen connection={props.connection ?? null} bridge={props.demo ? null : props.bridge} model={props.model} onClose={() => setSettings(false)} />;
   else if (schedule) screen = <ScheduleScreen bridge={props.bridge} actionsEnabled={!props.demo && allows(device, "operate")} actionsNote={accessReason(device, "operate", "Cancelling a schedule")} />;
   else switch (tab) {
     case "tasks":
