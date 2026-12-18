@@ -22,6 +22,7 @@ import { applyTheme, readTheme, saveCheckGateway, readCheckGateway } from "../di
 import { CheckSteps, ConnectionSection, linkLabel, SettingsScreen } from "../dist/renderer/mobile/SettingsScreen.js";
 import { NativeSession } from "../dist/renderer/mobile/native-session.js";
 import { PROTOTYPE_CSP } from "../scripts/serve-mobile.mjs";
+import { capital, LOCAL_HOST, setRemoteHost, THIS_HOST, THIS_HOST_PLURAL } from "@kairos/domain/host";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const cssImports = (source) => [...source.matchAll(/^import "([^"]+\.css)";/gm)].map((m) => m[1]);
@@ -76,7 +77,7 @@ test("the shell has a Settings gear; Settings shows the connection and appearanc
   const html = renderToStaticMarkup(createElement(MobileShell, { ...base, initialSettings: true, connection: { paired: null, link: null, notice: null, check } }));
   assert.match(html, /<span class="m-top-title">Settings<\/span>/);
   assert.match(html, /Not paired · demo data/);
-  assert.match(html, /Mac address to check/);
+  assert.match(html, new RegExp(`${capital(THIS_HOST)} address to check`));
   assert.match(html, /Appearance/);
   assert.match(html, /Check connection/);
 });
@@ -88,8 +89,8 @@ test("paired Settings lists the Mac, its address, this phone, and the live link"
   assert.match(html, /https:\/\/mac\.tail\.ts\.net:8443/);
   assert.match(html, /m-pill ok">Online/);
   assert.match(html, /respond/);
-  assert.match(html, /Forget this Mac/);
-  assert.deepEqual(linkLabel({ state: "reconnecting", attempt: 2, retry_at: 5_000, unreachable: true, error: "x" }, 1_000), { tone: "bad", text: "Mac unreachable · retry in 4 s" });
+  assert.match(html, new RegExp(String.raw`Forget this ${THIS_HOST}`));
+  assert.deepEqual(linkLabel({ state: "reconnecting", attempt: 2, retry_at: 5_000, unreachable: true, error: "x" }, 1_000), { tone: "bad", text: `${capital(THIS_HOST)} unreachable · retry in 4 s` });
   const settingsLess = renderToStaticMarkup(createElement(ConnectionSection, { connection: null }));
   assert.match(settingsLess, /runs in the Kairos iPhone app/);
 });
@@ -187,7 +188,7 @@ test("connection check against a gateway: a paired phone passes every step and l
   const device = { device_id: paired.device.device_id, privateKey: paired.device.key.privateKey };
   const steps = await runConnectionCheck({ gateway: gateway.origin, fetch: fetchImpl, socket, device, client: { name: "test", version: "0" } });
   assert.deepEqual(steps.map((s) => s.state), ["ok", "ok", "ok", "ok"], JSON.stringify(steps, null, 1));
-  assert.match(steps[3].detail, /Median \d+ ms over 3 round trips\. The Mac knows this phone as "Test phone" with respond access\./);
+  assert.match(steps[3].detail, new RegExp(String.raw`Median \d+ ms over 3 round trips\. The ${THIS_HOST} knows this phone as "Test phone" with respond access\.`));
   assert.deepEqual(checkSummary(steps), { tone: "ok", text: "Connected end to end over Tailscale." });
 });
 
@@ -259,6 +260,7 @@ test("Check connection opens its own short socket, named -check, and leaves the 
 });
 
 test("KAI-161: mobile Settings replicates all five desktop tabs, Separate theme toggle, and Operate access gating", () => {
+  setRemoteHost(LOCAL_HOST); // Earlier tests paired with a mock gateway that sends no host_os, which reads as a Mac.
   const paired = { mac: "mac", gateway: "https://mac.tail.ts.net:8443", label: "iPhone", deviceId: "d1", pairedAt: "2026-12-17T18:00:00Z" };
   const makeRemoteBridge = (access) => ({
     control: {
@@ -280,7 +282,7 @@ test("KAI-161: mobile Settings replicates all five desktop tabs, Separate theme 
     assert.match(general, new RegExp(`role="tab"[^>]*>[\\s\\S]*?<span>${title}</span>`), `tab ${title}`);
   }
   assert.match(general, /Updates/);
-  assert.match(general, /Mac restarts/);
+  assert.match(general, new RegExp(`${capital(THIS_HOST)} restarts`));
   assert.match(general, /Idle agents/);
   assert.match(general, /Notifications/);
   assert.match(general, /Scheduled reports/);
@@ -303,7 +305,7 @@ test("KAI-161: mobile Settings replicates all five desktop tabs, Separate theme 
 
   const devices = renderToStaticMarkup(createElement(SettingsScreen, { connection: conn, bridge: operateBridge, initialTab: "devices" }));
   assert.match(devices, /https:\/\/mac\.tail\.ts\.net:8443/);
-  assert.match(devices, /Macs and paired phones/);
+  assert.match(devices, new RegExp(`${capital(THIS_HOST_PLURAL)} and paired phones`));
 
   const harness = renderToStaticMarkup(createElement(SettingsScreen, { connection: conn, bridge: operateBridge, initialTab: "harness" }));
   assert.match(harness, /Provider order/);
@@ -318,7 +320,7 @@ test("KAI-161: mobile Settings replicates all five desktop tabs, Separate theme 
 
   // An observe-only phone sees the Operate access notice on Mac settings and on synced Appearance.
   const observeGeneral = renderToStaticMarkup(createElement(SettingsScreen, { connection: conn, bridge: observeBridge, initialTab: "general" }));
-  assert.match(observeGeneral, /Changing Mac settings needs Operate access/);
+  assert.match(observeGeneral, new RegExp(`Changing ${THIS_HOST} settings needs Operate access`));
   const observeAppearance = renderToStaticMarkup(createElement(SettingsScreen, { connection: conn, bridge: observeBridge, initialTab: "appearance" }));
   assert.match(observeAppearance, /Separate theme on this device/);
   assert.match(observeAppearance, /m-set-readonly/);

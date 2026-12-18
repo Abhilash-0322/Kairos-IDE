@@ -35,6 +35,7 @@ import { IconClose, IconDocument, IconOrchestrator } from "./icons.js";
 import { insertIntoField, useFileDropZone } from "../file-drop/useFileDrop.js"; // KAI-174
 import { promptDropText } from "../file-drop/text.js";
 import { choiceKey, LaunchDeviceField, launchTarget, rememberDevice, useLaunchDevices, type LaunchTarget } from "./LaunchDevices.js"; // KAI-190; KAI-193 L5 launchTarget; KAI-191 nodes
+import { remoteHost } from "@kairos/domain/host";
 
 function Sheet({ sheetRef, ...props }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; sheetRef?: RefObject<HTMLDivElement | null> }) {
   return (
@@ -64,7 +65,7 @@ function leaveSheet(sheet: HTMLElement | null, work: () => void): void {
 
 /** KAI-193 L5: Kimi takes its first prompt in its terminal, which opens on the Mac that runs it. */
 export const remoteFirstPromptMessage = (name: string): string =>
-  `Kimi takes its first prompt in its terminal, which opens on ${name}. Launch it on This Mac, or from ${name}.`;
+  `Kimi takes its first prompt in its terminal, which opens on ${name}. Launch it on This ${remoteHost()}, or from ${name}.`;
 
 const call = (bridge: KairosBridge) => (type: string, body: Record<string, unknown>) => bridge.ksp.call(type, body);
 
@@ -341,7 +342,7 @@ export function NewTaskSheet(props: {
     const when = timingFor(start, repeats, repeatAmount, repeatUnit, launches);
     // KAI-193 L5: the Device box's choice. Another Mac's launch, task fields, and prompt record go to it.
     const target = launchTarget(props.bridge, launches && showDevices ? devices : null);
-    if (when !== null && target.remote) { setMessage(`Scheduled launches run on this Mac. Choose This Mac, or launch now on ${target.name}.`); return; }
+    if (when !== null && target.remote) { setMessage(`Scheduled launches run on this ${remoteHost()}. Choose This ${remoteHost()}, or launch now on ${target.name}.`); return; }
     // Contract rule (KAI-128 addendum): a scheduled prompt never rides in provider_options. Its plan is built
     // with no prompt, so it carries neither start_args nor Kimi's firstPrompt; kairosd adds the prompt
     // from schedule.add's `prompt` when the launch fires.

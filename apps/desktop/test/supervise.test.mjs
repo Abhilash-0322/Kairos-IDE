@@ -20,6 +20,7 @@ import { WorkbenchServicesContext } from "../dist/renderer/workbench/services.js
 import { BridgeContext } from "../dist/renderer/bridge.js";
 import { FakeBridge, agentView, statusView, taskView } from "./fake-bridge.mjs";
 import { FakeTimers, MemoryStore } from "./workbench-fakes.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const ended = (id, task) => agentView({ agent_id: id, task_id: task, status: { ...statusView(), state: "completed", ended: "exited" } });
 const live = (id, task, extra = {}) => agentView({ agent_id: id, task_id: task, runtime: { session_id: `s-${id}`, runtime_epoch: 1 }, ...extra });
@@ -282,7 +283,7 @@ test("KAI-231: the minimal pane is the name, agent count, and state; its icon si
   const pausable = live("a1", "t1", { provider: "claude", cli: "claude", title: "Pipeline filter", provider_session_id: "c1" });
   const list = [taskView({ task_id: "t1", title: "One", agents: [pausable, live("a2", "t1")] })];
   const out = render(list);
-  assert.match(out, /<header class="sv-tile-head minimal[^>]*><span class="sv-min-name">One<\/span><span class="sv-count">2 agents<\/span><span class="sv-state tone-working" title="Runs on This Mac">running · [^<]+<\/span><\/header>/);
+  assert.match(out, new RegExp(String.raw`<header class="sv-tile-head minimal[^>]*><span class="sv-min-name">One</span><span class="sv-count">2 agents</span><span class="sv-state tone-working" title="Runs on This ${THIS_HOST}">running · [^<]+</span></header>`));
   assert.doesNotMatch(out, /sv-resolve|sv-attention|sv-grip|sv-tile-name|sv-status|· hook/);
   assert.match(out, /<\/div><footer class="sv-tile-foot"><button type="button" class="fq-menu-button sv-run sv-run-icon" aria-label="Pause agent Pipeline filter"/);
   const inside = render(list, { taskId: "t1", page: 0, reveal: null });

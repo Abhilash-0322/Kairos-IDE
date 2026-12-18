@@ -9,14 +9,15 @@ import { UsageError } from "./args.js";
 import type { Connection } from "./connect.js";
 import { KspRequestError } from "./errors.js";
 import type { RunResult } from "./runner.js";
+import { THIS_HOST, THIS_HOST_PLURAL } from "@kairos/domain/host";
 
-export const ACROSS_MACS_HELP = `Across your Macs (M21): the CLI always talks to this Mac's kairosd, and kairosd forwards to the
-Mac that runs an agent. Lists show another Mac's agents and sessions with that Mac ("on Mac Mini",
+export const ACROSS_MACS_HELP = `Across your ${THIS_HOST_PLURAL} (M21): the CLI always talks to this ${THIS_HOST}'s kairosd, and kairosd forwards to the
+${THIS_HOST} that runs an agent. Lists show another ${THIS_HOST}'s agents and sessions with that ${THIS_HOST} ("on Mac Mini",
 or "Mac Mini offline, last seen 14:02 UTC"); --host <host_id|label|this> on session list keeps one
-Mac's rows. agent message, agent update, session attach, terminate and resume work on another
-Mac's agent the same way; while that Mac is offline they send nothing and exit 1 with the reason.
-session create --task <id|key> --provider <name> --host <host_id|label> launches on that Mac, which
-needs the project installed (Settings > Devices). kairos peer list shows each Mac's live agents
+${THIS_HOST}'s rows. agent message, agent update, session attach, terminate and resume work on another
+${THIS_HOST}'s agent the same way; while that ${THIS_HOST} is offline they send nothing and exit 1 with the reason.
+session create --task <id|key> --provider <name> --host <host_id|label> launches on that ${THIS_HOST}, which
+needs the project installed (Settings > Devices). kairos peer list shows each ${THIS_HOST}'s live agents
 and open attention.`;
 
 /** owner.schema.json HostTag: on a row this Mac mirrors from another Mac. Absent on this Mac's own rows. */
@@ -38,7 +39,7 @@ export function hostOf(row: Record<string, unknown> | null | undefined): HostTag
   if (typeof t["host_id"] !== "string") return null;
   const text = (v: unknown): string | null => (typeof v === "string" ? v : null);
   return {
-    host_id: t["host_id"], label: text(t["label"]) ?? "another Mac", online: t["online"] === true,
+    host_id: t["host_id"], label: text(t["label"]) ?? `another ${THIS_HOST}`, online: t["online"] === true,
     last_seen: text(t["last_seen"]), state: text(t["state"]), state_at: text(t["state_at"]), disabled_reason: text(t["disabled_reason"]),
   };
 }
@@ -87,9 +88,9 @@ export async function readMembers(c: Connection): Promise<{ members: Member[]; s
     const list = await c.call("peer.list", {});
     const sync = (list["sync"] ?? {}) as Record<string, unknown>;
     const members = ((list["members"] ?? []) as Member[]).filter((m) => m.revoked_at === null);
-    return { members, selfLabel: typeof sync["label"] === "string" ? sync["label"] : "this Mac", available: sync["available"] !== false };
+    return { members, selfLabel: typeof sync["label"] === "string" ? sync["label"] : `this ${THIS_HOST}`, available: sync["available"] !== false };
   } catch (error) {
-    if (error instanceof KspRequestError && (error.error.code === "E_UNKNOWN_TYPE" || error.error.code === "E_NOT_READY")) return { members: [], selfLabel: "this Mac", available: false };
+    if (error instanceof KspRequestError && (error.error.code === "E_UNKNOWN_TYPE" || error.error.code === "E_NOT_READY")) return { members: [], selfLabel: `this ${THIS_HOST}`, available: false };
     throw error;
   }
 }
@@ -107,18 +108,18 @@ export function pickHost(value: string, members: readonly Member[], selfLabel: s
   const byLabel = members.filter((m) => m.label.toLowerCase() === wanted.toLowerCase());
   const found = byId ?? (byLabel.length === 1 ? byLabel[0] : undefined);
   if (byId === undefined && byLabel.length > 1) {
-    throw new UsageError(`${byLabel.length} of your Macs are named ${JSON.stringify(wanted)}; name one by host_id:\n${memberList(members)}`);
+    throw new UsageError(`${byLabel.length} of your ${THIS_HOST_PLURAL} are named ${JSON.stringify(wanted)}; name one by host_id:\n${memberList(members)}`);
   }
   if (found === undefined) {
-    const known = members.length === 0 ? "This Mac syncs with no other Mac (kairos peer list)." : `Your Macs (kairos peer list):\n${memberList(members)}`;
-    throw new UsageError(`--host ${JSON.stringify(wanted)} names none of your Macs. ${known}`);
+    const known = members.length === 0 ? `This ${THIS_HOST} syncs with no other ${THIS_HOST} (kairos peer list).` : `Your ${THIS_HOST_PLURAL} (kairos peer list):\n${memberList(members)}`;
+    throw new UsageError(`--host ${JSON.stringify(wanted)} names none of your ${THIS_HOST_PLURAL}. ${known}`);
   }
   if (found.self) return { self: true, host_id: found.host_id, label: found.label };
   return { self: false, host_id: found.host_id, label: found.label, connected: found.connected };
 }
 
 function memberList(members: readonly Member[]): string {
-  return members.map((m) => `  ${m.self ? "this" : m.host_id}  ${m.label}${m.self ? ` (this Mac, ${m.host_id})` : m.connected ? "" : " (not connected)"}`).join("\n");
+  return members.map((m) => `  ${m.self ? "this" : m.host_id}  ${m.label}${m.self ? ` (this ${THIS_HOST}, ${m.host_id})` : m.connected ? "" : " (not connected)"}`).join("\n");
 }
 
 /** Whether a row belongs to the Mac `--host` named: this Mac's rows carry no host tag. */
@@ -199,8 +200,8 @@ export async function launchRefusal(c: Connection, host: { host_id: string; labe
   const row = ((devices["devices"] ?? []) as Record<string, unknown>[]).find((d) => d["host_id"] === host.host_id);
   if (row === undefined) {
     const tailscale = (devices["tailscale"] ?? {}) as Record<string, unknown>;
-    if (tailscale["state"] !== "running") return `Tailscale on this Mac is ${String(tailscale["state"] ?? "unavailable")}${typeof tailscale["note"] === "string" ? `: ${tailscale["note"]}` : ""}`;
-    return host.connected ? `${host.label} is not among this Mac's Tailscale devices` : `Kairos on ${host.label} is not connected`;
+    if (tailscale["state"] !== "running") return `Tailscale on this ${THIS_HOST} is ${String(tailscale["state"] ?? "unavailable")}${typeof tailscale["note"] === "string" ? `: ${tailscale["note"]}` : ""}`;
+    return host.connected ? `${host.label} is not among this ${THIS_HOST}'s Tailscale devices` : `Kairos on ${host.label} is not connected`;
   }
   if (row["online"] === true && row["launchable"] === true) return null;
   return typeof row["reason"] === "string" ? row["reason"] : row["online"] === true ? `${host.label} cannot take this launch` : "Offline";
