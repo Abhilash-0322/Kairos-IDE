@@ -668,8 +668,8 @@ export function QChatGrip(props: { from: QChatSide }) {
   return <span className="qchat-grip" title={`Drag to dock QChat on the ${props.from === "left" ? "right" : "left"}`} aria-hidden="true">⠿</span>;
 }
 
-/** FQ's "Queue chat" side panel: the central chat beside the queue, with its own close button. */
-export function QChatSidePanel(props: { bridge: KairosBridge; projectId: string | null; projectName: string | null; onClose(): void; onOpenAgent?: ((agentId: string) => void) | undefined; projects?: readonly QChatProjectName[] | undefined; onSelectProject?: ((projectId: string) => void) | undefined; dock?: QChatDock | undefined }) {
+/** FQ's "Queue chat" side panel: the central chat on the right, with its own close button. */
+export function QChatSidePanel(props: { bridge: KairosBridge; projectId: string | null; projectName: string | null; onClose(): void; onOpenAgent?: ((agentId: string) => void) | undefined; projects?: readonly QChatProjectName[] | undefined; onSelectProject?: ((projectId: string) => void) | undefined; dock?: QChatDock | undefined; preferMode?: QChatMode | undefined; preferSeq?: number | undefined }) {
   const drag = useQChatDockDrag("right", props.dock);
   return (
     <div className="qchat-side">
@@ -679,7 +679,7 @@ export function QChatSidePanel(props: { bridge: KairosBridge; projectId: string 
         <span className="spacer" />
         <button type="button" className="qchat-side-close" aria-label="Close Queue chat side panel" title="Close Queue chat side panel" onClick={props.onClose}><IconClose /></button>
       </div>
-      <QChatPanel bridge={props.bridge} target={{ kind: "central", projectId: props.projectId }} projectName={props.projectName} onOpenAgent={props.onOpenAgent} projects={props.projects} onSelectProject={props.onSelectProject} />
+      <QChatPanel bridge={props.bridge} target={{ kind: "central", projectId: props.projectId }} projectName={props.projectName} onOpenAgent={props.onOpenAgent} projects={props.projects} onSelectProject={props.onSelectProject} preferMode={props.preferMode} preferSeq={props.preferSeq} />
     </div>
   );
 }

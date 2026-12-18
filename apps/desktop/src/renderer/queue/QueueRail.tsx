@@ -94,7 +94,7 @@ export function QueueRail(props: QueueRailProps) {
   const { bridge, model, intents } = props;
   const state = useListState(model);
   const { capacityPanel, qchatSide: preferredSide } = useViewPrefs();
-  const qchatSide = props.qchatSide ?? preferredSide; // KAI-298: Project Review docks the chat left.
+  const qchatSide = props.qchatSide ?? preferredSide; // KAI-298: Project Review docks the chat right.
   // KAI-231: the app owns one open flag and the preference owns the side, so switching sides moves an open chat.
   const chatLeft = props.qchatOpen === true && qchatSide === "left";
   const chatRight = props.qchatOpen === true && qchatSide === "right";
