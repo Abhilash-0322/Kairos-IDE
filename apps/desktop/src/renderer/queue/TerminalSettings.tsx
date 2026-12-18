@@ -213,7 +213,7 @@ export function TerminalSettings() {
       {editor !== null ? null : (
         <SettingToggle label="Use GPU (WebGL) rendering for visible terminals" ariaLabel="Use GPU rendering for terminals" checked={!forceDom}
           onChange={(next) => { writeForceDom(!next); setForceDom(!next); }}
-          detail={`Off draws every terminal with the slower DOM renderer. Try it if terminal text looks wrong or the GPU misbehaves. This ${remoteHost()} only.`} />
+          detail={`Off draws every terminal with the slower DOM renderer. Try it if terminal text looks wrong or the GPU misbehaves. This device only.`} />
       )}
       <div className="settings-actions">
         <button type="button" onClick={() => { const next = reset(); setFontDraft(null); setCustomFont(!FONT_CHOICES.some((f) => f.value === next.fontFamily)); }}>Restore default look</button>

@@ -79,9 +79,9 @@ export class PhoneSettingsStore {
     return record === null ? {} : { ...record.values, ...record.pending, ...this.#queue.unsaved };
   }
 
-  /** The settings whose shown value the phone does not use yet. */
+  /** The saved settings the phone does not use yet. One still being saved is not listed: the page calls these saved. */
   get waiting(): DeviceSettingKey[] {
-    return Object.keys({ ...this.#view.record?.pending, ...this.#queue.unsaved }) as DeviceSettingKey[];
+    return Object.keys(this.#view.record?.pending ?? {}) as DeviceSettingKey[];
   }
 
   change(changes: DeviceSettingValues): void {

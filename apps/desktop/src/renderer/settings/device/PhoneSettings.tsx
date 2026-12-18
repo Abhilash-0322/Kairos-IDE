@@ -12,7 +12,7 @@ import { DeviceAppearance } from "../sections/AppearanceTab.js";
 import { PhoneSettingsStore, type PhoneRecord } from "./phone-store.js";
 
 const lineBreaks = (): readonly { value: LineBreaks; label: string }[] => [
-  { value: "wrap", label: "Wrap for the phone" },
+  { value: "wrap", label: "Wrap to fit" },
   { value: "mac", label: `Match this ${remoteHost()}` },
 ];
 

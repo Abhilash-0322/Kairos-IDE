@@ -132,7 +132,7 @@ test("the phone's record: quick changes go out as one save, show at once, and wa
   store.change({ "terminal.text_size": 14 });
   store.change({ "terminal.text_size": 15 });
   assert.equal(store.wanted["terminal.text_size"], 15, "shown before it is saved");
-  assert.equal(store.current.saving, true);
+  assert.deepEqual([store.current.saving, store.waiting], [true, []], "not called saved until it is");
   await settle();
   const saves = bridge.callsOf("settings.device.update");
   assert.deepEqual(saves.map((c) => [c.body.device_id, c.body.changes]), [["a", { "terminal.text_size": 15 }]]);

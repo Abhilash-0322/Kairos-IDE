@@ -284,7 +284,8 @@ Every request can also return the errors in section 9. `Key`, `Dims`, and `Exit`
 | State | `event.subscribe` | req | Stream | 1.9, 2.1 | 7.5 |
 | Context | `data.place`, `data.ensure` | req | Mutation | 1.5 | [M6](m6-context-scoped-data.md) section 7 |
 | Context | `context.read` | req | Query | 1.5 | Same |
-| Context | `settings.get` (Query), `settings.update`, `prompt.record` (Mutations) | req | Query, Mutation | 1.5 (KAI-103) | `context.schema.json`: the core agents' settings and the sheets' launch prompt; KAI-104 adds `activity.enabled` (Live agent status) and `prompt.record` `agent_activity`. `prompt.record` is also `remote` at `respond`, scoped by its task (M12; KAI-094 round 2) |
+| Context | `settings.get` (Query), `settings.update`, `prompt.record` (Mutations) | req | Query, Mutation | 1.5 (KAI-103) | `context.schema.json`: the core agents' settings and the sheets' launch prompt; KAI-104 adds `activity.enabled` (Live agent status) and `prompt.record` `agent_activity`. `prompt.record` is also `remote` at `respond`, scoped by its task (M12; KAI-094 round 2). `settings.get` and `settings.update` are peer-callable (KAI-306) |
+| Context | `settings.device.get` (Query), `settings.device.update`, `settings.device.report` (Mutations), `settings.device.changed` (event) | req, evt | Query, Mutation | KAI-306 | `context.schema.json`: a paired phone's own settings ([M12](m12-remote.md) section 14). `report` is for the remote role only and always writes the caller's own record |
 | Analytics | `usage.record` | req | Telemetry | 1.8 | [M10](m10-analytics.md) section 7 |
 | Analytics | `usage.query` | req | Query | 1.8 | Same |
 | Analytics | `usage.sessions` | req | Query | 4.1 (KAI-127) | M10 section 13.2 |

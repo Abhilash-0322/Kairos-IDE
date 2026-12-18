@@ -23,12 +23,13 @@ M12 lets the user reach Kairos from their own phone or laptop over their tailnet
 | `remote_settings` (one row: enabled, HTTPS port, owner-only, keep-awake, CT notice acknowledged) | `kairos.db`, migration `0012-remote-access` | 4.7 |
 | `devices` (label, public JWK, RFC 7638 thumbprint, access, project scope, Tailscale login, last seen, revoked) | Same | 4.7 |
 | `pairing_offers` (SHA-256 of the code, access, scope, expiry, failed tries, state) | Same | 4.7 |
+| `device_settings` (one row per device: its last reported settings, the changes waiting for it, a revision; section 14) | Same, migration `0031-device-settings` | KAI-306 |
 | Challenges (60 s) and tickets (30 s, single use) | `kairosd` memory only; a restart drops them, and the phone asks again | 4.7 |
 | `environment_id` | Derived: a version-8 UUID from SHA-256 of `kairos-remote-environment:` plus the install ID. Stable per install, reveals nothing of the install ID | 4.7 |
 
 No secret is stored. A code exists only in the `device.pair_begin` answer; the database holds its hash. A device row holds only a public key. Event payloads carry neither a key, a code, nor a hash.
 
-**Semantic events** (one per mutation, M5 conventions): `remote.configured` (aggregate `remote`, id `environment_id`), `pairing.opened` and `pairing.closed` (aggregate `pairing_offer`), `device.paired`, `device.updated`, `device.revoked` (aggregate `device`).
+**Semantic events** (one per mutation, M5 conventions): `remote.configured` (aggregate `remote`, id `environment_id`), `pairing.opened` and `pairing.closed` (aggregate `pairing_offer`), `device.paired`, `device.updated`, `device.revoked` (aggregate `device`), and `device.settings_updated` (aggregate `device`; the names of the changed settings, never a value).
 
 ## 3. Code layout
 
@@ -100,9 +101,9 @@ Each request then passes, in order: the device grant is live (else `connection.e
 
 | Level | Rows |
 |---|---|
-| `observe` | `hello`, `remote.whoami`, `project.list`, `task.list`, `task.get`, `agent.get`, `attention.list`, `session.list`, `session.attach`, `terminal.snapshot`, `terminal.ack`, `event.subscribe`, `usage.query`, `library.list` ([M7](m7-library.md) section 5, KAI-115), `file.outputs.list` and `file.outputs.read` (a task's `outputs/` folder, read-only, [M17](m17-files.md) section 8.3, KAI-156 lane D), `settings.get` (a narrowed view: the required core keys plus `sessions.resume_after_restart`; KAI-159), `file.diff` (an agent's changed files and one file's base and work texts, read-only Git; the phone's Review tab, KAI-186), `qchat.get` (a task's Orchestrator chat; the Agent tab's session grid, KAI-186), `models.list` (the provider CLIs' model names and efforts, for New Task's menus; no project data, KAI-242) |
+| `observe` | `hello`, `remote.whoami`, `project.list`, `task.list`, `task.get`, `agent.get`, `attention.list`, `session.list`, `session.attach`, `terminal.snapshot`, `terminal.ack`, `event.subscribe`, `usage.query`, `library.list` ([M7](m7-library.md) section 5, KAI-115), `file.outputs.list` and `file.outputs.read` (a task's `outputs/` folder, read-only, [M17](m17-files.md) section 8.3, KAI-156 lane D), `settings.get` (every setting since KAI-161), `settings.device.report` (the phone's own settings, always for its own record; section 14), `file.diff` (an agent's changed files and one file's base and work texts, read-only Git; the phone's Review tab, KAI-186), `qchat.get` (a task's Orchestrator chat; the Agent tab's session grid, KAI-186), `models.list` (the provider CLIs' model names and efforts, for New Task's menus; no project data, KAI-242) |
 | `respond` | `attention.set` op `acknowledge`, `status.feedback`, `task.create` in a project of the device's scope (KAI-094 lead, 2026-12-02), `prompt.record` for a task in scope (New Task's naming and extraction, KAI-094 round 2) |
-| `operate` | `lease.acquire`, `terminal.input`, `terminal.resize`, `session.create`, `session.resume`, `session.terminate`, `task.update` except a close to `resolved` or `cancelled`, which runs cleanup and stays desktop-only (`E_ACCESS_LEVEL`; KAI-094 lead, 2026-11-30), `settings.update` with `sessions.resume_after_restart` only (any other key is `E_ACCESS_LEVEL`; the maintainer, 2026-12-07, KAI-159) |
+| `operate` | `lease.acquire`, `terminal.input`, `terminal.resize`, `session.create`, `session.resume`, `session.terminate`, `task.update` except a close to `resolved` or `cancelled`, which runs cleanup and stays desktop-only (`E_ACCESS_LEVEL`; KAI-094 lead, 2026-11-30), `settings.update` (any setting; the maintainer, 2026-12-17, KAI-161), `settings.device.get` and `settings.device.update` (any paired device's settings; section 14) |
 | null | Everything else, including every `remote.*` and `device.*` row but `remote.whoami`, `cleanup.*`, `workspace.*`, `repository.configure`, `project.create`, `project.add_repository`, the project wizard's `project.setup`, `project.discover`, `project.github_check`, `project.validate`, `project.choose_path`, `data.*`, `context.read`, `placement.resolve`, `usage.record`, `agent.report` |
 
 Client-bound events a remote reader may receive are `observe`; `remote.state` is null. The registry's parity check refuses a non-null level on any `remote.*` or `device.*` row but `remote.whoami`, and refuses `remote` in a row's `roles`.
@@ -178,6 +179,7 @@ kairos remote rename <device-id> <label>
 |---|---|
 | Registry rows, levels, parity rules, error codes | `packages/ksp/test/remote-contract.test.mjs` |
 | Store: receipts, events, code burn, expiry, revoke, sweep, no code at rest | `services/kairosd/test/remote-store.test.mjs` |
+| A phone's settings record: reports, waiting changes, the later-change rule, access, validation, revoke and sweep (section 14) | `services/kairosd/test/device-settings.test.mjs`; the phone's side in `apps/desktop/test/device-settings-reporter.test.mjs` |
 | Gateway end to end in one kairosd with a fake adapter | `services/kairosd/test/remote-gateway.test.mjs` |
 | Signature vectors and key validation | `services/kairosd/test/remote-signature-vectors.test.mjs` |
 | CLI, including that the code never reaches the journal | `apps/cli/test/remote-commands.test.mjs` |
@@ -217,3 +219,33 @@ A **node** is a computer Kairos reaches only over SSH. It usually sits behind a 
 **Tasks by device (KAI-307).** The task map's **Devices** view, beside Tree, Board and Grid, has one column for this Mac, each other Mac in the peer set, and each launchable node, with the tasks whose agents work there. `AgentView.node` names the node of the agent's latest launch, so a node's agent counts as the node's although it runs on this Mac. Another Mac's agent counts as that Mac's: its node is not mirrored.
 
 **Why not a Tailscale route.** A machine shared from another tailnet does not pass on its subnets, so a route needs an invitation into that tailnet. A Tailscale client inside a VM would join an isolated network to the user's tailnet, which is its owner's decision.
+
+## 14. A device's own settings (KAI-306)
+
+The menu at the top of Settings on the desktop chooses whose settings are on screen: this Mac, a paired phone, another Mac in the peer set ([M21](m21-multi-host-sync.md) section 8), or a cluster node. The maintainer, 2026-12-18.
+
+**What is the phone's own.** Most of the phone's Settings screen changes the Mac's settings through `settings.update`. These are the phone's own, kept in its storage:
+
+| Setting | Value |
+|---|---|
+| `terminal.line_breaks` | `wrap` or `mac` |
+| `terminal.text_size` | 11 to 17 |
+| `terminal.gpu` | on or off |
+| `appearance.separate` | on: the phone keeps its own look. Off: it follows the Mac's |
+| `appearance.*` (12 settings) | The same values as the Mac's settings of those names. The phone's own only while `appearance.separate` is on |
+
+This is a closed list with one validator per setting (`packages/domain/src/device-settings.ts`), used by `kairosd`, the phone and the desktop. Nothing else in the phone's storage is read or sent.
+
+**The record.** `kairosd` keeps one row per device, created by the phone's first report. Revoking the device, or the idle sweep, deletes it.
+
+1. The phone sends `settings.device.report` on every connection and after each change made on it: its values, and how long ago it changed each setting it has not reported yet. A change made offline stays marked until a report succeeds.
+2. `settings.device.update` from the desktop stores the change as waiting. `settings.device.changed` with cause `update` tells that phone, which reports again.
+3. The report's answer carries every change still waiting. The phone checks each one, applies it, and reports once more with `applied_revision`, which ends the wait.
+
+An offline phone takes the same path: step 3 happens on its next connection. Until then `settings.device.get` answers the last reported `values` and the `pending` changes side by side, so the desktop never shows a change as applied when it is not.
+
+**When both sides changed a setting while apart,** the later change wins, one setting at a time. The phone sends an age, not a time, so its clock setting does not matter. A tie goes to the Mac. A waiting `appearance.*` change is dropped when the phone reports that it follows the Mac again.
+
+**Access.** A phone reports only its own record, at `observe` and up; the row takes no device ID. Reading or changing another device's record needs `operate`, as `settings.update` does. The event goes to that phone, the desktop and the CLI, never to another phone. Receipts and events hold setting names, never values.
+
+**In the app.** `apps/desktop/src/renderer/settings/device/`. A phone's page has its own settings as controls and names what it shares with the Mac. A phone whose app has not reported gets "Update the Kairos app", with no controls. The line under the header always says whose settings are shown, and Settings always opens on this Mac. A cluster node has no settings of its own: its page says that its agents use this Mac's.

@@ -642,3 +642,17 @@ test("KAI-161: operate phones read and update all CoreSettings and broadcast set
   respond.close();
   operate.close();
 });
+
+test("a WebSocket whose peer ends its side closes at once, not at the ping timeout", async (t) => {
+  const { WebSocketConnection } = await import("../dist/remote/websocket.js");
+  const { connect, createServer } = await import("node:net");
+  // Half open like the HTTP server's upgraded sockets; no ping falls within the test.
+  const server = createServer({ allowHalfOpen: true });
+  t.after(() => server.close());
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const closed = new Promise((resolve) => server.on("connection", (socket) => {
+    new WebSocketConnection(socket, { maxMessage: 1024, pingMs: 3_600_000, onMessage: () => {}, onClose: (code) => resolve(code) });
+  }));
+  connect(server.address().port, "127.0.0.1").end();
+  assert.equal(await closed, 1006);
+});
