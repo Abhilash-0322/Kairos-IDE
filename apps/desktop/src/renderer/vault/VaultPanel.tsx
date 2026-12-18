@@ -6,6 +6,7 @@
 // that hides it again; Hide, locking, switching projects and closing the panel hide it sooner. Agents
 // never see values: they run `kairos vault run --keys KEY -- <command>`, which each row copies.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { joinDisplayParts } from "@kairos/domain/format-status";
 import { VAULT_KIND_LABELS, type VaultEntryKind, type VaultEntryMeta, type VaultSecretRequest, type VaultStatus } from "@kairos/domain/vault";
 import type { KairosBridge } from "../bridge.js";
 import { IconCheck, IconClose, IconCopy, IconGear, IconPlus, IconSearch, IconTerminal } from "../queue/icons.js";
@@ -196,7 +197,7 @@ export function VaultEntryRow(props: { entry: VaultEntryMeta; snap: VaultSnapsho
       {entry.description !== "" || props.wide === true ? (
         <div className="vault-entry-desc">
           {entry.description !== "" ? <span>{entry.description}</span> : null}
-          {props.wide === true ? <span className="vault-entry-used" title={entry.last_used_at ?? undefined}>{entry.use_count > 0 ? `Used ${entry.use_count}× · ${vaultWhen(entry.last_used_at, snap.now)}` : "Not used yet"}</span> : null}
+          {props.wide === true ? <span className="vault-entry-used" title={entry.last_used_at ?? undefined}>{entry.use_count > 0 ? joinDisplayParts([`Used ${entry.use_count}×`, vaultWhen(entry.last_used_at, snap.now)]) : "Not used yet"}</span> : null}
         </div>
       ) : null}
       <div className="vault-entry-value">

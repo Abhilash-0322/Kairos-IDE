@@ -6,6 +6,7 @@
 // Values are hidden by default. A value is held only after the user's View click (vault.reveal), only
 // in this store's memory, and only until its countdown ends, the user hides it, the vault locks, the
 // window hides, or the last panel showing the project closes (switching projects closes it).
+import { joinDisplayParts } from "@kairos/domain/format-status";
 import { VAULT_KEY_PATTERN, VAULT_LIMITS, VAULT_PROTECTION_LABELS, classifyVaultKey, type ParsedDotEnv, type VaultAuditAction, type VaultAuditEntry, type VaultEntryKind, type VaultEntryMeta, type VaultProtectionMode, type VaultSecretRequest, type VaultStatus } from "@kairos/domain/vault";
 import type { KairosBridge } from "../bridge.js";
 import {
@@ -176,7 +177,7 @@ export const VAULT_AUDIT_LABELS: Record<VaultAuditAction, string> = {
 };
 
 export function auditActor(entry: Pick<VaultAuditEntry, "actor_role" | "agent_id" | "task_key">): string {
-  if (entry.task_key !== null) return entry.agent_id !== null ? `${entry.task_key} · agent ${entry.agent_id.slice(0, 8)}` : entry.task_key;
+  if (entry.task_key !== null) return entry.agent_id !== null ? joinDisplayParts([entry.task_key, `agent ${entry.agent_id.slice(0, 8)}`]) : entry.task_key;
   if (entry.agent_id !== null) return `agent ${entry.agent_id.slice(0, 8)}`;
   return entry.actor_role === "desktop" ? "You (desktop)" : entry.actor_role;
 }
@@ -186,7 +187,7 @@ export function auditOutcome(entry: Pick<VaultAuditEntry, "action" | "exit_code"
   const parts: string[] = [];
   if (entry.exit_code !== null) parts.push(`exit ${entry.exit_code}`);
   if (entry.redactions > 0) parts.push(`${entry.redactions} redacted`);
-  return parts.join(" · ");
+  return joinDisplayParts(parts);
 }
 
 /** "just now", "5m ago", "3h ago", else the local date and time. */
