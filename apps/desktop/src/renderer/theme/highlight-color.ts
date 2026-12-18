@@ -159,6 +159,12 @@ export function readHighlight(storage: Pick<Storage, "getItem"> | null): Highlig
   try { return parseHighlight(storage?.getItem(HIGHLIGHT_KEY)); } catch { return DEFAULT_HIGHLIGHT; }
 }
 
+export type HighlightPatch = { preset?: HighlightChoice["preset"]; custom?: string };
+
+/** `current` with the patch's parts changed, checked like a stored choice. */
+export const mergeHighlight = (current: HighlightChoice, patch: HighlightPatch): HighlightChoice =>
+  parseHighlight(JSON.stringify({ preset: patch.preset ?? current.preset, custom: patch.custom ?? current.custom }));
+
 export class HighlightStore {
   #current: HighlightChoice;
   readonly #listeners = new Set<() => void>();
@@ -187,8 +193,8 @@ export class HighlightStore {
       else this.#root?.setAttribute("data-highlight", attribute);
     } catch { /* No document. */ }
   }
-  update(patch: { preset?: HighlightChoice["preset"]; custom?: string }): void {
-    const next = parseHighlight(JSON.stringify({ preset: patch.preset ?? this.#current.preset, custom: patch.custom ?? this.#current.custom }));
+  update(patch: HighlightPatch): void {
+    const next = mergeHighlight(this.#current, patch);
     if (sameHighlight(next, this.#current)) return;
     this.#current = next;
     try {

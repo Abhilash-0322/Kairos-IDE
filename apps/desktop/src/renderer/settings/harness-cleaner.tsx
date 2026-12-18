@@ -16,7 +16,7 @@ const POLL_MS = 2_000;
 export function TaskCleanerSection(props: { ctx: SettingsContext }) {
   const { bridge, settings: s, disabled, change } = props.ctx;
   // KAI-161 shows this card on the phone too. The cleaner answers only the Mac, so the phone gets the pickers alone.
-  const mobile = props.ctx.mobile === true;
+  const mobile = props.ctx.mobile === true || props.ctx.otherDevice !== undefined;
   const provider = s?.["cleaner.provider"] ?? "claude";
   const defaults = CLEANER_DEFAULTS[provider];
   const [report, setReport] = useState<CleanerReport | null>(null);
@@ -56,7 +56,7 @@ export function TaskCleanerSection(props: { ctx: SettingsContext }) {
       <CoreModelRows purpose="task cleaner" provider={provider} model={s?.["cleaner.model"] ?? null} effort={s?.["cleaner.effort"] ?? null}
         fallbackModel={defaults.model} fallbackEffort={defaults.effort} disabled={disabled}
         onModel={(model) => change(coreModelPatch("cleaner", provider, model, s?.["cleaner.effort"] ?? defaults.effort, defaults.model))} onEffort={(effort) => change({ "cleaner.effort": effort })} />
-      {mobile ? <SettingCaption>Start the cleaner and answer its questions on your {remoteHost()} under Settings › Harness Configs.</SettingCaption> : (
+      {mobile ? <SettingCaption>Start the cleaner and answer its questions on {props.ctx.otherDevice ?? `your ${remoteHost()}`} under Settings › Harness Configs.</SettingCaption> : (
         <>
           <SettingRow label="Clean up every project's open tasks" detail={<span role="status">{cleanerStatus(report)}</span>}>
             <button type="button" disabled={running || busy} onClick={() => void act(() => runCleaner(bridge))}>{running ? "Cleaning up…" : "Clean up tasks"}</button>

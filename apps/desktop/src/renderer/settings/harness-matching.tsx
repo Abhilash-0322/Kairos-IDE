@@ -74,7 +74,7 @@ export function TaskMatchingRows(props: { ctx: SettingsContext; disabled: boolea
     }
   }, [ctx.bridge]);
 
-  const mobile = ctx.mobile === true;
+  const mobile = ctx.mobile === true || ctx.otherDevice !== undefined;
   useEffect(() => {
     if (mobile) return;
     // A previous strategy's answer is ignored below (its id differs), so no reset is needed here.
@@ -127,7 +127,7 @@ export function TaskMatchingRows(props: { ctx: SettingsContext; disabled: boolea
         </select>
       </SettingRow>
       {id !== "off" ? <JoinAtRow value={confidence} disabled={props.disabled} onChange={(next) => ctx.change({ "placement.match_confidence": next })} /> : null}
-      {fallback !== null ? (
+      {fallback !== null && ctx.otherDevice === undefined ? (
         <div className="settings-matching" role="region" aria-label={`${strategy.label} prompt`}>
           <div className="settings-matching-head">
             <span className="settings-mono">All › {path}</span>
