@@ -371,6 +371,28 @@ test("KAI-178: a changed Maximum agents re-reads the slots; any other setting do
   assert.equal(model.current.hostSlots.max, 96, "back to Auto");
 });
 
+test("KAI-178: a Maximum agents change that lands while the list loads is applied after it", async () => {
+  const { bridge } = seeded();
+  let max = 96;
+  const phases = [];
+  const model = new ListModel(bridge);
+  // The setting changes just after kairosd has answered the load's own read with the old cap.
+  bridge.on("capacity.get", async () => {
+    const session_slots = { used: 63, max, auto: 96, host_max: 400 };
+    if (phases.length === 0) {
+      phases.push(model.current.phase);
+      max = 128;
+      model.handleMessage({ kind: "event", load_id: model.current.loadId, event: { type: "settings.changed", body: { settings: { "sessions.max_agents": 128 } } } });
+    }
+    return { session_slots };
+  });
+  bridge.ksp.onEvent((m) => model.handleMessage(m));
+  await model.load();
+  assert.deepEqual(phases, ["loading"], "the change arrived mid-load");
+  await settle(20);
+  assert.equal(model.current.hostSlots.max, 128);
+});
+
 test("host slots: absent, malformed, or unreadable (a phone, an older kairosd) shows nothing and never fails the load", async () => {
   const { bridge } = seeded();
   bridge.on("capacity.get", async () => ({ live_agent_count: 0 }));

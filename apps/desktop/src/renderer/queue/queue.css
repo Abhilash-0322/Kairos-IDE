@@ -86,7 +86,7 @@
 .fq-connection.tone-degraded .fq-dot, .fq-connection.tone-connecting .fq-dot { background: var(--fq-sync-degraded); }
 .fq-connection.tone-down { color: var(--fq-sync-down); }
 .fq-connection.tone-down .fq-dot { background: var(--fq-sync-down); }
-/* KAI-166: "Agents N/64", the terminal host's session slots. */
+/* KAI-166: "Agents N/M", this computer's agent session slots. */
 .fq-slots { margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--fq-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fq-slots.tone-warn { color: var(--fq-warning); }
 .fq-slots.tone-full { color: var(--fq-danger); }

@@ -279,11 +279,29 @@ function validate(body: Record<string, unknown>): void {
 
 type Outcome = { outcome: "applied" | "failed"; trigger: string | null; cause: Cause | null; remediation?: string; host_instance_id?: string | null; exit?: Record<string, unknown>; warnings?: string[] };
 
+/** A slot held for one command from the room check until its launch settles. */
+interface Place {
+  /** Sends of the command that hold it: a retry joins its first send's place instead of needing another. */
+  holders: number;
+  operation_id: string | null;
+  /** The session once it is known. From then on the host's own list may show it, and it is not counted twice. */
+  session: { session_id: string; runtime_epoch: number } | null;
+}
+
+/** What a launch does with its place. `release` works once. */
+export interface HeldPlace {
+  started(session: { session_id: string; runtime_epoch: number }): void;
+  release(): void;
+}
+
+const NO_PLACE: HeldPlace = { started() {}, release() {} };
+const isRow = (row: HostSummary, session: Place["session"]): boolean => session !== null && row.session_id === session.session_id && row.runtime_epoch === session.runtime_epoch;
+
 export class LaunchPipeline {
   readonly #deps: LaunchDeps;
   readonly #drives = new Map<string, Promise<boolean | void>>();
-  /** KAI-178: launches let in but not settled yet. The host may not list them, so the room check counts them itself. */
-  #admitted = 0;
+  /** KAI-178: launches let in but not settled, by command_id. The host may not list them yet, so the room check counts them. */
+  readonly #places = new Map<string, Place>();
 
   constructor(deps: LaunchDeps) {
     this.#deps = deps;
@@ -317,7 +335,15 @@ export class LaunchPipeline {
       if (open.command_type !== meta.command_type || (open.input_hash !== meta.input_hash && open.input_hash !== legacy)) fail("E_IDEMPOTENCY_CONFLICT", `command_id ${commandId} was already used for a different request`);
       return this.#await(open.id, meta, false, legacy);
     }
-    const release = await this.#takeSlot(null, body);
+    let place: HeldPlace;
+    try {
+      place = await this.#takePlace(commandId, null, body);
+    } catch (error) {
+      // An earlier send of this command may have got its place and settled while this one asked the host.
+      if (!(await this.#known(commandId))) throw error;
+      return this.create(body, clientRole, requestHash);
+    }
+    const { release } = place;
     const resolved = await this.#preflight(body).catch((error: unknown) => { release(); throw error; });
     let outcome: CommandOutcome;
     try {
@@ -332,6 +358,8 @@ export class LaunchPipeline {
     }
     faultPoint("J1"); // M5 section 9: after the intended commit, before applying.
     this.#deps.trace("launch.intent", { operation_id: outcome.pending.operation_id, command_id: commandId });
+    const held = this.#places.get(commandId);
+    if (held !== undefined) held.operation_id = outcome.pending.operation_id; // #spawn names its session.
     return this.#await(outcome.pending.operation_id, meta, false, legacy, release);
   }
 
@@ -370,7 +398,15 @@ export class LaunchPipeline {
     let reports: HostSummary[] | null = null;
     try { reports = await (await this.#deps.host({ start: false })).list(); } catch { /* absent link: recheck after the durable intent, before spawn */ }
     if (reports?.some((row) => row.session_id === found.session.id && ["running", "spawning", "terminating", "exiting"].includes(row.state))) return fail("E_RESUME_NOT_AVAILABLE", "the host still runs this session");
-    const release = await this.#takeSlot(reports);
+    let place: HeldPlace;
+    try {
+      place = await this.#takePlace(meta.command_id, reports, { provider: found.agent.provider, provider_options: found.source?.provider_options });
+    } catch (error) {
+      if (!(await this.#known(meta.command_id))) throw error;
+      return this.resume(body, clientRole);
+    }
+    const { release } = place;
+    place.started({ session_id: found.session.id, runtime_epoch: found.session.epoch + 1 });
     let outcome: CommandOutcome;
     try {
       outcome = await this.#deps.storage.command("launch.resume_intent", { session_id: found.session.id, expected_epoch: found.session.epoch, source_operation_id: found.source?.operation_id ?? null }, meta);
@@ -386,53 +422,74 @@ export class LaunchPipeline {
    * nothing runs, and a launch starts the host). Never starts a host. KAI-178: `max` is the working
    * cap, read afresh, so a changed setting holds from the next check.
    */
-  async slots(reports?: HostSummary[] | null): Promise<SessionSlots | null> {
+  async slots(): Promise<SessionSlots | null> {
+    const reading = await this.#hostReading(null);
+    return reading === null ? null : sessionSlots(usedSlots(reading.rows), reading.hostMax, this.#deps.maxAgents?.());
+  }
+
+  /** The host's session rows and its stated cap, or null when no host is attached. `reports` is a list just read. */
+  async #hostReading(reports: HostSummary[] | null): Promise<{ rows: HostSummary[]; hostMax: number } | null> {
     let host: HostPort;
     try { host = await this.#deps.host({ start: false }); } catch { return null; }
-    let listed = reports;
-    if (listed === undefined || listed === null) {
-      try { listed = await host.list(); } catch { listed = null; }
+    try {
+      const rows = reports ?? await host.list();
+      return rows === null ? null : { rows, hostMax: host.maxSessions ?? HOST_MAX_SESSIONS };
+    } catch { return null; }
+  }
+
+  /** Whether a command already has a receipt or an open operation; its retry replays or joins that. */
+  async #known(commandId: string): Promise<boolean> {
+    return await this.#receipt(commandId) !== null || await this.#deps.storage.query("launch.by_command", { command_id: commandId }) !== null;
+  }
+
+  /**
+   * KAI-166: a launch that does work before or outside `create` takes its place first: a placed
+   * launch (New Task), so a full computer refuses before placement creates the task, and a plain
+   * command launch, which `create` never sees. `create` with the same command_id joins the place.
+   * A command that already has a receipt or an open operation is never refused. The caller releases.
+   */
+  async reserve(commandId: string, launch?: Record<string, unknown>): Promise<HeldPlace> {
+    return await this.#known(commandId) ? NO_PLACE : this.#takePlace(commandId, null, launch);
+  }
+
+  /**
+   * Refuses a new launch or resume while every slot is taken, before anything is written (M4 section
+   * 7.3 rule 7: no receipt), else holds one until the caller releases it. E_LIMIT_SESSIONS is M2's
+   * code; `details` carry the count and the computer that is full. `launch` is the request, whose
+   * node (KAI-191) the refusal explains.
+   */
+  async #takePlace(commandId: string, reports: HostSummary[] | null, launch?: Record<string, unknown>): Promise<HeldPlace> {
+    const reading = await this.#hostReading(reports);
+    // No await from here to the place being recorded, so two launches cannot both take the last slot.
+    let place = this.#places.get(commandId);
+    if (place === undefined) {
+      if (reading !== null) this.#checkRoom(reading, launch);
+      place = { holders: 0, operation_id: null, session: null };
+      this.#places.set(commandId, place);
     }
-    if (listed === null) return null;
-    return sessionSlots(usedSlots(listed), host.maxSessions ?? HOST_MAX_SESSIONS, this.#deps.maxAgents?.());
-  }
-
-  /**
-   * KAI-166: a placed launch (New Task) asks before placement creates its task. A command that
-   * already has a receipt or an open operation is never refused: its retry replays or joins it.
-   * `body` is the launch, whose node (KAI-191) the refusal explains.
-   */
-  async assertRoom(commandId: string, body?: Record<string, unknown>): Promise<void> {
-    if (await this.#receipt(commandId) !== null) return;
-    if (await this.#deps.storage.query("launch.by_command", { command_id: commandId }) !== null) return;
-    await this.#assertRoom(null, body);
-  }
-
-  /**
-   * Refuses a new launch or resume while every host slot is taken, before anything is written
-   * (M4 section 7.3 rule 7: no receipt). E_LIMIT_SESSIONS is M2's code; `details` carry the count
-   * and the computer that is full. Launches already let in count too, so a batch cannot pass the cap.
-   */
-  async #assertRoom(reports: HostSummary[] | null, body?: Record<string, unknown>): Promise<void> {
-    const slots = await this.slots(reports);
-    if (slots === null) return;
-    const used = slots.used + this.#admitted;
-    if (used < slots.max) return;
-    const node = (body?.["provider_options"] as Record<string, unknown> | undefined)?.["node"];
-    const full: FullFor = { computer: this.#deps.computerName?.() ?? `This ${THIS_HOST}`, node: typeof node === "string" ? node : null, terminal: body?.["provider"] === "generic" };
-    this.#deps.trace("launch.host_full", { used, max: slots.max });
-    fail("E_LIMIT_SESSIONS", hostFullMessage({ ...slots, used }, full), { used, max: slots.max, computer: full.computer });
-  }
-
-  /** The room check, then a place held until the launch settles; the answer gives it back, once. */
-  async #takeSlot(reports: HostSummary[] | null, body?: Record<string, unknown>): Promise<() => void> {
-    await this.#assertRoom(reports, body);
-    this.#admitted += 1; // No await since the check, so two launches cannot both take the last slot.
+    const mine = place;
+    mine.holders += 1;
     let held = true;
-    return () => {
-      if (held) this.#admitted -= 1;
-      held = false;
+    return {
+      started: (session) => { mine.session = session; },
+      release: () => {
+        if (!held) return;
+        held = false;
+        mine.holders -= 1;
+        if (mine.holders === 0) this.#places.delete(commandId);
+      },
     };
+  }
+
+  /** Used is what the host lists plus the places whose session it does not list yet. */
+  #checkRoom(reading: { rows: HostSummary[]; hostMax: number }, launch?: Record<string, unknown>): void {
+    const unlisted = [...this.#places.values()].filter((place) => !reading.rows.some((row) => isRow(row, place.session))).length;
+    const slots = sessionSlots(usedSlots(reading.rows) + unlisted, reading.hostMax, this.#deps.maxAgents?.());
+    if (slots.used < slots.max) return;
+    const node = (launch?.["provider_options"] as Record<string, unknown> | undefined)?.["node"];
+    const full: FullFor = { computer: this.#deps.computerName?.() ?? `This ${THIS_HOST}`, node: typeof node === "string" ? node : null, terminal: launch?.["provider"] === "generic" };
+    this.#deps.trace("launch.host_full", { used: slots.used, max: slots.max });
+    fail("E_LIMIT_SESSIONS", hostFullMessage(slots, full), { used: slots.used, max: slots.max, computer: full.computer });
   }
 
   /** Startup step 5: every open launch is driven to an end, never re-spawned. Returns their IDs. */
@@ -600,6 +657,7 @@ export class LaunchPipeline {
     const agent = view.agent!;
     const cwd = view.workspace!.immutable_path;
     const key = { session_id: session.session_id, runtime_epoch: session.runtime_epoch };
+    for (const place of this.#places.values()) if (place.operation_id === view.parent.id) place.session = key; // The host lists it from the spawn on.
     const refused = (cause: Cause, remediation: string) => this.#finish(view, payload, { outcome: "failed", trigger: "launch_refused", cause, remediation });
 
     // KAI-191: checked again for the node this launch actually uses: a relaunch or resume may carry a saved one.

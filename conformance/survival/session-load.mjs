@@ -12,7 +12,7 @@
 // stops growing when one is broken. The figures so far are kept and the reason is recorded.
 //
 // Usage: pnpm run heavy -- node conformance/survival/session-load.mjs --host-bin <kairos-pty>
-//          --out <dir> [--steps 64,96,128,192,256] [--batch 8] [--max-minutes 40]
+//          --out <dir> [--steps 64,96,128,192,256] [--batch 8] [--max-minutes 40] [--pressure-limit 1]
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, statfsSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { descriptorCount, hostFootprint, hostRows, killMarked, marked, table, threadCount } from "../pty/lib/proc.mjs";
 
-const { values: args } = parseArgs({ options: { "host-bin": { type: "string" }, out: { type: "string" }, steps: { type: "string", default: "64,96,128,192,256" }, batch: { type: "string", default: "8" }, "max-minutes": { type: "string", default: "40" } } });
+const { values: args } = parseArgs({ options: { "host-bin": { type: "string" }, out: { type: "string" }, steps: { type: "string", default: "64,96,128,192,256" }, batch: { type: "string", default: "8" }, "max-minutes": { type: "string", default: "40" }, "pressure-limit": { type: "string", default: "1" } } });
 if (!args["host-bin"] || !args.out) { console.error("usage: session-load.mjs --host-bin <kairos-pty> --out <dir> [--steps 64,96,128,192,256]"); process.exit(2); }
 const steps = args.steps.split(",").map(Number);
 const batch = Number(args.batch);
@@ -59,7 +59,8 @@ function machine(rows) {
 
 /** Why to stop adding sessions, or null. Fixed before the run; each compares with the reading at its start. */
 function overLimit(now, base) {
-  if (now.pressure_level > base.pressure_level) return `memory pressure rose from level ${base.pressure_level} to ${now.pressure_level}`;
+  // Above 1 (normal) macOS may soon end processes, live agents included. Only a tiny check of this script raises the limit.
+  if (now.pressure_level > Number(args["pressure-limit"])) return `memory pressure is at level ${now.pressure_level} (${base.pressure_level} at the start)`;
   if (now.memory_free_percent !== null && base.memory_free_percent !== null && now.memory_free_percent < Math.max(12, base.memory_free_percent - 12)) return `free memory fell from ${base.memory_free_percent}% to ${now.memory_free_percent}%`;
   if (now.swap_used_mb > base.swap_used_mb + 1_024) return `swap grew from ${base.swap_used_mb} MB to ${now.swap_used_mb} MB`;
   if (now.disk_free_gb < 2.5 || now.disk_free_gb < base.disk_free_gb - 1) return `free disk fell from ${base.disk_free_gb} GB to ${now.disk_free_gb} GB`;
@@ -71,16 +72,18 @@ function overLimit(now, base) {
 const hooks = [];
 const t = { after: (fn) => hooks.push(fn) };
 const result = { schema: "kairos.session-load.v1", recorded_at: new Date().toISOString(), commit: spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", cwd: import.meta.dirname }).stdout.trim(), memory_gb: round(totalmem() / 1024 ** 3), macos: spawnSync("/usr/bin/sw_vers", ["-productVersion"], { encoding: "utf8" }).stdout.trim(), steps_asked: steps, baseline: null, steps: [], refusals: [], stopped: null, cleanup: null, error: null };
-let cleaned = false;
-async function cleanup() {
-  if (cleaned) return;
-  cleaned = true;
-  for (const hook of hooks.reverse()) await hook();
+// One cleanup for every caller: an interrupt closes the client, which fails main(), and both then wait for the same run.
+let cleaning = null;
+let interrupted = null;
+const cleanup = () => (cleaning ??= (async () => {
+  for (const hook of hooks.reverse()) {
+    try { await hook(); } catch (error) { result.error ??= `cleanup: ${error.stack ?? error}`; say(`cleanup step failed, going on: ${error.message ?? error}`); }
+  }
   const left = await marked(mark);
   if (left.length > 0) { await killMarked(mark); say(`cleanup killed ${left.length} fake agents that outlived their host`); }
   result.cleanup = { ...result.cleanup, fake_agents_left: left.length };
-}
-for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => { say(`${signal}: cleaning up`); cleanup().finally(() => process.exit(130)); });
+})());
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { if (interrupted) return; interrupted = signal; say(`${signal}: cleaning up`); void cleanup(); });
 
 async function main() {
   const base = machine(await table());
@@ -139,7 +142,9 @@ async function main() {
   for (const target of steps) {
     const launchMs = [];
     while (sessions.length < target) {
-      const reason = overLimit(machine(await table()), base);
+      if (interrupted) throw new Error(`interrupted by ${interrupted}`);
+      const hostMax = (await slots()).host_max;
+      const reason = hostMax < last ? `the host under test takes ${hostMax} sessions, below the last step ${last}` : overLimit(machine(await table()), base);
       if (reason) { result.stopped = { at: sessions.length, before_step: target, reason }; say(`stopped at ${sessions.length}: ${reason}`); break; }
       const cap = sessions.length === 0 ? last : (await slots()).max;
       if (sessions.length === cap && cap < last) { await expectRefusal(cap); await setMax(last); }
@@ -224,4 +229,4 @@ mkdirSync(args.out, { recursive: true });
 const file = join(args.out, `session-load-${result.recorded_at.slice(0, 19).replaceAll(":", "")}.json`);
 writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
 say(`${result.error ? "FAILED" : result.stopped ? "STOPPED EARLY" : "DONE"}: ${file}`);
-process.exit(result.error ? 1 : 0);
+process.exit(interrupted ? 130 : result.error ? 1 : 0);

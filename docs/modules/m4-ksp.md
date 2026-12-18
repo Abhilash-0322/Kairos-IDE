@@ -548,7 +548,7 @@ Outline 1.9 builds the minimal path for attention; outline 2.1 hardens it.
 | `max_input_payload` | 65,536 B | Yes | The host's `input` limit (section 4.3) |
 | `client_window` | 2,097,152 B per view | Yes | [M1](m1-coordinator.md) section 8 |
 | `max_requests_in_flight` | 32 per connection | Yes | Same as `pty/v1` |
-| `max_connections` | 64 | No | Desktop, CLI, and short-lived hooks for 30 sessions, with headroom |
+| `max_connections` | 64 | No | Desktop, CLI, and short-lived hooks for 30 sessions, with headroom. Kept at 64 by KAI-178: a session holds no connection of its own, and a Mac running 64 agents had logged no refusal. Not measured with more agents, where a burst of hooks could reach it; `ksp.connection.refused` in the log would show that |
 | `hello_timeout_ms` | 2,000 | No | Same as `pty/v1` |
 | `socket_send_budget` | 262,144 B per connection | No | Same as `pty/v1`; a snapshot chunk never blocks control frames |
 | `control_reserve` | 262,144 B per connection | No | Same as `pty/v1`; reserved for P0 and control |

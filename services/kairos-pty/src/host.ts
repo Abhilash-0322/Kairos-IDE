@@ -582,7 +582,7 @@ export class Host {
   private enforceRetention(): void {
     const ended = [...this.sessions.values()].filter((session) => !session.live).sort((a, b) => a.endedAt - b.endedAt);
     // Fewer records while many sessions live, so session.list stays inside one frame (KAI-178).
-    const keep = retainedExits(this.liveCount());
+    const keep = retainedExits(this.liveCount(), this.config.maxRows);
     while (ended.length > keep) {
       this.removeRow(ended.shift() as Session, "evicted");
     }

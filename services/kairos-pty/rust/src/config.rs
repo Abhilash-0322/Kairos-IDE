@@ -1,12 +1,13 @@
 // M2 section 3: the command line both candidates accept, and its exit codes.
-use crate::limits::MAX_SESSIONS;
+use crate::limits::{MAX_ROWS, MAX_SESSIONS};
 
 pub const EXIT_ENDPOINT_SERVED: i32 = 10;
 pub const EXIT_TOKEN_UNREADABLE: i32 = 11;
 pub const EXIT_INVALID_CONFIG: i32 = 12;
 pub const EXIT_INTERNAL: i32 = 70;
 
-const FLAGS: [&str; 8] = ["--endpoint", "--token-file", "--model", "--model-entry", "--node-path", "--log-file", "--record-dir", "--max-sessions"];
+const FLAGS: [&str; 9] =
+    ["--endpoint", "--token-file", "--model", "--model-entry", "--node-path", "--log-file", "--record-dir", "--max-sessions", "--max-rows"];
 const MAX_SOCKET_PATH: usize = 100;
 
 pub struct Config {
@@ -21,6 +22,8 @@ pub struct Config {
     pub record_dir: Option<String>,
     /// The live-session cap (KAI-178): MAX_SESSIONS, or a lower `--max-sessions`.
     pub max_sessions: usize,
+    /// Live rows plus exit records (KAI-178): MAX_ROWS, or a lower `--max-rows`.
+    pub max_rows: usize,
 }
 
 impl Config {
@@ -33,6 +36,15 @@ impl Config {
             return None;
         }
         Some(run.parent()?.join("recordings"))
+    }
+}
+
+/// A limit a flag may lower, never raise. Digits only: `parse` alone also takes "+70", which the Node host refuses.
+fn lowered(flag: &str, value: Option<String>, ceiling: usize) -> Result<usize, String> {
+    let Some(text) = value else { return Ok(ceiling) };
+    match text.parse::<usize>() {
+        Ok(n) if text.bytes().all(|b| b.is_ascii_digit()) && (1..=ceiling).contains(&n) => Ok(n),
+        _ => Err(format!("{flag} must be a whole number from 1 to {ceiling}, got {text}")),
     }
 }
 
@@ -76,14 +88,19 @@ pub fn parse(args: &[String]) -> Result<Config, String> {
     if model_process && (model_entry.is_none() || node_path.is_none()) {
         return Err("--model process needs --model-entry and --node-path".into());
     }
-    let max_sessions = match get("--max-sessions") {
-        None => MAX_SESSIONS,
-        Some(text) => match text.parse::<usize>() {
-            Ok(n) if (1..=MAX_SESSIONS).contains(&n) => n,
-            _ => return Err(format!("--max-sessions must be a whole number from 1 to {MAX_SESSIONS}, got {text}")),
-        },
-    };
-    Ok(Config { endpoint, token_file, model_process, model_entry, node_path, log_file: get("--log-file"), record_dir: get("--record-dir"), max_sessions })
+    let max_sessions = lowered("--max-sessions", get("--max-sessions"), MAX_SESSIONS)?;
+    let max_rows = lowered("--max-rows", get("--max-rows"), MAX_ROWS)?;
+    Ok(Config {
+        endpoint,
+        token_file,
+        model_process,
+        model_entry,
+        node_path,
+        log_file: get("--log-file"),
+        record_dir: get("--record-dir"),
+        max_sessions,
+        max_rows,
+    })
 }
 
 #[cfg(test)]

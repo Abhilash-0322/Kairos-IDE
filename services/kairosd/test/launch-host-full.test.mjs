@@ -9,7 +9,7 @@ import { uuidv7 } from "@kairos/storage";
 import { adapterBinding } from "../dist/launch/runtime.js";
 import { AUTO_AGENTS_MIN, HOST_FULL_REMEDIATION, HOST_MAX_SESSIONS, MAX_AGENTS_CEILING, autoMaxAgents, hostFullMessage, maxSessionsFrom, sessionSlots, usedSlots } from "../dist/launch/slots.js";
 import { HOST_MAX_SESSIONS as RESTART_CAP } from "../dist/launch/restart.js";
-import { createBody, fakeHost, kspCode, makePipeline, makeRepo, openLaunchStore, scratch, seedRepo } from "./launch-helpers.mjs";
+import { createBody, fakeHost, kspCode, makePipeline, makeRepo, openLaunchStore, scratch, seedRepo, testGit } from "./launch-helpers.mjs";
 
 const fill = (host, count, state = "running") => {
   for (let i = 0; i < count; i += 1) {
@@ -167,7 +167,7 @@ test("no attached host: no check (nothing runs), and slots() is null", async (t)
   assert.notEqual(await kspCode(f.pipeline.create(createBody(f.seeded), "desktop")), "E_LIMIT_SESSIONS");
 });
 
-test("a receipted launch replays at the cap; assertRoom refuses only new commands", async (t) => {
+test("a receipted launch replays at the cap; reserve refuses only new commands", async (t) => {
   const f = await fixture(t);
   const body = createBody(f.seeded);
   const first = await f.pipeline.create(body, "desktop");
@@ -175,8 +175,84 @@ test("a receipted launch replays at the cap; assertRoom refuses only new command
   const again = await f.pipeline.create(body, "desktop");
   assert.equal(again.receipt.replayed, true, "a retry of a committed launch replays its receipt, never a cap refusal");
   assert.equal(again.session_id, first.session_id);
-  await f.pipeline.assertRoom(body.command_id);
-  assert.equal(await kspCode(f.pipeline.assertRoom(uuidv7())), "E_LIMIT_SESSIONS");
+  (await f.pipeline.reserve(body.command_id)).release();
+  assert.equal(await kspCode(f.pipeline.reserve(uuidv7())), "E_LIMIT_SESSIONS");
+});
+
+const gate = () => { let open; const opened = new Promise((resolve) => (open = resolve)); return { open, opened }; };
+const until = async (what, ready) => { for (const end = performance.now() + 10_000; !ready(); await new Promise((r) => setTimeout(r, 5))) assert.ok(performance.now() < end, `timed out waiting for ${what}`); };
+
+test("KAI-178: a retry of a launch that holds the last slot joins it, and is not refused by it", async (t) => {
+  // The first send is held in its preflight: it has its place, and nothing is stored yet.
+  const held = gate();
+  let preflights = 0;
+  const real = testGit();
+  const git = new Proxy(real, { get: (target, name) => name === "requireSupported" ? async () => { preflights += 1; await held.opened; return target.requireSupported(); } : typeof target[name] === "function" ? target[name].bind(target) : target[name] });
+  const f = await fixture(t, { git, maxAgents: () => ({ setting: 3, auto: 64 }) });
+  fill(f.host, 2);
+  const body = createBody(f.seeded, { base: "HEAD" });
+  const first = f.pipeline.create(body, "desktop");
+  await until("the first send's preflight", () => preflights === 1);
+  assert.equal(await kspCode(f.pipeline.create(createBody(f.seeded), "desktop")), "E_LIMIT_SESSIONS", "its place is the last one");
+  const retry = f.pipeline.create(body, "desktop");
+  await until("the retry's preflight", () => preflights === 2);
+  held.open();
+  const [one, two] = await Promise.all([first, retry]);
+  assert.equal(one.session_id, two.session_id);
+  assert.equal(f.host.spawns.length, 1, "one agent");
+  // Both sends gave the place back: one ends, and one more fits.
+  f.host.running.delete([...f.host.running.keys()][0]);
+  assert.equal((await f.pipeline.create(createBody(f.seeded), "desktop")).created, true);
+});
+
+test("KAI-178: a launch the host already lists is counted once while it settles", async (t) => {
+  const host = fakeHost();
+  const held = gate();
+  const spawn = host.port.spawn.bind(host.port);
+  let first = true;
+  // The host lists the session at once and answers the first spawn late.
+  host.port.spawn = async (body) => { const answer = await spawn(body); if (first) { first = false; await held.opened; } return answer; };
+  const f = await fixture(t, { host, maxAgents: () => ({ setting: 3, auto: 64 }) });
+  fill(f.host, 1);
+  const settling = f.pipeline.create(createBody(f.seeded), "desktop");
+  await until("the first spawn", () => f.host.spawns.length === 1);
+  assert.equal((await f.pipeline.slots()).used, 2);
+  assert.equal((await f.pipeline.create(createBody(f.seeded), "desktop")).created, true, "2 of 3 in use: there is room");
+  assert.equal(await kspCode(f.pipeline.create(createBody(f.seeded), "desktop")), "E_LIMIT_SESSIONS");
+  held.open();
+  assert.equal((await settling).created, true);
+});
+
+test("KAI-178: a place reserved before the launch is held for it, so New Tasks sent together cannot share one slot", async (t) => {
+  const f = await fixture(t, { maxAgents: () => ({ setting: 3, auto: 64 }) });
+  fill(f.host, 2);
+  const body = createBody(f.seeded);
+  const tries = await Promise.allSettled([f.pipeline.reserve(body.command_id, body), f.pipeline.reserve(uuidv7()), f.pipeline.reserve(uuidv7())]);
+  assert.deepEqual(tries.map((r) => r.status), ["fulfilled", "rejected", "rejected"]);
+  assert.equal((await f.pipeline.create(body, "desktop")).created, true, "the launch uses its own place");
+  tries[0].value.release();
+  tries[0].value.release();
+  f.host.running.delete([...f.host.running.keys()][0]);
+  const again = await f.pipeline.reserve(uuidv7());
+  assert.equal(await kspCode(f.pipeline.reserve(uuidv7())), "E_LIMIT_SESSIONS", "a place released twice is given back once");
+  again.release();
+  (await f.pipeline.reserve(uuidv7())).release();
+});
+
+test("KAI-308: a refused launch, New Task, or resume for a node says where it runs", async (t) => {
+  const f = await fixture(t, { nodeAliases: () => ["node2"] });
+  const terminal = createBody(f.seeded, { provider_options: { argv: ["/bin/cat"], node: "node2" } });
+  const created = await f.pipeline.create(terminal, "desktop");
+  await f.store.apply("session.trigger", { session_id: created.session_id, runtime_epoch: 1, trigger: { kind: "host_lost" } });
+  f.host.running.clear();
+  fill(f.host, HOST_MAX_SESSIONS);
+  const agent = { ...createBody(f.seeded, { provider_options: { node: "node2" } }), provider: "claude" };
+  const runsHere = /^Studio is full: 64 of 64 .* An agent launched for node2 still runs on this (Mac|PC|computer); only its heavy work goes to node2\./;
+  const opensHere = /^Studio is full: 64 of 64 .* A terminal on node2 is opened from this (Mac|PC|computer) over SSH, so it takes a slot here too\./;
+  assert.match((await refusal(f.pipeline.create(agent, "desktop"))).message, runsHere);
+  assert.match((await refusal(f.pipeline.reserve(uuidv7(), agent))).message, runsHere);
+  assert.match((await refusal(f.pipeline.create({ ...terminal, command_id: uuidv7() }, "desktop"))).message, opensHere);
+  assert.match((await refusal(f.pipeline.resume({ command_id: uuidv7(), session_id: created.session_id }, "cli"))).message, opensHere);
 });
 
 test("a host refusal at spawn (the slot went after the check) fails with the host-full remediation", async (t) => {

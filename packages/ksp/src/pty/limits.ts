@@ -30,9 +30,9 @@ export type Limits = Readonly<Omit<typeof LIMITS, "max_sessions"> & { max_sessio
 // control frame, and 400 live rows beside 256 records would pass max_control_body.
 export const MAX_ROWS = 512;
 
-/** Exit records the host may keep beside `live` sessions: 256, and fewer past 256 live. */
-export function retainedExits(live: number): number {
-  return Math.max(0, Math.min(LIMITS.max_retained_exits, MAX_ROWS - live));
+/** Exit records the host may keep beside `live` sessions: 256, and fewer once the two together pass `maxRows`. */
+export function retainedExits(live: number, maxRows = MAX_ROWS): number {
+  return Math.max(0, Math.min(LIMITS.max_retained_exits, maxRows - live));
 }
 
 // The ring counts payload bytes plus this much per event (M2 section 8.2).

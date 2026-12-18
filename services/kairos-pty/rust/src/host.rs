@@ -205,6 +205,7 @@ pub struct Host {
     started_mono: Instant,
     pub sessions: BTreeMap<u64, Session>,
     max_sessions: usize,
+    max_rows: usize,
     by_key: HashMap<String, u64>,
     ids: HashMap<String, IdEntry>,
     next_sid: u64,
@@ -276,6 +277,7 @@ impl Host {
             started_mono: Instant::now(),
             sessions: BTreeMap::new(),
             max_sessions: config.max_sessions,
+            max_rows: config.max_rows,
             by_key: HashMap::new(),
             ids: HashMap::new(),
             next_sid: 1,
@@ -916,7 +918,7 @@ impl Host {
         let mut ended: Vec<(u64, u64)> = self.sessions.iter().filter(|(_, s)| !s.live()).map(|(&sid, s)| (s.ended_order, sid)).collect();
         ended.sort_unstable();
         // Fewer records while many sessions live, so session.list stays inside one frame (KAI-178).
-        let keep = retained_exits(self.live_count());
+        let keep = retained_exits(self.live_count(), self.max_rows);
         while ended.len() > keep {
             let (_, sid) = ended.remove(0);
             self.remove_row(sid, "evicted");

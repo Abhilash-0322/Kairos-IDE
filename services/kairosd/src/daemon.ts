@@ -1381,40 +1381,48 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const connection = await ensureHost();
     const fullEnv: Record<string, string> = { ...(env as Record<string, string>), PWD: cwd as string };
     fullEnv["TERM"] ??= "xterm-256color";
-    // Review B2: an intent left open by a lost answer is finished by its own key, never by a new session.
-    let record = sessions.sessions.find((r) => r.intent?.kind === "create" && r.intent.command_id === commandId);
-    let fresh = false;
-    if (record) {
-      const listed = await connection.request("session.list", {});
-      const reported = listed.ok ? (listed.body["sessions"] as HostSummary[]).find((h) => h.session_id === record!.session_id && h.runtime_epoch === record!.runtime_epoch) : undefined;
-      if (reported && finishIntentFromHost(record, reported.state)) {
-        save();
-        publishState(record);
-        return fromReceipt() as object;
+    const opened = () => sessions.sessions.find((r) => r.intent?.kind === "create" && r.intent.command_id === commandId);
+    // KAI-178: a plain command takes a slot under the same cap. An open intent already has its session.
+    const place = opened() === undefined ? await launch?.pipeline.reserve(commandId as string, body) : undefined;
+    try {
+      const since = fromReceipt(); // Another send of this command may have ended while this one asked for room.
+      if (since) return since;
+      // Review B2: an intent left open by a lost answer is finished by its own key, never by a new session.
+      let record = opened();
+      let fresh = false;
+      if (record) {
+        const listed = await connection.request("session.list", {});
+        const reported = listed.ok ? (listed.body["sessions"] as HostSummary[]).find((h) => h.session_id === record!.session_id && h.runtime_epoch === record!.runtime_epoch) : undefined;
+        if (reported && finishIntentFromHost(record, reported.state)) {
+          save();
+          publishState(record);
+          return fromReceipt() as object;
+        }
+        // Not on the host, or still spawning: re-send below, which waits for the outcome.
+      } else {
+        fresh = true;
+        record = {
+          session_id: randomUUID(),
+          runtime_epoch: 1,
+          state: "starting",
+          argv: argv as string[],
+          cwd: cwd as string,
+          cols: cols as number,
+          rows: rows as number,
+          env_names: Object.keys(fullEnv).sort(),
+          task_id: body["task_id"] as string,
+          agent_id: body["agent_id"] as string,
+          resume_argv: Array.isArray(body["resume_argv"]) ? (body["resume_argv"] as string[]) : null,
+          receipts: {},
+          intent: { kind: "create", command_id: commandId as string, runtime_epoch: 1, input_hash: hash },
+          remediation: null,
+        };
+        sessions.sessions.push(record);
+        save(); // The intent is durable before the spawn (M1 section 7 rows 13 and 14).
       }
-      // Not on the host, or still spawning: re-send below, which waits for the outcome.
-    } else {
-      fresh = true;
-      record = {
-        session_id: randomUUID(),
-        runtime_epoch: 1,
-        state: "starting",
-        argv: argv as string[],
-        cwd: cwd as string,
-        cols: cols as number,
-        rows: rows as number,
-        env_names: Object.keys(fullEnv).sort(),
-        task_id: body["task_id"] as string,
-        agent_id: body["agent_id"] as string,
-        resume_argv: Array.isArray(body["resume_argv"]) ? (body["resume_argv"] as string[]) : null,
-        receipts: {},
-        intent: { kind: "create", command_id: commandId as string, runtime_epoch: 1, input_hash: hash },
-        remediation: null,
-      };
-      sessions.sessions.push(record);
-      save(); // The intent is durable before the spawn (M1 section 7 rows 13 and 14).
-    }
-    return spawnIntent(connection, record, fresh, { argv: argv as string[], cwd: cwd as string, env: fullEnv, cols: cols as number, rows: rows as number }, fromReceipt);
+      place?.started(record);
+      return await spawnIntent(connection, record, fresh, { argv: argv as string[], cwd: cwd as string, env: fullEnv, cols: cols as number, rows: rows as number }, fromReceipt);
+    } finally { place?.release(); }
   }
 
   /**
@@ -1500,20 +1508,23 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       const repo = await projectRepository({ project_id: input["project_id"] });
       if (repo.kind === "one") input = { ...input, cwd: repo.primary_path };
     }
-    // KAI-166: a full host refuses before placement creates the task, so nothing is left behind.
-    await launch!.pipeline.assertRoom(commandId as string, body);
-    const request = placementBody({ ...input, command_id: placementCommandId(commandId as string), create: true });
-    const { record } = await (await placementReady).resolve(request, clientRole);
-    const refused = (code: string) => failWith(err(code, `placement is ${record.status} (${record.reason}): ${record.message}${record.remediation === null ? "" : ` ${record.remediation}`} Nothing was started.`, false, {
-      placement_status: record.status, reason: record.reason, remediation: record.remediation, record_path: record.record_path, project_id: record.project_id, task_id: record.task_id,
-    }));
-    if (record.status === "blocked-conflict") refused("E_WORKSPACE_CONFLICT");
-    if (record.status !== "placed" || record.repository_id === null || record.task_id === null) refused("E_WORKSPACE_UNAVAILABLE");
-    const { placement: _placement, ...rest } = body;
-    const placed = { ...rest, task_id: record.task_id, agent_id: body["agent_id"] ?? record.agent_id ?? null, repository_id: body["repository_id"] ?? record.repository_id };
-    // KAI-156: the receipt hashes the body the client sent (with placement), not the placed one.
-    const result = await launch!.pipeline.create(placed, clientRole, requestHash(body));
-    return { ...result, placement: record };
+    // KAI-166: a full host refuses before placement creates the task, so nothing is left behind. The
+    // place is held through the launch, so New Tasks sent together cannot each create a task for one slot.
+    const place = await launch!.pipeline.reserve(commandId as string, body);
+    try {
+      const request = placementBody({ ...input, command_id: placementCommandId(commandId as string), create: true });
+      const { record } = await (await placementReady).resolve(request, clientRole);
+      const refused = (code: string) => failWith(err(code, `placement is ${record.status} (${record.reason}): ${record.message}${record.remediation === null ? "" : ` ${record.remediation}`} Nothing was started.`, false, {
+        placement_status: record.status, reason: record.reason, remediation: record.remediation, record_path: record.record_path, project_id: record.project_id, task_id: record.task_id,
+      }));
+      if (record.status === "blocked-conflict") refused("E_WORKSPACE_CONFLICT");
+      if (record.status !== "placed" || record.repository_id === null || record.task_id === null) refused("E_WORKSPACE_UNAVAILABLE");
+      const { placement: _placement, ...rest } = body;
+      const placed = { ...rest, task_id: record.task_id, agent_id: body["agent_id"] ?? record.agent_id ?? null, repository_id: body["repository_id"] ?? record.repository_id };
+      // KAI-156: the receipt hashes the body the client sent (with placement), not the placed one.
+      const result = await launch!.pipeline.create(placed, clientRole, requestHash(body));
+      return { ...result, placement: record };
+    } finally { place.release(); }
   }
 
   /**
@@ -1609,34 +1620,38 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       }
     }
     const connection = await ensureHost();
-    if (!record) {
-      // M4 section 6.3: an orphaned runtime the host still runs is live, so resuming past it would start a duplicate.
-      const listed = hostOk(await connection.request("session.list", {}));
-      const live = ((listed["sessions"] as HostSummary[]) ?? []).find((h) => h.session_id === sessionId && ["running", "terminating", "exiting"].includes(String(h.state)));
-      if (live) notAvailable(`the host still runs runtime ${live.runtime_epoch} of this session`);
-      fresh = true;
-      record = {
-        session_id: latest.session_id,
-        runtime_epoch: latest.runtime_epoch + 1,
-        state: "starting",
-        argv: latest.resume_argv as string[],
-        cwd: latest.cwd,
-        cols: latest.cols,
-        rows: latest.rows,
-        env_names: ["PATH", "PWD", "TERM"],
-        task_id: latest.task_id,
-        agent_id: latest.agent_id,
-        resume_argv: latest.resume_argv,
-        receipts: {},
-        intent: { kind: "resume", command_id: commandId as string, runtime_epoch: latest.runtime_epoch + 1, input_hash: hash },
-        remediation: null,
-      };
-      sessions.sessions.push(record);
-      save(); // Durable before the spawn, as for a create (M1 section 7 rows 13 and 14).
-      trace("session.resume", { session_id: record.session_id, from_epoch: latest.runtime_epoch, runtime_epoch: record.runtime_epoch });
-    }
-    const env = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", TERM: "xterm-256color", PWD: record.cwd };
-    return spawnIntent(connection, record, fresh, { argv: record.argv, cwd: record.cwd, env, cols: record.cols, rows: record.rows }, fromReceipt);
+    const place = record ? undefined : await launch?.pipeline.reserve(commandId as string, body); // KAI-178: the same cap as a create.
+    try {
+      if (!record) {
+        // M4 section 6.3: an orphaned runtime the host still runs is live, so resuming past it would start a duplicate.
+        const listed = hostOk(await connection.request("session.list", {}));
+        const live = ((listed["sessions"] as HostSummary[]) ?? []).find((h) => h.session_id === sessionId && ["running", "terminating", "exiting"].includes(String(h.state)));
+        if (live) notAvailable(`the host still runs runtime ${live.runtime_epoch} of this session`);
+        fresh = true;
+        record = {
+          session_id: latest.session_id,
+          runtime_epoch: latest.runtime_epoch + 1,
+          state: "starting",
+          argv: latest.resume_argv as string[],
+          cwd: latest.cwd,
+          cols: latest.cols,
+          rows: latest.rows,
+          env_names: ["PATH", "PWD", "TERM"],
+          task_id: latest.task_id,
+          agent_id: latest.agent_id,
+          resume_argv: latest.resume_argv,
+          receipts: {},
+          intent: { kind: "resume", command_id: commandId as string, runtime_epoch: latest.runtime_epoch + 1, input_hash: hash },
+          remediation: null,
+        };
+        sessions.sessions.push(record);
+        save(); // Durable before the spawn, as for a create (M1 section 7 rows 13 and 14).
+        trace("session.resume", { session_id: record.session_id, from_epoch: latest.runtime_epoch, runtime_epoch: record.runtime_epoch });
+      }
+      const env = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", TERM: "xterm-256color", PWD: record.cwd };
+      place?.started(record);
+      return await spawnIntent(connection, record, fresh, { argv: record.argv, cwd: record.cwd, env, cols: record.cols, rows: record.rows }, fromReceipt);
+    } finally { place?.release(); }
   }
 
   async function captureSnapshot(socket: Socket, key: LeaseKey, maxBytes?: number, onMetadata?: (metadata: Record<string, unknown>) => void) {
@@ -2169,7 +2184,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   }));
   const nodeScreens = registerNodeScreen(handlers);
   // KAI-129: the capacity panel. Live agents: those with a session runtimeFor would report.
-  // KAI-166: plus the host's session slots, which the queue shows as "Agents N/64".
+  // KAI-166: plus the host's session slots, which the queue shows as "Agents N/M".
   registerCapacity(handlers, () => new Set(sessions.sessions
     .filter((r) => r.state === "starting" || r.state === "running" || r.state === "terminating")
     .map((r) => r.agent_id)).size, undefined, async () => (launch === null ? null : await launch.pipeline.slots()), nodes);

@@ -225,7 +225,7 @@ export class ListModel {
     if (this.isCurrent(generation)) this.patch({ hostRecords: records });
   }
   /**
-   * KAI-166: the host's session slots for the "Agents N/64" count. capacity.get's machine sample is
+   * KAI-166: the host's session slots for the "Agents N/M" count. capacity.get's machine sample is
    * reused for up to a minute, so this spawns no extra sampling; the slot count is always fresh.
    * Never fails the load: a connection without capacity.get shows no count.
    */
@@ -243,15 +243,6 @@ export class ListModel {
   }
   handleMessage(msg: LoadMessage): void {
     if (this.disposed) return;
-    // KAI-178: a changed Settings › Maximum agents moves the cap with no session starting or ending.
-    if (msg.kind === "event" && msg.event.type === "settings.changed") {
-      const settings = (msg.event.body as { settings?: Record<string, unknown> } | null)?.settings;
-      const value = settings?.["sessions.max_agents"] ?? null;
-      if (settings !== undefined && value !== this.maxAgents && this.state.phase === "ready" && !this.hostSlotsUnsupported) {
-        this.maxAgents = value;
-        this.coalesce("host-slots", () => this.loadHostSlots(this.generation));
-      }
-    }
     if (this.state.phase === "failed" && this.state.loadId === null && msg.kind === "reload_required") {
       void this.load(); return;
     }
@@ -270,13 +261,22 @@ export class ListModel {
     }
     this.route(msg);
   }
+  private changesMaxAgents(msg: LoadMessage & { kind: "event" }): boolean {
+    if (msg.event.type !== "settings.changed") return false;
+    const settings = (msg.event.body as { settings?: Record<string, unknown> } | null)?.settings;
+    const value = settings?.["sessions.max_agents"] ?? null;
+    if (settings === undefined || value === this.maxAgents) return false;
+    this.maxAgents = value;
+    return true;
+  }
   private route(msg: LoadMessage & { kind: "event" }): void {
     const { type, body, payload } = eventMeaning(msg);
     const taskId = payload["task_id"] as string | undefined;
     for (const listener of this.eventListeners) listener(msg);
     this.patch({ syncedAt: Date.now() });
     // KAI-166: any project's session start or end moves the host's slot count.
-    if (changesHostSlots(type, payload) && !this.hostSlotsUnsupported) this.coalesce("host-slots", () => this.loadHostSlots(this.generation));
+    // KAI-178: a changed Settings › Maximum agents moves the cap with no session starting or ending.
+    if ((changesHostSlots(type, payload) || this.changesMaxAgents(msg)) && !this.hostSlotsUnsupported) this.coalesce("host-slots", () => this.loadHostSlots(this.generation));
     if (body["aggregate_type"] === "project") {
       this.coalesce("projects", async () => {
         const generation = this.generation;

@@ -38,9 +38,9 @@ pub fn protocol() -> Value {
     json!({ "major": PROTOCOL_MAJOR, "minor": PROTOCOL_MINOR })
 }
 
-/// Exit records the host may keep beside `live` sessions: 256, and fewer past 256 live.
-pub fn retained_exits(live: usize) -> usize {
-    MAX_RETAINED_EXITS.min(MAX_ROWS.saturating_sub(live))
+/// Exit records the host may keep beside `live` sessions: 256, and fewer once the two together pass `max_rows`.
+pub fn retained_exits(live: usize, max_rows: usize) -> usize {
+    MAX_RETAINED_EXITS.min(max_rows.saturating_sub(live))
 }
 
 pub fn limits(max_sessions: usize) -> Value {

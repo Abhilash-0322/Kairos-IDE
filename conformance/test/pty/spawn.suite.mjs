@@ -1,6 +1,6 @@
 // SP: pty.spawn exactness, rules 1 to 9, idempotency, and the Unix session (M2 section 7.3).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { CHILD, IS_WINDOWS, NODE, assertClean, baseEnv, cell, childSpawn, mark, shortDir, spawnChild, startHost, uuid } from "../../pty/lib/harness.mjs";
@@ -279,12 +279,50 @@ describe("spawn", () => {
     }
   });
 
-  test("SP-07c [M2 §3 --max-sessions] the flag can only lower the ceiling; anything else exits 12", async () => {
-    for (const bad of ["0", "401", "-1", "many"]) {
-      const host = await startHost({ model: "none", args: ["--max-sessions", bad], wait: false });
+  test("SP-07c [M2 §3 --max-sessions, --max-rows] the flags can only lower their limits; anything else exits 12", async () => {
+    for (const [flag, bad] of [["--max-sessions", "0"], ["--max-sessions", "401"], ["--max-sessions", "-1"], ["--max-sessions", "+70"], ["--max-sessions", "many"], ["--max-rows", "0"], ["--max-rows", "513"]]) {
+      const host = await startHost({ model: "none", args: [flag, bad], wait: false });
       const { code } = await host.exited;
       await host.stop();
-      assert.equal(code, 12, `--max-sessions ${bad}`);
+      assert.equal(code, 12, `${flag} ${bad}`);
+    }
+  });
+
+  // KAI-178: past the row budget a new live session costs the oldest exit record, at the spawn and not
+  // at the next exit, or 400 live sessions beside 256 records would pass one session.list frame.
+  test("SP-07d [M2 §4.4 row budget] a spawn drops the oldest exit records at once when the rows would pass the budget", { skip: IS_WINDOWS, timeout: 60_000 }, async () => {
+    const host = await startHost({ model: "none", args: ["--max-rows", "4"] });
+    const hc = await host.connect();
+    const live = [];
+    const rows = async () => (await hc.request("session.list", {})).sessions;
+    const exits = async () => (await rows()).filter((s) => s.state === "exited").map((s) => s.session_id);
+    try {
+      const ended = [];
+      for (let i = 0; i < 3; i += 1) {
+        const body = { ...childSpawn("sleep", [], { cwd: dir }), argv: ["/usr/bin/true"] };
+        await hc.request("pty.spawn", body);
+        for (let n = 0; !(await exits()).includes(body.session_id); n += 1) {
+          assert.ok(n < 400, "the short session ended");
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        ended.push(body.session_id);
+      }
+      for (const kept of [ended, ended.slice(1), ended.slice(2), []]) {
+        const body = { ...childSpawn("sleep", [], { cwd: dir }), argv: ["/bin/sleep", "300"] };
+        assert.equal((await hc.request("pty.spawn", body)).created, true);
+        live.push({ session_id: body.session_id, runtime_epoch: 1 });
+        assert.deepEqual((await exits()).sort(), [...kept].sort(), `${live.length} live sessions keep ${kept.length} exit records`);
+      }
+      const listed = await rows();
+      assert.equal(listed.length, 4);
+      // The frame-size unit tests assume exactly these fields in a row.
+      const { $defs } = JSON.parse(readFileSync(new URL("../../../packages/ksp/schema/pty/v1/common.schema.json", import.meta.url), "utf8"));
+      const fields = $defs.SessionSummary.allOf.flatMap((part) => Object.keys((part.$ref ? $defs[part.$ref.split("/").at(-1)] : part).properties));
+      assert.deepEqual(Object.keys(listed[0]).sort(), fields.sort(), "a session row carries the schema's fields and no others");
+    } finally {
+      for (const key of live) await hc.request("pty.terminate", { ...key, grace_ms: 0 }).catch(() => {});
+      hc.close();
+      await host.stop();
     }
   });
 
