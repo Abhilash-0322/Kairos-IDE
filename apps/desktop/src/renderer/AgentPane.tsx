@@ -14,7 +14,7 @@ import { runCommand, type CommandPhase } from "./commands.js";
 import { useNow } from "./hooks.js";
 import { StatusMarkerPopover } from "./StatusMarker.js";
 import { AgentNotices } from "./agent-notices.js";
-import { TerminalView, type TerminalViewHandle } from "./TerminalView.js";
+import type { TerminalViewHandle } from "./TerminalView.js";
 import { AgentModel } from "./agent-state.js";
 import { completionLabel } from "./completion.js";
 import { fieldLabel, relaunchFlags, relaunchPlan, relaunchRuntime, rememberField, rememberedField } from "./launch-options.js";
@@ -23,6 +23,8 @@ import { useMarkViewed } from "./viewed.js";
 import { endCauseText, loadEndCause, pausedCause, pausedText, type SessionEndCause } from "./session-end-cause.js";
 import { RUN_WORD, resumableRuntime, runAgent, runControl, runFailure, useRunState } from "./agent-run.js"; // KAI-220
 import { HostBadge, hostStateText, hostTagOf, ownerBlocked } from "./peer-host.js"; // KAI-193 L5
+import { AgentTerminal, chatSupported } from "./chat/AgentTerminal.js"; // KAI-299
+import { useChatPrefs, type AgentView } from "./chat/chat-prefs.js";
 
 const RESUMABLE = new Set(["sleeping", "failed", "cancelled"]);
 const TERMINATE_GRACE_MS = 5_000; // M15 section 8
@@ -94,6 +96,9 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
   // Relaunch's provider field, per provider; starts from what this device last launched with.
   const [relaunchFields, setRelaunchFields] = useState<Record<string, string>>({});
   const terminalHandle = useRef<TerminalViewHandle | null>(null);
+  // KAI-299: this pane's Chat or Terminal view; null follows Settings › Appearance › Agent view.
+  const chatDefaults = useChatPrefs();
+  const [paneView, setPaneView] = useState<AgentView | null>(null);
   const now = useNow();
   const status = vm?.agent.status == null ? null : state.stale ? { ...vm.agent.status, stale: true } : vm.agent.status;
   // The agent's attention records: its own, else the task's records naming it.
@@ -254,6 +259,15 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
             {String((agent as Record<string, unknown>)["title"] ?? agentId.slice(0, 8))} · {agent.provider}
           </span>
           {stage !== undefined ? <span className="badge">{stage}</span> : null}
+          {runtime !== null && chatSupported(agent.provider) ? (
+            <span className="agent-view-switch" role="group" aria-label="Agent view">
+              {(["chat", "terminal"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={(paneView ?? chatDefaults.view) === v}
+                  title={v === "chat" ? "Only what you and the agent say, in a reading font" : "The agent's terminal, commands and all"}
+                  onClick={() => setPaneView(v)}>{v === "chat" ? "Chat" : "Terminal"}</button>
+              ))}
+            </span>
+          ) : null}
           {host !== null ? <HostBadge tag={host} now={now} /> : null}
           {status === null && host !== null ? (
             <span className="muted">{hostStateText(host, now) === null ? `no state from ${host.label} yet` : `last reported: ${hostStateText(host, now)}`}</span>
@@ -326,7 +340,10 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
         ) : null}
       </div>
       {runtime !== null ? (
-        <TerminalView
+        <AgentTerminal
+          provider={agent.provider}
+          view={paneView ?? chatDefaults.view}
+          busy={status !== null && statusTone(status, records) === "working"}
           bridge={bridge}
           viewKey={runtime}
           visible={props.visible !== false}

@@ -21,6 +21,7 @@ import { HighlightPicker } from "./HighlightPicker.js";
 import { useViewPrefs, viewPrefs, type ViewStyle } from "../../shell/view-prefs.js";
 import { applyViewStyle, customizeView } from "../../shell/view-style.js";
 import { Segmented, SettingCaption, SettingRow, SettingsSection, SettingToggle } from "../primitives.js";
+import { AgentViewSection } from "../../chat/AgentViewSettings.js"; // KAI-299
 
 const THEME_SEGMENTS: readonly { value: ThemeChoice; label: string; title: string }[] = [
   { value: "light", label: "☀︎ Light", title: "Always light" },
@@ -133,6 +134,8 @@ export function AppearanceTab(props: { ctx: SettingsContext }) {
             detail="Replace translucent surfaces, such as the toolbar and status bar, with solid dark gray or white backgrounds." />
         </details>
       </SettingsSection>
+      {/* KAI-299: Terminal or Chat for agent panes, and the Chat view's reading font. Desktop only for now. */}
+      {mobile ? null : <AgentViewSection />}
       {/* KAI-133: the queue's card defaults; a card's ⋯ menu overrides them for that card. */}
       <SettingsSection title="Task appearance"
         detail="How tasks look in the queue and in Supervise. A card's ⋯ menu changes its own layout and view; changing a default here applies it to every card again.">

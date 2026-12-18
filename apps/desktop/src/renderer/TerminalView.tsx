@@ -30,6 +30,7 @@ import { onAppearanceChange, readAppTokens, readAppearance, resolveTheme, termin
 import { cellAt, clickCursorKeys } from "./terminal-click-cursor.js";
 import { useFileDropZone } from "./file-drop/useFileDrop.js"; // KAI-174
 import { terminalDropText } from "./file-drop/text.js";
+import { ChatSource, type ChatSnapshot } from "./terminal-chat.js"; // KAI-299
 
 /** M15 section 8: resize debounce and reconnect backoff. */
 const RESIZE_DEBOUNCE_MS = 100;
@@ -39,6 +40,8 @@ const RESIZE_DEBOUNCE_MS = 100;
  * message and its Enter go as two writes this far apart.
  */
 export const TEXT_GAP_MS = 120;
+/** KAI-299: the Chat view reads the terminal at most this often while output arrives. */
+export const CHAT_EMIT_MS = 200;
 /** KAI-122: the phone's follow mode keeps the font between these sizes when it fits the Mac's columns. */
 const FOLLOW_FONT_MIN = 7;
 const FOLLOW_FONT_MAX = 13;
@@ -167,6 +170,12 @@ export function TerminalView(props: {
   onInputDraft?: (draft: string | null) => void;
   /** KAI-240: laid over the terminal's top edge, below its own notice; it takes no room, so the terminal keeps its size. */
   over?: ReactNode;
+  /**
+   * KAI-299: while true, the view reads its buffer for the Chat view (terminal-chat.ts) and hands each
+   * read to onChat, at most every CHAT_EMIT_MS while output arrives. The terminal itself is unchanged.
+   */
+  chat?: boolean;
+  onChat?: (snapshot: ChatSnapshot) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const followRef = useRef<HTMLDivElement>(null);
@@ -176,6 +185,7 @@ export function TerminalView(props: {
   const reflowRef = useRef<HTMLDivElement>(null);
   const reflowControl = useRef<((reflow: { fontSize: number } | null) => void) | null>(null);
   const earlierControl = useRef<(() => void) | null>(null);
+  const chatControl = useRef<((on: boolean) => void) | null>(null);
   const [gridNote, setGridNote] = useState<string | null>(null);
   const [notice, setNotice] = useState<TerminalNotice | null>(null);
   const [takeoverOffered, setTakeoverOffered] = useState(false);
@@ -412,6 +422,36 @@ export function TerminalView(props: {
     ];
     // KAI-157: Codex and Kimi switch to the alternate screen, which the wrap layer reflows too.
     const onBuffer = follow ? term.buffer.onBufferChange(() => { layer?.bufferChanged(); relayout(); }) : null;
+
+    // KAI-299: the Chat view's reads. Off, it costs one flag check per parsed write.
+    let chatOn = props.chat === true;
+    let chatTimer: ReturnType<typeof setTimeout> | null = null;
+    let chatLast = 0;
+    const chatSource = new ChatSource(term as unknown as TerminalLike);
+    const emitChat = () => {
+      chatTimer = null;
+      if (!chatOn || disposed) return;
+      chatLast = Date.now();
+      callbacks.current.onChat?.(chatSource.snapshot());
+    };
+    const scheduleChat = () => {
+      if (!chatOn || disposed || chatTimer !== null) return;
+      chatTimer = setTimeout(emitChat, Math.max(0, CHAT_EMIT_MS - (Date.now() - chatLast)));
+    };
+    const chatHooks = [
+      term.onWriteParsed(scheduleChat),
+      term.onResize(scheduleChat),
+      term.buffer.onBufferChange(() => { chatSource.bufferChanged(); scheduleChat(); }),
+      // A whole frame of the alternate screen ends (?2026l): keep the rows it scrolled off.
+      term.parser.registerCsiHandler({ prefix: "?", final: "l" }, (params) => {
+        if (chatOn && params.includes(2026)) chatSource.capture();
+        return false;
+      }),
+    ];
+    chatControl.current = (on) => {
+      chatOn = on;
+      if (on) { chatSource.capture(); scheduleChat(); }
+    };
 
     // KAI-158: "Show earlier output", the first thing above the text.
     earlier = layer === null ? null : new EarlierOutput({
@@ -954,6 +994,9 @@ export function TerminalView(props: {
 
     return () => {
       reflowControl.current = null;
+      chatControl.current = null;
+      for (const hook of chatHooks) hook.dispose();
+      if (chatTimer !== null) clearTimeout(chatTimer);
       earlierControl.current = null;
       dropPaste.current = null;
       stopFirstPrompt();
@@ -1009,6 +1052,8 @@ export function TerminalView(props: {
   }, [props.visible]);
 
   useEffect(() => { earlierControl.current?.(); }, [props.earlierOutput]);
+
+  useEffect(() => { chatControl.current?.(props.chat === true); }, [props.chat]);
 
   const reflowSize = props.reflow?.fontSize ?? null;
   useEffect(() => {

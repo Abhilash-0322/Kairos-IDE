@@ -38,7 +38,8 @@ import { RoleBadge, isOrchestrator, roleMenuItems, useRoleDropClass } from "../a
 import { pausedCause, pausedText } from "../session-end-cause.js";
 import { useNow } from "../hooks.js";
 import { AgentNoticeLines, useAgentNotices } from "../agent-notices.js";
-import { TerminalView, type TerminalViewHandle } from "../TerminalView.js";
+import type { TerminalViewHandle } from "../TerminalView.js";
+import { AgentTerminal } from "../chat/AgentTerminal.js"; // KAI-299: Settings › Appearance › Agent view
 import { useMarkViewed } from "../viewed.js";
 import type { ListModel, ListState } from "../load.js";
 import type { QueueAgent } from "../api/tasks.js";
@@ -345,7 +346,8 @@ function Tile(props: {
       </header>
       <div className="sv-tile-body">
         {agent.runtime !== null ? (
-          <TerminalView bridge={props.bridge} viewKey={agent.runtime} handleRef={handleRef} visible={props.visible} over={<AgentNoticeLines agent={notices} />} />
+          <AgentTerminal provider={agent.provider} busy={statusTone(status, tile.records) === "working"} compact
+            bridge={props.bridge} viewKey={agent.runtime} handleRef={handleRef} visible={props.visible} over={<AgentNoticeLines agent={notices} />} />
         ) : (
           <div className="pane-empty">
             <span>{status !== null ? statusText : "No runtime"}</span>
