@@ -50,6 +50,8 @@ import { registerLibrary } from "./library/register.js"; // KAI-115
 import type { LibraryService } from "./library/service.js";
 // KAI-116: the M19 canvas (canvas.*).
 import { registerCanvas } from "./canvas/register.js";
+import { registerVault } from "./vault/register.js"; // KAI-298
+import type { VaultService, VaultServiceOptions } from "./vault/service.js";
 import { CANVAS_HANDLER_MODULE } from "./canvas/store.js";
 import type { CanvasService } from "./canvas/service.js";
 // KAI-110 lane 3: the project wizard's methods (project.discover, github_check, setup, choose_path).
@@ -274,6 +276,8 @@ export type DaemonOptions = {
   testDeliverPrompt?: ((deliver: DeliverPrompt) => void) | undefined;
   /** KAI-130 test seam: QChat's process runner and binary lookup (a fake provider), and its timers off. */
   testQChat?: Partial<Pick<import("./qchat/service.js").QChatServiceOptions, "runner" | "resolve" | "timers" | "now">> | undefined;
+  /** KAI-298 test hook (in-process only): a key store or login-password check that never touches the real Keychain or OpenDirectory. */
+  testVault?: Partial<Pick<VaultServiceOptions, "keyStore" | "verifySystemPassword" | "systemUser" | "now">> | undefined;
 };
 
 export type Daemon = { stopped: Promise<number>; stop(signal?: string): void };
@@ -524,6 +528,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   let canvasRef: CanvasService | null = null;
   let canvasBrowser: import("./canvas/browser.js").CanvasBrowserServer | null = null; // KAI-119
   const canvasReady = new Promise<CanvasService>((resolve) => (resolveCanvas = resolve));
+  // KAI-298: the per-project vault, built at step 4 with storage. Its keys are zeroed at stop.
+  let resolveVault!: (service: VaultService) => void;
+  let vaultRef: VaultService | null = null;
+  const vaultReady = new Promise<VaultService>((resolve) => (resolveVault = resolve));
   // KAI-110 lane 3: the project wizard, built at step 4 with storage.
   let resolveProjectSetup!: (service: ProjectSetupKsp) => void;
   const projectSetupReady = new Promise<ProjectSetupKsp>((resolve) => (resolveProjectSetup = resolve));
@@ -2138,6 +2146,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerLatex(handlers, () => latexReady); // KAI-122 lane I: file.compile_latex
   registerLibrary(handlers, () => libraryReady); // KAI-115
   registerCanvas(handlers, () => canvasReady); // KAI-116
+  registerVault(handlers, () => vaultReady); // KAI-298
   registerProjectSetup(handlers, () => projectSetupReady); // KAI-110 lane 3
   registerDevelopment(handlers, () => developmentReady); // KAI-110 lane 1
   registerDevelopmentFq(handlers, () => developmentFqReady); // KAI-110 lane 5
@@ -2236,6 +2245,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const syncFilesClosing = syncFiles?.close().catch(() => {}) ?? Promise.resolve(); // KAI-193 L3
     const nodesClosing = Promise.all([nodes.stop(), nodeScreens.stop()]).catch(() => {}); // KAI-191: no ssh process outlives kairosd
     canvasRef?.close(); // KAI-116: parked canvas long polls answer now
+    vaultRef?.close(); // KAI-298: every vault locks and its cached keys are zeroed
     qchat?.close(); // KAI-130: parked QChat long polls answer now; running turns outlive kairosd
     void canvasBrowser?.close(); // KAI-119: the loopback browser editor stops with kairosd
     eventHub?.close();
@@ -2604,6 +2614,31 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     });
     canvasBrowser = new canvasApi.CanvasBrowserServer({ support: layout.support, service: canvasRef, dispatch: canvasDispatch, trace });
     resolveCanvas(canvasRef);
+    // KAI-298: the vault. Values live encrypted in <support>/vault, never in kairos.db; mutations
+    // reuse the generic files receipt with values and passwords left out of the input hash.
+    const vaultApi = await import("./vault/index.js");
+    vaultRef = vaultApi.createVaultService({
+      support: layout.support,
+      storage: opened,
+      keyStore: vaultApi.defaultKeyStore({ support: layout.support, supportOverridden: options.supportOverridden }),
+      receipted: createReceipted(opened),
+      machineId: installId,
+      trace,
+      notify: async ({ task_id, title, body, agent }) => {
+        const source = await attentionReady;
+        try {
+          await source.notify({ command_id: uuidv7(), task_id, title, body }, agent === null ? "desktop" : "hook", agent);
+        } catch (error) {
+          // An agent record that is gone (ended, cleaned up) still leaves the notice on its task.
+          if (agent === null || (error as KspFailure).error?.code !== "E_NOT_FOUND") throw error;
+          await source.notify({ command_id: uuidv7(), task_id, title, body }, "desktop", null);
+        }
+        eventHub?.notify();
+        return true;
+      },
+      ...(options.testVault === undefined ? {} : options.testVault),
+    });
+    resolveVault(vaultRef);
     // KAI-110 lane 1: the concept recorder and the development service, over the store built above.
     const { readBooleanSetting, STORE_PROMPTS_SETTING } = await import("./context/placement.js");
     conceptRecorder = developmentApi.createConceptRecorder({
