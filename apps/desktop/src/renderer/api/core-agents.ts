@@ -47,6 +47,8 @@ export type CoreSettings = {
   "activity.enabled"?: boolean;
   /** KAI-255: launches carry the structured report format. Absent from an older kairosd, read as off. */
   "output.structured"?: boolean;
+  /** KAI-317: one daily copy of the database stays beside the live one. Absent from an older kairosd, read as off. */
+  "backups.enabled"?: boolean;
   /** KAI-316: Hybrid Dynamic 3-Tier Scopes master switch, max tier depth (1..3), and dynamic structure mode. */
   "scopes.enabled"?: boolean;
   "scopes.max_depth"?: ScopeMaxDepth;

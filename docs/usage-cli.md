@@ -234,34 +234,32 @@ Lists tasks with id, key, status, and title.
 ### `kairos task status <task_id|key> <status>`
 
 Sets a task's status (`task.update`, with the task's current revision). Setting `resolved` or
-`cancelled` also retires the task's agent worktrees under the rule the maintainer set on 2026-12-11
-([M9](modules/m9-workspace-git.md) section 6.4), and prints one `cleanup` line per worktree:
+`cancelled`, or archiving the task, also deletes its agent worktrees at once under the rule
+the maintainer set on 2026-12-18 ([M9](modules/m9-workspace-git.md) section 6.4), and prints one `cleanup`
+line per worktree:
 
-- A worktree whose work is integrated (into `main`, or `origin/main` after a fetch when `origin`
-  is reachable) and that has no uncommitted or untracked changes is **removed at once**: `git
-  worktree remove`, branch deleted, nothing in the trash.
-- Any other worktree **stays in place for 48 hours** after the task closed (`skipped R_HELD`).
-  Reopening the task within them cancels it; closing it again restarts the 48 hours. After
-  that, kairosd archives it under `refs/kairos/archive/<task-slug>/<agent-id>/<utc>-<plan-id>`,
-  moves it to `<repo>/.worktrees/.trash/<task-slug>/<agent-id>-<utc>/` with a `.manifest.json`
-  beside it, and purges it 5 days later.
+- A worktree with no uncommitted or untracked changes is **removed**. Commits that are not in
+  `main` (or `origin/main`, after a fetch when `origin` is reachable) stay on their branch and under
+  `refs/kairos/archive/<task-slug>/<agent-id>/<utc>-<plan-id>`.
+- A worktree with changes is saved to such an archive ref first, its build output is deleted, and
+  the folder goes to the **Mac Trash**.
+- Moving the task back to the queue restores each worktree whose work was not integrated, at the
+  same path, with its changes uncommitted again.
 - Integrated work that is not an ancestor (a squash merge or cherry-pick) is archived first, so
   its commits stay reachable.
 - A branch is deleted only when its work is integrated (an ancestor, every `git cherry` line `-`,
   or a squash merge whose tree equals the target's). Unintegrated branches are kept.
 - A worktree whose agent session is still live is skipped (`R_LIVE_SESSION`). An agent of a
-  closed task that sits waiting for input exits on its own (never mid-turn), and kairosd then
-  cleans up its worktree; a kairosd restart also sweeps it.
+  finished task that sits waiting for input exits on its own (never mid-turn), and kairosd cleans up
+  its worktree about 10 seconds after any agent leaves.
 
 ## cleanup
 
 ### `kairos cleanup preview (--task <task_id|key> | --repository <repository_id>)`
 
 Shows what cleanup would do, changing nothing: per worktree, its steps (`remove_worktree` for
-integrated, clean work; `move_to_trash` otherwise), branch integration, archive ref, trash path,
-or the refusal (`R_PRIMARY`, `R_LIVE_SESSION`, `R_OWNERSHIP`, `R_OPEN_OPERATION`, `R_LOCKED`,
-`R_SUBMODULES`, `R_MISSING`). The plan lives 10 minutes. A manual preview never holds anything;
-only the automatic cleanup on task completion answers `R_HELD` with `held_until`.
+a worktree without changes; `move_to_trash` otherwise), branch integration, archive ref, or the refusal (`R_PRIMARY`, `R_LIVE_SESSION`, `R_OWNERSHIP`, `R_OPEN_OPERATION`, `R_LOCKED`,
+`R_SUBMODULES`, `R_MISSING`). The plan lives 10 minutes.
 
 Integrated means in the local integration branch or in its last fetched `origin` copy (`kairos
 workspace fetch`; preview never fetches). The step `delete_remote_branch` appears when the
@@ -272,14 +270,12 @@ cleanup commits, leased at that remote-tracking commit; a remote that moved sinc
 
 Previews, then executes that plan; or executes a plan you previewed. An item that changed since
 its preview is skipped with `R_DRIFT`. Mutation flags apply (`--command-id`, retries, receipt).
-This is the manual override of the 48-hour hold: held worktrees are archived and trashed now.
+Worktrees removed this way do not come back when the task is moved.
 
 ### `kairos cleanup purge`
 
-Removes trashed worktrees 5 days after trashing whose archive ref still verifies; younger ones
-are listed as `held` with their purge time. Trash staged before 2026-12-11 keeps its 7 days,
-except work that was merged and clean, which goes at once. kairosd also runs this at startup,
-once a day, and at the next hold or purge deadline.
+Removes what cleanups before 2026-12-18 left in `<repo>/.worktrees/.trash`, when its archive ref still
+verifies. kairosd also does this at startup, once a day, and after an agent exits.
 
 ### QA: task-completion cleanup end to end on a throwaway kairosd
 
@@ -289,10 +285,9 @@ pnpm exec node scripts/qa/cleanup-e2e.mjs         # add --keep to inspect the ro
 ```
 
 It launches four generic agents (merged, dirty and unmerged, squash-merged, still running),
-resolves the task with `kairos task status` (merged and squash-merged are removed at once, the
-dirty one is held), ends the live agent, runs `kairos cleanup execute --task` (no hold), restores
-the dirty agent's work from its archive ref, shows the 5-day hold, restarts kairosd, and prints
-the SQLite rows. Expected last line: `35/35 checks passed`.
+resolves the task with `kairos task status` (the first three go at once, the dirty one to the Trash),
+ends the live agent, whose worktree kairosd then cleans by itself, reopens the task, which restores the
+dirty agent's worktree, archives it, which cleans it again, restarts kairosd, and prints the SQLite rows. Expected last line: `35/35 checks passed`.
 
 ## session
 

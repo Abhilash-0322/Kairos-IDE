@@ -63,6 +63,8 @@ export interface CoreSettings extends NotifySettings {
   "development.steward": boolean;
   /** KAI-255: agents launch with the structured report format (STRUCTURED_OUTPUT_RULES in @kairos/domain). Default off. */
   "output.structured": boolean;
+  /** KAI-317: one daily copy of kairos.db stays beside the live one (backups.ts). Default off: the live database is the only copy. */
+  "backups.enabled": boolean;
   /** KAI-316: Hybrid Dynamic 3-Tier Scopes master toggle, max tier depth (1..3), and steward mode. */
   "scopes.enabled": boolean;
   "scopes.max_depth": ScopeMaxDepth;
@@ -163,6 +165,7 @@ export const SETTING_DEFAULTS: Readonly<CoreSettings> = {
   "activity.enabled": true,
   "development.steward": true,
   "output.structured": false,
+  "backups.enabled": false,
   "scopes.enabled": false,
   "scopes.max_depth": MAX_SCOPE_DEPTH,
   "scopes.auto_structure": "propose",
@@ -215,7 +218,7 @@ export const SETTING_DEFAULTS: Readonly<CoreSettings> = {
 };
 
 export const SETTING_KEYS = Object.keys(SETTING_DEFAULTS) as (keyof CoreSettings)[];
-const BOOLEAN_KEYS = new Set<keyof CoreSettings>(["capture.enabled", "capture.store_user_prompts", "placement.enabled", "activity.enabled", "development.steward", "output.structured", "scopes.enabled", "qchat.orchestrator.watch", "qchat.orchestrator.quiet", "sessions.resume_after_restart"]);
+const BOOLEAN_KEYS = new Set<keyof CoreSettings>(["capture.enabled", "capture.store_user_prompts", "placement.enabled", "activity.enabled", "development.steward", "output.structured", "backups.enabled", "scopes.enabled", "qchat.orchestrator.watch", "qchat.orchestrator.quiet", "sessions.resume_after_restart"]);
 const CORE_PROVIDER_KEYS = new Set<keyof CoreSettings>(["placement.provider", "extraction.provider", "cleaner.provider"]);
 const QCHAT_PROVIDER_KEYS = new Set<keyof CoreSettings>(["qchat.provider", "qchat.orchestrator.provider"]);
 const PERMISSION_KEYS = new Set<keyof CoreSettings>(["permissions.claude", "permissions.codex", "permissions.kimi", "permissions.copilot", "permissions.gemini", "permissions.antigravity"]);

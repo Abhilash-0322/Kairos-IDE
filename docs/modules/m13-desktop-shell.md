@@ -144,7 +144,7 @@ The app itself never loads node-pty or better-sqlite3. Only daemons do. If KAI-0
   logs/
   user/  projects/  tasks/ # M6 layout
   data/                  # kairos.db, index.db (M5); 0700
-  backups/               # pre-migration, daily, weekly (M5); 0700
+  backups/               # one daily copy with backups.enabled on; pre-migration while one runs (M5); 0700
 ```
 
 `<support>` must be on a local disk. Daemons run only from `runtime/<version>/`, never from inside the app. That is what makes "an app update never replaces a running daemon binary" true by construction (D2).
