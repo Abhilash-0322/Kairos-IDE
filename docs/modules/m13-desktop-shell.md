@@ -253,7 +253,7 @@ Uninstall removes both units, keeps user data unless asked otherwise, and warns 
 | deb | `apt remove` runs as root and cannot reach user units. The postrm message tells the user to run the command above. |
 | AppImage | App menu item, or the command above |
 
-`kairos-services remove` runs while `kairosd` is still up, in this order: it asks `kairosd` to drain the host (the drain request needs a live coordinator), stops `kairosd`, then removes both units. Without `--drain` it refuses when live sessions exist, and a refusal removes nothing: no drain, no stop, no unit removal. KAI-008 SC9 tested the macOS path on Electron, outline 0.7 re-tests it on Tauri, and `Phase P: P.4` tests the others. Because macOS and deb cannot trigger it automatically, section 14 carries that gap.
+`kairos-services remove` runs while `kairosd` is still up, in this order: it asks `kairosd` to drain the host (the drain request needs a live coordinator), stops `kairosd`, then removes both units. Without `--drain` it refuses when live sessions exist, and a refusal removes nothing: no drain, no stop, no unit removal. Only this Mac's own sessions count and are drained, never those of a Mac it syncs with (KAI-191). KAI-008 SC9 tested the macOS path on Electron, outline 0.7 re-tests it on Tauri, and `Phase P: P.4` tests the others. Because macOS and deb cannot trigger it automatically, section 14 carries that gap.
 
 ## 7. Update rules
 
