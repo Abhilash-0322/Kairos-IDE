@@ -217,7 +217,7 @@ A cluster node ([M12](m12-remote.md) section 13) can run a Kairos of its own: it
 **Who holds the link.** `kairos node link <n>` on the user's Mac stores `link: true` in `nodes.json`, and `kairosd` (`nodes/link.ts`) then keeps it. Each connection:
 
 1. Runs `kairos-services ensure` there, which also brings the services back after that computer restarted, and then `kairos peer link-setup`.
-2. Starts one `ssh -N` with a `-L` and a `-R` forward, one for each direction, since each Mac dials the other (section 6.1).
+2. Starts one `ssh -N` with a `-L` and a `-R` forward, one for each direction, since each Mac dials the other (section 6.1). The connection is compressed: the first sync sends the whole change log, which is JSON (measured: 28.5 MB became 2.8 MB).
 3. Asks to join, once for each `kairos node link`, if the node is not a member yet. The user approves it on their Mac.
 
 A lost connection is retried after 2, 5, 10, 30 and then 60 seconds. If the node stays unlinked for 30 seconds over a live connection, its `kairosd` has restarted, so the steps run again. `kairos node link <n> --off` ends it.

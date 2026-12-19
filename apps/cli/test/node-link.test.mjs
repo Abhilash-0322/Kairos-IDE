@@ -116,6 +116,7 @@ test("kairos node link: one approval, links both ways, and comes back after a dr
 
   // The connection drops: a new ssh process takes over.
   const tunnels = () => readFileSync(node.log, "utf8").split("\n").filter((line) => line.includes(" -N ")).map((line) => Number(line.split(" ")[0]));
+  assert.match(readFileSync(node.log, "utf8"), / -N .*-o Compression=yes /, "the first sync is a long JSON log, so the link is compressed");
   const before = tunnels();
   process.kill(before.at(-1), "SIGKILL");
   await until("a new connection", () => tunnels().length > before.length);
