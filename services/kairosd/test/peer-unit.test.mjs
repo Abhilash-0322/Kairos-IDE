@@ -3,7 +3,7 @@
 // normalization for "Add to this Mac", and the registry's peer-callable rules.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -184,7 +184,9 @@ test("M21 GitHub under launchd: ghGithubSource finds gh in a candidate folder wh
     const launchd = { HOME: join(root, "home"), PATH: "/usr/bin:/bin:/usr/sbin:/sbin", ...fake.env };
     assert.deepEqual(await ghGithubSource(launchd, root, [fake.bin]).user(), { login: "fixture", id: 42 }, "found in the candidate folder");
     // Without the candidate folder it is missing (the bug kairosd showed under launchd).
-    await assert.rejects(ghGithubSource(launchd, root, []).user(), (e) => e.code === "E_GH_MISSING");
+    // Some Linux images ship a real gh in /usr/bin: those folders are left out, so "missing" means missing.
+    const bare = { ...launchd, PATH: launchd.PATH.split(":").filter((dir) => !existsSync(join(dir, "gh"))).join(":") };
+    await assert.rejects(ghGithubSource(bare, root, []).user(), (e) => e.code === "E_GH_MISSING");
     // KAIROS_GH still wins.
     assert.deepEqual(await ghGithubSource({ ...launchd, KAIROS_GH: fake.gh }, root, []).user(), { login: "fixture", id: 42 });
   } finally {
