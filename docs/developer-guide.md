@@ -139,7 +139,7 @@ Every push to main is followed by installing **both** apps, so the change is liv
 - **Drain.** Agents never drain on their own: a drain-tier change stays owed until the maintainer approves a drain. **Settings › General › Updates** always says whether one is needed. While one is, it lists the commits, and a **Drain needed** pill in the title bar opens it. **Drain now…** asks before it starts. The press is her approval (master plan section 5.1). kairosd's `install.drain` then runs `scripts/drain-launch.mjs`, which registers a one-shot launchd job (`local.kairos.drain`) that outlives kairosd:
   1. it waits for the heavy queue;
   2. it pauses every agent (`scripts/drain.mjs`, KAI-220);
-  3. it runs `scripts/drain-install.mjs`: guards, a database backup, quit Kairos.app, suspend sessions, stop kairosd and kairos-pty, fast-forward the canonical checkout to `origin/main`, `pnpm install --frozen-lockfile` and `install-cli`, restoring the old services on failure;
+  3. it runs `scripts/drain-install.mjs`: guards, a database backup, quit Kairos.app, suspend sessions, stop kairosd and kairos-pty, fast-forward the canonical checkout to `origin/main`, `pnpm install --frozen-lockfile` and `install-cli`, restoring the old services on failure. A successful drain deletes its database copies (KAI-317);
   4. it resumes the agents and writes a receipt (`drain-<cutoff>-<ms>.json` in Application Support) listing the drained commits and any that arrived after the press. A Kairos notice reports the result.
 
   The cutoff is `origin/main` once every agent is paused, so the drain takes everything merged until then. Rebuild and install Kairos.app afterwards as in step 3: launchd jobs cannot build the apps.

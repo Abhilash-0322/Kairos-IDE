@@ -144,7 +144,7 @@ The app itself never loads node-pty or better-sqlite3. Only daemons do. If KAI-0
   logs/
   user/  projects/  tasks/ # M6 layout
   data/                  # kairos.db, index.db (M5); 0700
-  backups/               # pre-migration, daily, weekly (M5); 0700
+  backups/               # one daily copy with backups.enabled on; pre-migration while one runs (M5); 0700
 ```
 
 `<support>` must be on a local disk. Daemons run only from `runtime/<version>/`, never from inside the app. That is what makes "an app update never replaces a running daemon binary" true by construction (D2).
@@ -178,6 +178,8 @@ Register with `launchctl bootstrap gui/<uid> <plist>`. Each unit is its own job,
 **Without a desktop login (KAI-191).** A Mac that is only reached over SSH, such as a cluster node, has no `gui/<uid>` domain, and launchd refuses an `Aqua` unit there. `scripts/service-manager/launchd.mjs` then writes `Background` units and loads them in `user/<uid>`, where they outlive the SSH connection. It does so only when `launchctl print` answers that `gui/<uid>` does not exist and `user/<uid>` does. An installed `Background` unit stays one after somebody logs in at the screen, so an upgrade never starts a second copy in the other domain. `kairosd` starts the PTY host in the same domain (`KAIROS_PTY_LAUNCHD_DOMAIN=user` in its unit). launchd does not load these units again by itself after a restart of the Mac while nobody logs in.
 
 No login shell sets an environment for such units, so `<support>/headless.json` (`{ "environment": { ... } }`) may name `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` (and their lowercase forms), `PATH`, and `KAIROS_MACOS_GIT`, the absolute path of a Git for a Mac without Apple's developer tools. Any other name, or a proxy with a user name or password, stops the install. Agents get the proxy variables from `kairosd`. `Aqua` units ignore the file.
+
+Such a Mac has no login Keychain either. Antigravity CLI then keeps its sign-in in a file, which it reads only in an SSH session, so where `KAIROS_PTY_LAUNCHD_DOMAIN=user` `kairosd` sets `SSH_CONNECTION` whenever it runs `agy`: for an agent, the model list, and the usage check (`launch/antigravity-sign-in.ts`). No other agent gets the variable.
 
 **Stable programs (KAI-113).** macOS privacy protection (TCC) records an unbundled program by its absolute path. An ad-hoc signature also pins the record to the binary's CDHash, so a program inside `<rt>` becomes a new System Settings → Files & Folders entry with every runtime. `scripts/install-cli.mjs` therefore runs each unit's program from a fixed path: `<support>/exec/kairosd`, which is a copy of `<rt>/node/bin/node`, and `<support>/exec/kairos-pty`. The remaining arguments still name `<rt>`. The installer replaces a stable program only while both units are stopped, and only when its bytes differ, by renaming a new file over it. A failed activation restores the previous file. Children such as Git, workers and the host's model inherit their launchd program's TCC identity, so they add no entries. The app's `kairos-services` still writes `<rt>` programs. It reads the runtime from `kairosd/main.js` or `--model-entry`, so it accepts either form.
 

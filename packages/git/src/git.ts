@@ -534,6 +534,42 @@ export class Git {
     if (prune.code !== 0) throw this.#failed("worktree prune", prune);
   }
 
+  /** `worktree prune`: forgets worktrees whose folder is gone, such as one just moved to the Mac Trash (KAI-317). */
+  async worktreePrune(repo: { primary: string }): Promise<void> {
+    const run = await this.run(["worktree", "prune"], { cwd: repo.primary, read: false });
+    if (run.code !== 0) throw this.#failed("worktree prune", run);
+  }
+
+  /**
+   * KAI-317: brings a removed worktree back at `path` on `branch` (created at `oid` when it is gone;
+   * null: detached at `oid`), then lays the files of `snapshot` (an archive of uncommitted work) over it, unstaged.
+   */
+  async worktreeRestore(repo: { primary: string; commonDir: string }, path: string, branch: string | null, oid: string, snapshot: string | null): Promise<void> {
+    if (branch !== null && (await this.refOid(repo.primary, `refs/heads/${branch}`)) === null) await this.worktreeAdd(repo, path, branch, oid);
+    else {
+      assertAbsolute(path, "path");
+      assertOid(oid, "oid");
+      if (branch !== null) assertNotOption(branch, "branch");
+      if (pathExists(path)) throw new GitError("E_PATH_OCCUPIED", "something already exists at the worktree path", { path });
+      const run = await this.run(branch === null ? ["worktree", "add", "--detach", path, oid] : ["worktree", "add", path, branch], { cwd: repo.primary, read: false, timeoutMs: this.#timeouts.worktreeAdd });
+      if (run.code !== 0) throw this.#failed("worktree add", run);
+    }
+    if (snapshot === null) return;
+    assertOid(snapshot, "snapshot");
+    // The snapshot's tree becomes the files, then the index returns to HEAD, so its changes read as uncommitted.
+    for (const args of [["read-tree", "-u", "--reset", snapshot], ["reset", "-q", "--mixed", "HEAD"]]) {
+      const run = await this.run(args, { cwd: path, read: false });
+      if (run.code !== 0) throw this.#failed(args[0]!, run);
+    }
+  }
+
+  /** The ignored folders of a worktree, outermost first, relative to it (KAI-317: build output is not worth trashing). */
+  async ignoredDirs(path: string): Promise<string[]> {
+    const run = await this.run(["ls-files", "-o", "-i", "--exclude-standard", "--directory", "-z"], { cwd: path, read: true });
+    if (run.code !== 0) throw this.#failed("ls-files", run);
+    return run.stdout.split("\0").filter((entry) => entry.endsWith("/")).map((entry) => entry.slice(0, -1));
+  }
+
   /**
    * Whether every change on `oid` already exists in one of `targets` (plan.md, 2026-11-26): an
    * ancestor; rebased or cherry-picked commits (every `git cherry` line `-`); or a squash merge

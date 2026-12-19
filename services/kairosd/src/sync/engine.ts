@@ -31,8 +31,10 @@ export interface SyncEngineOptions {
   keyStore?: KeyStore;
   trace?: (event: string, detail?: Record<string, unknown>) => void;
   now?: () => number;
-  /** KAI-189: a task became resolved or cancelled through a peer; clean this host's own worktrees. */
+  /** KAI-189, KAI-317: a task was resolved, cancelled or archived through a peer; clean this host's own worktrees. */
   taskClosed?: (taskId: string) => void;
+  /** KAI-317: a task moved through a peer and is not closed; bring back the worktrees its closing removed, if any. */
+  taskReopened?: (taskId: string) => void;
   /** `git config --get remote.origin.url` in a repository; null when it has none. */
   originUrlOf?: (path: string) => Promise<string | null>;
   /** How often the engine looks for new log entries to push while a peer is linked. */
@@ -518,9 +520,11 @@ export class SyncEngineImpl implements SyncEngine {
       // KAI-189: a task resolved or cancelled elsewhere cleans this host's own worktrees of it.
       // R1 m4: only when this Mac holds a worktree or agent of it (a snapshot of a mature project
       // carries hundreds of closed tasks); reactions stored before the flag existed still clean.
-      if (row.table === "tasks" && row.fields["status"] !== undefined && row.status !== undefined && CLOSED_STATUSES.has(row.status) && row.local !== false) {
+      // KAI-317: archiving counts as closing; any other move may be a reopening, which the hook checks itself.
+      if (row.table === "tasks" && (row.fields["status"] !== undefined || row.fields["archived"] !== undefined) && row.local !== false) {
+        const finished = (row.status !== undefined && CLOSED_STATUSES.has(row.status)) || Boolean(row.fields["archived"]);
         try {
-          this.#o.taskClosed?.(row.row_id);
+          (finished ? this.#o.taskClosed : this.#o.taskReopened)?.(row.row_id);
         } catch (error) {
           this.#trace("sync.cleanup_failed", { task_id: row.row_id, message: String((error as Error).message) });
         }

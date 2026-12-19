@@ -328,6 +328,7 @@
     "services/kairosd/test/access.test.mjs",
     "services/kairosd/test/attention-records.test.mjs",
     "services/kairosd/test/cleanup.test.mjs",
+    "services/kairosd/test/cleanup-finish.test.mjs",
     "services/kairosd/test/context-capture-feed.test.mjs",
     "services/kairosd/test/context-files.test.mjs",
     "services/kairosd/test/context-placement.test.mjs",

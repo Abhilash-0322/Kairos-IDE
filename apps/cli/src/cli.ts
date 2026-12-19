@@ -174,12 +174,12 @@ Provider launches let kairosd choose the workspace; omitting --agent creates a n
 Workspace remote commands run only when you type them: push sends only the agent's own
 kairos/... branch and never forces; remote-delete needs the repository's opt-in and an
 integrated branch, and deletes with a lease; pr and pr-view use the logged-in gh.
-Setting a task to resolved or cancelled retires its agents' worktrees: one whose work is
-integrated into main and that has no uncommitted or untracked changes is removed at once.
-Any other worktree stays 48 hours (reopening the task cancels that), then is archived under
-refs/kairos/archive/ and moved to .worktrees/.trash for 5 days. Only integrated branches are
-deleted. A worktree with a live session is skipped; an idle agent of a closed task exits on
-its own. kairos cleanup execute --task cleans up at once, with no 48-hour hold.
+Setting a task to resolved or cancelled, or archiving it, deletes its agents' worktrees at once.
+Commits not in main stay on their branch and under refs/kairos/archive/. Uncommitted changes are
+saved there too, and the folder goes to the Mac Trash. Only integrated branches are deleted.
+Moving the task back to the queue restores the worktrees whose work was not integrated. A
+worktree with a live session waits until the session ends; an idle agent of a finished task exits
+on its own.
 Resume requires a recorded resume target and a runtime that has ended.
 Remote access publishes Kairos to your own Tailscale devices only (never Funnel). pair prints
 a URL and a one-time code (10 minutes) and waits for the phone; the code is never journaled.
@@ -1380,9 +1380,8 @@ function previewLines(plan: Record<string, unknown>): string[] {
     lines.push(`  path      ${String(i["path"])}`);
     if (i["branch"]) lines.push(`  branch    ${String(i["branch"])} (${i["merged"] ? `integrated via ${String(i["integrated_via"])}` : "not integrated"}${i["branch_kept"] ? `, kept: ${String(i["branch_kept"])}` : ""})`);
     if (i["archive_ref"]) lines.push(`  archive   ${String(i["archive_ref"])}`);
-    if (i["trash_path"]) lines.push(`  trash     ${String(i["trash_path"])}`);
-    else if (i["disposal"] === "remove") lines.push("  removed   at once (integrated and clean; no trash)");
-    if (i["held_until"]) lines.push(`  held      until ${String(i["held_until"])} (48 hours after the task closed)`);
+    if (i["disposal"] === "trash") lines.push(`  trash     to the ${THIS_HOST} Trash (uncommitted changes, saved in the archive ref first)`);
+    else if (i["disposal"] === "remove") lines.push("  removed   at once (no uncommitted changes)");
   }
   return lines;
 }
@@ -1395,7 +1394,7 @@ async function cleanupCommand(verb: string | undefined, argv: string[], ctx: Run
   if (verb === "purge") {
     return printResult(ctx.io, await runMutation("workspace.purge", {}, runOptions(args, endpoint, ctx)), args.has("json"), (b) => {
       const items = b["items"] as Record<string, unknown>[];
-      return items.length === 0 ? ["purge       no trashed workspaces"] : items.map((i) => `purge       ${String(i["workspace_id"])}  ${String(i["outcome"])}${i["code"] ? ` ${String(i["code"])}` : ""}  after ${String(i["purge_after"])}`);
+      return items.length === 0 ? ["purge       no trashed workspaces"] : items.map((i) => `purge       ${String(i["workspace_id"])}  ${String(i["outcome"])}${i["code"] ? ` ${String(i["code"])}` : ""}`);
     });
   }
   if (verb !== "preview" && verb !== "execute") throw new UsageError(`unknown cleanup command ${verb ?? "(none)"}`);

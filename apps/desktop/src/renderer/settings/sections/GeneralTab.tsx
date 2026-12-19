@@ -218,6 +218,18 @@ export function RestartCard(props: { ctx: SettingsContext }) {
   );
 }
 
+/** KAI-317: the live database is the only copy unless this is on (backups.enabled); kairosd then keeps exactly one. */
+export function BackupCard(props: { ctx: SettingsContext }) {
+  const { ctx } = props;
+  return (
+    <SettingsSection title="Database backup" detail="Kairos keeps one database on each device, always up to date.">
+      <SettingToggle label="Keep a daily backup" checked={ctx.settings?.["backups.enabled"] ?? false} disabled={ctx.disabled}
+        detail="On: one extra copy stays on this device and is replaced every day; it takes as much space as the database. Off: there is no extra copy, and earlier ones are deleted within the hour."
+        onChange={(next) => ctx.change({ "backups.enabled": next })} />
+    </SettingsSection>
+  );
+}
+
 /** KAI-166: the one-sentence tradeoff under Settings › Suspend idle agents. */
 export const IDLE_SUSPEND_TRADEOFF = "Closes agents that have waited for you this long to free their session slot and memory; Resume brings back the same conversation in a few seconds, but anything still running in their terminal stops, and they can't receive messages until resumed.";
 
@@ -293,6 +305,7 @@ export function GeneralTab(props: { ctx: SettingsContext }) {
     return (
       <>
         <RestartCard ctx={ctx} />
+      <BackupCard ctx={ctx} />
         <IdleAgentsCard ctx={ctx} />
         {/* Absent from a Kairos older than KAI-178, which would refuse the change. */}
         {ctx.settings !== null && "sessions.max_agents" in ctx.settings ? <MaxAgentsSetting ctx={ctx} slots={null} /> : null}
@@ -310,6 +323,7 @@ export function GeneralTab(props: { ctx: SettingsContext }) {
       <ShortcutsCard />
       <SuperviseCard ctx={ctx} />
       <RestartCard ctx={ctx} />
+      <BackupCard ctx={ctx} />
       <IdleAgentsCard ctx={ctx} />
       <MaxAgentsCard ctx={ctx} />
       <NotificationSettings settings={ctx.settings as Record<string, unknown> | null} disabled={ctx.disabled}

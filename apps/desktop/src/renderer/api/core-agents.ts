@@ -7,6 +7,7 @@ import { COPILOT_MODEL_CHOICES } from "../copilot-models.js";
 import type { KairosBridge } from "../bridge.js";
 import type { NotifySettings } from "@kairos/domain/notifications";
 import type { QChatProvider } from "@kairos/domain/qchat";
+import type { ScopeAutoStructure, ScopeMaxDepth } from "@kairos/domain/scopes";
 import type { StrategyId } from "@kairos/domain/task-matching";
 import { uuidv7 } from "../uuid.js";
 import { orchestratorSettingsChanged } from "../qchat/model.js";
@@ -46,6 +47,12 @@ export type CoreSettings = {
   "activity.enabled"?: boolean;
   /** KAI-255: launches carry the structured report format. Absent from an older kairosd, read as off. */
   "output.structured"?: boolean;
+  /** KAI-317: one daily copy of the database stays beside the live one. Absent from an older kairosd, read as off. */
+  "backups.enabled"?: boolean;
+  /** KAI-316: Hybrid Dynamic 3-Tier Scopes master switch, max tier depth (1..3), and dynamic structure mode. */
+  "scopes.enabled"?: boolean;
+  "scopes.max_depth"?: ScopeMaxDepth;
+  "scopes.auto_structure"?: ScopeAutoStructure;
   /** Settings › Agent permissions: each provider's launch default. Absent from an older kairosd, read as "ask". */
   "permissions.claude"?: PermissionMode;
   "permissions.codex"?: PermissionMode;

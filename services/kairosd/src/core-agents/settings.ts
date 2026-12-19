@@ -20,6 +20,7 @@ import { NOTIFY_DEFAULTS, NOTIFY_SETTING_KEYS, notifySettingProblem, type Notify
 import { AUTO_CLEAR_MAX_MINUTES, isQChatColor, isQChatProvider, qchatModelDefaults, QCHAT_ORCHESTRATOR_COLOR_DEFAULT, QCHAT_ORCHESTRATOR_PERMISSION_DEFAULT, QCHAT_PROVIDERS, type QChatMode, type QChatProvider } from "@kairos/domain/qchat";
 import { isPermissionMode, isProviderPermissionMode, PERMISSION_MODES, permissionModes, type PermissionMode } from "@kairos/providers";
 import { DEFAULT_MATCH_CONFIDENCE, DEFAULT_STRATEGY, isMatchConfidence, isStrategyId, MATCH_CONFIDENCE_MAX, MATCH_CONFIDENCE_MIN, STRATEGY_IDS, type StrategyId } from "@kairos/domain/task-matching";
+import { isScopeAutoStructure, isScopeMaxDepth, MAX_SCOPE_DEPTH, SCOPE_AUTO_STRUCTURES, SCOPE_DEPTH_LIMITS, type ScopeAutoStructure, type ScopeMaxDepth } from "@kairos/domain/scopes";
 
 export const SETTINGS_FILE = "settings.json";
 
@@ -62,6 +63,12 @@ export interface CoreSettings extends NotifySettings {
   "development.steward": boolean;
   /** KAI-255: agents launch with the structured report format (STRUCTURED_OUTPUT_RULES in @kairos/domain). Default off. */
   "output.structured": boolean;
+  /** KAI-317: one daily copy of kairos.db stays beside the live one (backups.ts). Default off: the live database is the only copy. */
+  "backups.enabled": boolean;
+  /** KAI-316: Hybrid Dynamic 3-Tier Scopes master toggle, max tier depth (1..3), and steward mode. */
+  "scopes.enabled": boolean;
+  "scopes.max_depth": ScopeMaxDepth;
+  "scopes.auto_structure": ScopeAutoStructure;
   "placement.provider": CoreProvider;
   /** Null: the provider's default (DEFAULT_MODELS). */
   "placement.model": string | null;
@@ -158,6 +165,10 @@ export const SETTING_DEFAULTS: Readonly<CoreSettings> = {
   "activity.enabled": true,
   "development.steward": true,
   "output.structured": false,
+  "backups.enabled": false,
+  "scopes.enabled": false,
+  "scopes.max_depth": MAX_SCOPE_DEPTH,
+  "scopes.auto_structure": "propose",
   "placement.provider": "claude",
   "placement.model": null,
   "placement.effort": null,
@@ -207,7 +218,7 @@ export const SETTING_DEFAULTS: Readonly<CoreSettings> = {
 };
 
 export const SETTING_KEYS = Object.keys(SETTING_DEFAULTS) as (keyof CoreSettings)[];
-const BOOLEAN_KEYS = new Set<keyof CoreSettings>(["capture.enabled", "capture.store_user_prompts", "placement.enabled", "activity.enabled", "development.steward", "output.structured", "qchat.orchestrator.watch", "qchat.orchestrator.quiet", "sessions.resume_after_restart"]);
+const BOOLEAN_KEYS = new Set<keyof CoreSettings>(["capture.enabled", "capture.store_user_prompts", "placement.enabled", "activity.enabled", "development.steward", "output.structured", "backups.enabled", "scopes.enabled", "qchat.orchestrator.watch", "qchat.orchestrator.quiet", "sessions.resume_after_restart"]);
 const CORE_PROVIDER_KEYS = new Set<keyof CoreSettings>(["placement.provider", "extraction.provider", "cleaner.provider"]);
 const QCHAT_PROVIDER_KEYS = new Set<keyof CoreSettings>(["qchat.provider", "qchat.orchestrator.provider"]);
 const PERMISSION_KEYS = new Set<keyof CoreSettings>(["permissions.claude", "permissions.codex", "permissions.kimi", "permissions.copilot", "permissions.gemini", "permissions.antigravity"]);
@@ -241,6 +252,8 @@ export function settingProblem(key: string, value: unknown): string | null {
   // Null clears the key back to "ask".
   if (PERMISSION_KEYS.has(k)) return value === null || isProviderPermissionMode(key.slice("permissions.".length), value) ? null : `${key} must be one of ${permissionModes(key.slice("permissions.".length)).join(", ")}`;
   if (k === "placement.strategy") return isStrategyId(value) ? null : `${key} must be one of ${STRATEGY_IDS.join(", ")}`;
+  if (k === "scopes.max_depth") return value === null || isScopeMaxDepth(value) ? null : `${key} must be one of ${SCOPE_DEPTH_LIMITS.join(", ")} or null`;
+  if (k === "scopes.auto_structure") return value === null || isScopeAutoStructure(value) ? null : `${key} must be one of ${SCOPE_AUTO_STRUCTURES.join(", ")} or null`;
   if (k === "sessions.idle_suspend_minutes") {
     return value === null || (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= IDLE_SUSPEND_MAX_MINUTES) ? null : `${key} must be whole minutes from 1 to ${IDLE_SUSPEND_MAX_MINUTES}, or null (off)`;
   }

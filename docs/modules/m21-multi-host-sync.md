@@ -49,7 +49,7 @@ Each table and file family belongs to one class. A parity test fails CI when a t
 Notes:
 
 - **Owned rows never enter the tables that local recovery reads.** Mirrors live in `peer_agents`, `peer_sessions`, `peer_workspaces`, `peer_repositories`, `peer_attention`, `peer_schedules`, and so on. Startup recovery, cleanup, schedule firing, and PTY attach therefore cannot touch another Mac's process. List queries (`task.list`, `session.list`, `attention.list`) add a union with the mirrors and tag each row with its `host_id`.
-- **Applying a shared change runs this host's own reactions.** When a task is resolved on the MacBook and that change reaches the Mac Mini, the Mini runs its normal cleanup for its own worktrees of that task (KAI-189 rules). It never touches the MacBook's worktrees.
+- **Applying a shared change runs this host's own reactions.** When a task is resolved, cancelled or archived on the MacBook and that change reaches the Mac Mini, the Mini cleans its own worktrees of that task at once, and restores them if the task goes back to the queue ([M9](m9-workspace-git.md) section 6.4, KAI-317). It never touches the MacBook's worktrees.
 - **Revisions stay local.** `projects.revision` and `tasks.revision` stay local counters for optimistic concurrency. An applied remote change bumps them, so a client holding an old revision gets `E_REVISION` as it does today.
 - **Semantic events still fire.** Applying a remote change emits the same local events (`task.updated` and the rest) with `origin_host_id`, so the desktop and the phone update live.
 - **The "All" project** has a fixed ID (`00000000-0000-7000-8000-000000000000`, KAI-187), so every host already shares it. Its tasks (`ALL-NNN`) sync like any other project's.
@@ -109,7 +109,7 @@ Any row deleted since it parked is retried (delete wins). A parked change of a p
 **Minors (R1 m1 to m7, as built).**
 - m1: after a resnapshot, `sync.vector_floor` raises the log floor only for origins whose log on this Mac stops short of the snapshot, so a Mac with a complete log never tells its peers to resnapshot.
 - m3: the poll tick asks a read-only query (`sync.key_work`: a duplicate key or a provisional key exists) before taking the writer for `sync.fix_keys`, which also returns at once without work.
-- m4: a task merged from a snapshot runs the KAI-189 close cleanup only when this Mac holds a worktree or an agent of it. Live changes always react.
+- m4: a task merged from a snapshot runs the finished-task cleanup only when this Mac holds a worktree or an agent of it. Live changes always react.
 - m5: a mirrored completion takes its project through `peer_agents`, so a relay's snapshot sends it with its project, not as a catalog row.
 - m6: `SyncEngine.now()` starts past the newest HLC in this Mac's log and observes every row the engine applies. HLCs beyond the 5 min skew limit are ignored, since they park as `clock_ahead`.
 - m7 (choice, for the orchestrator to confirm): a change from a newer schema applies when this Mac knows every field it carries. Migrations are additive, so a known field means the same in both schemas. Unknown fields park as `fields`, and a value a newer schema allows but this one refuses parks as `constraint`. Start and `registerTable` retry every park except `invalid` (an upgrade may clear any of them). The `schema_version` itself is compared only for the Devices screen's "Update Kairos" line.

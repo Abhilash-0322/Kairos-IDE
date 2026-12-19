@@ -128,3 +128,10 @@ test("KAI-231: Notifications renders Task notices auto-clear controls and preser
     assert.ok(html.includes(text), text);
   }
 });
+
+test("KAI-317: General offers one daily database backup, off unless the setting is on", () => {
+  const toggle = (settings) => /<[^>]*aria-label="Keep a daily backup"[^>]*>/.exec(renderToStaticMarkup(createElement(GeneralTab, { ctx: fakeCtx({ settings }) })))?.[0] ?? "";
+  assert.match(toggle({}), /role="switch"/);
+  assert.doesNotMatch(toggle({}), /checked=""/);
+  assert.match(toggle({ "backups.enabled": true }), /checked=""/);
+});
