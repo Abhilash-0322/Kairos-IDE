@@ -96,12 +96,20 @@ export function kick(unit, ctx) {
   if (result.code !== 0) throw new Error(`launchctl kickstart ${ctx.labels[unit]} failed (${result.code}): ${result.out}`);
 }
 
-// bootout returns before launchd has dropped the job; a caller that bootstraps the
-// same label next must wait for status().loaded to be false (KAI-113).
+// A caller that bootstraps the same label next must waitUnloaded first.
 export function stop(unit, ctx) {
   if (!status(unit, ctx).loaded) return;
   const result = systemOf(ctx).launchctl(["bootout", target(unit, ctx)]);
   if (result.code !== 0 && status(unit, ctx).loaded) throw new Error(`launchctl bootout ${ctx.labels[unit]} failed (${result.code}): ${result.out}`);
+}
+
+// `launchctl bootout` returns before launchd has removed the job; a bootstrap of the
+// same label meanwhile fails with error 5 (KAI-104, KAI-113). Wait until it is gone.
+export async function waitUnloaded(state, timeoutMs = 30_000, pause = (ms) => new Promise((resolveWait) => setTimeout(resolveWait, ms))) {
+  for (const until = Date.now() + timeoutMs; state().loaded;) {
+    if (Date.now() >= until) throw new Error(`launchd still holds the job ${timeoutMs} ms after bootout`);
+    await pause(100);
+  }
 }
 
 export function remove(unit, ctx) {

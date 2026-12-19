@@ -138,20 +138,22 @@ export function services({ layout, labels, agentsDir, system, manager = launchd,
 
     // U5 first: the host unit moves to this runtime only while no host runs.
     // U4: the coordinator unit moves to this runtime and restarts; nothing else does.
-    activate() {
+    async activate() {
+      const replace = async (unit) => {
+        manager.stop(unit, ctx);
+        if (manager.file === launchd.file) await launchd.waitUnloaded(() => state(unit));
+        writeUnit(unit);
+        manager.start(unit, ctx);
+      };
       const host = state("host");
       let hostAction;
       if (host.pid) {
         hostAction = `deferred: host pid ${host.pid} still runs ${namedRuntime("host")}`;
       } else {
-        manager.stop("host", ctx);
-        writeUnit("host");
-        manager.start("host", ctx);
+        await replace("host");
         hostAction = "rewritten";
       }
-      manager.stop("coordinator", ctx);
-      writeUnit("coordinator");
-      manager.start("coordinator", ctx);
+      await replace("coordinator");
       return { labels, coordinator: "rewritten and restarted", host: hostAction };
     },
 

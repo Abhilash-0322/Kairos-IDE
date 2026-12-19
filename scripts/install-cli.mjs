@@ -15,11 +15,14 @@ import { promisify } from "node:util";
 import { executableName, fileManifest, LABELS, NODE_VERSION, placeKairosServices, placeReportFailure, shellQuote, signRuntime, stageBenchmarkResults, stageRuntime, syncStableExec, verifyManifest } from "./cli-runtime.mjs";
 import { selectManager } from "./service-manager/index.mjs";
 import * as launchd from "./service-manager/launchd.mjs";
+import { waitUnloaded } from "./service-manager/launchd.mjs";
 import { defaultSupportFor, socketDirectory } from "./service-units.mjs";
 
 const run = (command, args, options = {}) => execFileSync(command, args, { encoding: "utf8", timeout: 30_000, ...options });
 // On Windows pnpm is often a .cmd file, which only a shell starts; every argument here is a fixed word.
 const pnpm = (args, options) => (process.platform === "win32" ? run(["pnpm", ...args].join(" "), [], { ...options, shell: true }) : run("pnpm", args, options));
+export { waitUnloaded };
+
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 export const USAGE = "Usage: pnpm --config.verify-deps-before-run=false run heavy --no-wait -- node scripts/install-cli.mjs --commit <reviewed-main-sha> [--bin-dir <directory>]\nRequires macOS, pinned Node, clean canonical main matching origin/main, and no running product PTY host.\n\nUsage: node scripts/install-cli.mjs --from-checkout [--bin-dir <directory>]\nInstalls the current commit of this clone on macOS, Linux or Windows. Requires pinned Node, pnpm and Rust, installed packages (pnpm install), and no uncommitted changes to tracked files.\n";
 
@@ -153,15 +156,6 @@ export async function activateUnits({ previous, wasLoaded, state, stop, start, w
 }
 
 const loadedService = (label) => launchd.status("host", { labels: { host: label } });
-
-// `launchctl bootout` returns before launchd has removed the job; a bootstrap of the
-// same label meanwhile fails with error 5 (KAI-104, KAI-113). Wait until it is gone.
-export async function waitUnloaded(state, timeoutMs = 30_000, pause = (ms) => new Promise((resolveWait) => setTimeout(resolveWait, ms))) {
-  for (const until = Date.now() + timeoutMs; state().loaded;) {
-    if (Date.now() >= until) throw new Error(`launchd still holds the job ${timeoutMs} ms after bootout`);
-    await pause(100);
-  }
-}
 
 export function probeHostEndpoint(endpoint) {
   return new Promise((resolveProbe, reject) => {
