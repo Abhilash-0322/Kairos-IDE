@@ -8,6 +8,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { GitError, redactStderr } from "./errors.js";
+import { normalizeOriginUrl } from "./origin-url.js";
 import { nativePath, samePath } from "./paths.js";
 import { parseStatusV2, parseWorktreeList, type StatusSummary, type WorktreeEntry } from "./porcelain.js";
 
@@ -266,6 +267,12 @@ export class Git {
     if (run.code !== 0) return null;
     const [gitDir, commonDir] = run.stdout.split("\n");
     return gitDir && commonDir ? { gitDir: nativePath(gitDir), commonDir: nativePath(commonDir) } : null;
+  }
+
+  /** The normalized key of the repository's `origin` remote (origin-url.ts); null without one, and on any failure. */
+  async originKey(cwd: string): Promise<string | null> {
+    const run = await this.run(["config", "--get", "remote.origin.url"], { cwd, read: true }).catch(() => null);
+    return run === null || run.code !== 0 ? null : normalizeOriginUrl(run.stdout);
   }
 
   async worktreeList(commonDir: string): Promise<WorktreeEntry[]> {
