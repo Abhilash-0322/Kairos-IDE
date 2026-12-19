@@ -82,8 +82,17 @@ test("the agent screen on a steady live link shows status, attention with Dismis
     bridge, agentId: MOCK_IDS.agents[0], state: agent.current, device, now: Date.now(), onBack() {}, onRetry() {},
     terminal: { handle: null, leaseHeld: false, ended: false, handleRef() {}, onLeaseChange() {}, onExit() {} },
   }));
-  assert.match(html, /<h2>Tailscale remote access<\/h2>/);
-  assert.match(html, /<header class="m-agent-head"><button type="button" class="m-fold" aria-label="Hide task info"[^>]*aria-expanded="true"/, "KAI-158: the arrow that folds the task info");
+  // KAI-158: the task's name and the agent's share one line; an agent with no title goes by its CLI.
+  assert.match(html, /<h2><span class="m-line-task">Tailscale remote access<\/span><span class="m-line-agent"> · [A-Z][a-z]+<\/span><\/h2>/);
+  const vm = agent.current.vm;
+  const titled = renderToStaticMarkup(createElement(AgentBody, {
+    bridge, agentId: MOCK_IDS.agents[0], state: { ...agent.current, vm: { ...vm, agent: { ...vm.agent, title: "Check the pairing page" } } }, device, now: Date.now(), onBack() {}, onRetry() {},
+    terminal: { handle: null, leaseHeld: false, ended: false, handleRef() {}, onLeaseChange() {}, onExit() {} },
+  }));
+  assert.match(titled, /<span class="m-line-task">Tailscale remote access<\/span><span class="m-line-agent"> · Check the pairing page<\/span>/);
+  assert.match(titled, /<span class="m-dim">[A-Z][a-z]+ · <\/span><span data-testid="agent-status">needs approval/, "its CLI moves to the status line");
+  assert.match(html, /^<div class="[^"]*m-agent-screen[^"]*"><div class="m-agent-line"><button class="m-back" aria-label="Back to Tasks">/, "that line is the first one");
+  assert.match(html, /<\/h2><button type="button" class="m-fold" aria-label="Hide task info"[^>]*aria-expanded="true"/, "KAI-158: the arrow that folds the task info");
   assert.match(html, /data-testid="agent-status">needs approval · \d+ [a-z]+</);
   assert.match(html, /Needs attention/);
   assert.match(html, /Run `pnpm run ci:quick` in the lane worktree\?/);

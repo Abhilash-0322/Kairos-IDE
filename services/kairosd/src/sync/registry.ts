@@ -186,11 +186,16 @@ export const MIRROR_TABLES: readonly string[] = SYNC_TABLES.flatMap((s) => (s.mi
 export function captureSpecs(specs: readonly (SyncTableSpec & { projectSql?: string | null; fieldSql?: Record<string, string>; subscribes?: boolean })[] = SYNC_TABLES): CaptureSpec[] {
   return specs
     .filter((s) => s.class === "shared" || s.class === "owned")
+    .map((s) => {
+      // L7 bug B: without its columns a row would travel empty and park on every other host.
+      if (s.fields === undefined) throw new Error(`sync: ${s.table} names no columns to sync`);
+      return s as typeof s & { fields: string[] };
+    })
     .map((s) => ({
       table: s.table,
       class: s.class as "shared" | "owned",
       primaryKey: [...s.primaryKey],
-      fields: [...(s.fields ?? [])],
+      fields: [...s.fields],
       projectSql: s.projectSql ?? null,
       ...(s.fieldSql === undefined ? {} : { fieldSql: { ...s.fieldSql } }),
       ...(s.subscribes === true ? { subscribes: true } : {}),

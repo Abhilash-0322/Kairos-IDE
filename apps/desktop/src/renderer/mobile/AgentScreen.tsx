@@ -20,12 +20,14 @@
 //   while reading; only Match the Mac with the lease held does, as before.
 // - KAI-122: the terminal follows the newest line unless scrolled up, and a
 //   scroll expands it over the task info until the person taps the strip. KAI-158: the up arrow
-//   beside the title, or a swipe up on the task info, does the same; a swipe down on the strip undoes it.
+//   in the first line, or a swipe up on the task info, does the same; a swipe down on the strip undoes it.
+// - KAI-158: the first line is the screen's own top bar: back, the task's name and the agent's name
+//   on one line, and the up arrow. MobileShell draws no bar over this tab.
 // - A control the device cannot use is hidden, leaving one line that says why.
 // - KAI-158: the Chat | Terminal switch shows the desktop's Chat view (KAI-299, chat/AgentTerminal.tsx)
 //   over the terminal; Settings › Appearance › Agent view sets this phone's default. Chat has its own
 //   composer in place of the prompt line, needs Operate to send, and never resizes the PTY.
-// - KAI-186: a two-finger pinch in (zoom out), or the grid button beside ‹ Tasks, shows every
+// - KAI-186: a two-finger pinch in (zoom out), or the Sessions button, shows every
 //   session of the task, Orchestrator included, as a grid of previews (SessionGrid.tsx).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type TouchEvent as ReactTouchEvent } from "react";
 import type { AttentionRecord } from "@kairos/ksp/ksp";
@@ -273,10 +275,12 @@ function useSwipe(wanted: "up" | "down", act: () => void) {
   };
 }
 
-function Chevron(props: { up?: boolean }) {
+const CHEVRON = { up: "M5 15l7-7 7 7", down: "M5 9l7 7 7-7", left: "M15 5l-7 7 7 7" } as const;
+
+function Chevron(props: { to: keyof typeof CHEVRON }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={props.up === true ? "M5 15l7-7 7 7" : "M5 9l7 7 7-7"} />
+      <path d={CHEVRON[props.to]} />
     </svg>
   );
 }
@@ -340,9 +344,9 @@ export function AgentBody(props: {
   const view = ownView ?? chatDefault;
   const switchable = vm !== null && vm.agent.runtime !== null && chatSupported(vm.agent.provider);
   const chat = switchable && view === "chat";
-  const nav = (
+  const back = <button className="m-back" onClick={props.onBack} aria-label="Back to Tasks"><Chevron to="left" /></button>;
+  const tools = !switchable && props.onZoomOut === undefined ? null : (
     <div className="m-agent-nav" {...(vm === null ? {} : swipeUp)}>
-      <button className="m-back" onClick={props.onBack}>‹ Tasks</button>
       {switchable ? <AgentViewSwitch view={view} onChange={setOwnView} /> : null}
       {props.onZoomOut !== undefined ? (
         <button className="m-grid-open" onClick={props.onZoomOut} aria-label="All sessions of this task" title="All sessions (pinch to zoom out)"><GridIcon /><span>Sessions</span></button>
@@ -352,7 +356,8 @@ export function AgentBody(props: {
   if (vm === null) {
     return (
       <div ref={screenRef} className="m-screen m-agent-screen">
-        {nav}
+        <div className="m-agent-line">{back}</div>
+        {tools}
         {error !== null ? (
           <div className="banner bad" role="alert">Could not load this agent: {error} <button onClick={props.onRetry}>Retry</button></div>
         ) : <Empty>Loading…</Empty>}
@@ -362,7 +367,8 @@ export function AgentBody(props: {
 
   const { agent, task } = vm;
   const status = agent.status == null ? null : state.stale ? { ...agent.status, stale: true } : agent.status;
-  const title = agent.title ?? task.title;
+  const cli = cliLabel(agent);
+  const agentName = agent.title ?? cli;
   const allRecords = agent.attention ?? task.attention?.filter((r) => r["agent_id"] === agentId) ?? [];
   const records = allRecords.filter((r) => r["resolved_at"] == null);
   // KAI-127: the records decide ready for review (unread) or idle (viewed) for a finished turn.
@@ -384,17 +390,23 @@ export function AgentBody(props: {
     <div ref={screenRef} className={`m-screen m-agent-screen${state.stale ? " stale" : ""}${expanded ? " expanded" : ""}`}>
       {expanded ? (
         <button className="m-agent-strip" onClick={() => fold(false)} aria-label="Show task info" aria-expanded={false} {...swipeDown}>
-          <span className="m-strip-title">{title}</span>
+          <span className="m-strip-title">{task.title}</span>
           <span className={`m-dim tone-${statusTone(status, allRecords)}`}>{statusText ?? ""}</span>
-          <Chevron />
+          <Chevron to="down" />
         </button>
-      ) : nav}
+      ) : (
+        <>
+          <div className="m-agent-line" {...swipeUp}>
+            {back}
+            <h2><span className="m-line-task">{task.title}</span><span className="m-line-agent">{joinDisplayParts(["", agentName])}</span></h2>
+            <button type="button" className="m-fold" onClick={() => fold(true)} aria-label="Hide task info" title="Hide task info (or swipe up)" aria-expanded={true}><Chevron to="up" /></button>
+          </div>
+          {tools}
+        </>
+      )}
       <header className="m-agent-head" {...swipeUp}>
-        <button type="button" className="m-fold" onClick={() => fold(true)} aria-label="Hide task info" title="Hide task info (or swipe up)" aria-expanded={true}><Chevron up /></button>
-        <h2>{title}</h2>
-        <p className="m-dim">{joinDisplayParts([cliLabel(agent), ...(agent.title != null ? [task.title] : [])])}</p>
         {badge !== null ? <p><span className={`m-host-badge${badge.offline ? " offline" : ""}`} title={badge.title} data-testid="agent-host">{badge.text}</span></p> : null}
-        <p className={`m-status tone-${statusTone(status, allRecords)}`} data-testid="agent-status">{statusText ?? (host === null ? "status unknown" : `last reported: ${hostStateText(host, now) ?? "nothing yet"}`)}</p>
+        <p className={`m-status tone-${statusTone(status, allRecords)}`}>{agent.title != null ? <span className="m-dim">{joinDisplayParts([cli, ""])}</span> : null}<span data-testid="agent-status">{statusText ?? (host === null ? "status unknown" : `last reported: ${hostStateText(host, now) ?? "nothing yet"}`)}</span></p>
         {latest !== null ? (
           <p className="m-latest"><span>{latest.text}</span> <span className="m-dim">{latest.meta}</span></p>
         ) : null}

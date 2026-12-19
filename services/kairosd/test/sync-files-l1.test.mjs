@@ -235,7 +235,7 @@ test("KAI-193 L7: real edits still count: two first versions keep both, and empt
       const plans = readdirSync(join(h.root, p)).filter((n) => n.startsWith("plan"));
       assert.deepEqual(plans.map((n) => read(h, `${p}/${n}`)).sort(), ["# Plan from A\n", "# Plan from B\n"], h.label);
     }
-    assert.equal(a.db.prepare("SELECT count(*) AS n FROM sync_file_conflicts").get().n, 1, "A, whose version lost, records one conflict");
+    for (const h of [a, b]) assert.equal(h.db.prepare("SELECT count(*) AS n FROM sync_file_conflicts").get().n, 1, `one conflict on ${h.label}`);
     // Someone empties data.md: that is an edit of a version both had, not a starter file.
     write(a, `${p}/data.md`, "- old fact\n");
     s.later();

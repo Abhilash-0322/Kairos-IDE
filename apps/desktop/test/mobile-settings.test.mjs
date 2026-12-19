@@ -65,13 +65,15 @@ test("Files opens Markdown rendered through the desktop viewer", () => {
   assert.match(renderToStaticMarkup(createElement(FileBrowser, { root: drafts.files, onOpen: () => {}, missing: null })), /plan\.md/);
 });
 
-test("the shell has a Settings gear; Settings shows the connection and appearance", async () => {
+test("the Tasks tab has the Settings gear; Settings shows the connection and appearance", async () => {
   const bridge = demoBridge();
   const model = new ListModel(bridge);
   const base = { bridge, model, selectedAgentId: null, onOpenAgent: () => {}, onCloseAgent: () => {}, drafts: demoDrafts(), demo: true };
-  for (const initialTab of ["files", "tasks", "plans"]) {
+  // KAI-158 (the maintainer, 2026-12-18): the gear is on the Tasks tab only.
+  for (const initialTab of ["tasks", "agent", "review", "plans", "prototype"]) {
     const html = renderToStaticMarkup(createElement(MobileShell, { ...base, initialTab }));
-    assert.match(html, /<button class="m-top-gear" aria-label="Settings"/, `${initialTab} has the gear`);
+    assert.equal(/<button class="m-top-gear" aria-label="Settings"/.test(html), initialTab === "tasks", `${initialTab}: the gear is on Tasks only`);
+    assert.equal(/<header class="m-top">/.test(html), initialTab !== "agent", `${initialTab}: only the Agent tab has no top bar`);
   }
   const check = async () => [];
   const html = renderToStaticMarkup(createElement(MobileShell, { ...base, initialSettings: true, connection: { paired: null, link: null, notice: null, check } }));
