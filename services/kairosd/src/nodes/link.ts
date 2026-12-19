@@ -153,8 +153,9 @@ export class NodeLinks {
     const there = this.#parse(await this.#run(held, SETUP, JSON.stringify({ password, github, from: self })));
     this.#set(held, { host_id: there.host_id });
     if ([this.#o.dir, this.#o.peerSocket, there.peer_socket, there.far_socket].some((path) => path.includes(":"))) throw new Error("a Kairos folder has a colon in its path, which ssh cannot forward");
+    // Compressed: the first sync is a long JSON log, and a node may sit behind a slow connection.
     const tunnel = this.#children.start(SSH, [
-      ...sshOptions({ ...this.#home, shared: false }), "-N", "-T", "-o", "ExitOnForwardFailure=yes", "-o", "StreamLocalBindUnlink=yes", "-o", "StreamLocalBindMask=0177",
+      ...sshOptions({ ...this.#home, shared: false }), "-N", "-T", "-o", "Compression=yes", "-o", "ExitOnForwardFailure=yes", "-o", "StreamLocalBindUnlink=yes", "-o", "StreamLocalBindMask=0177",
       "-L", `${join(this.#o.dir, farSocketName(node))}:${there.peer_socket}`, "-R", `${there.far_socket}:${this.#o.peerSocket}`, node,
     ], { stdio: ["ignore", "ignore", "pipe"] });
     let said = "";
