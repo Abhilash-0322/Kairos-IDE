@@ -310,7 +310,11 @@ export async function scheduleCommand(verb: string | undefined, argv: string[], 
       const got = await deps.query(ep, io, (c) => c.call("schedule.list", request));
       if (typeof got === "number") return got;
       if (json) io.out(`${JSON.stringify(got)}\n`);
-      else io.out(`${[...listLines(got["schedules"] as Schedule[], deps.timeZone), ...buildLines((got["builds"] ?? []) as TimelineBuildInput[], now, deps.timeZone)].join("\n")}\n`);
+      else {
+        const lines = [...listLines(got["schedules"] as Schedule[], deps.timeZone), ...buildLines((got["builds"] ?? []) as TimelineBuildInput[], now, deps.timeZone)];
+        if (got["truncated"] === true) lines.push("", "Output truncated (more schedules exist). Pass <TASK> to filter or --json to inspect.");
+        io.out(`${lines.join("\n")}\n`);
+      }
       return EXIT.ok;
     }
     case "cancel": {
