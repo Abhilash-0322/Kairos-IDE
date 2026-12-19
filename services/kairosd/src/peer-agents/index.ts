@@ -12,7 +12,7 @@
 //
 // Scope. A phone paired for some projects sees a mirrored record only in those projects:
 // `peerAwareResolver` finds a mirrored record's project through its (shared) task.
-import { kspError } from "@kairos/ksp/ksp";
+import { kspError, kspRegistry } from "@kairos/ksp/ksp";
 import { failWith, KspFailure, type HandlerRegistry } from "../ksp/handlers.js";
 import { decodeCursor, encodeCursor } from "../ksp/identity.js";
 import type { ProjectResolver, Ref } from "../remote/scope.js";
@@ -110,6 +110,20 @@ export class PeerAgents implements OwnerRouter, PeerLaunchSource {
     }
   }
 
+  /**
+   * The mirrored rows this host can send: each one passes the wire schema of the list it joins. One
+   * refused row would fail the whole answer (E_INTERNAL), this host's own rows included, so it is
+   * left out and traced. Another Mac's rows can come from a newer Kairos.
+   */
+  #sendable(rows: Record<string, unknown>[], type: "session.list" | "agent.get", idField: "session_id" | "agent_id"): Record<string, unknown>[] {
+    const registry = kspRegistry();
+    return rows.filter((row) => {
+      const violation = registry.validateBody(type, "response", type === "agent.get" ? { agent: row } : { sessions: [row], next_cursor: null });
+      if (violation !== null) this.#options.trace?.("peer_agents.row_refused", { type, id: row[idField], host_id: (row["host"] as { host_id?: unknown } | undefined)?.host_id, pointer: violation.pointer, keyword: violation.keyword });
+      return violation === null;
+    });
+  }
+
   async hosts(): Promise<Map<string, PeerHostState>> {
     const known = await this.#query<MirrorHost[]>("peer_agents.hosts", {}, []);
     return hostStates(known, this.links.peers());
@@ -129,21 +143,23 @@ export class PeerAgents implements OwnerRouter, PeerLaunchSource {
     if (agents.length === 0 && attention.length === 0) return { agents: [], attention: [] };
     const hosts = await this.hosts();
     const now = this.now();
-    return { agents: agents.map((a) => agentView(a, hosts, now, this.relay.active)), attention: attention.map((r) => attentionView(r, hosts, now)) };
+    return { agents: this.#sendable(agents.map((a) => agentView(a, hosts, now, this.relay.active)), "agent.get", "agent_id"), attention: attention.map((r) => attentionView(r, hosts, now)) };
   }
 
   async agent(agentId: string): Promise<Record<string, unknown> | null> {
     const agent = await this.#query<MirrorAgent | null>("peer_agents.agent", { agent_id: agentId }, null);
     if (agent === null) return null;
-    return agentView(agent, await this.hosts(), this.now(), this.relay.active);
+    return this.#sendable([agentView(agent, await this.hosts(), this.now(), this.relay.active)], "agent.get", "agent_id")[0] ?? null;
   }
 
   async sessions(taskId: string | null, states: unknown): Promise<Record<string, unknown>[]> {
-    const rows = await this.#query<MirrorSession[]>("peer_agents.sessions", { task_id: taskId, states: Array.isArray(states) ? states : null }, []);
+    const rows = await this.#query<MirrorSession[]>("peer_agents.sessions", { task_id: taskId }, []);
     if (rows.length === 0) return [];
     const hosts = await this.hosts();
     const now = this.now();
-    return rows.map((s) => sessionView(s, hosts, now));
+    const wanted = Array.isArray(states) && states.length > 0 ? new Set<unknown>(states) : null;
+    const views = rows.map((s) => sessionView(s, hosts, now)).filter((v) => wanted === null || wanted.has(v["state"]));
+    return this.#sendable(views, "session.list", "session_id");
   }
 
   async hostAttention(after: { raised_at: number; attention_id: string } | null, limit: number): Promise<Record<string, unknown>[]> {
