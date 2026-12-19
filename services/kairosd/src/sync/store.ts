@@ -1943,6 +1943,11 @@ function repositoriesWithoutOrigin(db: QueryDb): { rows: { id: string; primary_p
   return { rows: db.all("SELECT id, primary_path FROM repositories WHERE origin_url IS NULL LIMIT 200") as { id: string; primary_path: string }[] };
 }
 
+/** Repositories registered on this Mac, for the installer (M21 section 9). */
+function localRepositories(db: QueryDb): { rows: { origin_url: string | null; path: string }[] } {
+  return { rows: db.all("SELECT origin_url, primary_path AS path FROM repositories ORDER BY created_at, id") as { origin_url: string | null; path: string }[] };
+}
+
 /** Canonical dump of shared tables (convergence tests, M21-C1): synced fields only, canonical keys. */
 function canonicalDump(db: QueryDb, raw: unknown): Record<string, Row[]> {
   const { specs } = raw as { specs: CaptureSpec[] };
@@ -1971,6 +1976,7 @@ export const queries = {
   "sync.mirror": mirror,
   "sync.cells": cells,
   "sync.repositories_without_origin": repositoriesWithoutOrigin,
+  "sync.local_repositories": localRepositories,
   "sync.canonical_dump": canonicalDump,
   /**
    * Projects (and the catalog) with changes parked for a missing base row (R1 N7), or with a snapshot

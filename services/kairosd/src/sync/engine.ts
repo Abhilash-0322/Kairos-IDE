@@ -27,7 +27,10 @@ export interface SyncEngineOptions {
   storage: SyncStorage;
   appVersion: string;
   links?: PeerLinks | null;
+  /** Clones for `sync.project.add`, the only caller; sync, joining and starting never reach it. */
   installer?: RepoInstaller | null;
+  /** Test seam: how long `sync.project.add` may take before it answers E_IN_PROGRESS. */
+  addAnswerMs?: number;
   keyStore?: KeyStore;
   trace?: (event: string, detail?: Record<string, unknown>) => void;
   now?: () => number;
@@ -119,6 +122,16 @@ interface LinkState {
   timer: NodeJS.Timeout | null;
 }
 
+/** One `sync.project.add` command: a client that asks again with its command_id joins it. */
+interface AddRun {
+  input: string;
+  done: Promise<Record<string, unknown>>;
+}
+/** Below both clients' request timeouts (30 s and 35 s), so a long clone answers E_IN_PROGRESS instead of looking dead. */
+const ADD_ANSWER_MS = 20_000;
+/** How long a finished add answers a client that lost the first answer. */
+const ADD_KEEP_MS = 10 * 60_000;
+
 /** Normalizes a Git remote URL so one repository matches across Macs (section 4 origin_url). */
 // repositories.origin_url uses L2's normalizer, so the installer and the catalog match one key.
 export { normalizeOriginUrl } from "@kairos/git";
@@ -162,6 +175,8 @@ export class SyncEngineImpl implements SyncEngine {
   #stopped = false;
   /** Every catch-up still running, including those of links already closed: stop() waits for them all. */
   readonly #catchUps = new Set<Promise<void>>();
+  /** `sync.project.add` commands running or just finished, by command_id. */
+  readonly #adds = new Map<string, AddRun>();
   #pushing: Promise<void> | null = null;
   #registered: Promise<void> = Promise.resolve();
 
@@ -205,7 +220,9 @@ export class SyncEngineImpl implements SyncEngine {
     if (this.#poll) clearInterval(this.#poll);
     if (this.#pruneTimer) clearInterval(this.#pruneTimer);
     for (const link of this.#links.values()) if (link.timer) clearInterval(link.timer);
+    await this.#o.installer?.close?.(); // Ends a clone that is still running.
     await Promise.allSettled([...this.#links.values()].map((l) => l.running));
+    await Promise.allSettled([...this.#adds.values()].map((add) => add.done));
     // A link that closed just before stop is gone from #links, but its catch-up may still be waiting
     // on a request; kairosd's stop awaits this, so nothing logs after the daemon has stopped.
     await Promise.allSettled([...this.#catchUps]);
@@ -929,12 +946,38 @@ export class SyncEngineImpl implements SyncEngine {
    * (nothing changes). Otherwise it clones the chosen repositories (L2), then keeps the project's
    * data here and takes its snapshot from a peer that keeps it.
    */
-  async projectAdd(body: { project_id: string; preview?: boolean; choices?: { origin_url: string; path: string }[] }): Promise<Record<string, unknown>> {
+  async projectAdd(body: { command_id?: string; project_id: string; preview?: boolean; choices?: { origin_url: string; path: string }[] }): Promise<Record<string, unknown>> {
     if (typeof body.project_id !== "string" || body.project_id === "") throw new SyncError("E_INVALID_ARGUMENT", "project_id is required");
     if (body.preview === true) {
       if (!this.#o.installer) throw new SyncError("E_NOT_READY", "repository install is not available yet");
       return { project_id: body.project_id, repositories: await this.#o.installer.propose(body.project_id) };
     }
+    if (body.command_id === undefined) return this.#projectAdd(body);
+    // A clone can outlast a client's request timeout, and the client then asks again with the same
+    // command_id: it joins the run instead of cloning a second time.
+    const id = body.command_id;
+    const input = JSON.stringify([body.project_id, (body.choices ?? []).map((c) => [c.origin_url, c.path])]);
+    let add = this.#adds.get(id);
+    if (add !== undefined && add.input !== input) throw new SyncError("E_IDEMPOTENCY_CONFLICT", "command_id was already used for a different request");
+    if (add === undefined) {
+      const done = this.#projectAdd(body);
+      add = { input, done };
+      this.#adds.set(id, add);
+      const forget = () => void setTimeout(() => this.#adds.delete(id), ADD_KEEP_MS).unref();
+      done.then(forget, forget);
+    }
+    let late: NodeJS.Timeout | undefined;
+    const waited = new Promise<null>((resolve) => { late = setTimeout(() => resolve(null), this.#o.addAnswerMs ?? ADD_ANSWER_MS); });
+    try {
+      const answer = await Promise.race([add.done, waited]);
+      if (answer === null) throw new SyncError("E_IN_PROGRESS", "the project is still being added; ask again with the same command_id");
+      return answer;
+    } finally {
+      clearTimeout(late);
+    }
+  }
+
+  async #projectAdd(body: { project_id: string; choices?: { origin_url: string; path: string }[] }): Promise<Record<string, unknown>> {
     if (body.choices !== undefined && body.choices.length > 0) {
       if (!this.#o.installer) throw new SyncError("E_NOT_READY", "repository install is not available yet");
       await this.#o.installer.install(body.project_id, body.choices);

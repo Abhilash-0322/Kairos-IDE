@@ -10,7 +10,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { accessSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, statSync, unlinkSync, chmodSync } from "node:fs";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { KSP_LIMITS, PROTOCOL as KSP_PROTOCOL, SENT_LIMITS, inputHash as requestHash, kspError, kspRegistry, type BinaryFrame, type KspErr } from "@kairos/ksp/ksp";
-import { locateGit } from "@kairos/git";
+import { Git, gitChildEnvironment, locateGit } from "@kairos/git";
 import type { Storage } from "@kairos/storage";
 import type { ContextRuntime } from "./context/index.js";
 import { EXIT, StartupError, ensurePrivateDir, protectSupportFolder, readOrCreateSecret, verifyPrivateDir } from "./files.js";
@@ -241,6 +241,10 @@ export type DaemonOptions = {
   peerRouteFor?: ((origin: string) => import("./remote/peer/links.js").PeerRoute) | undefined;
   /** Test hook (M21, KAI-193 L6): this Mac's label for its peers; default the host name. Two in-process Macs share one host name. */
   peerLabel?: (() => string) | undefined;
+  /** Test hook (M21 section 9): HOME and KAIROS_GH for "Add to this Mac", so a test uses a fake gh and its own home folder. */
+  testInstallerEnv?: NodeJS.ProcessEnv | undefined;
+  /** Test hook (M21 section 9): how long sync.project.add waits before E_IN_PROGRESS (default 20,000 ms). */
+  testAddAnswerMs?: number | undefined;
   /** Test hook (M21): receives the peer service once storage is open. */
   testPeer?: ((service: import("./remote/peer/service.js").PeerService) => void) | undefined;
   /** Test hook (KAI-103): replaces the core agents' model call, so a test needs no provider CLI. */
@@ -3116,9 +3120,37 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       const syncApi = await import("./sync/engine.js");
       const { systemKeyStore } = await import("./sync/host-key.js");
       const cleanupRuntime = cleanup;
+      // M21 section 9: only sync.project.add reaches the installer, with the repositories and folders
+      // a person chose; syncing, joining and starting never clone.
+      const { GhRepoInstaller } = await import("./remote/peer/repo-installer.js");
+      const { kairosdGh } = await import("./remote/peer/github.js");
+      const installEnv = options.testInstallerEnv ?? process.env;
+      const installGit = new Git({ gitPath: options.gitPath ?? locateGit(), env: gitChildEnvironment(process.env, {}, null) });
+      const installer = new GhRepoInstaller({
+        catalog: {
+          sourceRepositories: async (projectId) => {
+            const { projects } = await opened.query<{ projects: { project_id: string; hosts: { repositories: { origin_url: string; path: string | null }[] }[] }[] }>("sync.catalog");
+            const [own, ...others] = projects.find((p) => p.project_id === projectId)?.hosts ?? [];
+            return [...others, ...(own === undefined ? [] : [own])].flatMap((h) => h.repositories.flatMap((r) => (r.path === null ? [] : [{ origin_url: r.origin_url, path: r.path }])));
+          },
+          localRepositories: async () => (await opened.query<{ rows: { origin_url: string | null; path: string }[] }>("sync.local_repositories")).rows,
+          addRepository: async (projectId, path) => {
+            // Agents start from the integration branch: main, else the branch the clone is on (a default branch with another name).
+            const main = await installGit.refOid(path, "refs/heads/main");
+            const head = main !== null ? "" : (await installGit.run(["symbolic-ref", "--quiet", "HEAD"], { cwd: path, read: true })).stdout.trim();
+            const integration = head !== "" && (await installGit.refOid(path, head)) !== null ? { integration_ref: head } : {};
+            await setupSource.mutate("project.add_repository", { command_id: uuidv7(Date.now()), project_id: projectId, path, ...integration }, "desktop");
+          },
+        },
+        gh: () => kairosdGh(installEnv),
+        git: installGit,
+        ...(installEnv["HOME"] === undefined ? {} : { home: installEnv["HOME"] }),
+      });
       syncEngine = new syncApi.SyncEngineImpl({
         storage: opened,
         appVersion: options.version,
+        installer,
+        ...(options.testAddAnswerMs === undefined ? {} : { addAnswerMs: options.testAddAnswerMs }),
         keyStore: ownKeychain ?? systemKeyStore(),
         trace: (event, detail) => trace(event, detail ?? {}),
         originUrlOf: syncApi.gitOriginUrl(options.gitPath ?? locateGit()),
