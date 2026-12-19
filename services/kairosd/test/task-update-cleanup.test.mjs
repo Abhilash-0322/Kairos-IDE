@@ -89,9 +89,10 @@ test("KAI-317: archiving cleans; moving the task back to the queue restores; oth
   await f.mutation("task.update", { task_id: id, expected_revision: 2, title: "Renamed" });
   assert.deepEqual([f.cleaned.length, f.restored.length], [1, 1]);
   await f.mutation("task.update", { task_id: id, expected_revision: 3, status: "resolved" });
-  await f.mutation("task.update", { task_id: id, expected_revision: 4, archived: false });
-  assert.deepEqual([f.cleaned.length, f.restored.length], [3, 1], "a resolved task stays finished when it is unarchived");
-  await f.mutation("task.update", { task_id: id, expected_revision: 5, status: "in-progress" });
+  await f.mutation("task.update", { task_id: id, expected_revision: 4, archived: true });
+  await f.mutation("task.update", { task_id: id, expected_revision: 5, archived: false });
+  assert.deepEqual([f.cleaned.length, f.restored.length], [4, 1], "a resolved task stays finished when it is unarchived");
+  await f.mutation("task.update", { task_id: id, expected_revision: 6, status: "in-progress" });
   assert.equal(f.restored.length, 2);
 });
 
