@@ -112,7 +112,7 @@ test("kairos-services runs its commands over systemd", async (t) => {
   assert.equal(svc.status().units.coordinator.rt, layout.rt);
   fake.running.set("kairos-pty.service", 7777);
   fake.limited.add("kairosd.service"); // A new install must also start it.
-  assert.match(svc.activate().host, /^deferred: host pid 7777/);
+  assert.match((await svc.activate()).host, /^deferred: host pid 7777/);
   assert.ok(!fake.calls.includes("stop kairos-pty.service"));
   assert.equal((await svc.remove()).refused, false);
   assert.equal(fake.running.size + fake.enabled.size, 0);

@@ -10,7 +10,7 @@ import { defaultSupportFor, LABELS, labelsFor, servicePlist } from "../service-u
 
 const PREFIX = "io.github.haelyra.kairos.drill-test";
 
-function rig(t, { version = "0.3.0+abc", sessions = [], kairosdUp = true, stuck = false } = {}) {
+function rig(t, { version = "0.3.0+abc", sessions = [], kairosdUp = true, stuck = false, lingers = 0 } = {}) {
   const root = mkdtempSync(join(tmpdir(), "kairos-services-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const support = join(root, "support");
@@ -19,6 +19,7 @@ function rig(t, { version = "0.3.0+abc", sessions = [], kairosdUp = true, stuck 
   const labels = labelsFor(PREFIX);
   const units = new Map();
   const calls = [];
+  const leaving = new Map(); // label -> how many more reads launchd still shows the job after its bootout
   const fake = {
     sessions: [...sessions],
     kairosdUp,
@@ -30,10 +31,15 @@ function rig(t, { version = "0.3.0+abc", sessions = [], kairosdUp = true, stuck 
       calls.push(args.join(" "));
       const label = args[0] === "bootstrap" ? readFileSync(args[2], "utf8").match(/<key>Label<\/key><string>([^<]+)/)[1] : args[1]?.split("/").pop();
       const unit = units.get(label);
+      const left = leaving.get(label) ?? 0;
       switch (args[0]) {
-        case "print": return unit ? { code: 0, out: unit.pid ? `\tpid = ${unit.pid}\n` : "\tstate = not running\n" } : { code: 113, out: "Could not find service" };
-        case "bootstrap": units.set(label, { pid: label.endsWith(".kairosd") ? 4000 + units.size : null }); return { code: 0, out: "" };
-        case "bootout": units.delete(label); return { code: 0, out: "" };
+        case "print":
+          if (left > 0) { leaving.set(label, left - 1); return { code: 0, out: "\tstate = SIGTERMed\n" }; }
+          return unit ? { code: 0, out: unit.pid ? `\tpid = ${unit.pid}\n` : "\tstate = not running\n" } : { code: 113, out: "Could not find service" };
+        case "bootstrap":
+          if (left > 0) return { code: 5, out: "Bootstrap failed: 5: Input/output error" };
+          units.set(label, { pid: label.endsWith(".kairosd") ? 4000 + units.size : null }); return { code: 0, out: "" };
+        case "bootout": units.delete(label); leaving.set(label, lingers); return { code: 0, out: "" };
         case "kickstart": units.get(label).pid = 4999; return { code: 0, out: "" };
         default: throw new Error(`unexpected launchctl ${args[0]}`);
       }
@@ -88,17 +94,26 @@ test("ensure writes the install-cli plists once, bootstraps both, and never rewr
   assert.equal(rtNamedBy(readFileSync(r.plist("coordinator"), "utf8")), "/other/runtime/9", "ensure left the existing unit alone");
 });
 
-test("activation restarts only kairosd and defers the host while it runs (U4, U5)", (t) => {
+test("activation restarts only kairosd and defers the host while it runs (U4, U5)", async (t) => {
   const r = rig(t);
   r.svc.ensure();
   r.units.get(r.labels.host).pid = 7777;
-  const result = r.svc.activate();
+  const result = await r.svc.activate();
   assert.match(result.host, /^deferred: host pid 7777/);
   assert.equal(r.units.get(r.labels.host).pid, 7777);
   assert.ok(!r.calls.includes(`bootout gui/501/${r.labels.host}`));
   assert.ok(r.calls.includes(`bootout gui/501/${r.labels.coordinator}`));
   r.units.get(r.labels.host).pid = null;
-  assert.equal(r.svc.activate().host, "rewritten");
+  assert.equal((await r.svc.activate()).host, "rewritten");
+});
+
+test("activation waits until launchd has dropped the old job, so kairosd is not left stopped (KAI-191)", async (t) => {
+  const r = rig(t, { lingers: 3 });
+  r.svc.ensure();
+  const result = await r.svc.activate();
+  assert.equal(result.coordinator, "rewritten and restarted");
+  assert.ok(r.units.get(r.labels.coordinator)?.pid, "kairosd runs again");
+  assert.ok(r.units.has(r.labels.host));
 });
 
 test("remove refuses with a live session and changes nothing; --drain ends it, then removes both units", async (t) => {
