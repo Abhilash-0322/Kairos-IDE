@@ -10,7 +10,7 @@ import { demoBridge } from "../dist/renderer/mobile/demo-bridge.js";
 import { demoDrafts } from "../dist/renderer/mobile/demo-data.js";
 import { reviewAgents, reviewError } from "../dist/renderer/mobile/ReviewScreen.js";
 import { orchestratorPreview, plainPreview } from "../dist/renderer/mobile/SessionGrid.js";
-import { gridTiles, LIVE_PREVIEW_LIMIT, pinchVerdict, reviewTaskId, sessionTaskOf, unifiedDiff } from "../dist/renderer/mobile/review-model.js";
+import { gridTiles, LIVE_PREVIEW_LIMIT, pinchVerdict, reviewTaskId, swipeVerdict, sessionTaskOf, unifiedDiff } from "../dist/renderer/mobile/review-model.js";
 import { INITIAL_QCHAT, parseQChatState, adoptState } from "../dist/renderer/qchat/model.js";
 import { agentView, taskView } from "./fake-bridge.mjs";
 
@@ -134,4 +134,12 @@ test("the Agent tab's session grid shows the task's Orchestrator and every agent
   const agent = html({ selectedAgentId: open });
   assert.doesNotMatch(agent, /session-grid/);
   assert.match(agent, /aria-label="All sessions of this task"/);
+});
+
+test("KAI-158: a swipe folds the task info only when it is long enough and clearly up or down", () => {
+  assert.equal(swipeVerdict(0, -30), "up");
+  assert.equal(swipeVerdict(10, 40), "down");
+  assert.equal(swipeVerdict(0, -20), null, "a tap that slips a little");
+  assert.equal(swipeVerdict(40, -40), null, "diagonal");
+  assert.equal(swipeVerdict(-80, 26), null, "sideways");
 });

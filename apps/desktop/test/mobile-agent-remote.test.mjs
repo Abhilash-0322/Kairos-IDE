@@ -83,6 +83,7 @@ test("the agent screen on a steady live link shows status, attention with Dismis
     terminal: { handle: null, leaseHeld: false, ended: false, handleRef() {}, onLeaseChange() {}, onExit() {} },
   }));
   assert.match(html, /<h2>Tailscale remote access<\/h2>/);
+  assert.match(html, /<header class="m-agent-head"><button type="button" class="m-fold" aria-label="Hide task info"[^>]*aria-expanded="true"/, "KAI-158: the arrow that folds the task info");
   assert.match(html, /data-testid="agent-status">needs approval · \d+ [a-z]+</);
   assert.match(html, /Needs attention/);
   assert.match(html, /Run `pnpm run ci:quick` in the lane worktree\?/);

@@ -220,7 +220,7 @@ A cluster node ([M12](m12-remote.md) section 13) can run a Kairos of its own: it
 2. Starts one `ssh -N` with a `-L` and a `-R` forward, one for each direction, since each Mac dials the other (section 6.1). The connection is compressed: the first sync sends the whole change log, which is JSON (measured: 28.5 MB became 2.8 MB).
 3. Asks to join, once for each `kairos node link`, if the node is not a member yet. The user approves it on their Mac.
 
-A lost connection is retried after 2, 5, 10, 30 and then 60 seconds. If the node stays unlinked for 30 seconds over a live connection, its `kairosd` has restarted, so the steps run again. `kairos node link <n> --off` ends it.
+A lost connection is retried after 2, 5, 10, 30 and then 60 seconds. If the node stays unlinked, or cannot ask to join, for 30 seconds over a live connection, its `kairosd` has restarted, so the steps run again. A request that was refused or expired stays so until `kairos node link <n>` asks again. `kairos node link <n> --off` ends it.
 
 **The host key.** Nobody logs in at the node's screen, so it has no login Keychain. Its `kairosd` makes a Keychain of Kairos's own, `<support>/keys/kairos.keychain-db`. The password is made on the user's Mac, kept in that Mac's login Keychain (`ai.kairos.node-keychain`), and sent on standard input at step 1. It is never written on the node, put in an argument, or traced. `kairosd` must unlock the Keychain itself: an unlock belongs to one login session, so one made over SSH does not reach a background service (measured on macOS 27.2.1, 2026-12-18). Until the user's Mac connects, the node cannot sign, so it syncs with nobody; its agents and terminals run on. The node's administrator can still read the memory of any process there.
 

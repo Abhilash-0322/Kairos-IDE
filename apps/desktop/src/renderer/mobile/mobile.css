@@ -285,6 +285,11 @@
 .m-agent-head h2 { margin: 0; font-size: 18px; }
 .m-agent-head p { margin: 2px 0; }
 .m-agent-screen.expanded .m-agent-head, .m-agent-screen.expanded .m-att { display: none; }
+/* KAI-158: the up arrow that folds the task info into the strip. The text flows around and under it. */
+.m-fold {
+  float: right; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 0; margin: 0 0 4px 10px; padding: 0;
+  border: 1px solid var(--border); border-radius: 50%; background: var(--bg-alt); color: var(--fg); touch-action: pan-x;
+}
 .m-agent-strip {
   display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px; text-align: left;
   border: 1px solid var(--border); border-radius: 8px; background: var(--bg-alt); color: var(--fg);
@@ -562,6 +567,8 @@
 /* KAI-186: the Agent tab's pinch-out session grid and the read-only Orchestrator. The screens keep
    the browser from zooming the page so a two-finger pinch reaches the app (SessionGrid usePinch). */
 .m-agent-screen, .m-grid-screen, .m-orch { touch-action: pan-x pan-y; }
+/* KAI-158: an up or down swipe here folds or shows the task info, so the browser must not take it. */
+.m-agent-nav, .m-agent-screen > .m-agent-head, .m-agent-strip { touch-action: pan-x; }
 .m-agent-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .m-grid-open { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-size: 15px; }
 .m-grid-bar { display: flex; align-items: center; gap: 8px; }

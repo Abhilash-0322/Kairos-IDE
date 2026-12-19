@@ -19,14 +19,15 @@
 //   shows KAI-122's grid scaled to the Mac's columns. Neither resizes the PTY
 //   while reading; only Match the Mac with the lease held does, as before.
 // - KAI-122: the terminal follows the newest line unless scrolled up, and a
-//   scroll expands it over the task info until the person taps the strip.
+//   scroll expands it over the task info until the person taps the strip. KAI-158: the up arrow
+//   beside the title, or a swipe up on the task info, does the same; a swipe down on the strip undoes it.
 // - A control the device cannot use is hidden, leaving one line that says why.
 // - KAI-158: the Chat | Terminal switch shows the desktop's Chat view (KAI-299, chat/AgentTerminal.tsx)
 //   over the terminal; Settings › Appearance › Agent view sets this phone's default. Chat has its own
 //   composer in place of the prompt line, needs Operate to send, and never resizes the PTY.
 // - KAI-186: a two-finger pinch in (zoom out), or the grid button beside ‹ Tasks, shows every
 //   session of the task, Orchestrator included, as a grid of previews (SessionGrid.tsx).
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type TouchEvent as ReactTouchEvent } from "react";
 import type { AttentionRecord } from "@kairos/ksp/ksp";
 import { attentionRecordWord, attentionTone, attentionUnread, formatAge, formatStateAge, joinDisplayParts, statusTone } from "@kairos/domain/format-status";
 import { agentSummary } from "@kairos/domain/notifications";
@@ -47,6 +48,7 @@ import { terminalColorVars, useTerminalTheme } from "./terminal-theme.js";
 import { cliLabel } from "../queue/agent-labels.js";
 import { useMarkViewed } from "../viewed.js";
 import { GridIcon, usePinch } from "./SessionGrid.js";
+import { swipeVerdict } from "./review-model.js";
 import { hostBadge, hostStateText, hostTagOf, ownerBlocked } from "../peer-host.js"; // KAI-193 L5
 import { remoteHost } from "@kairos/domain/host";
 
@@ -248,6 +250,39 @@ function AgentDetail(props: {
   );
 }
 
+/** Calls `act` once when one finger swipes `wanted` on the element. A list that scrolls keeps its own swipes. */
+function useSwipe(wanted: "up" | "down", act: () => void) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const end = () => { start.current = null; };
+  return {
+    onTouchStart: (e: ReactTouchEvent<HTMLElement>) => {
+      const touch = e.touches[0], el = e.currentTarget;
+      const scrolls = getComputedStyle(el).overflowY === "auto" && el.scrollHeight > el.clientHeight + 1;
+      start.current = touch === undefined || e.touches.length !== 1 || scrolls ? null : { x: touch.clientX, y: touch.clientY };
+    },
+    onTouchMove: (e: ReactTouchEvent<HTMLElement>) => {
+      const from = start.current, touch = e.touches[0];
+      if (from === null || touch === undefined) return;
+      if (e.touches.length !== 1) return end(); // a pinch
+      if (swipeVerdict(touch.clientX - from.x, touch.clientY - from.y) !== wanted) return;
+      end();
+      act();
+    },
+    onTouchEnd: end,
+    onTouchCancel: end,
+  };
+}
+
+function Chevron(props: { up?: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={props.up === true ? "M5 15l7-7 7 7" : "M5 9l7 7 7-7"} />
+    </svg>
+  );
+}
+
+const SLIDE_MS = 180;
+
 export type TerminalSlot = {
   handle: TerminalViewHandle | null;
   leaseHeld: boolean;
@@ -276,6 +311,22 @@ export function AgentBody(props: {
   // KAI-122: a scroll in the terminal expands it over the task info; a new
   // AgentBody (leaving the Agent tab, or another agent) starts collapsed.
   const [expanded, setExpanded] = useState(false);
+  // KAI-158: folding by the arrow or a swipe slides the terminal to its new place. A scroll does
+  // not: the finger is on the text, which must not move under it.
+  const terminalRef = useRef<HTMLElement>(null);
+  const slideFrom = useRef<number | null>(null);
+  const fold = (next: boolean) => {
+    slideFrom.current = terminalRef.current?.getBoundingClientRect().top ?? null;
+    setExpanded(next);
+  };
+  useLayoutEffect(() => {
+    const el = terminalRef.current, from = slideFrom.current;
+    slideFrom.current = null;
+    if (el === null || from === null || typeof el.animate !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate([{ transform: `translateY(${from - el.getBoundingClientRect().top}px)` }, { transform: "none" }], { duration: SLIDE_MS, easing: "ease-out" });
+  }, [expanded]);
+  const swipeUp = useSwipe("up", () => fold(true));
+  const swipeDown = useSwipe("down", () => fold(false));
   // Round 4: Settings › Terminal line breaks and text size, followed live.
   const termPrefs = useSyncExternalStore(onTerminalPrefs, terminalPrefsSnapshot, terminalPrefsSnapshot);
   const [note, setNote] = useState<SendNote | null>(null);
@@ -290,7 +341,7 @@ export function AgentBody(props: {
   const switchable = vm !== null && vm.agent.runtime !== null && chatSupported(vm.agent.provider);
   const chat = switchable && view === "chat";
   const nav = (
-    <div className="m-agent-nav">
+    <div className="m-agent-nav" {...(vm === null ? {} : swipeUp)}>
       <button className="m-back" onClick={props.onBack}>‹ Tasks</button>
       {switchable ? <AgentViewSwitch view={view} onChange={setOwnView} /> : null}
       {props.onZoomOut !== undefined ? (
@@ -332,13 +383,14 @@ export function AgentBody(props: {
   return (
     <div ref={screenRef} className={`m-screen m-agent-screen${state.stale ? " stale" : ""}${expanded ? " expanded" : ""}`}>
       {expanded ? (
-        <button className="m-agent-strip" onClick={() => setExpanded(false)} aria-label="Show task info">
+        <button className="m-agent-strip" onClick={() => fold(false)} aria-label="Show task info" aria-expanded={false} {...swipeDown}>
           <span className="m-strip-title">{title}</span>
           <span className={`m-dim tone-${statusTone(status, allRecords)}`}>{statusText ?? ""}</span>
-          <span aria-hidden="true">⌄</span>
+          <Chevron />
         </button>
       ) : nav}
-      <header className="m-agent-head">
+      <header className="m-agent-head" {...swipeUp}>
+        <button type="button" className="m-fold" onClick={() => fold(true)} aria-label="Hide task info" title="Hide task info (or swipe up)" aria-expanded={true}><Chevron up /></button>
         <h2>{title}</h2>
         <p className="m-dim">{joinDisplayParts([cliLabel(agent), ...(agent.title != null ? [task.title] : [])])}</p>
         {badge !== null ? <p><span className={`m-host-badge${badge.offline ? " offline" : ""}`} title={badge.title} data-testid="agent-host">{badge.text}</span></p> : null}
@@ -350,7 +402,7 @@ export function AgentBody(props: {
       </header>
 
       {records.length > 0 ? (
-        <section className="m-att" aria-label="Needs attention">
+        <section className="m-att" aria-label="Needs attention" {...swipeUp}>
           <h3>Needs attention</h3>
           <ul>
             {records.map((r) => <AttentionItem key={String(r["attention_id"])} bridge={bridge} record={r} canDismiss={canDismiss} now={now} onDone={props.onRetry} />)}
@@ -359,7 +411,7 @@ export function AgentBody(props: {
         </section>
       ) : null}
 
-      <section className="m-terminal" aria-label="Terminal" style={terminalColorVars(termTheme)}>
+      <section ref={terminalRef} className="m-terminal" aria-label="Terminal" style={terminalColorVars(termTheme)}>
         {runtime === null && host !== null ? <p className="m-host-note">{blocked ?? `This agent runs on ${host.label}. Its terminal opens on ${host.label}, or on this phone once it is paired with ${host.label}.`}</p>
           : runtime === null ? <Empty>No terminal: this agent is not running.</Empty> : (
           <AgentTerminal key={`${runtime.session_id}/${runtime.runtime_epoch}`} bridge={bridge} viewKey={runtime}
