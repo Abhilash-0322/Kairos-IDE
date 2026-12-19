@@ -195,7 +195,7 @@ Not tested here: a real `tailscale serve` (lane A1's opt-in live test and the le
 
 ## 13. Cluster nodes over SSH (KAI-191)
 
-A **node** is a computer Kairos reaches only over SSH. It usually sits behind a tailnet desktop, its **gateway**, and has no internet of its own. It runs no Kairos, so it is neither a remote device (sections 3 to 5) nor a peer (M21). The maintainer, 2026-12-17.
+A **node** is a computer Kairos reaches only over SSH. It usually sits behind a tailnet desktop, its **gateway**, and has no internet of its own. Unless the user installs Kairos on it and links it (**A Kairos on the node**, below), it is neither a remote device (sections 3 to 5) nor a peer (M21). The maintainer, 2026-12-17.
 
 **Finding nodes.** Kairos reads the `Host` aliases in `~/.ssh/config` and asks `ssh -G <alias>` what each one means. An alias whose `ProxyJump` leads to a tailnet desktop is a node behind it. An alias whose `HostName` is that desktop is the desktop itself, unless another alias only uses it as a jump. Patterns (`*`, `?`, `!`) are skipped. Nothing is written to the SSH config, so adding a node means adding a `Host` there. `launch.devices` lists them as `nodes` under their desktop.
 
@@ -207,6 +207,8 @@ A **node** is a computer Kairos reaches only over SSH. It usually sits behind a 
 |---|---|---|
 | An agent (Claude, Codex and others) | This Mac: it needs the internet and the user's sign-ins | `KAIROS_NODE` is set, and its brief says to run builds, test suites and VMs with `kairos node run` |
 | A terminal (provider `generic`) | The node, through `ssh -tt` | The shell or command itself runs there |
+
+**A Kairos on the node.** A node can run a Kairos of its own, which keeps its sessions when the connection or the user's Mac goes away. `kairos node link <n>` joins it to the user's Macs over SSH ([M21](m21-multi-host-sync.md) section 6.2). `launch.devices` then gives the node a `link` with its state, and `launch_reason` when a launch cannot run there. While it is null, New Task and New Agent send the launch to the node's Kairos (`owner.request`, M21 section 8), and the sheet says that the agent runs there. Otherwise the table above applies, and the sheet adds why. Agents there need that computer's internet, its web proxy if it uses one (M13 section 6.1), and their own sign-ins there (below).
 
 **Jobs.** `kairos node run [--node <n>] [--name <job>] -- <command>` starts a job, follows its output and exits with its exit code. The job survives a lost connection. `node jobs`, `log`, `cancel`, `push` and `pull` complete it. If the node has a job folder that its owner set up, `kairos node configure <n> --queue <dir>` makes Kairos use it, so that owner's limits hold. Otherwise jobs run from `~/.kairos-node/jobs/`. A job is handed to the queue under a temporary name and then renamed, so the owner's runner never reads half a job. `cancel` only removes a waiting job or ends a job Kairos started.
 

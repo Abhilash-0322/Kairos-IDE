@@ -12,7 +12,7 @@ import { SSH, controlDir, isNodeName, runOnNode, sshCommand } from "./ssh.js";
  * How Kairos uses one node. `queue`: the job folder its owner set up, an absolute path there. `proxy`: the
  * web proxy a sign-in and a status check need when the node has no internet of its own (KAI-306).
  */
-export type NodeConfig = { queue?: string; proxy?: string };
+export type NodeConfig = { queue?: string; proxy?: string; link?: true };
 
 /** One job, as the KSP schema's NodeJob. */
 export type NodeJob = { name: string; state: "waiting" | "running" | "finished"; exit_code: number | null; started_at: string | null; ended_at: string | null };
@@ -46,7 +46,7 @@ function readAll(support: string): Record<string, NodeConfig> {
   const nodes = (parsed as { nodes?: unknown } | null)?.nodes;
   if (typeof nodes !== "object" || nodes === null || Array.isArray(nodes)) throw bad();
   for (const value of Object.values(nodes)) {
-    if (typeof value !== "object" || value === null || (value.queue !== undefined && !isQueuePath(value.queue)) || (value.proxy !== undefined && !isProxyUrl(value.proxy))) throw bad();
+    if (typeof value !== "object" || value === null || (value.queue !== undefined && !isQueuePath(value.queue)) || (value.proxy !== undefined && !isProxyUrl(value.proxy)) || (value.link !== undefined && value.link !== true)) throw bad();
   }
   return Object.assign(Object.create(null) as object, nodes) as Record<string, NodeConfig>;
 }
@@ -61,14 +61,18 @@ export function readNodeConfig(support: string, node: string): NodeConfig {
   return readAll(support)[node] ?? {};
 }
 
+/** KAI-191: the nodes whose own Kairos this Mac keeps a link to. */
+export const linkedNodes = (support: string): string[] => Object.entries(readAll(support)).filter(([node, config]) => config.link === true && isNodeName(node)).map(([node]) => node);
+
 /** Stores one node's configuration; `{}` forgets it. */
 export function writeNodeConfig(support: string, node: string, config: NodeConfig): void {
   if (!isNodeName(node)) throw new TypeError(`not a node name: ${JSON.stringify(node)}`);
   if (config.queue !== undefined && !isQueuePath(config.queue)) throw new TypeError("the queue folder must be an absolute path");
   if (config.proxy !== undefined && !isProxyUrl(config.proxy)) throw new TypeError("the proxy must be http://host:port, without a user name or password");
   const nodes = readAll(support);
-  if (config.queue === undefined && config.proxy === undefined) delete nodes[node];
-  else nodes[node] = { ...(config.queue === undefined ? {} : { queue: config.queue }), ...(config.proxy === undefined ? {} : { proxy: config.proxy }) };
+  const next: NodeConfig = { ...(config.queue === undefined ? {} : { queue: config.queue }), ...(config.proxy === undefined ? {} : { proxy: config.proxy }), ...(config.link === true ? { link: true } : {}) };
+  if (Object.keys(next).length === 0) delete nodes[node];
+  else nodes[node] = next;
   mkdirSync(support, { recursive: true, mode: 0o700 });
   const path = nodeConfigPath(support);
   const temporary = `${path}.${process.pid}.tmp`;

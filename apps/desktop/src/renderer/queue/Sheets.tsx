@@ -494,7 +494,7 @@ export function StartRepeatFields(props: {
 
 /** KAI-191: whose load the capacity panel shows for the sheet's choice. */
 const capacitySubject = (target: LaunchTarget): { node?: string; otherMac?: string } =>
-  (target.remote ? { otherMac: target.name } : target.node === undefined ? {} : { node: target.node });
+  (target.node !== undefined ? { node: target.node } : target.remote ? { otherMac: target.name } : {});
 
 /**
  * One launch form's state: profile, model, effort, permissions, and the prompt toggle. KAI-184

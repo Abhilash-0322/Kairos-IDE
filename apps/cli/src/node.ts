@@ -10,6 +10,7 @@ import {
   nodeRunner, nodeSignInArgv, pullFromNode, pushToNode, readAliases, readNodeAccounts, readNodeConfig, submitJob, writeNodeConfig,
   type CopyProgress, type NodeConfig, type NodeJob, type NodeStreams, type Runner,
 } from "@kairos/remote";
+import { uuidv7 } from "@kairos/storage";
 import { type FlagSpec, type Parsed, UsageError, intFlag } from "./args.js";
 import { EXIT, type ExitCode } from "./errors.js";
 import type { Io } from "./render.js";
@@ -32,6 +33,9 @@ export const NODE_USAGE = `  kairos node list                        computers b
   kairos node sign-in <codex|claude|kimi|copilot|antigravity> [--node <n>]
                         run that CLI's own login on the node, in this terminal. It shows a link or a
                         code to use in your browser here. Only for a person, never for an agent
+  kairos node link <n> [--off | --status]
+                        link this computer to the Kairos installed on the node, over SSH. You approve it
+                        once here; then its agents and tasks show here, and launches can run there
   kairos node configure <n> [--queue <dir> | --no-queue] [--proxy http://<host>:<port> | --no-proxy]
                         run this node's jobs through the job folder its owner set up, or not; and the
                         web proxy its sign-ins need when it has no internet of its own
@@ -46,6 +50,10 @@ export type NodeDeps = Omit<WorkspaceDeps, "parse"> & {
   /** For tests: stand in for ssh, and for a person's terminal. */
   nodes?: (NodeStreams & { runner?: Runner; terminal?: boolean }) | undefined;
 };
+
+type NodeLink = { state: "off" | "connecting" | "waiting_for_approval" | "connected" | "failed"; note: string | null; host_id: string | null };
+const LINK_TEXT: Record<NodeLink["state"], string> = { off: "not linked", connecting: "connecting", waiting_for_approval: "waiting for your approval", connected: "linked", failed: "not linked" };
+const LINK_WAIT_MS = 120_000;
 
 /** ssh's own exit code for a lost connection: none of the CLI's codes, and the job may still run. */
 const LOST = 255;
@@ -200,7 +208,7 @@ async function command(verb: string | undefined, argv: string[], io: Io, deps: N
       const support = deps.endpointOf(args).support;
       const now = readNodeConfig(support, node);
       const keep = { queue: args.has("no-queue") ? undefined : queue ?? now.queue, proxy: args.has("no-proxy") ? undefined : proxy ?? now.proxy };
-      const next: NodeConfig = { ...(keep.queue === undefined ? {} : { queue: keep.queue }), ...(keep.proxy === undefined ? {} : { proxy: keep.proxy }) };
+      const next: NodeConfig = { ...(keep.queue === undefined ? {} : { queue: keep.queue }), ...(keep.proxy === undefined ? {} : { proxy: keep.proxy }), ...(now.link === true ? { link: true } : {}) };
       // A folder that is not there would only fail later, in an agent's first job.
       if (queue !== undefined) await listJobs(runner, node, next, home);
       writeNodeConfig(support, node, next);
@@ -210,6 +218,26 @@ async function command(verb: string | undefined, argv: string[], io: Io, deps: N
         if (proxy !== undefined || args.has("no-proxy")) io.out(next.proxy === undefined ? `${node} signs in without a web proxy\n` : `${node} signs in through the web proxy ${next.proxy}\n`);
       }
       return EXIT.ok;
+    }
+    // KAI-191 (M21 section 6.2): kairosd keeps the link; this asks for it, ends it, or reads it.
+    case "link": {
+      const args = deps.parse(argv, { boolean: ["off", "status"] });
+      noCommand(args);
+      const node = args.positionals[0];
+      if (args.positionals.length !== 1 || !isNodeName(node)) throw new UsageError("node link needs exactly one node name");
+      if (args.has("off") && args.has("status")) throw new UsageError("choose one of --off and --status");
+      const endpoint = deps.endpointOf(args);
+      const ask = (enabled?: boolean) => deps.query(endpoint, io, (c) => c.call("node.link", { command_id: uuidv7(), node, ...(enabled === undefined ? {} : { enabled }) }));
+      let answer = await ask(args.has("status") ? undefined : !args.has("off"));
+      // A new link needs a moment: wait for an outcome, or for the code a person must compare.
+      for (const until = Date.now() + LINK_WAIT_MS; typeof answer !== "number" && !args.has("off") && !args.has("status") && (answer["link"] as NodeLink).state === "connecting" && Date.now() < until;) {
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        answer = await ask();
+      }
+      if (typeof answer === "number") return answer;
+      const link = answer["link"] as NodeLink;
+      io.out(args.has("json") ? `${JSON.stringify(answer)}\n` : `${node}: ${LINK_TEXT[link.state]}${link.note === null ? "" : `. ${link.note}`}\n`);
+      return link.state === "failed" ? EXIT.refused : EXIT.ok;
     }
     // KAI-306. Only states come back: the node cuts each CLI's output down to fixed words first.
     case "accounts": {

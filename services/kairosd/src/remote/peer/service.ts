@@ -427,6 +427,26 @@ export class PeerService {
 
   // ---- KSP operations (peer/register.ts) ----
 
+  /** KAI-191: the sync key became readable after start (own-keychain.ts): load it, and link at once. */
+  async identityReady(): Promise<void> {
+    await this.#loadIdentity();
+    await this.reload();
+    await this.rescan();
+  }
+
+  /** KAI-191: looks for members now, and dials those that are back. */
+  async rescan(): Promise<void> {
+    if (!this.enabled) return;
+    await this.#rescan();
+  }
+
+  /** KAI-191: another host as an SSH-carried link needs it: approved, linked from here, or waiting with a code. */
+  async far(hostId: string): Promise<{ member: boolean; connected: boolean; code: string | null }> {
+    const member = this.#selfRow() !== null && this.#liveMembers().some((h) => h.host_id === hostId);
+    const waiting = member ? undefined : (await this.#o.store.joins(true)).find((j) => j.direction === "in" && j.state === "pending" && j.host_id === hostId);
+    return { member, connected: member && this.#dialer.connected(hostId), code: waiting === undefined ? null : joinView(waiting).code };
+  }
+
   async #loadIdentity(): Promise<void> {
     if (this.#o.identity() !== null || this.#o.loadIdentity === undefined) return;
     try {

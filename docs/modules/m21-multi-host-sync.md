@@ -206,6 +206,28 @@ kairos peer revoke <host-id>
 
 Tests: `services/kairosd/test/peer-gateway.test.mjs` (two in-process kairosd: M21-C4), `services/kairosd/test/peer-unit.test.mjs` (codes, signatures, discovery parsing, registry rules, RepoInstaller).
 
+### 6.2 A Mac that only SSH reaches (KAI-191)
+
+A cluster node ([M12](m12-remote.md) section 13) can run a Kairos of its own: its own `kairosd`, session host, database, worktrees and settings. It has no Tailscale, so the link to it runs over the SSH route the user already has, which itself runs over Tailscale through the gateway. Everything in sections 5 to 9 works the same over it. The maintainer, 2026-12-18.
+
+**Sockets, not ports.** While sync is on, `kairosd` also answers the peer surface (`/.well-known/kairos`, `/api/peer/*` and a peer's `/ksp`, nothing else) on `<support>/run/peer.sock`, mode 0600 in a 0700 folder. Any `peer-<12 hex>.sock` beside it is the far end of another Kairos, put there by an SSH forward. Discovery probes those files along with the tailnet, and both ends follow the same rule. A Mac found on the tailnet keeps its Tailscale route. Other accounts on the node can open its loopback ports but not these sockets, and no network port opens anywhere.
+
+**What is signed.** Over SSH a Mac signs for `kairos-peer://<host_id>` in place of `https://<dns>:<port>`, so a signature fits one host only. The file mode replaces the Tailscale login filter. Admission is unchanged: the six-digit code, the approval, and the host key (section 6).
+
+**Who holds the link.** `kairos node link <n>` on the user's Mac stores `link: true` in `nodes.json`, and `kairosd` (`nodes/link.ts`) then keeps it. Each connection:
+
+1. Runs `kairos-services ensure` there, which also brings the services back after that computer restarted, and then `kairos peer link-setup`.
+2. Starts one `ssh -N` with a `-L` and a `-R` forward, one for each direction, since each Mac dials the other (section 6.1).
+3. Asks to join, once for each `kairos node link`, if the node is not a member yet. The user approves it on their Mac.
+
+A lost connection is retried after 2, 5, 10, 30 and then 60 seconds. If the node stays unlinked for 30 seconds over a live connection, its `kairosd` has restarted, so the steps run again. `kairos node link <n> --off` ends it.
+
+**The host key.** Nobody logs in at the node's screen, so it has no login Keychain. Its `kairosd` makes a Keychain of Kairos's own, `<support>/keys/kairos.keychain-db`. The password is made on the user's Mac, kept in that Mac's login Keychain (`ai.kairos.node-keychain`), and sent on standard input at step 1. It is never written on the node, put in an argument, or traced. `kairosd` must unlock the Keychain itself: an unlock belongs to one login session, so one made over SSH does not reach a background service (measured on macOS 27.2.1, 2026-12-18). Until the user's Mac connects, the node cannot sign, so it syncs with nobody; its agents and terminals run on. The node's administrator can still read the memory of any process there.
+
+**GitHub.** The node uses its own `gh` sign-in when there is one. Otherwise it uses the account the linking Mac names at step 1, in memory only. That account is the same filter as in section 6, not proof of anything, and no GitHub token reaches the node.
+
+Tests: `services/kairosd/test/peer-socket.test.mjs`, `services/kairosd/test/own-keychain.test.mjs`, and `apps/cli/test/node-link.test.mjs` (both real CLIs, with stand-ins for `ssh` and `security`).
+
 ## 7. Files
 
 - **Manifest.** `sync_files` is a shared table: scope (`project`, `task`, or `user`), owner ID, relative path, sha256, size, HLC, origin, deleted, and `base_sha256` (the hash this host last synced). A watcher (FSEvents, plus a scan every 5 minutes `[Proposed]` as a backstop) compares disk with the manifest and records changes made by agents and editors.

@@ -8,10 +8,11 @@ import { NO_FACTS, PROBE_TIMEOUT_MS, SSH, desktopFor, isNodeName, probeNode, rea
 import type { CapacityReading } from "../capacity.js";
 import { failWith, type HandlerRegistry } from "../ksp/handlers.js";
 import { SshChildren } from "./children.js";
+import type { NodeLinks, NodeLinkView } from "./link.js";
 import { NodeLoad } from "./load.js";
 
 /** remote.schema.json's ClusterNode. */
-export type ClusterNode = { node: string; gateway: boolean; host: string; launchable: boolean; reason: string | null };
+export type ClusterNode = { node: string; gateway: boolean; host: string; launchable: boolean; reason: string | null; link?: NodeLinkView };
 /** remote.schema.json's NodeJob. */
 export type NodeJobView = { name: string; state: "waiting" | "running" | "finished"; exit_code: number | null; started_at: string | null; ended_at: string | null };
 export type NodeStatus = { node: string; reachable: boolean; note: string | null } & NodeFacts & { jobs: NodeJobView[]; screens: NodeScreen[]; observed_at: string };
@@ -52,6 +53,8 @@ export class NodeService {
   readonly #accounts = new Map<string, Promise<NodeAccounts>>();
   /** Nodes whose shared connection may still be open. */
   readonly #touched = new Set<string>();
+  #links: NodeLinks | null = null;
+  #keepLink: (node: string, enabled: boolean) => void = () => {};
 
   constructor(options: NodeServiceOptions = {}) {
     this.#options = options;
@@ -77,6 +80,8 @@ export class NodeService {
       byDevice.set(device.id, nodes);
       if (nodes.length >= MAX_NODES) return;
       const row: ClusterNode = { node: target.node, gateway: target.jump !== null, host: target.host, launchable: false, reason: NOT_YET };
+      const link = this.#links?.view(target.node);
+      if (link !== undefined && link.state !== "off") row.link = link;
       nodes.push(row);
       const answer = await within(this.#probe(target.node, options.fresh === true), Math.max(0, deadline - this.#now()));
       if (answer !== undefined) Object.assign(row, { launchable: answer === null, reason: answer });
@@ -100,6 +105,26 @@ export class NodeService {
     if (!isNodeName(node)) return failWith(kspError("E_INVALID_ARGUMENT", "node must be a Host name from your SSH config"));
     if (!readAliases(this.#options.home).includes(node)) return failWith(kspError("E_NOT_FOUND", `${node} is not a Host in ~/.ssh/config`, { node }));
     return node;
+  }
+
+  /** KAI-191: the links to the nodes' own Kairos, once sync is ready; `keep` stores the choice. */
+  useLinks(links: NodeLinks, keep: (node: string, enabled: boolean) => void): void {
+    this.#links = links;
+    this.#keepLink = keep;
+  }
+
+  /** `node.link`: keeps or ends a link, or only says how it is. */
+  async link(name: unknown, enabled: unknown): Promise<{ node: string; link: NodeLinkView }> {
+    const node = this.#known(name);
+    if (this.#links === null) return failWith(kspError("E_NOT_READY", "Sync is still starting", { node }));
+    if (enabled === true) {
+      this.#keepLink(node, true);
+      this.#links.link(node, true);
+    } else if (enabled === false) {
+      this.#keepLink(node, false);
+      await this.#links.unlink(node);
+    }
+    return { node, link: this.#links.view(node) };
   }
 
   /** `capacity.get` with a node. */
@@ -160,7 +185,7 @@ export class NodeService {
     this.#load.stop();
     const close = [...this.#touched].map((node) => this.#children.runner(SSH, [...sshOptions(this.#home), "-O", "stop", node], { timeoutMs: CLOSE_TIMEOUT_MS }));
     this.#touched.clear();
-    await Promise.all(close);
+    await Promise.all([...close, this.#links?.stop()]);
     await this.#children.stop();
   }
 }
@@ -179,5 +204,6 @@ async function within<T>(value: Promise<T>, ms: number): Promise<T | undefined> 
 export function registerNodes(handlers: HandlerRegistry, nodes: NodeService): NodeService {
   handlers.register("node.status", async (_request, body) => nodes.status(body["node"]));
   handlers.register("node.accounts", async (_request, body) => nodes.accounts(body["node"], body["provider"]));
+  handlers.register("node.link", async (_request, body) => nodes.link(body["node"], body["enabled"]));
   return nodes;
 }

@@ -216,7 +216,12 @@ export class LaunchDevicesMonitor {
     ]);
     const view = devicesView(reading.read, this.#localName(), new Date(reading.at), { targets: peers.targets, projectId, projectName: peers.projectName });
     return { ...view, devices: view.devices.map((d) => {
-      const behind = nodes.get(d.device_id) ?? [];
+      // KAI-191: a node with a linked Kairos of its own can run the launch, if it has the project.
+      const behind = (nodes.get(d.device_id) ?? []).map((n): ClusterNode => {
+        if (n.link?.state !== "connected") return n;
+        const target = peers.targets.find((t) => t.host_id === n.link!.host_id);
+        return { ...n, link: { ...n.link, launch_reason: target === undefined ? `Kairos on ${n.node} is not connected` : peerReason({ ...target, label: n.node }, true, { id: projectId, name: peers.projectName }) } };
+      });
       return behind.length === 0 ? d : { ...d, nodes: behind };
     }) };
   }

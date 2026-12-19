@@ -19,7 +19,7 @@ export { SAMPLE_COMMAND, SampleReader, parseSample, type NodeSample } from "./no
 export { FACTS_TIMEOUT_MS, NO_FACTS, PROBE_TIMEOUT_MS, STATUS_COMMAND, parseFacts, probeNode, readFacts, sshFailure, type NodeFacts } from "./nodes/status.js";
 export {
   DEFAULT_JOB_TIMEOUT_S, MAX_JOB_TIMEOUT_S, MAX_LISTED_JOBS, NodeError, cancelJob, commandText, followJob, isJobName, isProxyUrl, isQueuePath,
-  listJobs, nodeConfigPath, nodeTerminalArgv, queueJobFile, readNodeConfig, submitJob, writeNodeConfig,
+  listJobs, nodeConfigPath, nodeTerminalArgv, queueJobFile, linkedNodes, readNodeConfig, submitJob, writeNodeConfig,
   type Followed, type JobRequest, type JobState, type NodeConfig, type NodeErrorKind, type NodeJob, type NodeStreams,
 } from "./nodes/jobs.js";
 export { pullFromNode, pushToNode, type CopyProgress } from "./nodes/copy.js";
