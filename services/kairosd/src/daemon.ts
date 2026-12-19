@@ -2285,6 +2285,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       return;
     }
     state = "stopping";
+    // KAI-191: first. launchd kills a kairosd that takes over 5 s to stop, and these processes would outlive it.
+    const nodesClosing = Promise.all([nodes.stop(), nodeScreens.stop()]).catch(() => {});
     if (purgeTimer !== null) clearInterval(purgeTimer);
     if (noticeSweepTimer !== null) clearInterval(noticeSweepTimer);
     backupSchedule?.stop();
@@ -2302,7 +2304,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     builds?.close(); // KAI-246
     const schedulesClosing = schedules?.close().catch(() => {}) ?? Promise.resolve(); // KAI-128
     const syncFilesClosing = syncFiles?.close().catch(() => {}) ?? Promise.resolve(); // KAI-193 L3
-    const nodesClosing = Promise.all([nodes.stop(), nodeScreens.stop()]).catch(() => {}); // KAI-191: no ssh process outlives kairosd
     canvasRef?.close(); // KAI-116: parked canvas long polls answer now
     vaultRef?.close(); // KAI-298: every vault locks and its cached keys are zeroed
     qchat?.close(); // KAI-130: parked QChat long polls answer now; running turns outlive kairosd
@@ -2618,12 +2619,51 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       storePrompt: (record) => storeAndRecordConcept(() => contextService.recordUserPrompt(record), record.project_id),
     });
     options.testCaptureFeed?.(captureFeed);
-    const { createCoreAgents } = await import("./core-agents/index.js");
+    const { createCoreAgents, readCoreSettings } = await import("./core-agents/index.js");
+    // KAI-316: Hybrid Dynamic 3-Tier Scopes store and background steward (gated off by default via Settings scopes.enabled).
+    const { createScopeSteward, createScopeStore } = await import("./scopes/index.js");
+    const { FILE_REFUSALS_QUERY } = await import("./context/store.js");
+    const { LONG_ENTRY_BYTES } = await import("./context/full-notice.js");
+    const { OPEN_TASK_STATUSES, isTaskStatus } = await import("@kairos/domain");
+    const scopeStore = createScopeStore({ support: layout.support });
+    const scopeSteward = createScopeSteward({
+      store: scopeStore,
+      support: layout.support,
+      globalSettings: () => {
+        const s = readCoreSettings(layout.support);
+        return { enabled: s["scopes.enabled"], autoStructure: s["scopes.auto_structure"] };
+      },
+      refusals: async (relPath) => (await opened.query<{ refused: number }>(FILE_REFUSALS_QUERY, { path: relPath, room: LONG_ENTRY_BYTES })).refused,
+      tasks: async (projectId) => {
+        const rows = [];
+        for (let after: string | null = null; ;) {
+          const page = await storageIdentity(opened).tasksAfter(projectId, after, 500);
+          for (const t of page) {
+            rows.push({
+              taskKey: t.key,
+              title: t.title,
+              ...(t.summary === null ? {} : { summary: t.summary }),
+              paths: [],
+              updatedAt: t.updated_at,
+              isOpen: isTaskStatus(t.status) && OPEN_TASK_STATUSES.includes(t.status),
+            });
+          }
+          if (page.length < 500) break;
+          after = page[page.length - 1]!.task_id;
+        }
+        return rows;
+      },
+      trace,
+    });
     coreAgents = createCoreAgents({
       support: layout.support,
       identity: storageIdentity(opened),
       mutate: (type, body, role) => setupSource.mutate(type, body, role),
       place: (body, role) => contextService.place(body, role),
+      scopes: {
+        load: (projectId) => scopeStore.load(projectId),
+        onFactPlaced: (projectId) => scopeSteward.schedule(projectId),
+      },
       storePrompt: (record) => storeAndRecordConcept(() => contextService.recordUserPrompt(record), record.project_id), // KAI-110 lane 1
       // KAI-110 lane 1: a New Task prompt with no agent session goes to the concept record directly.
       taskPrompt: (prompt) => conceptRecorder?.schedule(prompt.project_id, [livePrompt({ taskKey: prompt.task_key, text: prompt.text, receivedAt: prompt.received_at, truncated: prompt.truncated, source: "new task", launch: prompt.launch })]),
@@ -2989,7 +3029,16 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       // KAI-124: Kairos's brief leads every launch; an orchestrator also gets the built-in rules. The
       // role is explicit, else the task placement model's recorded answer, else the first prompt's.
       context: (await import("./development/tools/launch.js")).withDevelopmentContract(
-        developmentApi.withDevelopmentBrief(createLaunchContextSource(context.files), (projectId) => development.load(projectId), layout.support, trace, (projectId) => development.keyAliases(projectId)),
+        developmentApi.withDevelopmentBrief(
+          createLaunchContextSource(context.files, undefined, {
+            enabled: () => coreSettings.readCoreSettings(layout.support)["scopes.enabled"],
+            load: (projectId) => scopeStore.load(projectId),
+          }),
+          (projectId) => development.load(projectId),
+          layout.support,
+          trace,
+          (projectId) => development.keyAliases(projectId),
+        ),
         () => developmentTools,
         { support: layout.support, recordedRole: (agentId) => coreAgents?.agentRole(agentId) ?? null, roleContext, trace,
           structuredOutput: () => coreSettings.readCoreSettings(layout.support)["output.structured"] }),
