@@ -197,7 +197,11 @@ export async function launchRefusal(c: Connection, host: { host_id: string; labe
     if (error instanceof KspRequestError && error.error.code === "E_UNKNOWN_TYPE") return host.connected ? null : `Kairos on ${host.label} is not connected`;
     throw error;
   }
-  const row = ((devices["devices"] ?? []) as Record<string, unknown>[]).find((d) => d["host_id"] === host.host_id);
+  const rows = (devices["devices"] ?? []) as Record<string, unknown>[];
+  const row = rows.find((d) => d["host_id"] === host.host_id);
+  // KAI-191: a linked cluster node is listed under the gateway it sits behind, not as a device.
+  const link = rows.flatMap((d) => (d["nodes"] ?? []) as { link?: { state: string; host_id: string | null; launch_reason?: string | null } }[]).find((n) => n.link?.host_id === host.host_id)?.link;
+  if (row === undefined && link !== undefined) return link.state === "connected" ? link.launch_reason ?? null : `Kairos on ${host.label} is not connected`;
   if (row === undefined) {
     const tailscale = (devices["tailscale"] ?? {}) as Record<string, unknown>;
     if (tailscale["state"] !== "running") return `Tailscale on this ${THIS_HOST} is ${String(tailscale["state"] ?? "unavailable")}${typeof tailscale["note"] === "string" ? `: ${tailscale["note"]}` : ""}`;

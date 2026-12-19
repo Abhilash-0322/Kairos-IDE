@@ -2284,6 +2284,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       return;
     }
     state = "stopping";
+    // KAI-191: first. launchd kills a kairosd that takes over 5 s to stop, and these processes would outlive it.
+    const nodesClosing = Promise.all([nodes.stop(), nodeScreens.stop()]).catch(() => {});
     if (purgeTimer !== null) clearInterval(purgeTimer);
     if (noticeSweepTimer !== null) clearInterval(noticeSweepTimer);
     if (cleanupDueTimer !== null) clearTimeout(cleanupDueTimer);
@@ -2302,7 +2304,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     builds?.close(); // KAI-246
     const schedulesClosing = schedules?.close().catch(() => {}) ?? Promise.resolve(); // KAI-128
     const syncFilesClosing = syncFiles?.close().catch(() => {}) ?? Promise.resolve(); // KAI-193 L3
-    const nodesClosing = Promise.all([nodes.stop(), nodeScreens.stop()]).catch(() => {}); // KAI-191: no ssh process outlives kairosd
     canvasRef?.close(); // KAI-116: parked canvas long polls answer now
     vaultRef?.close(); // KAI-298: every vault locks and its cached keys are zeroed
     qchat?.close(); // KAI-130: parked QChat long polls answer now; running turns outlive kairosd
