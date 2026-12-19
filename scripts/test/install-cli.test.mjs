@@ -258,3 +258,11 @@ test("a stop waits until launchd has dropped the job, and gives up loudly (KAI-1
   assert.equal(polls, 4);
   await assert.rejects(waitUnloaded(() => ({ loaded: true }), 0, async () => {}), /still holds the job/);
 });
+
+test("KAI-191: agents on another Mac are not terminals in use here", async () => {
+  const theirs = { session_id: "m1", state: "running", host: { host_id: "01a267a3-0000-7000-8000-000000000001", label: "Laptop" } };
+  const kairos = (sessions) => async (args) => (args[0] === "task" ? { tasks: [{ task_id: "t1", key: "KAI-1", title: "One", status: "qa", updated_at: "2026-12-18T00:00:00Z" }] } : { sessions });
+  assert.equal(await terminalsInUse(700, kairos([theirs]), () => 0), 0);
+  assert.equal(await terminalsInUse(700, kairos([theirs, { session_id: "s1", state: "running" }]), () => 0), 1);
+  assert.deepEqual(await openTasks(1, kairos([theirs]), 200), []);
+});

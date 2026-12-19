@@ -103,9 +103,9 @@ export function services({ layout, labels, agentsDir, system, manager = launchd,
 
   const namedRuntime = (unit) => (existsSync(unitFile(unit)) ? manager.runtimeOf(readFileSync(unitFile(unit), "utf8")) : null);
 
-  /** Live sessions through this runtime's CLI, or null when kairosd does not answer. */
+  /** This Mac's live sessions through this runtime's CLI (a linked Mac's are in the plain list too), or null when kairosd does not answer. */
   function liveSessions() {
-    const listed = system.kairos(["session", "list", "--all", "--json", "--support", layout.support]);
+    const listed = system.kairos(["session", "list", "--host", "this", "--all", "--json", "--support", layout.support]);
     if (listed.code === 5) return null;
     if (listed.code !== 0) throw new Error(`kairos session list failed (${listed.code}): ${listed.out}`);
     return JSON.parse(listed.out).sessions.filter((session) => !ENDED.has(session.state));
