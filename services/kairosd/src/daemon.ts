@@ -144,9 +144,7 @@ import {
   type SessionRecord,
 } from "./state.js";
 
-/** KAI-189: a wake for a cleanup deadline fires this long after it, so the hold has surely passed. */
-const CLEANUP_DUE_SLACK_MS = 5_000;
-/** KAI-189: after a closed task's idle agent exits, the cleanup sweep waits this long for the exit to reach SQLite. */
+/** KAI-189, KAI-317: after an agent exits, the cleanup sweep waits this long for the exit to reach SQLite. */
 const CLEANUP_AFTER_EXIT_MS = 10_000;
 
 export const PROTOCOL = KSP_PROTOCOL;
@@ -211,6 +209,8 @@ export type DaemonOptions = {
   testContextService?: ((service: ContextService) => void) | undefined;
   /** Outline 2.4: delay before the first scheduled backup tick (default 5 minutes); tests pass 0. */
   testBackupFirstDelayMs?: number | undefined;
+  /** Test hook: stands in for the `backups.enabled` setting. */
+  testBackupsEnabled?: boolean | undefined;
   /** Test hook: receives the backup schedule so a test can run a tick. */
   testBackupSchedule?: ((schedule: { tick(): Promise<BackupTick> }) => void) | undefined;
   /** Test hook (KAI-088 lane 3): receives the automatic capture feed, so a test can report agent events. */
@@ -497,9 +497,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   let cleanupKsp: CleanupKsp | null = null;
   let purgeTimer: NodeJS.Timeout | null = null;
   let noticeSweepTimer: NodeJS.Timeout | null = null;
-  // KAI-189 D4: a one-shot wake for the earliest cleanup hold or purge deadline, and a sweep
-  // requested after a closed task's idle agent exited.
-  let cleanupDueTimer: NodeJS.Timeout | null = null;
+  // KAI-189 D5, KAI-317: a sweep requested after an agent exited.
   let requestCleanupSweep: () => void = () => {};
   let backupSchedule: { tick(): Promise<BackupTick>; stop(): void } | null = null;
   // KAI-105: M8 section 8.1's coordinator-internal status sources.
@@ -780,6 +778,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         record.state = "exited";
         save();
         publishState(record);
+        // KAI-317: an agent that closed its own task kept its worktree until now, however it ended.
+        if (record.durable === true) requestCleanupSweep();
       }
       typedInput.forget(id);
       blockedInput.delete(id);
@@ -2286,7 +2286,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     state = "stopping";
     if (purgeTimer !== null) clearInterval(purgeTimer);
     if (noticeSweepTimer !== null) clearInterval(noticeSweepTimer);
-    if (cleanupDueTimer !== null) clearTimeout(cleanupDueTimer);
     backupSchedule?.stop();
     heuristicSampler?.stop();
     transcriptDriver?.stop();
@@ -2359,7 +2358,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     // Storage, M8's domain handlers, and better-sqlite3 load here, not at process start: a kairosd
     // that loses the singleton lock at step 1 exits without paying for them (SC7's 1 s bound).
     // Analytics remains optional; launch, context and observation/attention wiring retain their reviewed handlers.
-    const [{ STORAGE_CODES, openStorage, uuidv7, UUID_V7 }, { IDENTITY_HANDLER_MODULES, storageIdentity }, { DEFAULT_GIT, LAUNCH_HANDLER_MODULE, LaunchRuntime }, { CONTEXT_HANDLER_MODULES, createCaptureFeed, createContext, createContextService, PROVISIONAL_CAPTURE_CLASSIFIER, storageScopeResolver }, { createLaunchContextSource }, { storageSetupSource }, { createCompletionHandler }, { createPlacementService }, { createRemoteSource, integrationTargets }, { CLEANUP_HANDLER_MODULE, CleanupRuntime }, { cleanupKspSource }, analytics] = await Promise.all([
+    const [{ STORAGE_CODES, openStorage, uuidv7, UUID_V7 }, { IDENTITY_HANDLER_MODULES, storageIdentity }, { DEFAULT_GIT, LAUNCH_HANDLER_MODULE, LaunchRuntime }, { CONTEXT_HANDLER_MODULES, createCaptureFeed, createContext, createContextService, PROVISIONAL_CAPTURE_CLASSIFIER, storageScopeResolver }, { createLaunchContextSource }, { storageSetupSource }, { createCompletionHandler }, { createPlacementService }, { createRemoteSource, integrationTargets }, { CLEANUP_HANDLER_MODULE, CleanupRuntime, systemTrash }, { cleanupKspSource }, analytics] = await Promise.all([
       import("@kairos/storage"),
       import("./identity/index.js"),
       import("./launch/runtime.js"),
@@ -2648,7 +2647,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     resolveTaskCleaner(createTaskCleaner({
       support: layout.support,
       identity: storageIdentity(opened),
-      mutate: (type, body, role) => setupSource.mutate(type, body, role),
+      // KAI-317: a task it archives loses its worktrees at once, and Undo brings them back, as for the user's own task.update.
+      mutate: async (type, body, role) => {
+        const updated = (await setupSource.mutate(type, body, role)) as Record<string, unknown>;
+        return cleanupKsp?.afterTaskUpdate(updated, body, role) ?? updated;
+      },
       commits: async (projectId) => {
         const root = await opened.query<{ repository?: { primary_path: string; integration_ref?: string } | null } | null>(filesApi.FILES_ROOT_QUERY, { kind: "repository", project_id: projectId, machine_id: installId });
         if (root?.repository == null) return [];
@@ -3024,6 +3027,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       return res.ok ? (res.body["sessions"] as Array<{ session_id: string; runtime_epoch: number; state: string; head_seq?: unknown }>) : null;
     }, trace });
     heuristicSampler.start();
+    const macTrash = systemTrash();
     cleanup = new CleanupRuntime({
       storage: opened,
       git: launch.git,
@@ -3044,6 +3048,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       recordingsDir: `${layout.support}/recordings`,
       // KAI-189 D6: a completed task's integration is judged after a fetch of origin, when reachable.
       refresh: (repo) => remote.refreshIntegration(repo),
+      ...(macTrash === undefined ? {} : { trash: macTrash }),
     });
     cleanupKsp = cleanupKspSource(cleanup, uuidv7);
     // KAI-193 L1 (M21): the sync engine. Capture already runs in the writer; the engine records
@@ -3060,6 +3065,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         trace: (event, detail) => trace(event, detail ?? {}),
         originUrlOf: syncApi.gitOriginUrl(options.gitPath ?? locateGit()),
         taskClosed: (taskId) => void cleanupRuntime.cleanupTask(taskId, "kairosd", uuidv7, UUID_V7).catch((error: unknown) => trace("sync.cleanup_failed", { task_id: taskId, message: String((error as Error)?.message ?? error).slice(0, 300) })),
+        taskReopened: (taskId) => void cleanupRuntime.restoreTask(taskId).catch((error: unknown) => trace("sync.cleanup_failed", { task_id: taskId, message: String((error as Error)?.message ?? error).slice(0, 300) })),
       });
       await syncEngine.start();
     } catch (error) {
@@ -3141,7 +3147,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     state = "ready";
     step(9, "ready", "ok", { sessions: sessions.sessions.length, host_link: hostLink, controller_epoch: epoch });
     broadcast({ type: "daemon.state", body: { state: "ready", daemon_epoch: epoch } });
-    // Step 10: closed tasks the trigger missed, then trash past the 7-day hold; again once a day (M9 section 6.4).
+    // Step 10: finished tasks the trigger missed, stray worktrees, then the old trash; again once a day (M9 section 6.4).
     // KAI-189: one sweep at a time; a request during a sweep runs once more after it.
     let sweeping = false;
     let sweepAgain = false;
@@ -3156,16 +3162,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       void active.sweep({ uuid: uuidv7, pattern: UUID_V7 }).then(
         (out) => {
           trace("cleanup.swept", out);
-          // KAI-189 D4: wake at the earliest hold or purge deadline (the daily run stays as the floor).
-          if (cleanupDueTimer !== null) clearTimeout(cleanupDueTimer);
-          cleanupDueTimer = null;
-          if (out.next_due !== null && state === "ready") {
-            const wait = Math.max(0, Date.parse(out.next_due) - Date.now()) + CLEANUP_DUE_SLACK_MS;
-            if (wait < 24 * 3_600_000) {
-              cleanupDueTimer = setTimeout(() => { cleanupDueTimer = null; runSweep(); }, wait);
-              cleanupDueTimer.unref();
-            }
-          }
         },
         (error: unknown) => trace("cleanup.sweep_failed", { message: (error as Error).message }),
       ).finally(() => {
@@ -3176,7 +3172,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         }
       });
     };
-    // KAI-189 D5: after a closed task's idle agent exits, its worktree cleanup runs once the exit has settled.
+    // KAI-189 D5, KAI-317: after an agent exits, its finished task's worktree cleanup runs once the exit has settled.
     let requested: NodeJS.Timeout | null = null;
     requestCleanupSweep = () => {
       if (requested !== null) return;
@@ -3214,7 +3210,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       noticeSweepTimer = setInterval(() => void runNoticeSweep(), 60_000);
       noticeSweepTimer.unref();
     }
-    // Outline 2.4 (P8): daily and weekly online backups plus the retention sweep, off the startup path.
+    // Outline 2.4 (P8), KAI-317: one daily online backup while the setting is on, plus the retention sweep, off the startup path.
     if (storage !== null) {
       const backupStorage = storage;
       backupSchedule = startBackupSchedule({
@@ -3223,6 +3219,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         trace,
         growth: () => (backupStorage as Storage).query<Record<string, number>>("launch.storage_growth", {}),
         live: () => state === "ready",
+        enabled: () => options.testBackupsEnabled ?? coreSettings.readCoreSettings(layout.support)["backups.enabled"],
         ...(options.testBackupFirstDelayMs === undefined ? {} : { firstDelayMs: options.testBackupFirstDelayMs }),
       });
       options.testBackupSchedule?.(backupSchedule);

@@ -404,6 +404,7 @@ export const QCHAT_SETTING_HELP: Readonly<Record<string, string>> = {
   "extraction.effort": "Data placement effort; null follows task placement.",
   "activity.enabled": "Live agent status: each prompt updates its agent's one-line status (Harness Configs).",
   "output.structured": "Structured output: newly launched agents report in a fixed format (stage, BLUF, decisions, QA, next steps); off by default (Harness Configs).",
+  "backups.enabled": "Database backup: keep one daily copy of the Kairos database beside the live one; off by default (General).",
   "development.steward": "Development steward: keep each project's Process view in step with its tasks and files.",
   "cleaner.provider": "Task cleaner provider: claude, codex, or copilot (Harness Configs).",
   "cleaner.model": "Task cleaner model; null is Sonnet 5.5 on Claude.",

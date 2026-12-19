@@ -590,6 +590,10 @@
           "type": "boolean",
           "$comment": "KAI-255: launches carry the structured report format. Default off. Optional so older daemons' answers stay valid."
         },
+        "backups.enabled": {
+          "type": "boolean",
+          "$comment": "KAI-317: one daily copy of kairos.db stays beside the live one. Default off. Optional so older daemons' answers stay valid."
+        },
         "placement.provider": {
           "enum": [
             "claude",
@@ -1115,6 +1119,9 @@
               "type": "boolean"
             },
             "output.structured": {
+              "type": "boolean"
+            },
+            "backups.enabled": {
               "type": "boolean"
             },
             "placement.provider": {
