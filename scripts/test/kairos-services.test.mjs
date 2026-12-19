@@ -47,7 +47,11 @@ function rig(t, { version = "0.3.0+abc", sessions = [], kairosdUp = true, stuck 
     lint: () => ({ code: 0, out: "OK" }),
     kairos(args) {
       if (!fake.kairosdUp) return { code: 5, out: "kairosd unreachable" };
-      if (args[1] === "list") return { code: 0, out: JSON.stringify({ sessions: fake.sessions, next_cursor: null }) };
+      // As the CLI: a linked Mac's sessions are in the list too, marked with their host, unless --host this.
+      if (args[1] === "list") {
+        const own = args[args.indexOf("--host") + 1] === "this";
+        return { code: 0, out: JSON.stringify({ sessions: fake.sessions.filter((s) => !own || !s.host), next_cursor: null }) };
+      }
       if (args[1] === "terminate") {
         fake.terminated.push(args[2]);
         if (stuck) return { code: 1, out: "terminate failed" };
@@ -131,6 +135,18 @@ test("remove refuses with a live session and changes nothing; --drain ends it, t
   assert.ok(!existsSync(r.plist("coordinator")) && !existsSync(r.plist("host")));
   assert.equal(r.units.size, 0);
   assert.equal(removed.kept, r.support);
+});
+
+test("KAI-191: another Mac's live sessions neither stop a remove nor are ended by --drain", async (t) => {
+  const theirs = { session_id: "m1", state: "waiting_input", host: { host_id: "01a267a3-0000-7000-8000-000000000001", label: "Laptop" } };
+  const alone = rig(t, { sessions: [theirs, { session_id: "s0", state: "exited" }] });
+  alone.svc.ensure();
+  assert.equal((await alone.svc.remove()).refused, false);
+  const both = rig(t, { sessions: [theirs, { session_id: "s1", state: "running" }] });
+  both.svc.ensure();
+  assert.match((await both.svc.remove()).reason, /1 live session/);
+  assert.equal((await both.svc.remove({ drain: true })).refused, false);
+  assert.deepEqual(both.fake.terminated, ["s1"]);
 });
 
 test("remove refuses when kairosd is down but a host still runs", async (t) => {

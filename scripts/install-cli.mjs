@@ -191,9 +191,12 @@ export function openTerminals(hostPid, list = () => run("/bin/ps", ["-axww", "-o
 export async function terminalsInUse(hostPid, kairos = null, count = openTerminals) {
   const processes = count(hostPid);
   if (processes === null || kairos === null) return processes;
-  const listed = await kairos(["session", "list", "--state", "running", "--all"]).then((answer) => answer.sessions.length).catch(() => 0);
+  const listed = await kairos(["session", "list", "--state", "running", "--all"]).then((answer) => answer.sessions.filter(here).length).catch(() => 0);
   return Math.max(processes, listed);
 }
+
+/** Another Mac's session, which the list of a linked Mac also has, carries its `host`. */
+const here = (session) => !session?.host;
 
 /**
  * Kairos is in use, so nothing was changed. Not a failure: install.sh and install.ps1 give it their own
@@ -215,7 +218,7 @@ export async function openTasks(count, kairos, waitMs = 10_000) {
     const tasks = (await kairos(["task", "list", "--all"])).tasks.sort((a, b) => done(a) - done(b) || String(b.updated_at).localeCompare(String(a.updated_at)));
     const look = async () => {
       for (let task = tasks.shift(); task && found < count && Date.now() < until; task = tasks.shift()) {
-        const open = (await kairos(["session", "list", "--task", task.task_id, "--state", "running", "--all"])).sessions.length;
+        const open = (await kairos(["session", "list", "--task", task.task_id, "--state", "running", "--all"])).sessions.filter(here).length;
         if (open > 0) names.push(`${task.key} ${task.title}${open > 1 ? ` (${open})` : ""}`);
         found += open;
       }
