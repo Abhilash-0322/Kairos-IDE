@@ -83,6 +83,7 @@ test("kairos node link: one approval, links both ways, and comes back after a dr
   });
   t.after(async () => {
     await laptop.stop();
+    for (const pid of tunnels()) assert.throws(() => process.kill(pid, 0), { code: "ESRCH" }, "no link process outlives kairosd");
     await far.stop();
     for (const support of [here, there]) rmSync(dirname(support), { recursive: true, force: true });
   });

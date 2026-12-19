@@ -113,6 +113,11 @@ test("launch refusal: launch.devices' own reason for the Mac, or null when it ca
   assert.equal(await launchRefusal(conn(devices({ host_id: MINI, online: false, launchable: false, reason: "Offline" })), host, "p"), "Offline");
   assert.equal(await launchRefusal(conn(devices(null, { state: "stopped", note: "Tailscale is stopped; only this Mac is listed" })), host, "p"), `Tailscale on this ${THIS_HOST} is stopped: Tailscale is stopped; only this Mac is listed`);
   assert.equal(await launchRefusal(conn(devices(null)), { ...host, connected: false }, "p"), "Kairos on Mac Mini is not connected");
+  // KAI-191: a linked cluster node is no Tailscale device; it is listed under its gateway.
+  const behind = (link) => devices({ host_id: null, online: true, launchable: false, reason: "Not syncing", nodes: [{ node: "build-1", link: { state: "off", note: null, host_id: null } }, { node: "build-2", link }] });
+  assert.equal(await launchRefusal(conn(behind({ state: "connected", note: null, host_id: MINI, launch_reason: null })), host, "p"), null);
+  assert.equal(await launchRefusal(conn(behind({ state: "connected", note: null, host_id: MINI, launch_reason: "Kairos project isn't on build-2: Add it in Settings › Devices" })), host, "p"), "Kairos project isn't on build-2: Add it in Settings › Devices");
+  assert.equal(await launchRefusal(conn(behind({ state: "connecting", note: "The connection ended; connecting again", host_id: MINI })), host, "p"), "Kairos on Mac Mini is not connected");
   assert.equal(await launchRefusal(conn({}), { ...host, connected: false }, "p"), "Kairos on Mac Mini is not connected", "an older kairosd: the live link decides");
   assert.equal(await launchRefusal(conn({}), host, "p"), null);
 });
