@@ -13,7 +13,7 @@ import { wellKnownHost } from "../dist/remote/peer/discovery.js";
 import { GhRepoInstaller } from "../dist/remote/peer/repo-installer.js";
 import { PEER_SYNC_TABLES, registerPeerSync } from "../dist/remote/peer/sync-tables.js";
 import { execFileSync } from "node:child_process";
-import { Gh, GitError } from "@kairos/git";
+import { Gh, Git, GitError, locateGit } from "@kairos/git";
 import { installFakeGh } from "../../../packages/git/test/fake-gh.mjs";
 import { fakeHostKey } from "./peer-helpers.mjs";
 
@@ -67,9 +67,13 @@ test("M21 section 9 RepoInstaller: reuse a matching clone, keep a free source pa
   execFileSync("git", ["init", "--quiet", "-b", "main", upstream]);
   execFileSync("git", ["-C", upstream, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "first"]);
   const fake = installFakeGh(home, { auth: true, prs: [], user: { login: "fixture", id: 42 }, repos: { "me/free": upstream } });
+  // A registered clone is checked on disk, so it is a real repository with that origin.
+  execFileSync("git", ["init", "--quiet", "-b", "main", join(home, "src", "kept")]);
+  execFileSync("git", ["-C", join(home, "src", "kept"), "remote", "add", "origin", "https://github.com/me/kept"]);
   let ghState = "fake";
   const installer = new GhRepoInstaller({
     home,
+    git: new Git({ gitPath: locateGit(), env: process.env }),
     gh: () => {
       if (ghState === "missing") throw new GitError("E_GH_MISSING", "no gh");
       return new Gh({ ghPath: fake.gh, env: { ...process.env, ...fake.env } });
@@ -81,6 +85,7 @@ test("M21 section 9 RepoInstaller: reuse a matching clone, keep a free source pa
         { origin_url: "https://github.com/me/taken.git", path: join(home, "code", "taken") },
         { origin_url: "https://github.com/me/outside.git", path: "/opt/outside" },
         { origin_url: "https://github.com/me/free", path: join(home, "dupe") },
+        { origin_url: "github.com/me/secret", path: "/opt/secret" },
       ],
       localRepositories: async () => [{ origin_url: "https://github.com/me/kept", path: join(home, "src", "kept") }],
       addRepository: async (project, path) => added.push([project, path]),
@@ -91,6 +96,7 @@ test("M21 section 9 RepoInstaller: reuse a matching clone, keep a free source pa
     { origin_url: "https://github.com/me/free.git", path: join(home, "code", "free"), existing: false },
     { origin_url: "https://github.com/me/taken.git", path: join(home, "Documents", "Github", "taken"), existing: false },
     { origin_url: "https://github.com/me/outside.git", path: join(home, "Documents", "Github", "outside"), existing: false },
+    { origin_url: "github.com/me/secret", path: join(home, "Documents", "Github", "secret"), existing: false }, // The catalog's normalized key.
   ]);
   await installer.install("p", [{ origin_url: "git@github.com:me/kept.git", path: join(home, "src", "kept") }]);
   assert.deepEqual(added, [["p", join(home, "src", "kept")]], "an existing clone is registered, not cloned");
