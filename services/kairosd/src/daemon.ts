@@ -448,6 +448,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   /** Generations whose exit the host reported. A command that ends at once does so before its launch is recorded (KAI-240). */
   const exits = new Map<string, unknown>();
   const noteExit = (id: string, exit: unknown): void => {
+    // KAI-317: an agent that closed its own task kept its worktree until now. Every exit passes here,
+    // whether the host reports it as a state or, on an attached stream, as stream.exit.
+    if (!exits.has(id)) requestCleanupSweep();
     exits.set(id, exit);
     if (exits.size > 500) exits.delete(exits.keys().next().value!); // Only launches still being recorded need theirs.
   };
@@ -778,8 +781,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         record.state = "exited";
         save();
         publishState(record);
-        // KAI-317: an agent that closed its own task kept its worktree until now, however it ended.
-        if (record.durable === true) requestCleanupSweep();
       }
       typedInput.forget(id);
       blockedInput.delete(id);
