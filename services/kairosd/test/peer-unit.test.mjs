@@ -140,9 +140,10 @@ test("M21 registry: peer.* rows are desktop and cli only, never remote and never
   assert.equal(state.remote_access, null, "peer.state never reaches a phone");
   assert.notEqual(state.peer, true);
   const rows = registry.rows.filter((r) => r.type.startsWith("peer.") && r.class !== "Event");
-  assert.deepEqual(rows.map((r) => r.type).sort(), ["peer.configure", "peer.github", "peer.join_approve", "peer.join_deny", "peer.join_request", "peer.list", "peer.revoke"]);
+  assert.deepEqual(rows.map((r) => r.type).sort(), ["peer.configure", "peer.github", "peer.join_approve", "peer.join_deny", "peer.join_request", "peer.link_setup", "peer.list", "peer.revoke"]);
   for (const row of rows) {
-    assert.deepEqual(row.roles, ["desktop", "cli"]);
+    // KAI-191: link_setup carries a Keychain password, so only the command line that SSH runs may send it.
+    assert.deepEqual(row.roles, row.type === "peer.link_setup" ? ["cli"] : ["desktop", "cli"]);
     assert.equal(row.remote_access, null);
     assert.notEqual(row.peer, true);
   }

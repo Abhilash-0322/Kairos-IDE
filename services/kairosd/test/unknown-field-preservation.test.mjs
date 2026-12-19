@@ -53,6 +53,8 @@ const WRITES = {
   "schedule.add": "create", "schedule.cancel": "action", "schedule.retime": "patch",
   "install.drain": "action",
   "node.screen.open": "action", // KAI-191: opens an SSH tunnel; stores nothing
+  "node.link": "action", // KAI-191: starts or ends an SSH link; kairosd keeps one flag of its own in nodes.json
+  "peer.link_setup": "action", // KAI-191: unlocks the node's Keychain and turns sync on; stores none of the body
   // ECX-030 (services/kairosd/src/approvals/service.ts): types a key into the agents' open dialogs; stores nothing.
   "approval.answer": "action",
   // KAI-295 (services/kairosd/src/core-agents/cleaner.ts): start a run; set one flag on the named tasks through task.update.
