@@ -232,7 +232,7 @@
 .m-native-banner.bad { color: var(--bad); }
 .m-native-banner button { min-height: 32px; }
 
-/* Settings (KAI-111): the gear at the top right of every screen. */
+/* Settings (KAI-111): the gear at the top right of the Tasks tab. */
 .m-top { align-items: center; }
 .m-top-gear {
   border: 0; background: none; color: var(--fg-dim); padding: 0; margin: -6px -8px -6px 0;
@@ -281,13 +281,18 @@
    The screen fits the body exactly: the terminal takes the rest of the height and
    scrolls itself, so the page never scrolls under it. Expanded hides the task info. */
 .m-agent-screen { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; padding: 8px 10px 10px; overflow: hidden; }
-.m-agent-screen > .m-back { align-self: flex-start; }
 .m-agent-head h2 { margin: 0; font-size: 18px; }
 .m-agent-head p { margin: 2px 0; }
 .m-agent-screen.expanded .m-agent-head, .m-agent-screen.expanded .m-att { display: none; }
-/* KAI-158: the up arrow that folds the task info into the strip. The text flows around and under it. */
+/* KAI-158: the first line: back, task name and agent name (each shortened to fit), and the up arrow
+   that folds the task info into the strip. */
+.m-agent-line { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.m-agent-line .m-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; margin-left: -10px; padding: 0; }
+.m-agent-line h2 { flex: 1; min-width: 0; margin: 0; display: flex; align-items: baseline; font-size: 17px; white-space: pre; }
+.m-line-task, .m-line-agent { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.m-line-agent { min-width: 64px; color: var(--fg-dim); font-size: 14px; font-weight: 400; }
 .m-fold {
-  float: right; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 0; margin: 0 0 4px 10px; padding: 0;
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 0; margin: 0 0 0 8px; padding: 0;
   border: 1px solid var(--border); border-radius: 50%; background: var(--bg-alt); color: var(--fg); touch-action: pan-x;
 }
 .m-agent-strip {
@@ -568,7 +573,7 @@
    the browser from zooming the page so a two-finger pinch reaches the app (SessionGrid usePinch). */
 .m-agent-screen, .m-grid-screen, .m-orch { touch-action: pan-x pan-y; }
 /* KAI-158: an up or down swipe here folds or shows the task info, so the browser must not take it. */
-.m-agent-nav, .m-agent-screen > .m-agent-head, .m-agent-strip { touch-action: pan-x; }
+.m-agent-line, .m-agent-nav, .m-agent-screen > .m-agent-head, .m-agent-strip { touch-action: pan-x; }
 .m-agent-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .m-grid-open { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-size: 15px; }
 .m-grid-bar { display: flex; align-items: center; gap: 8px; }
