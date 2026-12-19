@@ -60,7 +60,8 @@ Notes:
 - A task's project is set when the task is made and never changes (the 0001 identity trigger), so `project_id` syncs on insert only. The table above lists "project" among the task fields; as built it is not a mutable field.
 - `artifacts` rows sync without `workspace_id`, which names a workspace on the host that made them.
 - `repositories` and `project_repositories` are owned. Other hosts match a project's repositories by `origin_url` (section 9), not by row.
-- `sessions` mirror their task, agent, workspace, runtime, epoch, state, and times; launch arguments stay on the owner. `usage_events` mirror by `(id, revision)`.
+- `sessions` mirror their task, agent, workspace, runtime, epoch, state, and times; launch arguments stay on the owner. `usage_events` mirror by `(id, revision)`. A mirror of a table with a composite key keeps the whole row ID (a JSON array, such as `["<id>",2]`) in its `id` column, and `revision` beside it. Until 2026-12-18 the usage mirror kept the bare ID, so each later or repeated revision parked as `constraint` on a Mac that joined; `sync.baseline` rewrites those rows at start.
+- Every shared or owned table names its columns (`fields`), and the engine refuses one that does not. `sync_file_conflicts` had none, so its rows arrived empty and parked on NOT NULL; a Mac that parked such a row asks for it again by snapshot (KAI-193 L7, `sync-first-join.test.mjs`).
 - Every owned table with a `revision` column (agents, sessions, workspaces, completions, schedules, reports, usage_events) syncs it, and migration `0027-sync-mirror-revision` adds it to those seven mirrors. A client acting on another Mac's row sends the owner's current revision, so the owner's optimistic-concurrency check passes, and a stale one is refused there with `E_REVISION_CONFLICT` (found by L5).
 - L5 builds the list-query unions. The query `sync.mirror` (in `sync/store.ts`) reads one mirror table for a project, with each row's `host_id`.
 - Every `sync_*` table is local, and so are L2's `peer_hosts` and L3's `sync_files` until those lanes land.
@@ -104,7 +105,7 @@ Keys are numbered per project (`KAI-193`), and two hosts that are apart can both
 - `table` or `fields`: this Mac now knows them, after an upgrade.
 - `invalid`: never.
 
-Any row deleted since it parked is retried (delete wins). A parked change of a project this Mac does not keep clears on retry; a parked snapshot row of one waits for `addProject`. At most 200 rows are retried per batch, least-tried first, then newest first, so parks that never clear never starve newer ones. Each failed retry raises the row's `attempts`.
+Any row deleted since it parked is retried (delete wins). A parked change of a project this Mac does not keep clears on retry; a parked snapshot row of one waits for `addProject`. At most 200 rows are retried per batch, least-tried first, then newest first, so parks that never clear never starve newer ones. After an upgrade (start, `registerTable`) passes repeat while they clear rows. Each failed retry raises the row's `attempts`.
 
 **Minors (R1 m1 to m7, as built).**
 - m1: after a resnapshot, `sync.vector_floor` raises the log floor only for origins whose log on this Mac stops short of the snapshot, so a Mac with a complete log never tells its peers to resnapshot.

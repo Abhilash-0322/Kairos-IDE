@@ -84,6 +84,7 @@ export const SYNC_FILES_TABLES: (SyncTableSpec & { projectSql?: string })[] = [
     table: "sync_file_conflicts",
     class: "shared",
     primaryKey: ["id"],
+    fields: ["file_id", "project_id", "scope", "owner_id", "path", "copy_path", "kept_sha256", "kept_hlc", "kept_origin", "copy_sha256", "copy_hlc", "copy_origin", "created_at", "created_by", "resolved_at"],
     projectSql: "R.project_id",
     projectOf: (row) => (typeof row["project_id"] === "string" ? row["project_id"] : APP_PROJECT_ID),
   },

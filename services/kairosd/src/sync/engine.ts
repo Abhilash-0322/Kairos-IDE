@@ -432,11 +432,18 @@ export class SyncEngineImpl implements SyncEngine {
     return total;
   }
 
-  /** One pass over sync_pending (after a migration or a registerTable). */
+  /**
+   * One pass over sync_pending. After an upgrade (start, registerTable) it goes on while passes clear
+   * rows: one pass tries at most 200, and an idle Mac would keep the rest parked.
+   */
   async retryPending(upgraded = false): Promise<number> {
-    const result = (await this.#o.storage.apply("sync.retry", { upgraded })).result as ApplyResult;
-    await this.#react(result);
-    return result.unparked;
+    let total = 0;
+    for (;;) {
+      const result = (await this.#o.storage.apply("sync.retry", { upgraded })).result as ApplyResult;
+      await this.#react(result);
+      total += result.unparked;
+      if (!upgraded || result.unparked === 0 || this.#stopped) return total;
+    }
   }
 
   /** R1 B2: settles parked unique clashes (this Mac moves its own losers), then reacts. */
