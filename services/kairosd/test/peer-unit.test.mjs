@@ -3,7 +3,7 @@
 // normalization for "Add to this Mac", and the registry's peer-callable rules.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -140,9 +140,10 @@ test("M21 registry: peer.* rows are desktop and cli only, never remote and never
   assert.equal(state.remote_access, null, "peer.state never reaches a phone");
   assert.notEqual(state.peer, true);
   const rows = registry.rows.filter((r) => r.type.startsWith("peer.") && r.class !== "Event");
-  assert.deepEqual(rows.map((r) => r.type).sort(), ["peer.configure", "peer.github", "peer.join_approve", "peer.join_deny", "peer.join_request", "peer.list", "peer.revoke"]);
+  assert.deepEqual(rows.map((r) => r.type).sort(), ["peer.configure", "peer.github", "peer.join_approve", "peer.join_deny", "peer.join_request", "peer.link_setup", "peer.list", "peer.revoke"]);
   for (const row of rows) {
-    assert.deepEqual(row.roles, ["desktop", "cli"]);
+    // KAI-191: link_setup carries a Keychain password, so only the command line that SSH runs may send it.
+    assert.deepEqual(row.roles, row.type === "peer.link_setup" ? ["cli"] : ["desktop", "cli"]);
     assert.equal(row.remote_access, null);
     assert.notEqual(row.peer, true);
   }
@@ -183,7 +184,9 @@ test("M21 GitHub under launchd: ghGithubSource finds gh in a candidate folder wh
     const launchd = { HOME: join(root, "home"), PATH: "/usr/bin:/bin:/usr/sbin:/sbin", ...fake.env };
     assert.deepEqual(await ghGithubSource(launchd, root, [fake.bin]).user(), { login: "fixture", id: 42 }, "found in the candidate folder");
     // Without the candidate folder it is missing (the bug kairosd showed under launchd).
-    await assert.rejects(ghGithubSource(launchd, root, []).user(), (e) => e.code === "E_GH_MISSING");
+    // Some Linux images ship a real gh in /usr/bin: those folders are left out, so "missing" means missing.
+    const bare = { ...launchd, PATH: launchd.PATH.split(":").filter((dir) => !existsSync(join(dir, "gh"))).join(":") };
+    await assert.rejects(ghGithubSource(bare, root, []).user(), (e) => e.code === "E_GH_MISSING");
     // KAIROS_GH still wins.
     assert.deepEqual(await ghGithubSource({ ...launchd, KAIROS_GH: fake.gh }, root, []).user(), { login: "fixture", id: 42 });
   } finally {

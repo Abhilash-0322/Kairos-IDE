@@ -4,6 +4,7 @@
 // against a host is development evidence (KAI-012, 2026-11-15).
 // Spike daemon code may be discarded at outline 1.1 (KAI-010 R8). Outline 1.1
 // (KAI-033) replaced the client endpoint with the KSP v1 server in ./ksp/.
+import { join } from "node:path";
 import { hostname } from "node:os";
 import { createHash, randomUUID } from "node:crypto";
 import { accessSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, statSync, unlinkSync, chmodSync } from "node:fs";
@@ -13,7 +14,7 @@ import { locateGit } from "@kairos/git";
 import type { Storage } from "@kairos/storage";
 import type { ContextRuntime } from "./context/index.js";
 import { EXIT, StartupError, ensurePrivateDir, protectSupportFolder, readOrCreateSecret, verifyPrivateDir } from "./files.js";
-import { BIN, BINARY_HEADER_BYTES, connectHost, encodeBinary, isTransportLoss, kickstartHost, spawnDevHost, startHostCommand, type Binary, type HostConnection, type HostEvent, type HostResponse } from "./host-link.js";
+import { BIN, BINARY_HEADER_BYTES, connectHost, encodeBinary, hostLaunchdDomain, isTransportLoss, kickstartHost, spawnDevHost, startHostCommand, type Binary, type HostConnection, type HostEvent, type HostResponse } from "./host-link.js";
 import { EventHub, EVENT_QUERY_MODULE } from "./ksp/events.js";
 import { registerAttention, storageAttentionSource, type AttentionSource } from "./ksp/attention.js";
 import { HandlerRegistry, KspFailure, failWith, type RequestContext, type RuntimeBinding } from "./ksp/handlers.js";
@@ -81,7 +82,11 @@ import { registerUsageLimits } from "./usage-limits.js";
 import { registerModelCatalog } from "./model-catalog.js";
 import { InstallMonitor, registerInstall } from "./install.js";
 import { registerLaunchDevices } from "./launch-devices.js";
-import { listJobs, listScreens, readNodeConfig } from "@kairos/remote"; // KAI-191
+import { linkedNodes, listJobs, listScreens, readNodeConfig, writeNodeConfig } from "@kairos/remote"; // KAI-191
+import { NODE_PASSWORD_SERVICE, NodeLinks } from "./nodes/link.js"; // KAI-191: links to a node's own Kairos
+import { OwnKeychain } from "./sync/own-keychain.js";
+import { keychainKeyStore, type KeyStore } from "./sync/host-key.js";
+import { registerLinkSetup, type LinkSetupParts } from "./remote/peer/link-setup.js";
 import { NodeService, registerNodes } from "./nodes/service.js"; // KAI-191: cluster nodes over SSH
 import { registerNodeScreen } from "./nodes/screen.js"; // KAI-191
 import { installPeerAgents, NO_PEER_LINKS, PeerAgents, peerAwareResolver, PEER_AGENTS_QUERY_MODULE, type PeerLinksLike } from "./peer-agents/index.js"; // KAI-193 L5
@@ -266,6 +271,10 @@ export type DaemonOptions = {
   testLaunchDevices?: import("./launch-devices.js").LaunchDevicesMonitor | undefined;
   /** KAI-191 test seam: the cluster nodes (a fake ssh and SSH config in tests). */
   testNodes?: NodeService | undefined;
+  /** KAI-191: stand-ins for ssh, this Mac's Keychain, and the Keychain of a Mac nobody is logged in to. */
+  testNodeSpawn?: import("@kairos/remote").Spawn | undefined;
+  testNodePasswords?: KeyStore | undefined;
+  testOwnKeychain?: OwnKeychain | undefined;
   /** KAI-193 L5 seam: the other Macs connected now (L2's PeerLinks). Absent: none (sync off). */
   peerLinks?: (() => PeerLinksLike) | undefined;
   /** KAI-159 lane 2 test seam: the PTY host slot count auto-resume assumes, and the queue's retry period. */
@@ -2207,6 +2216,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     proxyOf: (node) => readNodeConfig(layout.support, node).proxy, // KAI-306
   }));
   const nodeScreens = registerNodeScreen(handlers);
+  // KAI-191: on a Mac nobody is logged in to, sync keeps its key in a Keychain of Kairos's own.
+  const ownKeychain = options.testOwnKeychain ?? (hostLaunchdDomain() === "user" ? new OwnKeychain(join(layout.support, "keys", "kairos.keychain-db")) : null);
+  type LinkParts = Omit<LinkSetupParts, "keychain"> & { keychain: OwnKeychain | null };
+  let resolveLinkParts!: (parts: LinkParts) => void;
+  const linkParts = new Promise<LinkParts>((resolve) => (resolveLinkParts = resolve));
+  registerLinkSetup(handlers, async () => { const parts = await linkParts; return parts.keychain === null ? null : { ...parts, keychain: parts.keychain }; });
   // KAI-129: the capacity panel. Live agents: those with a session runtimeFor would report.
   // KAI-166: plus the host's session slots, which the queue shows as "Agents N/M".
   registerCapacity(handlers, () => new Set(sessions.sessions
@@ -2496,8 +2511,17 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       options.testRemote?.(remoteParts);
       resolveRemoteParts(remoteParts);
       // M21 (KAI-193 lane L2): sync with the user's other Macs rides this gateway (role peer).
-      const { PeerService, PeerStore, PeerDiscovery, GithubIdentity, ghGithubSource, cliTailnetSource } = remoteRuntime;
+      const { PeerService, PeerStore, PeerDiscovery, PeerSocket, LentGithub, GithubIdentity, ghGithubSource, cliTailnetSource } = remoteRuntime;
       const remoteService = service;
+      // KAI-191: the same peer surface on a private socket, for a Mac that SSH reaches and Tailscale does not.
+      const lentGithub = new LentGithub(options.peerGithub ?? ghGithubSource());
+      const peerSocket = new PeerSocket({
+        dir: layout.run, environmentId, protocol: { major: KSP_PROTOCOL.major, minor: KSP_PROTOCOL.minor }, store, trace,
+        accept: (socket, binding) => ksp.accept(socket as unknown as Socket, binding),
+        hooks: () => peerService?.hooks ?? null,
+        hostId: () => (options.peerIdentity ?? (() => engineIdentity))()?.hostId() ?? null,
+        closeKsp: (id) => ksp.closeDevice(id),
+      });
       peerService = new PeerService({
         store: new PeerStore(opened),
         remote: {
@@ -2505,9 +2529,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           enable: async (role) => { await remoteService.configure({ command_id: uuidv7(Date.now()), enabled: true }, role); },
           attachPeer: (hooks) => remoteService.attachPeer(hooks),
           origin: () => remoteService.origin(),
-          closePeer: (hostId) => remoteService.closePeer(hostId),
-          connectedPeers: () => remoteService.connectedPeers(),
+          closePeer: (hostId) => Math.max(remoteService.closePeer(hostId), peerSocket.closePeer(hostId)),
+          connectedPeers: () => new Set([...remoteService.connectedPeers(), ...peerSocket.connectedPeers()]),
         },
+        socket: peerSocket,
         identity: options.peerIdentity ?? (() => engineIdentity),
         // The Keychain host key is read only when sync is on or turning on (never by a test daemon).
         ...(options.peerIdentity === undefined ? { loadIdentity: async () => {
@@ -2516,8 +2541,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           let key = await engine.hostKey();
           engineIdentity = { hostId: () => engine.hostId(), key: () => key, rotateKey: async () => (key = await engine.rotateHostKey()) };
         } } : {}),
-        github: new GithubIdentity(options.peerGithub ?? ghGithubSource()),
-        discovery: new PeerDiscovery({ tailnet: options.peerTailnet ?? cliTailnetSource(), port: () => remoteService.status().https_port, ...(options.peerProbe === undefined ? {} : { probe: options.peerProbe }) }),
+        github: new GithubIdentity(lentGithub),
+        discovery: new PeerDiscovery({ tailnet: options.peerTailnet ?? cliTailnetSource(), port: () => remoteService.status().https_port, far: () => peerSocket.far(), ...(options.peerProbe === undefined ? {} : { probe: options.peerProbe }) }),
         syncProtocol: SYNC_PROTOCOL.major,
         newId: () => uuidv7(Date.now()),
         clientVersion: options.version,
@@ -2528,6 +2553,30 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       });
       options.testPeer?.(peerService);
       resolvePeer(peerService);
+      resolveLinkParts({ keychain: ownKeychain, github: lentGithub, peer: peerService, socket: peerSocket, dir: layout.run });
+      // KAI-191: links this Mac keeps to a Kairos on a cluster node, over SSH (M21 section 6.2).
+      const linkedPeer = peerService;
+      const keepLink = (node: string, enabled: boolean): void => {
+        const { link: _was, ...config } = readNodeConfig(layout.support, node);
+        writeNodeConfig(layout.support, node, enabled ? { ...config, link: true } : config);
+      };
+      const links = new NodeLinks({
+        dir: layout.run, peerSocket: peerSocket.path, passwords: options.testNodePasswords ?? keychainKeyStore(NODE_PASSWORD_SERVICE), trace,
+        spawn: options.testNodeSpawn,
+        peer: {
+          enabled: () => linkedPeer.enabled,
+          hostId: () => linkedPeer.switchView().host_id,
+          github: async () => { const g = await linkedPeer.github(false); return g.user_id === null || g.login === null ? null : { login: g.login, id: g.user_id }; },
+          far: (hostId) => linkedPeer.far(hostId),
+          rescan: () => linkedPeer.rescan(),
+        },
+      });
+      nodes.useLinks(links, keepLink);
+      try {
+        for (const node of linkedNodes(layout.support)) links.link(node, false);
+      } catch (error) {
+        trace("node.links_unreadable", { message: String((error as Error)?.message ?? error).slice(0, 200) });
+      }
     }
     resolveObservations(observationSink);
     usage = analytics === null ? null : new analytics.UsageService(opened, {
@@ -3007,7 +3056,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       syncEngine = new syncApi.SyncEngineImpl({
         storage: opened,
         appVersion: options.version,
-        keyStore: systemKeyStore(),
+        keyStore: ownKeychain ?? systemKeyStore(),
         trace: (event, detail) => trace(event, detail ?? {}),
         originUrlOf: syncApi.gitOriginUrl(options.gitPath ?? locateGit()),
         taskClosed: (taskId) => void cleanupRuntime.cleanupTask(taskId, "kairosd", uuidv7, UUID_V7).catch((error: unknown) => trace("sync.cleanup_failed", { task_id: taskId, message: String((error as Error)?.message ?? error).slice(0, 300) })),

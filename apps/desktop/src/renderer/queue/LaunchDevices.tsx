@@ -15,7 +15,8 @@ import { uuidv7 } from "../uuid.js";
 import { LOCAL_HOST, THIS_HOST, remoteHost } from "@kairos/domain/host";
 
 /** KAI-191: one SSH node. `gateway`: reached through the desktop it is listed under; false when it is that desktop. */
-export type ClusterNode = { node: string; gateway: boolean; host: string; launchable: boolean; reason: string | null };
+export type NodeLink = { state: "connecting" | "waiting_for_approval" | "connected" | "failed"; note: string | null; hostId: string | null; launchReason: string | null };
+export type ClusterNode = { node: string; gateway: boolean; host: string; launchable: boolean; reason: string | null; /** KAI-191: this Mac's link to the node's own Kairos; absent without one. */ link?: NodeLink };
 
 export type LaunchDevice = {
   deviceId: string; name: string; dnsName: string | null; os: string; online: boolean; self: boolean;
@@ -39,6 +40,17 @@ export const THIS_MAC: LaunchDevice = { deviceId: "local", name: `This ${THIS_HO
 
 const str = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null);
 
+function parseLink(value: unknown): NodeLink | null {
+  if (typeof value !== "object" || value === null) return null;
+  const l = value as Record<string, unknown>;
+  const state = (["connecting", "waiting_for_approval", "connected", "failed"] as const).find((s) => s === l["state"]);
+  return state === undefined ? null : { state, note: str(l["note"]), hostId: str(l["host_id"]), launchReason: str(l["launch_reason"]) };
+}
+
+/** KAI-191: the node's own Kairos when a launch can run on it now, else null: then this Mac runs the agent. */
+export const nodeHost = (node: ClusterNode): string | null =>
+  (node.link?.state === "connected" && node.link.launchReason === null ? node.link.hostId : null);
+
 function parseNodes(value: unknown): ClusterNode[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((raw): ClusterNode[] => {
@@ -46,7 +58,8 @@ function parseNodes(value: unknown): ClusterNode[] {
     const n = raw as Record<string, unknown>;
     const node = str(n["node"]);
     if (node === null) return [];
-    return [{ node, gateway: n["gateway"] === true, host: str(n["host"]) ?? node, launchable: n["launchable"] === true, reason: str(n["reason"]) }];
+    const link = parseLink(n["link"]);
+    return [{ node, gateway: n["gateway"] === true, host: str(n["host"]) ?? node, launchable: n["launchable"] === true, reason: str(n["reason"]), ...(link === null ? {} : { link }) }];
   });
 }
 
@@ -169,12 +182,17 @@ export const choiceKey = (devices: { selected: LaunchDevice; node?: ClusterNode 
  * KAI-193 L5: the launch target the sheet's Device box chose. Another Mac gets a bridge whose calls go
  * to that Mac's kairosd through this Mac's (`owner.request`), so the launch, the new task's fields,
  * and the prompt record land on the Mac that runs the agent. This Mac (or no box) keeps the bridge.
- * KAI-191: so does a cluster node, which `node` names for provider_options.
+ * KAI-191: so does a cluster node, which `node` names for provider_options, unless it has a linked
+ * Kairos of its own with the project: that one runs the launch.
  */
-export type LaunchTarget = { remote: false; bridge: KairosBridge; node?: string } | { remote: true; bridge: KairosBridge; hostId: string; name: string };
+export type LaunchTarget = { remote: false; bridge: KairosBridge; node?: string } | { remote: true; bridge: KairosBridge; hostId: string; name: string; node?: string };
 
 export function launchTarget(bridge: KairosBridge, devices: { state: LaunchDevicesState; selected: LaunchDevice; node?: ClusterNode | null } | null): LaunchTarget {
-  if (devices !== null && devices.state.phase !== "hidden" && devices.node != null) return { remote: false, bridge, node: devices.node.node };
+  if (devices !== null && devices.state.phase !== "hidden" && devices.node != null) {
+    const { node } = devices.node;
+    const hostId = nodeHost(devices.node);
+    return hostId === null ? { remote: false, bridge, node } : { remote: true, bridge: ownerBridge(bridge, hostId), hostId, name: node, node };
+  }
   const chosen = devices === null || devices.state.phase === "hidden" ? null : devices.selected;
   if (chosen === null || chosen.self || typeof chosen.hostId !== "string" || !selectable(chosen)) return { remote: false, bridge };
   return { remote: true, bridge: ownerBridge(bridge, chosen.hostId), hostId: chosen.hostId, name: chosen.name };
@@ -238,7 +256,7 @@ function NodeRow(props: { node: ClusterNode; device: LaunchDevice; checked: bool
       title={node.launchable ? `Launch for ${node.node}` : node.reason ?? "Not available"} tabIndex={props.checked ? 0 : -1}>
       <span className={`fq-dot${node.launchable ? " online" : ""}`} aria-hidden="true" />
       <span className="fq-device-name">{node.node}</span>
-      <span className="fq-device-meta"><span>SSH</span>{node.host === node.node ? null : <span>{node.host}</span>}</span>
+      <span className="fq-device-meta"><span>{node.link?.state === "connected" ? "Linked" : "SSH"}</span>{node.host === node.node ? null : <span>{node.host}</span>}</span>
       {detail !== null ? <span className="fq-device-detail">{detail}</span> : null}
     </button>
   );
@@ -267,8 +285,12 @@ function moveChoice(event: KeyboardEvent<HTMLDivElement>): void {
 }
 
 /** What a launch for the chosen node does: an agent needs this Mac's internet and sign-ins, a terminal does not. */
-export const nodeLaunchText = (node: string, terminal: boolean): string =>
-  (terminal ? `The terminal opens on ${node}.` : `The agent runs on this ${remoteHost()} and sends its heavy work to ${node}.`);
+export function nodeLaunchText(node: string, terminal: boolean, at?: ClusterNode): string {
+  if (at !== undefined && nodeHost(at) !== null) return terminal ? `The terminal runs in Kairos on ${node} and stays open there.` : `The agent runs on ${node}, in its own worktree there.`;
+  const here = terminal ? `The terminal opens on ${node}.` : `The agent runs on this ${remoteHost()} and sends its heavy work to ${node}.`;
+  const why = at?.link === undefined ? null : at.link.state === "connected" ? at.link.launchReason : at.link.note ?? "Kairos is connecting to it";
+  return why === null ? here : `${here} Not in Kairos on ${node} yet: ${why}${why.endsWith(".") ? "" : "."}`;
+}
 
 /** The Device box: one row per desktop with its Tailscale status, Refresh, and why a row is off. */
 export function LaunchDeviceField(props: {
@@ -308,7 +330,7 @@ export function LaunchDeviceField(props: {
           );
         })}
       </div>
-      {node !== null ? <small className="fq-node-launch" role="status">{nodeLaunchText(node.node, props.terminal === true)}</small> : null}
+      {node !== null ? <small className="fq-node-launch" role="status">{nodeLaunchText(node.node, props.terminal === true, node)}</small> : null}
       {node !== null && props.bridge !== undefined
         ? <NodeScreens key={`${node.node}:${props.devices.refreshes ?? 0}`} bridge={props.bridge} node={node.node} disabled={props.disabled === true} /> : null}
       <small className="muted">{state.phase === "ready" && state.tailscale.note !== null

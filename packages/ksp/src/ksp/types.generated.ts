@@ -408,6 +408,8 @@ export type PeerJoinDenyResponse = { "join": PeerJoin; "receipt": Receipt };
 export type PeerRevokeRequest = { "command_id": CommandId; "host_id": string };
 export type PeerRevokeResponse = { "member": PeerMember; "receipt": Receipt };
 export type PeerStateEvent = { "enabled": boolean; "member": boolean; "peer_set_id": (string | null); "sync": SyncSwitch; "my_join": (PeerJoin | null); "pending_joins": number; "connected": Array<string>; "observed_at": string };
+export type PeerLinkSetupRequest = { "command_id": CommandId; "password": string; "github": { "login": string; "id": number }; "from": string };
+export type PeerLinkSetupResponse = { "host_id": string; "peer_socket": string; "far_socket": string };
 
 // placement.schema.json
 export type PlacementInput = { "cwd"?: string; "project_id"?: Uuid; "prompt"?: string; "task_id"?: (string | null); "provider_session_id"?: (string | null); "match"?: boolean } & (Record<string, unknown> | Record<string, unknown>);
@@ -495,7 +497,7 @@ export type RemoteWhoamiRequest = Record<string, unknown>;
 export type RemoteWhoamiResponse = { "device_id": Uuid; "label": string; "access": RemoteAccess; "project_scope": ProjectScope };
 export type RemoteStateEvent = RemoteStatus;
 export type NodeName = string;
-export type ClusterNode = { "node": NodeName; "gateway": boolean; "host": string; "launchable": boolean; "reason": (string | null) };
+export type ClusterNode = { "node": NodeName; "gateway": boolean; "host": string; "launchable": boolean; "reason": (string | null); "link"?: NodeLink };
 export type NodeJob = { "name": string; "state": "waiting" | "running" | "finished"; "exit_code": (number | null); "started_at": (Timestamp | null); "ended_at": (Timestamp | null) };
 export type NodeScreen = { "label": string; "kind": "node" | "vm"; "port": number; "available": boolean; "note": (string | null) };
 export type NodeAccount = { "provider": "codex" | "claude" | "kimi" | "copilot" | "antigravity"; "state": "signed_in" | "signed_out" | "setup_unfinished" | "not_installed" | "unknown"; "reason": (string | null); "version": (string | null) };
@@ -508,6 +510,9 @@ export type NodeAccountsRequest = { "node": NodeName; "provider"?: "codex" | "cl
 export type NodeAccountsResponse = { "node": NodeName; "reachable": boolean; "note": (string | null); "accounts": Array<NodeAccount>; "observed_at": Timestamp };
 export type NodeScreenOpenRequest = { "command_id": Uuid; "node": NodeName; "port": number };
 export type NodeScreenOpenResponse = { "url": string; "local_port": number; "reused": boolean };
+export type NodeLink = { "state": "off" | "connecting" | "waiting_for_approval" | "connected" | "failed"; "note": (string | null); "host_id": (string | null); "launch_reason"?: (string | null) };
+export type NodeLinkRequest = { "command_id": Uuid; "node": NodeName; "enabled"?: boolean };
+export type NodeLinkResponse = { "node": NodeName; "link": NodeLink };
 
 // reports.schema.json
 export type ReportKind = "token_usage" | "performance" | "user" | "latency";
@@ -802,6 +807,7 @@ export interface KspRequests {
   "node.status": NodeStatusRequest;
   "node.accounts": NodeAccountsRequest;
   "node.screen.open": NodeScreenOpenRequest;
+  "node.link": NodeLinkRequest;
   "remote.configure": RemoteConfigureRequest;
   "device.pair_begin": DevicePairBeginRequest;
   "device.pair_cancel": DevicePairCancelRequest;
@@ -899,6 +905,7 @@ export interface KspRequests {
   "peer.join_approve": PeerJoinApproveRequest;
   "peer.join_deny": PeerJoinDenyRequest;
   "peer.revoke": PeerRevokeRequest;
+  "peer.link_setup": PeerLinkSetupRequest;
   "sync.files.status": SyncFilesStatusRequest;
   "sync.files.conflicts": SyncFilesConflictsRequest;
   "sync.files.fetch": SyncFilesFetchRequest;
@@ -990,6 +997,7 @@ export interface KspResponses {
   "node.status": NodeStatusResponse;
   "node.accounts": NodeAccountsResponse;
   "node.screen.open": NodeScreenOpenResponse;
+  "node.link": NodeLinkResponse;
   "remote.configure": RemoteConfigureResponse;
   "device.pair_begin": DevicePairBeginResponse;
   "device.pair_cancel": DevicePairCancelResponse;
@@ -1087,6 +1095,7 @@ export interface KspResponses {
   "peer.join_approve": PeerJoinApproveResponse;
   "peer.join_deny": PeerJoinDenyResponse;
   "peer.revoke": PeerRevokeResponse;
+  "peer.link_setup": PeerLinkSetupResponse;
   "sync.files.status": SyncFilesStatusResponse;
   "sync.files.conflicts": SyncFilesConflictsResponse;
   "sync.files.fetch": SyncFilesFetchResponse;
@@ -1127,4 +1136,4 @@ export interface KspEvents {
 export type KspRequestType = keyof KspRequests;
 export type KspEventType = keyof KspEvents;
 /** Every registry row type, binary rows included. */
-export const KSP_MESSAGE_TYPES = ["hello","project.list","task.get","agent.get","project.create","task.create","task.list","task.resolve","project.add_repository","project.discover","project.github_check","project.setup","project.choose_path","project.validate","project.update","attention.list","attention.set","notification.claim","notification.report","attention.notify","attention.notice_file","attention.notice_view","task.update","agent.update","agent.activity","agent.report","agent.report","session.create","session.attach","session.list","session.terminate","session.resume","session.suspend_for_restart","session.resume_paused","session.pause","terminal.input","terminal.resize","terminal.snapshot","lease.acquire","terminal.ack","connection.error","daemon.state","session.state","terminal.input_ack","terminal.resized","terminal.exit","terminal.resync","data.place","data.ensure","context.read","settings.get","settings.update","cleaner.run","cleaner.report","cleaner.decide","settings.changed","settings.device.get","settings.device.update","settings.device.report","settings.device.changed","prompt.record","workspace.inspect","cleanup.preview","cleanup.execute","workspace.purge","placement.resolve","workspace.fetch","workspace.push","workspace.pr_create","workspace.pr_view","workspace.remote_delete","repository.configure","usage.record","usage.query","usage.sessions","status.feedback","event.subscribe","event","event.overrun","remote.status","launch.devices","node.status","node.accounts","node.screen.open","remote.configure","device.pair_begin","device.pair_cancel","device.list","device.update","device.revoke","remote.whoami","remote.state","file.list","file.read","file.read_bytes","file.stat","file.save","file.diff","file.repo_status","file.compile_latex","file.outputs.list","file.outputs.read","file.outputs.open","development.get","development.mutate","development.fq_projects","development.import_fq","development.guideline","development.sync","development.steward_state","development.contracts","development.contract_sign","development.contract_revoke","development.contract_discard_draft","development.contract_generate","development.map","report.generate","report.cancel","report.mark_read","report.list","report.get","report.schedule_set","report.schedule_delete","report.schedules","schedule.list","schedule.add","schedule.cancel","schedule.retime","capacity.get","usage.limits","models.list","approval.list","approval.answer","install.status","install.drain","qchat.get","qchat.send","qchat.stop","qchat.clear","qchat.tab.create","qchat.tab.close","qchat.tab.select","library.commit","library.document","library.list","library.get","library.link","library.unlink","library.delete","library.export","library.validate","canvas.open","canvas.list","canvas.get","canvas.read","canvas.watch","canvas.await","canvas.ack","canvas.reply","canvas.typing","canvas.feedback","canvas.upload","canvas.end","canvas.draft.get","canvas.draft.put","canvas.frame","canvas.browser","sync.hello","sync.pull","sync.push","sync.snapshot","sync.status","sync.catalog","sync.project.add","sync.project.remove","sync.changed","peer.list","peer.github","peer.configure","peer.join_request","peer.join_approve","peer.join_deny","peer.revoke","peer.state","sync.files.status","sync.files.conflicts","sync.files.fetch","sync.blob.get","owner.agent_update","owner.request","vault.status","vault.list","vault.set","vault.delete","vault.reveal","vault.import_env","vault.configure","vault.unlock","vault.lock","vault.exec","vault.request","vault.dismiss_request","vault.audit"] as const;
+export const KSP_MESSAGE_TYPES = ["hello","project.list","task.get","agent.get","project.create","task.create","task.list","task.resolve","project.add_repository","project.discover","project.github_check","project.setup","project.choose_path","project.validate","project.update","attention.list","attention.set","notification.claim","notification.report","attention.notify","attention.notice_file","attention.notice_view","task.update","agent.update","agent.activity","agent.report","agent.report","session.create","session.attach","session.list","session.terminate","session.resume","session.suspend_for_restart","session.resume_paused","session.pause","terminal.input","terminal.resize","terminal.snapshot","lease.acquire","terminal.ack","connection.error","daemon.state","session.state","terminal.input_ack","terminal.resized","terminal.exit","terminal.resync","data.place","data.ensure","context.read","settings.get","settings.update","cleaner.run","cleaner.report","cleaner.decide","settings.changed","settings.device.get","settings.device.update","settings.device.report","settings.device.changed","prompt.record","workspace.inspect","cleanup.preview","cleanup.execute","workspace.purge","placement.resolve","workspace.fetch","workspace.push","workspace.pr_create","workspace.pr_view","workspace.remote_delete","repository.configure","usage.record","usage.query","usage.sessions","status.feedback","event.subscribe","event","event.overrun","remote.status","launch.devices","node.status","node.accounts","node.screen.open","node.link","remote.configure","device.pair_begin","device.pair_cancel","device.list","device.update","device.revoke","remote.whoami","remote.state","file.list","file.read","file.read_bytes","file.stat","file.save","file.diff","file.repo_status","file.compile_latex","file.outputs.list","file.outputs.read","file.outputs.open","development.get","development.mutate","development.fq_projects","development.import_fq","development.guideline","development.sync","development.steward_state","development.contracts","development.contract_sign","development.contract_revoke","development.contract_discard_draft","development.contract_generate","development.map","report.generate","report.cancel","report.mark_read","report.list","report.get","report.schedule_set","report.schedule_delete","report.schedules","schedule.list","schedule.add","schedule.cancel","schedule.retime","capacity.get","usage.limits","models.list","approval.list","approval.answer","install.status","install.drain","qchat.get","qchat.send","qchat.stop","qchat.clear","qchat.tab.create","qchat.tab.close","qchat.tab.select","library.commit","library.document","library.list","library.get","library.link","library.unlink","library.delete","library.export","library.validate","canvas.open","canvas.list","canvas.get","canvas.read","canvas.watch","canvas.await","canvas.ack","canvas.reply","canvas.typing","canvas.feedback","canvas.upload","canvas.end","canvas.draft.get","canvas.draft.put","canvas.frame","canvas.browser","sync.hello","sync.pull","sync.push","sync.snapshot","sync.status","sync.catalog","sync.project.add","sync.project.remove","sync.changed","peer.list","peer.github","peer.configure","peer.join_request","peer.join_approve","peer.join_deny","peer.revoke","peer.link_setup","peer.state","sync.files.status","sync.files.conflicts","sync.files.fetch","sync.blob.get","owner.agent_update","owner.request","vault.status","vault.list","vault.set","vault.delete","vault.reveal","vault.import_env","vault.configure","vault.unlock","vault.lock","vault.exec","vault.request","vault.dismiss_request","vault.audit"] as const;

@@ -161,6 +161,7 @@ pub const CONTROL_REQUESTS: &[&str] = &[
     // on this Mac's loopback for Open screen. An older kairosd answers that it does not know them.
     "node.status",
     "node.screen.open",
+    "node.link",
     // KAI-306: each agent CLI's sign-in state on a cluster node. Signing in is no KSP request: it opens
     // a terminal window on this computer (accounts.rs `node_sign_in`).
     "node.accounts",

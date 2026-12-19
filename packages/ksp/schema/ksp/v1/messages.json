@@ -1734,6 +1734,26 @@
       "remote_access": null
     },
     {
+      "type": "node.link",
+      "variant": null,
+      "group": "Remote",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-191",
+      "request": "remote.schema.json#/$defs/node.link.request",
+      "response": "remote.schema.json#/$defs/node.link.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
       "type": "remote.configure",
       "variant": null,
       "group": "Remote",
@@ -3765,6 +3785,25 @@
       "phase": "KAI-193",
       "request": "peer.schema.json#/$defs/peer.revoke.request",
       "response": "peer.schema.json#/$defs/peer.revoke.response",
+      "event": null,
+      "remote_access": null
+    },
+    {
+      "type": "peer.link_setup",
+      "variant": null,
+      "group": "Peer",
+      "kind": "req",
+      "class": "Mutation",
+      "roles": [
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-191",
+      "request": "peer.schema.json#/$defs/peer.link_setup.request",
+      "response": "peer.schema.json#/$defs/peer.link_setup.response",
       "event": null,
       "remote_access": null
     },

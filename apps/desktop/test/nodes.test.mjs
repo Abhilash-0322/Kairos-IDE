@@ -11,7 +11,7 @@ import { nodePlan, profilePlan, rememberedChoices, placedLaunchBody } from "../d
 import { ListModel } from "../dist/renderer/load.js";
 import { NodeScreensView } from "../dist/renderer/nodes/NodeScreens.js";
 import { openNodeScreen, parseNodeScreens, readNodeScreens } from "../dist/renderer/nodes/node-status.js";
-import { choiceKey, chosenNode, defaultDevice, LaunchDeviceField, launchTarget, nextRow, nodeKey, nodeLaunchText, parseLaunchDevices } from "../dist/renderer/queue/LaunchDevices.js";
+import { choiceKey, chosenNode, defaultDevice, LaunchDeviceField, launchTarget, nextRow, nodeHost, nodeKey, nodeLaunchText, parseLaunchDevices } from "../dist/renderer/queue/LaunchDevices.js";
 import { launchInput } from "../dist/renderer/queue/launch-schedule.js";
 import { AgentLaunchFields, NewAgentSheet, NewTaskSheet } from "../dist/renderer/queue/Sheets.js";
 import { viewPrefs } from "../dist/renderer/shell/view-prefs.js";
@@ -232,4 +232,31 @@ test("Open screen asks for the tunnel, then opens exactly the address kairosd an
   assert.equal(opened.length, 1, "nothing opens after a refusal");
   delete bridge.shell;
   assert.match(await openNodeScreen(bridge, "build-2", ubuntu), /only in the Kairos app/);
+});
+
+test("KAI-191: a node with a linked Kairos runs the launch itself, and the sheet says why when it cannot", () => {
+  const link = { state: "connected", note: null, host_id: "0193a6f0-7c1e-7d2a-9b3c-4d5e6f70b002", launch_reason: null };
+  const read = (over) => parseLaunchDevices({ tailscale: { state: "running", note: null }, devices: [
+    { device_id: "local", name: "Mine", os: "macOS", online: true, self: true, launchable: true },
+    { device_id: "gw", name: "Gateway", os: "macOS", online: true, self: false, launchable: false, nodes: [{ node: "build-2", gateway: true, host: "192.0.2.2", launchable: true, reason: null, ...(over === null ? {} : { link: { ...link, ...over } }) }] },
+  ] }).devices[1].nodes[0];
+  const calls = [];
+  const bridge = { ksp: { call: (type, body) => { calls.push([type, body]); } } };
+  const target = (node) => launchTarget(bridge, { state: { phase: "ready", devices: [], tailscale: { state: "running", note: null } }, selected: { self: true }, node });
+
+  const there = target(read({}));
+  assert.deepEqual([there.remote, there.hostId, there.name, there.node], [true, link.host_id, "build-2", "build-2"]);
+  there.bridge.ksp.call("session.create", { command_id: "c1" });
+  assert.equal(calls[0][0], "owner.request");
+  assert.equal(calls[0][1].host_id, link.host_id);
+  assert.match(nodeLaunchText("build-2", false, read({})), /^The agent runs on build-2, in its own worktree there\.$/);
+
+  for (const [over, why] of [[null, null], [{ launch_reason: "It has no clone there" }, /It has no clone there\.$/], [{ state: "waiting_for_approval", note: "Approve it." }, /Approve it\.$/], [{ state: "connecting" }, /connecting to it\.$/], [{ state: "new-state" }, null]]) {
+    const node = read(over);
+    assert.equal(nodeHost(node), null);
+    assert.deepEqual({ remote: target(node).remote, node: target(node).node }, { remote: false, node: "build-2" });
+    const text = nodeLaunchText("build-2", false, node);
+    assert.match(text, /sends its heavy work to build-2\./);
+    if (why === null) assert.doesNotMatch(text, /Not in Kairos/); else assert.match(text, why);
+  }
 });

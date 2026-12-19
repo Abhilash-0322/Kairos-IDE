@@ -2,6 +2,7 @@
 // the GitHub account, the members and candidates, joining with a six-digit code, approving or
 // denying a join on a member Mac, and revocation. Changes are journaled mutations with receipts
 // like every other CLI command.
+import { uuidv7 } from "@kairos/storage";
 import { type Parsed, UsageError } from "./args.js";
 import type { Connection } from "./connect.js";
 import type { Endpoint } from "./endpoint.js";
@@ -26,6 +27,27 @@ export interface PeerDeps {
   runOptions(args: Parsed, endpoint: Endpoint): RunOptions;
   query<T>(endpoint: Endpoint, io: Io, work: (c: Connection) => Promise<T>): Promise<T | ExitCode>;
   mutationFlags: readonly string[];
+  /** For tests: what `peer link-setup` reads. */
+  stdin?: AsyncIterable<string | Uint8Array> | undefined;
+}
+
+const MAX_SETUP = 4_096;
+
+async function readSetup(stdin: AsyncIterable<string | Uint8Array>): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of stdin) {
+    const bytes = Buffer.from(chunk as Uint8Array);
+    if ((size += bytes.length) > MAX_SETUP) break;
+    chunks.push(bytes);
+  }
+  try {
+    const { password, github, from } = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+    return { password, github, from };
+  } catch {
+    // Never the text itself: it holds a password.
+    throw new UsageError("peer link-setup reads its settings from standard input; kairos node link runs it");
+  }
 }
 
 type Github = { state: string; login: string | null; user_id: number | null; guidance: string | null };
@@ -93,6 +115,16 @@ export async function peerCommand(verb: string | undefined, argv: string[], io: 
     const lines = verb === "list" ? listLines(body, activity) : githubLines(body["github"] as Github);
     const json = activity === null ? body : { ...body, activity: Object.fromEntries([...activity].map(([host, a]) => [host === "" ? "this" : host, a])) };
     io.out(args.has("json") ? `${JSON.stringify(json)}\n` : `${lines.join("\n")}\n`);
+    return EXIT.ok;
+  }
+  // KAI-191: the linking Mac runs this here over SSH. Its password comes on stdin, never as an argument.
+  if (verb === "link-setup") {
+    const args = deps.parse(argv, {});
+    if (args.positionals.length || args.rest.length) throw new UsageError("peer link-setup takes flags only");
+    const setup = await readSetup(deps.stdin ?? process.stdin);
+    const answer = await deps.query(deps.endpointOf(args), io, (c) => c.call("peer.link_setup", { command_id: uuidv7(), ...setup }));
+    if (typeof answer === "number") return answer;
+    io.out(`${JSON.stringify(answer)}\n`);
     return EXIT.ok;
   }
   const mutations: Record<string, { type: string; field: string | null; extra?: Record<string, unknown> }> = {
