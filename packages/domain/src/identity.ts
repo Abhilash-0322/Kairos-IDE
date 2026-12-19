@@ -281,7 +281,9 @@ export function setupProject(
  * `project.add_repository` (AM4-02): M8's half, the project membership. M9 section 7.5's checks
  * (repoInfo, bare refusal, --git-common-dir, integration_ref, Git version) run in kairosd before
  * this call and hand over the validated row. Registering the same (machine_id, common_dir)
- * twice reuses the row and adds only a membership.
+ * twice reuses the row and adds only a membership. `origin_url` is the normalized key other Macs
+ * match the repository by (M21 section 4): written with the row, because a peer reads a clone
+ * without it as missing, and refreshed when the repository is added again.
  */
 export function addProjectRepository(
   tx: DomainTx,
@@ -295,6 +297,7 @@ export function addProjectRepository(
   const commonDir = text(repo, "common_dir", 4096);
   const primaryPath = text(repo, "primary_path", 4096);
   const integrationRef = optionalText(repo, "integration_ref", 1024) ?? "refs/heads/main";
+  const originUrl = optionalText(repo, "origin_url", 2048);
   if (!isAbsolutePath(commonDir) || !isAbsolutePath(primaryPath)) {
     refuse("E_INVALID_ARGUMENT", "common_dir and primary_path must be absolute", { field: "repository" });
   }
@@ -304,16 +307,18 @@ export function addProjectRepository(
   if (existing === undefined) {
     repositoryId = tx.newId();
     tx.run(
-      "INSERT INTO repositories (id, machine_id, common_dir, primary_path, integration_ref, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO repositories (id, machine_id, common_dir, primary_path, integration_ref, created_at, origin_url) VALUES (?, ?, ?, ?, ?, ?, ?)",
       repositoryId,
       machineId,
       commonDir,
       primaryPath,
       integrationRef,
       now,
+      originUrl,
     );
   } else {
     repositoryId = existing.id;
+    if (originUrl !== null) tx.run("UPDATE repositories SET origin_url = ? WHERE id = ? AND origin_url IS NOT ?", originUrl, repositoryId, originUrl);
   }
   const member = tx.get("SELECT 1 FROM project_repositories WHERE project_id = ? AND repository_id = ?", projectId, repositoryId) !== undefined;
   if (member) {

@@ -8,7 +8,9 @@
 // stops gets the offline reason and exit 1. Nothing reaches a real Mac, GitHub, or Tailscale, and
 // `--support` always comes before any `--`, so the live kairosd is never touched.
 import assert from "node:assert/strict";
-import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -279,4 +281,63 @@ test("KAI-193 L6: the CLI on one Mac lists, messages, resolves and launches on a
   assert.match(after.out, new RegExp(`${LABEL} offline, last seen .* UTC; actions on it are refused until it is back`));
   const gotOffline = await cli(a, ["agent", "get", agentId]);
   assert.match(gotOffline.out, new RegExp(`host        ${LABEL} offline, last seen .* UTC \\(actions on it are refused until it is back\\)`));
+});
+
+// Found live on 2026-12-18 (KAI-191): a repository added after kairosd started kept origin_url NULL
+// until a restart, so the other Mac read the project as having no clone there and refused to launch.
+test("KAI-193: a repository added on a running Mac counts as its clone at once, so another Mac launches there with --host", { timeout: 180_000 }, async (t) => {
+  const origin = "https://github.com/example/app.git";
+  const clone = (name) => {
+    const path = join(mkdtempSync(join(realpathSync(tmpdir()), "kairos-across-repo-")), name);
+    t.after(() => rmSync(dirname(path), { recursive: true, force: true }));
+    const git = (...args) => execFileSync("git", args, { stdio: "ignore" });
+    git("init", "-q", "-b", "main", path);
+    git("-C", path, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "--allow-empty", "-m", "first");
+    git("-C", path, "remote", "add", "origin", origin);
+    return path;
+  };
+  const net = tailnet();
+  const a = await bootMac(t, net, { name: "macbook", label: "MacBook" });
+  const b = await bootMac(t, net, { name: "mini", label: "Mac Mini" });
+  const project = await a.ok("project.create", cmd({ name: "App" }));
+  const task = await a.ok("task.create", cmd({ project_id: project.project_id, title: "Build it" }));
+  const onA = await cli(a, ["project", "add-repository", project.project_id, "--path", clone("app-a")]);
+  assert.equal(onA.code, EXIT.ok, onA.err);
+
+  const aOn = await a.ok("peer.configure", cmd({ enabled: true }));
+  await until("A remote on", async () => (await a.ok("remote.status")).phase === "on");
+  await b.ok("peer.configure", cmd({ enabled: true }));
+  await until("B remote on", async () => (await b.ok("remote.status")).phase === "on");
+  await until("B sees A", async () => (await b.ok("peer.list", { refresh: true })).candidates.some((c) => c.host_id === a.hostId));
+  const asked = await b.ok("peer.join_request", cmd({ peer_set_id: aOn.sync.peer_set_id }));
+  const pending = await until("A has B's join", async () => (await a.ok("peer.list")).pending_joins.find((j) => j.join_id === asked.join.join_id));
+  await a.ok("peer.join_approve", cmd({ join_id: pending.join_id }));
+  await until("A linked to B", () => a.peer().links.peers().some((p) => p.hostId === b.hostId));
+  await until("B linked to A", () => b.peer().links.peers().some((p) => p.hostId === a.hostId));
+  await until("B has the project in its catalog", async () => (await b.ok("sync.catalog", {})).projects?.some((p) => p.project_id === project.project_id));
+  const kept = await cli(b, ["sync", "add", project.project_id]);
+  assert.equal(kept.code, EXIT.ok, kept.err);
+
+  const cellOfB = async () => (await b.ok("sync.status")).projects.find((p) => p.project_id === project.project_id)?.cells.find((c) => c.host_id === b.hostId)?.state;
+  const launch = () => cli(a, ["session", "create", "--task", task.task_id, "--provider", "generic", "--host", b.hostId, "--json", "--", "/bin/cat"]);
+
+  // B keeps the data but has no clone: a launch there is refused with the reason.
+  await until("B has no clone of A's repository", async () => (await cellOfB()) === "data_only");
+  const refused = await launch();
+  assert.notEqual(refused.code, EXIT.ok);
+  assert.match(refused.err, /project has no repository clone on Mac Mini/);
+
+  // The clone is added while both kairosd run; neither restarts.
+  const onB = await cli(b, ["project", "add-repository", project.project_id, "--path", clone("app-b")]);
+  assert.equal(onB.code, EXIT.ok, onB.err);
+  assert.equal(await cellOfB(), "up_to_date", "B's own answer counts the clone as soon as the command returns");
+  const launched = await launch();
+  assert.equal(launched.code, EXIT.ok, launched.err);
+  const session = JSON.parse(launched.out).response.body.session_id;
+  assert.ok((await b.ok("session.list", {})).sessions.some((s) => s.session_id === session), "the session runs on B");
+  // The clone reaches A's catalog too, matched to A's own by its origin URL.
+  await until("A sees B's clone", async () => {
+    const seen = (await a.ok("sync.catalog", {})).projects.find((p) => p.project_id === project.project_id).hosts.find((h) => h.host_id === b.hostId);
+    return seen.repositories.some((r) => r.origin_url === "github.com/example/app" && r.present && r.path.endsWith("/app-b"));
+  });
 });

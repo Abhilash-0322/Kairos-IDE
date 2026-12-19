@@ -180,7 +180,7 @@ export function createProjectSetupKsp(options: ProjectSetupKspOptions): ProjectS
     const head = await new Promise<string>((resolve) => {
       execFile(options.gitPath, ["symbolic-ref", "--quiet", "HEAD"], { cwd: info.toplevel, env: gitChildEnvironment(options.env, {}, null), timeout: 5_000, encoding: "utf8" }, (error, stdout) => resolve(error === null ? stdout.trim() : ""));
     });
-    return { machine_id: options.machineId, common_dir: await realpath(info.commonDir), primary_path: await realpath(info.toplevel), integration_ref: /^refs\/heads\/[^\s]+$/.test(head) ? head : "refs/heads/main" };
+    return { machine_id: options.machineId, common_dir: await realpath(info.commonDir), primary_path: await realpath(info.toplevel), integration_ref: /^refs\/heads\/[^\s]+$/.test(head) ? head : "refs/heads/main", origin_url: await git.originKey(info.toplevel) };
   }
 
   return {
