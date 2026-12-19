@@ -254,6 +254,8 @@ export function createDemoDaemon(options = {}) {
   // KAI-295: the task cleaner. A run lasts one poll; it archives nothing in the demo's queue.
   let cleaner = { running: false, started_at: null, finished_at: null, model: null, checked: 0, held_back: 0, error: null, items: [] };
   const cleaned = (n, key, title, outcome, reason) => ({ task_id: `0193a6f0-7c1e-7d2a-9b3c-4d5e6f70c0${n}`, key, title, project_name: "Kairos", outcome, reason });
+  // The two questions are tasks of the demo's queue, one in each project, so Complete and the sidebar link act on them.
+  const doubtful = (alias, project_name, reason) => { const { task_id, key, title } = taskOf(IDS.tasks[alias]); return { task_id, key, title, project_name, outcome: "ask", reason }; };
 
   // ---------------------------------------------------------------- request handlers
   const handlers = {
@@ -273,10 +275,10 @@ export function createDemoDaemon(options = {}) {
       if (cleaner.running) cleaner = { ...cleaner, running: false, finished_at: new Date().toISOString(), model: "claude-sonnet-5-5", checked: 92, held_back: 3, items: [
         cleaned("01", "KAI-254", "Add DCO and CLA", "archived", "Commit \"docs: add the DCO, a CLA and a contributing guide\" does what this asks."),
         cleaned("02", "KAI-210", "Push L1 B2", "archived", "Repeats KAI-206: push L1 B2 after the freeze."),
-        cleaned("03", "KAI-241", "Add project-wide review scope", "ask", "Its log says \"task delivered\" and installed; only your click-through of the Review tabs remains."),
-        cleaned("04", "KAI-164", "Schedule phone access change", "ask", "The 2 a.m. slot on December 8 has long passed, but nothing shows the access change was scheduled."),
+        doubtful("release", "Kairos", "Its log says \"task delivered\" and installed; only your click-through of the build remains."),
+        doubtful("network", "ECC Focus Queue", "The nightly cut ended in November, but an agent is still open on it."),
       ] };
-      return now;
+      return { ...now, items: now.items.filter((i) => i.outcome === "archived" || !tasks.has(i.task_id) || OPEN.includes(tasks.get(i.task_id).status)) };
     },
     "cleaner.run": () => (cleaner = { ...cleaner, running: true, started_at: new Date().toISOString(), finished_at: null, checked: 0, held_back: 0, items: [] }),
     "cleaner.decide": (body) => (cleaner = { ...cleaner, items: body.archive
