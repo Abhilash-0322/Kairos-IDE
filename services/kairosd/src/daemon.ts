@@ -2586,7 +2586,15 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       ...(statusBridge === null ? {} : { captureStatus: statusBridge.captureStatus }),
     });
     resolveUsage(usage);
-    context = createContext({ support: layout.support, storage: opened, identity: storageIdentity(opened), trace, hintOverflow: options.testContextHintOverflow });
+    const reader = opened;
+    context = createContext({
+      support: layout.support, storage: opened, identity: storageIdentity(opened), trace, hintOverflow: options.testContextHintOverflow,
+      // KAI-193 L7: no starter files for what another Mac made or this Mac does not keep.
+      filesElsewhere: async () => {
+        const ids = await reader.query<{ projects: string[]; tasks: string[] }>("sync_files.elsewhere");
+        return { projects: new Set(ids.projects), tasks: new Set(ids.tasks) };
+      },
+    });
     await context.start();
     // Outline 1.5: data.place, data.ensure, context.read and the capture engine, over the same files.
     const usageEvents = analytics === null ? null : await import("@kairos/analytics").catch(() => null);

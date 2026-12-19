@@ -14,8 +14,8 @@
 // - sync_files.conflict   records a conflict copy and raises one attention item naming both versions.
 // - sync_files.fetch_receipt  commits the receipt of a `sync.files.fetch` whose effect already ran.
 // Reader queries: sync_files.state, sync_files.get, sync_files.owners, sync_files.by_sha,
-// sync_files.status, sync_files.conflicts, sync_files.conflict_counts, sync_files.host_labels.
-import { NOTICE_REASON, raiseAttention, type DomainQueryDb, type DomainTx } from "@kairos/domain";
+// sync_files.elsewhere, sync_files.status, sync_files.conflicts, sync_files.conflict_counts, sync_files.host_labels.
+import { APP_PROJECT_ID, NOTICE_REASON, raiseAttention, type DomainQueryDb, type DomainTx } from "@kairos/domain";
 import { fileId, type FileScope } from "./paths.js";
 import { THIS_HOST_PLURAL } from "@kairos/domain/host";
 
@@ -46,6 +46,12 @@ export interface FileRow {
   fetch_state: "eager" | "lazy" | "failed" | null;
   /** 1 when the local row exists. */
   has_local: number;
+}
+
+/** `sync_files.owners`: the projects and tasks on this host, and who made each. */
+export interface OwnerRows {
+  projects: { id: string; kept: number; origin: string | null }[];
+  tasks: { id: string; key: string; project_id: string; origin: string | null }[];
 }
 
 export interface RecordEntry {
@@ -269,10 +275,33 @@ export const queries = {
   },
   "sync_files.get": (db: DomainQueryDb, raw: unknown): FileRow | null => (db.get(`${ROW_SQL} WHERE f.id = ?`, (raw as { id: string }).id) as FileRow | undefined) ?? null,
   /** Projects and tasks on this host: the scan maps tasks/<KEY> to a task ID through this. */
-  "sync_files.owners": (db: DomainQueryDb): { projects: { id: string }[]; tasks: { id: string; key: string; project_id: string }[] } => ({
-    projects: db.all("SELECT id FROM projects") as { id: string }[],
-    tasks: db.all("SELECT id, key, project_id FROM tasks") as { id: string; key: string; project_id: string }[],
+  "sync_files.owners": (db: DomainQueryDb): OwnerRows => ({
+    // `kept`: this host keeps the project (sync_subscriptions; "All" always; and one sync has not
+    // recorded yet, which was made here). `origin`: the host that made the row, null when not recorded.
+    projects: db.all(
+      `SELECT p.id, (p.id = ? OR s.project_id IS NOT NULL OR r.row_id IS NULL) AS kept, r.origin_host_id AS origin FROM projects p
+       LEFT JOIN sync_subscriptions s ON s.project_id = p.id LEFT JOIN sync_rows r ON r.table_name = 'projects' AND r.row_id = p.id`,
+      APP_PROJECT_ID,
+    ) as OwnerRows["projects"],
+    tasks: db.all(
+      `SELECT t.id, t.key, t.project_id, r.origin_host_id AS origin FROM tasks t LEFT JOIN sync_rows r ON r.table_name = 'tasks' AND r.row_id = t.id`,
+    ) as OwnerRows["tasks"],
   }),
+  /**
+   * KAI-193 L7: projects and tasks whose files are not this host's to start: another Mac made the row,
+   * or this host does not keep the project. Creating starter files for them would compete with the real ones.
+   */
+  "sync_files.elsewhere": (db: DomainQueryDb): { projects: string[]; tasks: string[] } => {
+    // A row sync has not recorded yet was made here, so only recorded rows can be elsewhere.
+    const ids = (table: "projects" | "tasks", project: string): string[] =>
+      (db.all(
+        `SELECT x.id FROM ${table} x JOIN sync_rows r ON r.table_name = '${table}' AND r.row_id = x.id
+         WHERE r.origin_host_id <> (SELECT host_id FROM sync_host WHERE id = 1)
+            OR (${project} <> ? AND ${project} NOT IN (SELECT project_id FROM sync_subscriptions))`,
+        APP_PROJECT_ID,
+      ) as { id: string }[]).map((r) => r.id);
+    return { projects: ids("projects", "x.id"), tasks: ids("tasks", "x.project_id") };
+  },
   /** Rows naming this content whose disk copy here is that version (to serve sync.blob.get from disk). */
   "sync_files.by_sha": (db: DomainQueryDb, raw: unknown): FileRow[] =>
     db.all(`${ROW_SQL} WHERE l.synced_sha256 = ? LIMIT 8`, (raw as { sha256: string }).sha256) as FileRow[],

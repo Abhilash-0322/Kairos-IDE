@@ -1073,10 +1073,19 @@ function register(tx: Tx, raw: unknown): { tables: string[] } {
   return { tables: specs.map((s) => s.table) };
 }
 
-/** sync_rows for rows from before 0024: creation HLC from created_at, origin this host. Idempotent. */
+/**
+ * sync_rows for rows from before 0024: creation HLC from created_at, origin this host. Idempotent.
+ * A project first recorded here was made here, so this host keeps it, as the capture trigger does
+ * for a new one; a project removed from this host has its row already and stays removed (KAI-193 L7).
+ */
 function baseline(tx: Tx): { rows: number } {
   const capture = captureOf(tx);
   let rows = 0;
+  tx.run(
+    `INSERT OR IGNORE INTO sync_subscriptions (project_id, subscribed_at)
+     SELECT p.id, ? FROM projects p WHERE NOT EXISTS (SELECT 1 FROM sync_rows r WHERE r.table_name = 'projects' AND r.row_id = p.id)`,
+    tx.now(),
+  );
   // L7 bug B: usage mirrors written before the fix hold the owner's bare id; give them the whole row
   // id, which the snapshot relay and the next merge look them up by.
   tx.run("UPDATE OR REPLACE peer_usage_events SET id = json_array(id, coalesce(revision, 1)) WHERE id NOT LIKE '[%'");

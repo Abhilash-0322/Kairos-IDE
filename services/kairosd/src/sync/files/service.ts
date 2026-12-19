@@ -11,6 +11,9 @@
 //   `sync.keep_all_evidence` is on. Writes go temp file, fsync, rename; then the manifest.
 // - Merges never drop a version: append merge for appended text, otherwise a conflict copy and an
 //   attention item (merge.ts mergeVersions; store.ts sync_files.conflict).
+// - Starter files (KAI-193 L7): a file that is still exactly what Kairos created (an empty data.md, the
+//   blank plan) says nothing, so it loses to any other version whatever its HLC, with no conflict
+//   copy (starters.ts). Files of a project this host does not keep are never read, recorded or written.
 // - One name, two spellings: `Plan.md` and `plan.md` are one manifest row, as they are one file on a
 //   Mac. A disk that tells case apart (Linux) can hold both, or hold the other one (#onDisk): the
 //   manifest's spelling stays at the path, and a second file becomes a conflict copy (#setAside).
@@ -48,7 +51,8 @@ import {
   UUID,
   type FileScope,
 } from "./paths.js";
-import type { ConflictEntry, ConflictView, FileRow, RecordEntry, StatusRow, SyncedEntry } from "./store.js";
+import { isStarterPath, isUntouchedStarter } from "./starters.js";
+import type { ConflictEntry, ConflictView, FileRow, OwnerRows, RecordEntry, StatusRow, SyncedEntry } from "./store.js";
 import { THIS_HOST } from "@kairos/domain/host";
 
 /** Watcher hints wait this long for the burst to end, and never longer than HINT_MAX_WAIT_MS in total. */
@@ -142,7 +146,10 @@ export interface FetchOutcome {
 }
 
 interface Owners {
-  projects: Set<string>;
+  /** Every project in the catalog, with whether this host keeps it. */
+  projects: Map<string, boolean>;
+  /** The host that made each project and task, by ID. */
+  origins: Map<string, string>;
   taskById: Map<string, { key: string; project_id: string }>;
   taskByKey: Map<string, string>;
 }
@@ -356,8 +363,9 @@ export class SyncFilesService {
 
   async #loadOwners(): Promise<Owners> {
     if (this.#owners !== null) return this.#owners;
-    const raw = await this.#o.storage.query<{ projects: { id: string }[]; tasks: { id: string; key: string; project_id: string }[] }>("sync_files.owners");
-    const owners: Owners = { projects: new Set(raw.projects.map((p) => p.id)), taskById: new Map(), taskByKey: new Map() };
+    const raw = await this.#o.storage.query<OwnerRows>("sync_files.owners");
+    const owners: Owners = { projects: new Map(raw.projects.map((p) => [p.id, p.kept === 1])), origins: new Map(), taskById: new Map(), taskByKey: new Map() };
+    for (const r of [...raw.projects, ...raw.tasks]) owners.origins.set(r.id, r.origin ?? this.#o.engine.hostId());
     for (const t of raw.tasks) {
       owners.taskById.set(t.id, { key: t.key, project_id: t.project_id });
       owners.taskByKey.set(t.key, t.id);
@@ -366,8 +374,11 @@ export class SyncFilesService {
     return owners;
   }
 
-  /** Where a manifest row lives on this host, or null when its owner is not here (yet). */
-  #locateRow(owners: Owners, row: { id: string; scope: FileScope; owner_id: string | null; project_id: string; path: string }): Located | null {
+  /**
+   * Where a manifest row lives on this host, or null when its owner is not here (yet) or this host
+   * does not keep the project. `serving`: content this host still holds may be served either way.
+   */
+  #locateRow(owners: Owners, row: { id: string; scope: FileScope; owner_id: string | null; project_id: string; path: string }, serving = false): Located | null {
     // R3 M1: every part of a row may come from a peer, so each is checked before it names a path.
     if (!isSafeRelative(row.path)) return null;
     if (row.id !== fileId(row.scope, row.owner_id, row.path)) return null;
@@ -375,9 +386,11 @@ export class SyncFilesService {
     if (row.scope === "task") {
       const task = row.owner_id === null ? undefined : owners.taskById.get(row.owner_id);
       if (task === undefined || !TASK_KEY.test(task.key)) return null;
+      if (!serving && owners.projects.get(task.project_id) !== true) return null;
       folder = task.key;
     } else if (row.scope === "project") {
       if (row.owner_id === null || !UUID.test(row.owner_id) || !owners.projects.has(row.owner_id)) return null;
+      if (!serving && owners.projects.get(row.owner_id) !== true) return null;
       folder = row.owner_id;
     } else if (row.owner_id !== null) {
       return null;
@@ -396,7 +409,7 @@ export class SyncFilesService {
     let ownerId: string | null = null;
     let projectId = APP_PROJECT_ID;
     if (c.scope === "project") {
-      if (!owners.projects.has(c.folder!)) return null;
+      if (owners.projects.get(c.folder!) !== true) return null;
       ownerId = c.folder;
       projectId = c.folder!;
     } else if (c.scope === "task") {
@@ -404,6 +417,7 @@ export class SyncFilesService {
       if (taskId === undefined) return null;
       ownerId = taskId;
       projectId = owners.taskById.get(taskId)!.project_id;
+      if (owners.projects.get(projectId) !== true) return null;
     }
     const rel = `${scopeFolder(c.scope, c.folder)}/${c.path}`;
     return { id: fileId(c.scope, ownerId, c.path), scope: c.scope, ownerId, projectId, path: c.path, relative: rel, absolute: join(this.#o.support, rel) };
@@ -415,7 +429,7 @@ export class SyncFilesService {
     const listings: Listings = new Map();
     const paths: string[] = [];
     for (const row of rows) {
-      const located = this.#locateRow(owners, row);
+      const located = this.#locateRow(owners, row, true);
       if (located !== null) paths.push((await this.#onDisk(located, row, owners, listings)).file.absolute);
     }
     return paths;
@@ -580,8 +594,8 @@ export class SyncFilesService {
       }
     };
     await walk("user");
-    for (const projectId of owners.projects) await walk(`projects/${projectId}`);
-    for (const key of owners.taskByKey.keys()) await walk(`tasks/${key}`);
+    for (const [projectId, kept] of owners.projects) if (kept) await walk(`projects/${projectId}`);
+    for (const [key, id] of owners.taskByKey) if (owners.projects.get(owners.taskById.get(id)!.project_id) === true) await walk(`tasks/${key}`);
     const work: Located[] = [...seen.values()];
     for (const row of rows.values()) {
       if (seen.has(row.id)) continue;
@@ -687,8 +701,8 @@ export class SyncFilesService {
       const listings: Listings = new Map();
       for (const row of rows) {
         let located = this.#locateRow(owners, row);
-        if (located === null && row.scope === "task") {
-          this.#owners = null; // The task may have arrived after this host last read the owners.
+        if (located === null && row.scope !== "user") {
+          this.#owners = null; // The task may have arrived, or the project been added here, since the owners were read.
           located = this.#locateRow(await this.#loadOwners(), row);
         }
         if (located === null) continue; // Its task is not here yet: the next scan picks it up.
@@ -751,6 +765,9 @@ export class SyncFilesService {
           break;
         case "record_local":
           if (disk === null && row === null) break;
+          // A starter file never brings a deleted file back, and the one every Mac makes for itself
+          // (user/data.md and the matching defaults, made before it joins anything) is not worth telling the others about.
+          if (disk !== null && (row === null ? located.scope === "user" : row.deleted === 1 && row.synced_sha256 === null) && (await this.#diskUntouched(located, row, disk))) break;
           if (disk !== null) await this.#keepBase(located, disk);
           {
             const entry = this.#entry(located, row, disk, row?.has_local === 1 ? row.synced_sha256 : null);
@@ -761,6 +778,10 @@ export class SyncFilesService {
           break;
         case "take_remote":
           located = await this.#respell(located, row!, owners);
+          if (await this.#blankOverReal(located, row!, disk)) {
+            await this.#keepOurs(located, row!, disk!);
+            break;
+          }
           await this.#takeRemote(located, row!, force, disk);
           break;
         case "delete_local":
@@ -783,6 +804,42 @@ export class SyncFilesService {
       this.#trace("sync.files.reconcile_failed", { id: located.id, path: located.relative, action: decision.action, message: errText(error) });
     }
     return decision.action;
+  }
+
+  // ---- starter files (KAI-193 L7) --------------------------------------------------------------
+
+  /** True when this host's file is a starter nobody has written to (starters.ts). */
+  async #diskUntouched(located: Located, row: FileRow | null, disk: DiskState): Promise<boolean> {
+    if (!isStarterPath(located.scope, located.path) || disk.size > BASE_KEEP_MAX_BYTES) return false;
+    const bytes = await readFile(located.absolute).catch(() => null);
+    return bytes !== null && isUntouchedStarter(located.scope, located.path, bytes, this.#localParent(row, disk));
+  }
+
+  /** The version this host's file was made on: the one last synced, or for that one its own parent. */
+  #localParent(row: FileRow | null, disk: DiskState): string | null {
+    if (row === null || row.has_local !== 1) return null;
+    return row.synced_sha256 === disk.sha256 ? row.synced_base_sha256 : row.synced_sha256;
+  }
+
+  /** True when the manifest's version is a starter file and this host holds a real one. */
+  async #blankOverReal(located: Located, row: FileRow, disk: DiskState | null): Promise<boolean> {
+    if (disk === null || !isStarterPath(located.scope, located.path) || row.size > BASE_KEEP_MAX_BYTES) return false;
+    if (await this.#diskUntouched(located, row, disk)) return false;
+    let bytes: Buffer;
+    try {
+      bytes = await this.#content(row.sha256!, row.size, row.origin_host_id);
+    } catch (error) {
+      if (error instanceof BlobUnavailable) return false; // #takeRemote reports it and writes nothing.
+      throw error;
+    }
+    return isUntouchedStarter(located.scope, located.path, bytes, row.base_sha256);
+  }
+
+  /** Records this host's version on top of the manifest's, which then follows on every other host. */
+  async #keepOurs(located: Located, row: FileRow, disk: DiskState): Promise<void> {
+    await this.#keepBase(located, disk);
+    await this.#record([this.#entry(located, row, disk, row.sha256)]);
+    this.#trace("sync.files.starter_lost", { id: row.id, path: located.relative, from: row.origin_host_id });
   }
 
   /** True when a folder between <support> and the file (scope root included) is a symlink. */
@@ -975,6 +1032,18 @@ export class SyncFilesService {
       return;
     }
     const remoteBytes = await this.#content(row.sha256!, row.size, row.origin_host_id);
+    // A starter file loses to any other version, without a conflict copy. Between two starter files
+    // the one of the host that made the project or task stays.
+    if (isStarterPath(located.scope, located.path)) {
+      const ours = isUntouchedStarter(located.scope, located.path, localBytes, this.#localParent(row, disk));
+      const theirs = isUntouchedStarter(located.scope, located.path, remoteBytes, row.base_sha256);
+      if (ours || theirs) {
+        const mine = located.ownerId !== null && owners.origins.get(located.ownerId) === this.#o.engine.hostId();
+        if (ours && (!theirs || !mine)) await this.#takeRemote(located, row, true, disk);
+        else await this.#keepOurs(located, row, disk);
+        return;
+      }
+    }
     const localHlc = localUnrecorded || row.synced_hlc === null ? this.#o.engine.now() : row.synced_hlc;
     const baseIds = [...new Set([row.base_sha256, row.synced_sha256, row.synced_base_sha256].filter((s): s is string => s !== null && s !== disk.sha256 && s !== row.sha256))];
     const bases: (Buffer | null)[] = [];
