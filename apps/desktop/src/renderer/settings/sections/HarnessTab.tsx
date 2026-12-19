@@ -28,7 +28,8 @@ import { CoreModelRows, CoreProviderPicker } from "../harness-core-models.js";
 import { remoteHost } from "@kairos/domain/host";
 import { OnlyThere } from "../device/OnlyThere.js"; // KAI-306
 import type { SettingsContext } from "../model.js";
-import { GroupHeading, SettingCaption, SettingsSection, SettingToggle } from "../primitives.js";
+import { GroupHeading, Segmented, SettingCaption, SettingRow, SettingsSection, SettingToggle } from "../primitives.js";
+import type { ScopeAutoStructure, ScopeMaxDepth } from "@kairos/domain/scopes";
 
 export const CORE_AGENTS_INTRO = "Kairos runs agents of its own through your subscription CLIs: QChat answers you, task placement names each new task and agent, data placement saves lasting facts from your prompts and keeps each agent's status line current, the development steward keeps each project's Process view in step with its tasks and files, and the task cleaner clears finished tasks out of the queue when you ask.";
 export const TASK_PLACEMENT_DETAIL = "Kairos names each new task (title, summary, priority) and each new agent (title, description) with one small model call through your own subscription CLI. Fields you type are kept. A task key in the New Task prompt, such as “Continue KAI-012”, adds the agent to that task; Task matching can also add it to an open task the prompt belongs to.";
@@ -36,6 +37,7 @@ export const DATA_PLACEMENT_DETAIL = "After each agent prompt, a background mode
 export const STEWARD_DETAIL = "When a project's tasks or files change, one pass on the task placement model links tasks to its Process view's steps and records their evidence. It runs only while the task placement agent is on.";
 export const STRUCTURED_OUTPUT_DETAIL = "Agents report completions and status in one fixed order: stage, bottom line, what changed and why, decisions, how to check it, and next steps. Off, each agent picks its own format. A change applies to new agents; running agents keep the format they started with.";
 export const PROMPT_HISTORY_DETAIL = "A numbered list of your prompts per agent, next to the task's plan.md and data.md.";
+export const SCOPES_DETAIL = "Group durable facts and tasks into up to 3 dynamic tiers of services, UI surfaces, and cross-cutting concerns per project (scopes.json beside data.md). Off by default.";
 
 export function HarnessTab(props: { ctx: SettingsContext }) {
   const { ctx } = props;
@@ -94,6 +96,38 @@ export function HarnessTab(props: { ctx: SettingsContext }) {
         <SettingToggle label="Ask agents for structured reports" ariaLabel="Structured output" checked={s?.["output.structured"] ?? false} disabled={disabled}
           detail="Read the format in Built-in agent prompts below."
           onChange={(next) => ctx.change({ "output.structured": next })} />
+      </SettingsSection>
+
+      <SettingsSection title="Scopes" badge="Experimental" detail={SCOPES_DETAIL}>
+        <SettingToggle label="Enable 3-tier dynamic scopes" ariaLabel="Scopes" checked={s?.["scopes.enabled"] ?? false} disabled={disabled}
+          detail="When on, projects with scopes.json enabled route durable facts and launch context along each task's active scope chain."
+          onChange={(next) => ctx.change({ "scopes.enabled": next })} />
+        <SettingRow label="Maximum tier depth" detail="1 keeps modules flat; 2 adds sub-modules; 3 adds top-level areas when root siblings grow.">
+          <Segmented
+            label="Maximum tier depth"
+            value={String(s?.["scopes.max_depth"] ?? 3) as "1" | "2" | "3"}
+            choices={[
+              { value: "1", label: "1 tier" },
+              { value: "2", label: "2 tiers" },
+              { value: "3", label: "3 tiers" },
+            ]}
+            disabled={disabled || !(s?.["scopes.enabled"] ?? false)}
+            onChange={(next) => ctx.change({ "scopes.max_depth": Number(next) as ScopeMaxDepth })}
+          />
+        </SettingRow>
+        <SettingRow label="Dynamic structure" detail="Off routes into existing scopes only. Propose queues splits and groupings for review. Auto applies safe non-human changes.">
+          <Segmented<ScopeAutoStructure>
+            label="Dynamic structure"
+            value={s?.["scopes.auto_structure"] ?? "propose"}
+            choices={[
+              { value: "off", label: "Off" },
+              { value: "propose", label: "Propose" },
+              { value: "auto", label: "Auto" },
+            ]}
+            disabled={disabled || !(s?.["scopes.enabled"] ?? false)}
+            onChange={(next) => ctx.change({ "scopes.auto_structure": next })}
+          />
+        </SettingRow>
       </SettingsSection>
 
       <SettingsSection title="Prompt history" detail={PROMPT_HISTORY_DETAIL}>

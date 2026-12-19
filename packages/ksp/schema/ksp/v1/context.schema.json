@@ -590,6 +590,26 @@
           "type": "boolean",
           "$comment": "KAI-255: launches carry the structured report format. Default off. Optional so older daemons' answers stay valid."
         },
+        "scopes.enabled": {
+          "type": "boolean",
+          "$comment": "KAI-316: master toggle for Hybrid Dynamic 3-Tier Scopes (per-project scopes.json). Default off. Optional so older daemons' answers stay valid."
+        },
+        "scopes.max_depth": {
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "$comment": "KAI-316: default maximum scope tree depth (1, 2, or 3) for projects using Scopes. Default 3. Optional so older daemons' answers stay valid."
+        },
+        "scopes.auto_structure": {
+          "enum": [
+            "off",
+            "propose",
+            "auto"
+          ],
+          "$comment": "KAI-316: dynamic Scope Steward mode (off routes only, propose queues proposals, auto applies safe non-human edits). Default propose. Optional so older daemons' answers stay valid."
+        },
         "placement.provider": {
           "enum": [
             "claude",
@@ -1116,6 +1136,25 @@
             },
             "output.structured": {
               "type": "boolean"
+            },
+            "scopes.enabled": {
+              "type": "boolean"
+            },
+            "scopes.max_depth": {
+              "enum": [
+                1,
+                2,
+                3,
+                null
+              ]
+            },
+            "scopes.auto_structure": {
+              "enum": [
+                "off",
+                "propose",
+                "auto",
+                null
+              ]
             },
             "placement.provider": {
               "enum": [

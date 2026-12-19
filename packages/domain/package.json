@@ -37,6 +37,10 @@
       "types": "./src/development/index.ts",
       "default": "./dist/development/index.js"
     },
+    "./scopes": {
+      "types": "./src/scopes/index.ts",
+      "default": "./dist/scopes/index.js"
+    },
     "./schedule": {
       "types": "./src/schedule/index.ts",
       "default": "./dist/schedule/index.js"
