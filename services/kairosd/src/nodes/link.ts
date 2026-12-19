@@ -43,7 +43,7 @@ export interface NodeLinksOptions {
 /** This Mac's login Keychain holds one password per linked node under this service. */
 export const NODE_PASSWORD_SERVICE = "ai.kairos.node-keychain";
 
-type Held = { node: string; view: NodeLinkView; ask: boolean; stopped: boolean; attempt: number; stop: () => void; ended: Promise<void>; done: Promise<void> };
+type Held = { node: string; view: NodeLinkView; ask: boolean; stopped: boolean; attempt: number; stop: () => void; wake: () => void; ended: Promise<void>; done: Promise<void> };
 
 const BACKOFF_MS = [2_000, 5_000, 10_000, 30_000, 60_000];
 const CHECK_MS = 3_000;
@@ -79,11 +79,16 @@ export class NodeLinks {
     const held = this.#held.get(node);
     if (held !== undefined) {
       held.ask ||= ask;
+      // Asked again after a failure: the old answer no longer holds, and no retry wait is left to sit out.
+      if (ask && held.view.state === "failed") {
+        this.#set(held, { state: "connecting", note: null });
+        held.wake();
+      }
       return;
     }
     let stop = () => {};
     const ended = new Promise<void>((resolve) => (stop = resolve));
-    const next: Held = { node, view: { state: "connecting", note: null, host_id: null }, ask, stopped: false, attempt: 0, stop, ended, done: Promise.resolve() };
+    const next: Held = { node, view: { state: "connecting", note: null, host_id: null }, ask, stopped: false, attempt: 0, stop, wake: () => {}, ended, done: Promise.resolve() };
     this.#held.set(node, next);
     next.done = this.#keep(next);
   }
@@ -135,7 +140,7 @@ export class NodeLinks {
   async #pause(held: Held, ms: number): Promise<void> {
     if (held.stopped) return;
     let timer: NodeJS.Timeout | undefined;
-    await Promise.race([held.ended, new Promise<void>((resolve) => { timer = setTimeout(resolve, ms); })]);
+    await Promise.race([held.ended, new Promise<void>((resolve) => { held.wake = resolve; timer = setTimeout(resolve, ms); })]);
     clearTimeout(timer);
   }
 
@@ -187,6 +192,8 @@ export class NodeLinks {
         } else if (held.ask) {
           this.#set(held, { state: "connecting", note: null });
           await this.#run(held, `exec ${KAIROS} peer join ${self} --json`, "").then(() => { held.ask = false; }, (error: Error) => this.#set(held, { note: error.message.slice(0, 300) }));
+          // Its kairosd may have restarted, which locks its key: only a new setup lets it ask.
+          if (held.ask && Date.now() - apartSince > (this.#o.stuckMs ?? STUCK_MS)) return;
         } else this.#set(held, { state: "failed", note: `It is not approved. Run kairos node link ${node} to ask again` });
         let timer: NodeJS.Timeout | undefined;
         await Promise.race([closed, held.ended, new Promise<void>((resolve) => { timer = setTimeout(resolve, this.#o.checkMs ?? CHECK_MS); })]);

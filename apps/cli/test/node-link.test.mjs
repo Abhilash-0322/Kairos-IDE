@@ -102,11 +102,36 @@ test("kairos node link: one approval, links both ways, and comes back after a dr
   await laptop.ok("peer.configure", cmd({ enabled: true }));
   const asked = await cli("node", "link", "build-2");
   assert.equal(asked.code, EXIT.ok, asked.text);
-  const pending = await until("the request", async () => (await laptop.ok("peer.list")).pending_joins[0]);
+  let pending = await until("the request", async () => (await laptop.ok("peer.list")).pending_joins[0]);
   assert.match(asked.text, new RegExp(`waiting for your approval.*${pending.code}`));
   assert.equal(pending.label, "Build 2");
   assert.match(readFileSync(node.ensured, "utf8"), /^ensure\n/, "its services were started first");
   assert.equal(readNodeConfig(here, "build-2").link, true, "the choice outlives kairosd");
+
+  // Not approved: asking again gets a new code at once, not the old answer.
+  const refuse = async () => {
+    await laptop.ok("peer.join_deny", cmd({ join_id: pending.join_id }));
+    await until("the refusal", async () => (await link()).state === "failed");
+  };
+  const askAgain = async (what) => {
+    const again = await cli("node", "link", "build-2");
+    const next = (await laptop.ok("peer.list")).pending_joins[0];
+    assert.ok(next, `${what}: ${again.text}`);
+    assert.notEqual(next.join_id, pending.join_id);
+    assert.match(again.text, new RegExp(`waiting for your approval.*${next.code}`), what);
+    pending = next;
+  };
+  await refuse();
+  await askAgain("over the open connection");
+
+  // Its kairosd restarted meanwhile, so its key is locked and it cannot ask: the setup runs again first.
+  await refuse();
+  const setups = () => readFileSync(node.log, "utf8").split("peer link-setup").length - 1;
+  const setupsBefore = setups();
+  await far.stop();
+  far = await bootNode();
+  await askAgain("after the node's kairosd restarted");
+  assert.ok(setups() > setupsBefore, "the setup ran again");
 
   await laptop.ok("peer.join_approve", cmd({ join_id: pending.join_id }));
   const linked = async () => (await link()).state === "connected" && (await member(far, LAPTOP))?.connected === true;
