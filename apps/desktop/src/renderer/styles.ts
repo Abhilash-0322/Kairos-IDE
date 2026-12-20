@@ -37,3 +37,4 @@ import "./agent-role.css"; // KAI-236: the task orchestrator's icon, its drag, a
 import "./vault/vault.css"; // KAI-298: the Project Vault tab and Vault Manager
 import "./chat/chat.css"; // KAI-299: the Chat view of an agent (Settings › Appearance › Agent view)
 import "./theme/glass.css"; // KAI-223: Liquid Glass, last so it overrides the containers it clears
+import "./theme/no-outlines.css"; // KAI-325 staging preview: remove outlines, borders, and dividers

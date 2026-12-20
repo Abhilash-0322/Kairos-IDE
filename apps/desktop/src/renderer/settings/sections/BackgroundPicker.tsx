@@ -126,7 +126,6 @@ export function BackgroundPicker() {
         <span>Background</span>
         <SettingCaption>
           Sets the window, sidebar, cards, and gray text. Previews show the {shown} appearance.
-          Liquid Glass is Neutral as tinted glass: the apps behind show through on macOS, at the opacity you set.
         </SettingCaption>
       </div>
       <div className="bg-grid" role="radiogroup" aria-label="Background">
@@ -135,8 +134,7 @@ export function BackgroundPicker() {
           return (
             <button key={preset.id} type="button" role="radio" aria-checked={on} className={`bg-option${on ? " on" : ""}`}
               title={preset.detail} onClick={() => pick(preset.id)}>
-              <BackgroundPreview tokens={tokensFor({ preset: preset.id, custom: choice.custom }, shown)} glass={preset.glass === true}
-                glassOpacity={glassOpacityOf(choice)} />
+              <BackgroundPreview tokens={tokensFor({ preset: preset.id, custom: choice.custom }, shown)} />
               <span className="bg-option-label">{preset.label}</span>
             </button>
           );
@@ -147,7 +145,6 @@ export function BackgroundPicker() {
           <span className="bg-option-label">Custom</span>
         </button>
       </div>
-      {choice.preset === "glass" ? <GlassOpacity choice={choice} /> : null}
       {open ? <BackgroundDetails choice={choice} shown={shown} onHide={() => setOpen(false)} /> : null}
     </div>
   );

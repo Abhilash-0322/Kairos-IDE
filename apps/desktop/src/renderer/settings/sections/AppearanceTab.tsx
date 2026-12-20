@@ -19,6 +19,7 @@ import { terminalColorVars, useTerminalTheme } from "../../mobile/terminal-theme
 import type { SettingsContext } from "../model.js";
 import { BackgroundPicker } from "./BackgroundPicker.js";
 import { HighlightPicker } from "./HighlightPicker.js";
+import { StylePicker } from "./StylePicker.js";
 import type { ViewStyle } from "../../shell/view-prefs.js";
 import { AppearanceEditing, useAppearanceChoice, useAppearanceEditor, useCardsChoice } from "../appearance-editor.js"; // KAI-306
 import { OnlyThere } from "../device/OnlyThere.js";
@@ -113,6 +114,7 @@ export function AppearanceCards(props: { detail?: string | undefined; agentView?
         detail={props.detail ?? "System follows your OS appearance. Background sets the window, card, and gray text colors. Highlight color sets buttons, selection, links, and focus rings. Accent colors change status, priority, attention, sync, and progress colors."}>
         <Segmented<ThemeChoice> label="Appearance" value={prefs.theme} choices={THEME_SEGMENTS} onChange={(theme) => update({ theme })} />
         <BackgroundPicker />
+        <StylePicker />
         <HighlightPicker />
         <Segmented<AccentStyle> label="Accent colors" value={prefs.accent} choices={ACCENT_SEGMENTS} onChange={(accent) => update({ accent })} />
         <ul className="appearance-swatches" aria-label="Accent color preview">
