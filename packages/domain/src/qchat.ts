@@ -39,6 +39,33 @@ export const QCHAT_LIMITS = {
   replyChars: 100_000,
 } as const;
 
+/**
+ * KAI-324: how much of each list a turn carries. A list over its limit keeps the newest tasks, since
+ * the ones just started need the Orchestrator most, and says how many it left out and how to list them.
+ */
+export const QCHAT_LIST_LIMITS = {
+  /** Open task keys of one project: about 2 KB, and as many open tasks as the app's queue loads. */
+  taskKeys: 200,
+  /** Tasks the App assistant's open-task list describes. */
+  openTasks: 40,
+  /** Tasks whose open agents are described; every other task with open agents is named with its count. */
+  agentTasks: 30,
+  /** The newest open agents described for one task. */
+  taskAgents: 6,
+} as const;
+
+/** Lists every open task. Without --all the CLI stops at the 100 oldest tasks. */
+export const openTasksCommand = (projectId: string): string =>
+  `kairos task list --project ${projectId} --status backlog --status in-progress --status qa --all`;
+
+/** The tasks a limited list keeps, in the order given: pinned ones, then the newest (task IDs are UUIDv7, so they sort by creation). */
+export function keptTasks<T extends { task_id: string; pinned?: boolean }>(tasks: readonly T[], limit: number): T[] {
+  if (tasks.length <= limit) return [...tasks];
+  const ranked = [...tasks].sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true) || (a.task_id < b.task_id ? 1 : a.task_id > b.task_id ? -1 : 0));
+  const kept = new Set(ranked.slice(0, limit));
+  return tasks.filter((t) => kept.has(t));
+}
+
 /** `watch`: kairosd's note of the agents a watch turn handles (KAI-154); never the user's words. */
 export type QChatRole = "user" | "agent" | "watch";
 
@@ -327,14 +354,21 @@ export type QChatTurnScope =
   | {
     kind: "tab";
     /** The project the desktop shows, if any. */
-    selected: { project_id: string; name: string; task_keys: readonly string[] } | null;
+    selected: { project_id: string; name: string; task_keys: readonly string[]; left_out?: number } | null;
     projects: readonly QChatProjectLine[];
     /** The selected project's signed orchestrator contract, if any. The App assistant never gets one. */
     contract: string | null;
   }
   /** KAI-227: one project's Orchestrator. */
-  | { kind: "project"; project_id: string; name: string; workspace: string | null; task_keys: readonly string[]; contract: string | null }
+  | { kind: "project"; project_id: string; name: string; workspace: string | null; task_keys: readonly string[]; left_out?: number; contract: string | null }
   | { kind: "task"; task_key: string; task_id: string; task_dir: string; project_name: string; contract: string | null };
+
+/** `left_out`: the open tasks a limit kept out of task_keys (KAI-324). */
+function taskKeysText(scope: { project_id: string; task_keys: readonly string[]; left_out?: number }): string {
+  const keys = scope.task_keys.length === 0 ? "none" : scope.task_keys.join(", ");
+  const left = scope.left_out ?? 0;
+  return `Its task keys: ${keys}${left > 0 ? ` (${left} older open task${left === 1 ? "" : "s"} left out; ${openTasksCommand(scope.project_id)} lists them all)` : ""}.`;
+}
 
 /** The scope lines ahead of the request (FQ sendQueueAgentMessage's taskScope and scope). */
 export function qchatScopeText(scope: QChatTurnScope): string {
@@ -344,20 +378,20 @@ export function qchatScopeText(scope: QChatTurnScope): string {
       + `Context folder: ${scope.task_dir}.\nApply changes only when requested.\n\n${contract}`;
   }
   if (scope.kind === "project") {
-    return `Your project: ${scope.name} (${scope.project_id})${scope.workspace ? `, workspace ${scope.workspace}` : ""}. Its task keys: ${scope.task_keys.length === 0 ? "none" : scope.task_keys.join(", ")}.\n${contract}`
-      + `List its tasks with kairos task list --project ${scope.project_id}; new tasks go to this project.`;
+    return `Your project: ${scope.name} (${scope.project_id})${scope.workspace ? `, workspace ${scope.workspace}` : ""}. ${taskKeysText(scope)}\n${contract}`
+      + `List its open tasks with ${openTasksCommand(scope.project_id)}; new tasks go to this project.`;
   }
   const catalog = scope.projects.map((p) => `- ${p.name} (${p.project_id})${p.workspace ? `: workspace ${p.workspace}` : ""}`).join("\n");
   const selected = scope.selected === null ? "Selected project: none."
-    : `Selected project: ${scope.selected.name} (${scope.selected.project_id}). Its task keys: ${scope.selected.task_keys.length === 0 ? "none" : scope.selected.task_keys.join(", ")}.`;
+    : `Selected project: ${scope.selected.name} (${scope.selected.project_id}). ${taskKeysText(scope.selected)}`;
   return `${selected}\nProjects, all readable without changing the UI selection:\n${catalog === "" ? "none" : catalog}\n${contract}`
-    + "Read the project named in the user's request with kairos task list --project <project_id>; new tasks go to the selected project unless the user names another.";
+    + `Read the project named in the user's request with ${openTasksCommand("<project_id>")}; new tasks go to the selected project unless the user names another.`;
 }
 
 const supportRule = (supportDir: string): string =>
   `You read and change Kairos only through the \`kairos\` command line, which talks to kairosd; \`kairos --help\` lists every command, and \`--json\` prints one object. Never edit kairos.db, settings.json, or other files under the Kairos support directory (${supportDir}) by hand; the only files you may edit there are a task's plan.md, agent-log.md, and data.md.`;
 
-const QUEUE_RULES = `Queue order: \`kairos task list --project <project_id> --status backlog --status in-progress --status qa --json\` lists a project's open tasks with each task's task_id, key, revision, pinned flag, and order_key; the queue shows pinned tasks first, then ascending order_key compared as plain ASCII strings. When the user asks to reorder, move a task with \`kairos task update <task_id> --revision N --order-key <key>\`, choosing a key that sorts strictly between its new neighbors' keys (only 0-9, A-Z, a-z; never end a key in 0). Pin with \`--pin\` only when the user wants a task to stay on top, and \`--unpin\` to remove that. Run task list again afterward and fix the order before replying if it does not match what you report.
+const QUEUE_RULES = `Queue order: \`kairos task list --project <project_id> --status backlog --status in-progress --status qa --all --json\` lists a project's open tasks with each task's task_id, key, revision, pinned flag, and order_key; the queue shows pinned tasks first, then ascending order_key compared as plain ASCII strings. When the user asks to reorder, move a task with \`kairos task update <task_id> --revision N --order-key <key>\`, choosing a key that sorts strictly between its new neighbors' keys (only 0-9, A-Z, a-z; never end a key in 0). Pin with \`--pin\` only when the user wants a task to stay on top, and \`--unpin\` to remove that. Run task list again afterward and fix the order before replying if it does not match what you report.
 
 Task fields: \`kairos task update <task_id> --revision N [--title <title>] [--priority critical|high|medium|low] [--summary <text>]\`, and \`kairos task status <task_id|KEY> backlog|in-progress|qa|resolved|cancelled\`. A stale --revision fails; re-read the task and retry once. Create a task with \`kairos task create --project <project_id> --title <title> [--summary <text>] [--priority <p>]\`, then write its plan.md (What, Why, How, Success criteria) at the path the command prints, so the task has context before any agent starts. Resolving or cancelling a task retires its agents' worktrees, so do it only when the user asks.`;
 
@@ -475,28 +509,37 @@ export function qchatDocsCatalog(links: readonly QChatDocLink[]): string {
 }
 
 /** KAI-154: an App-assistant turn's open-task list for the selected project. */
-export function qchatOpenTasks(projectName: string, tasks: readonly { key: string; title: string; status: string; priority?: string | null }[], limit = 40): string {
-  if (tasks.length === 0) return `Open tasks in ${projectName}: none.\n`;
-  const lines = tasks.slice(0, limit).map((t) => `- ${t.key}: ${joinDisplayParts([clipped(t.title, 90), t.status, ...(t.priority ? [t.priority] : [])])}`);
-  const more = tasks.length > limit ? `\n(${tasks.length - limit} more; kairos task list --project <project_id>)` : "";
-  return `Open tasks in ${projectName}, queue order:\n${lines.join("\n")}${more}\n`;
+export function qchatOpenTasks(project: { project_id: string; name: string }, tasks: readonly { task_id: string; key: string; title: string; status: string; priority?: string | null; pinned?: boolean }[], limit: number = QCHAT_LIST_LIMITS.openTasks): string {
+  if (tasks.length === 0) return `Open tasks in ${project.name}: none.\n`;
+  const lines = keptTasks(tasks, limit).map((t) => `- ${t.key}: ${joinDisplayParts([clipped(t.title, 90), t.status, ...(t.priority ? [t.priority] : [])])}`);
+  const more = tasks.length > limit ? `\n(${tasks.length - limit} older left out; ${openTasksCommand(project.project_id)} lists them all)` : "";
+  return `Open tasks in ${project.name}, queue order:\n${lines.join("\n")}${more}\n`;
 }
 
-/** KAI-154: every agent the orchestrator supervises, one line each, for a user's orchestrator turn. */
-export function qchatAgentsOverview(tasks: readonly QChatSnapshotTask[], limit = 30): string {
+/**
+ * KAI-154: every agent the orchestrator supervises, one line each, for a user's orchestrator turn.
+ * KAI-324: the limit counts only tasks with open agents, the ones with the newest agents come first,
+ * and a task over the limit is still named, so none drops out because of its age.
+ */
+export function qchatAgentsOverview(tasks: readonly QChatSnapshotTask[], limit: number = QCHAT_LIST_LIMITS.agentTasks): string {
+  // Agents come oldest first with UUIDv7 IDs, so the last one's ID dates the task's newest agent.
+  const rows = tasks.map((task) => ({ task, open: task.agents.filter((a) => a.resolved !== true) })).filter((r) => r.open.length > 0)
+    .sort((a, b) => { const x = a.open.at(-1)!.agent_id, y = b.open.at(-1)!.agent_id; return x < y ? 1 : x > y ? -1 : 0; });
+  if (rows.length === 0) return "Agents you supervise: none in open tasks.\n";
   const lines: string[] = [];
-  for (const task of tasks.slice(0, limit)) {
-    const open = task.agents.filter((a) => a.resolved !== true);
-    if (open.length === 0) continue;
+  for (const { task, open } of rows.slice(0, limit)) {
     lines.push(`- ${task.key} ${joinDisplayParts([clipped(task.title, 70), task.status])}`);
-    for (const agent of open.slice(-6)) {
+    for (const agent of open.slice(-QCHAT_LIST_LIMITS.taskAgents)) {
       const name = agent.title ? ` "${clipped(agent.title, 50)}"` : "";
       const summary = clipped(agent.summary, 100);
       lines.push(`  ${agent.agent_id}${name} ${joinDisplayParts([agent.provider ?? "?", agent.status ?? "unknown"])}${summary ? ` — ${summary}` : ""}`);
     }
+    const older = open.length - QCHAT_LIST_LIMITS.taskAgents;
+    if (older > 0) lines.push(`  (${older} older agent${older === 1 ? "" : "s"} left out; kairos session list --task ${task.key} --all)`);
   }
-  if (lines.length === 0) return "Agents you supervise: none in open tasks.\n";
-  return `Agents you supervise (open tasks; kairos session list --task <KEY> for sessions):\n${lines.join("\n")}\n`;
+  const rest = rows.slice(limit);
+  if (rest.length > 0) lines.push(`- ${rest.length} more task${rest.length === 1 ? "" : "s"} with agents, as KEY (agents): ${rest.map((r) => `${r.task.key} (${r.open.length})`).join(", ")}`);
+  return `Agents you supervise (open tasks, newest agents first; kairos session list --task <KEY> for sessions):\n${lines.join("\n")}\n`;
 }
 
 /** KAI-227: one project's Orchestrator as the All Orchestrator sees it. */

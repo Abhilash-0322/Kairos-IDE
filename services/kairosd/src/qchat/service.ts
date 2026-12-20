@@ -27,7 +27,7 @@ import { kspError } from "@kairos/ksp/ksp";
 import type { AgentView } from "@kairos/domain";
 import {
   autoClearDue, clipped, conversationKey, isDirectProviderLimitReply, nextDefaultTitle, orchestratorScope, parseConversationKey, parseEscalations, QCHAT_ID_PATTERN, QCHAT_LIMITS,
-  QCHAT_ORCHESTRATOR_COLOR_DEFAULT, QCHAT_ORCHESTRATOR_TAB_ID, QCHAT_PROVIDER_LABELS, QCHAT_WATCH, QCHAT_WATCH_REASON_LABELS, qchatAgentsOverview, qchatDocsCatalog,
+  QCHAT_ORCHESTRATOR_COLOR_DEFAULT, QCHAT_ORCHESTRATOR_TAB_ID, QCHAT_PROVIDER_LABELS, QCHAT_WATCH, QCHAT_LIST_LIMITS, QCHAT_WATCH_REASON_LABELS, keptTasks, qchatAgentsOverview, qchatDocsCatalog,
   mergeLookingAt, qchatLiveHeadline, qchatLiveLines, qchatLookingAt, qchatModelDefaults, qchatOpenTasks, qchatOrchestratorsOverview, qchatOutsideTasks, qchatRecap, qchatSettingsCatalog, qchatSnapshot, qchatTurnPrompt, qchatWatchEvent,
   tabTitleFrom, taskKeysIn, watchNote,
   type QChatDocLink, type QChatEscalation, type QChatEscalationLine, type QChatLiveLine, type QChatMessage, type QChatMode, type QChatProvider,
@@ -205,10 +205,10 @@ const LIVE_TICK_MS = 1_000;
 const SWEEP_MS = 60_000;
 const RECOVERY_POLL_MS = 1_000;
 const RECENT_COMMANDS = 256;
-const PROJECT_TASK_KEYS = 80;
 /** KAI-227: project Orchestrators in one state's strip (the schema's bound). */
 const PROJECTS_SHOWN = 200;
-const OVERVIEW_TASKS = 30;
+/** KAI-324: task reads one overview sends at once; every open task is read, since only its agents say whether it is listed. */
+const OVERVIEW_READS = 30;
 const OPEN_STATUSES = new Set(["backlog", "in-progress", "qa"]);
 /** KAI-227: the All Orchestrator's conversation. */
 const ALL: QChatScope = { kind: "tab", tab_id: QCHAT_ORCHESTRATOR_TAB_ID };
@@ -748,6 +748,18 @@ export function createQChatService(options: QChatServiceOptions): QChatService {
     };
   }
 
+  /** KAI-324: a project's open task keys in queue order; over the limit, the oldest are counted instead. */
+  function listedKeys(open: readonly TaskRow[]): { task_keys: string[]; left_out: number } {
+    const kept = keptTasks(open, QCHAT_LIST_LIMITS.taskKeys);
+    return { task_keys: kept.map((t) => t.key), left_out: open.length - kept.length };
+  }
+
+  async function agentsOverview(open: readonly TaskRow[]): Promise<string> {
+    const tasks: QChatSnapshotTask[] = [];
+    for (let i = 0; i < open.length; i += OVERVIEW_READS) tasks.push(...await Promise.all(open.slice(i, i + OVERVIEW_READS).map(snapshotTask)));
+    return qchatAgentsOverview(tasks);
+  }
+
   /** The documentation block for some projects, or "" when there is nothing to link. */
   function docsBlock(projects: readonly DocProject[]): string {
     try { return qchatDocsCatalog(docs(projects)); } catch { return ""; }
@@ -775,12 +787,12 @@ export function createQChatService(options: QChatServiceOptions): QChatService {
       const open = openIn(project.project_id);
       turnScope = {
         kind: "project", project_id: project.project_id, name: project.name, workspace: repository,
-        task_keys: (watch === null ? open.slice(0, PROJECT_TASK_KEYS).map((t) => t.key) : [...new Set(watch.map((i) => i.task_key))]),
+        ...(watch === null ? listedKeys(open) : { task_keys: [...new Set(watch.map((i) => i.task_key))] }),
         contract: await options.contract(project.project_id).catch(() => null),
       };
       cwd = repository;
       if (watch === null) {
-        blocks.push(qchatAgentsOverview(await Promise.all(open.slice(0, OVERVIEW_TASKS).map(snapshotTask)), OVERVIEW_TASKS));
+        blocks.push(await agentsOverview(open));
         const outside = taskKeysIn(text, byKey.keys()).map((key) => byKey.get(key)!).filter((t) => t.project_id !== project.project_id);
         blocks.push(qchatOutsideTasks(outside.map((t) => ({ key: t.key, project_name: projects.find((p) => p.project_id === t.project_id)?.name ?? t.project_id }))));
       }
@@ -807,7 +819,7 @@ export function createQChatService(options: QChatServiceOptions): QChatService {
       const open = openIn(selected?.project_id ?? null);
       turnScope = {
         kind: "tab",
-        selected: selected === undefined ? null : { project_id: selected.project_id, name: selected.name, task_keys: open.slice(0, PROJECT_TASK_KEYS).map((t) => t.key) },
+        selected: selected === undefined ? null : { project_id: selected.project_id, name: selected.name, ...listedKeys(open) },
         projects: lines,
         // Each project's contract belongs to its own Orchestrator; All has none.
         contract: null,
@@ -823,10 +835,10 @@ export function createQChatService(options: QChatServiceOptions): QChatService {
               needs_you: watchState.escalations.filter((e) => e.project_id === p.project_id).map((e) => `${e.task_key === null ? "" : `${e.task_key}: `}${e.text}`),
             };
           })));
-          blocks.push(qchatAgentsOverview(await Promise.all(open.slice(0, OVERVIEW_TASKS).map(snapshotTask)), OVERVIEW_TASKS));
+          blocks.push(await agentsOverview(open));
         }
       } else {
-        if (selected !== undefined) blocks.push(qchatOpenTasks(selected.name, open));
+        if (selected !== undefined) blocks.push(qchatOpenTasks(selected, open));
         let values: Record<string, unknown> = {};
         try { values = options.values?.() ?? {}; } catch { values = {}; }
         blocks.push(qchatSettingsCatalog(values));

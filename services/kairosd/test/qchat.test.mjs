@@ -800,6 +800,60 @@ async function code(promise) {
     assert.deepEqual((await next.get(REQUEST, {})).orchestrator.projects.map((p) => [p.project_id, p.responding]), [["p1", false]]);
   });
 
+  // --- KAI-324: the newest tasks stay in every list ---------------------------------------------
+
+  /** `n` open tasks in queue order (oldest first), each with the open agents `agents(i)` gives it. */
+  const manyTasks = (n, agents = () => 0) => {
+    const tasks = Array.from({ length: n }, (_, i) => {
+      const at = String(i + 1).padStart(4, "0");
+      return { task_id: `t-${at}`, project_id: "p1", key: `KAI-${i + 1}`, title: `Task ${i + 1}`, status: "backlog", priority: "medium", revision: 0, order_key: at, pinned: i === 0, archived: false };
+    });
+    const agentsOf = (task) => Array.from({ length: agents(Number(task.order_key)) }, (_, a) => ({ agent_id: `a-${task.order_key}-${a}`, task_id: task.task_id, provider: "claude", title: `Agent ${a}`, description: null, stage: "running", activity: null, resolution: null, runtime: null }));
+    return { ...twoProjects(), tasksAfter: async () => tasks, task: async (id) => { const task = tasks.find((x) => x.task_id === id); return { ...task, agents: agentsOf(task) }; } };
+  };
+  const promptFor = async (t, identity, body) => {
+    const { s, runner } = service(t, { identity, settings: orchestratorSettings(false) });
+    await s.send(REQUEST, cmd({ text: "status?", ...body }));
+    await s.idle();
+    return runner.turns[0].prompt;
+  };
+  const keysOf = (prompt) => /Its task keys: ([A-Z0-9, -]+)/.exec(prompt)[1].trim().split(", ");
+
+  for (const [name, body] of [["a project's Orchestrator", { conversation: "project:p1", project_id: "p1" }], ["the chat for a selected project", { conversation: "tab:main", project_id: "p1" }]]) {
+    test(`KAI-324: ${name} gets every key of 84 open tasks, and over the limit the newest with a count of the rest`, async (t) => {
+      const all = keysOf(await promptFor(t, manyTasks(84), body));
+      assert.deepEqual([all.length, all[0], all.at(-1)], [84, "KAI-1", "KAI-84"]);
+
+      const prompt = await promptFor(t, manyTasks(230), body);
+      const keys = keysOf(prompt);
+      assert.equal(keys.length, 200);
+      assert.deepEqual([keys[0], keys[1], keys.at(-1)], ["KAI-1", "KAI-32", "KAI-230"], "the pinned task, then the newest, in queue order");
+      assert.match(prompt, /KAI-230 \(30 older open tasks left out; kairos task list --project p1 --status backlog --status in-progress --status qa --all lists them all\)\./);
+    });
+  }
+
+  for (const [name, body] of [["a project's Orchestrator", { conversation: "project:p1", project_id: "p1" }], ["the All Orchestrator", { conversation: "tab:orchestrator" }]]) {
+    test(`KAI-324: ${name} hears of every task with an open agent, however many older tasks there are`, async (t) => {
+      const overview = (prompt) => /Agents you supervise[^\n]*\n((?:[- ] ?[^\n]*\n)+)/.exec(prompt)[1];
+      const two = overview(await promptFor(t, manyTasks(84, (i) => (i === 2 || i === 84 ? 1 : 0)), body));
+      assert.deepEqual([...two.matchAll(/^- (KAI-\d+)/gm)].map((m) => m[1]), ["KAI-84", "KAI-2"], "newest agents first");
+      assert.ok(two.includes("a-0084-0") && two.includes("a-0002-0"));
+
+      const many = overview(await promptFor(t, manyTasks(84, (i) => (i > 40 ? 1 : 0)), body));
+      for (let i = 41; i <= 84; i += 1) assert.match(many, new RegExp(`\\bKAI-${i}\\b`));
+      assert.equal([...many.matchAll(/^ {2}a-/gm)].length, 30, "30 tasks are described");
+      assert.match(many, /- 14 more tasks with agents, as KEY \(agents\): KAI-54 \(1\), /);
+    });
+  }
+
+  test("KAI-324: the App assistant's open-task list keeps the newest tasks and counts the rest", async (t) => {
+    const prompt = await promptFor(t, manyTasks(84), { conversation: "tab:main", project_id: "p1" });
+    const block = prompt.slice(prompt.indexOf("Open tasks in Kairos"));
+    for (const line of ["- KAI-1: Task 1 ", "- KAI-46: Task 46 ", "- KAI-84: Task 84 "]) assert.ok(block.includes(line), line);
+    assert.ok(!block.includes("- KAI-45: "));
+    assert.match(block, /\n\(44 older left out; kairos task list --project p1 --status backlog --status in-progress --status qa --all lists them all\)\n/);
+  });
+
   test("KAI-227: All sees every Orchestrator and messages one; the reply is posted in All's chat unless the asking turn read it", async (t) => {
     const runner = fakeRunner({ hold: true });
     const { s } = service(t, { runner, identity: twoProjects(), settings: orchestratorSettings(false) });
