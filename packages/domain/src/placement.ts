@@ -51,7 +51,8 @@ export interface PlacementInput {
   cwd: string;
   /**
    * KAI-099 (I3): the project the caller selected, or null. When set, placement stays inside it:
-   * a task or checkout that belongs to another project answers `blocked-conflict`.
+   * a task of another project, or a checkout only other projects use, answers `blocked-conflict`.
+   * KAI-323: a checkout the selected project uses places there, however many other projects share it.
    */
   project_id: string | null;
   /** KAI-099 (N2): the caller sent `cwd` itself; with `project_id`, the cwd must be that project's. */
@@ -88,7 +89,7 @@ export interface PlacementDecision {
   message: string;
   remediation: string | null;
   project: { project_id: string; name: string; task_prefix: string; inbox: boolean; created: boolean } | null;
-  /** Projects the working directory matched when the answer is `ambiguous`. */
+  /** Projects the working directory matched when the answer is `ambiguous` (no project was selected). */
   candidates: string[];
   task: (TaskView & { created: boolean }) | null;
   agent_id: string | null;
@@ -167,7 +168,7 @@ export interface PlacementPlan {
   candidates: string[];
   repository: PlacementRepository | null;
   create: { title: string } | null;
-  /** KAI-099 (I3): the other project that a project-scoped placement collided with. */
+  /** KAI-099 (I3): the other projects that a project-scoped placement collided with. */
   conflict?: { selected: string; others: string[]; via: "task" | "checkout" };
 }
 
@@ -213,23 +214,21 @@ export function decidePlacement(facts: PlacementFacts): PlacementPlan {
     const repo = matchingRepository(p, cwd);
     return repo === null ? [] : [{ project: p, repo }];
   });
-  if (hits.length > 1) {
-    const ambiguous: PlacementPlan = { status: "blocked-conflict", reason: "ambiguous", project: null, candidates: hits.map((h) => h.project.project_id).sort(), repository: null, create: null };
-    if (scope === null) return ambiguous;
-    const others = hits.filter((h) => h.project.project_id !== scope.project_id).map((h) => h.project.name).sort();
-    return { ...ambiguous, project: scope, conflict: { selected: scope.name, others, via: "checkout" } };
+  // KAI-323: the selection settles which project a shared checkout means, so other matches don't count.
+  const own = scope === null ? undefined : hits.find((h) => h.project.project_id === scope.project_id);
+  if (scope !== null && own === undefined) {
+    // The selected project's own checkout should match it; anything else never routes to the inbox.
+    if (hits.length === 0) return { status: "project-inbox", reason: noRepo, project: scope, candidates: [], repository: null, create: null };
+    const others = hits.map((h) => h.project.name).sort();
+    return { status: "blocked-conflict", reason: "conflicting", project: scope, candidates: [], repository: null, create: null, conflict: { selected: scope.name, others, via: "checkout" } };
+  }
+  if (own === undefined && hits.length > 1) {
+    return { status: "blocked-conflict", reason: "ambiguous", project: null, candidates: hits.map((h) => h.project.project_id).sort(), repository: null, create: null };
   }
   const prompt = input.prompt.trim();
   const create = input.create && prompt.length > 0 ? { title: titleFromPrompt(prompt) } : null;
-  if (scope !== null) {
-    // The selected project's own checkout should match it; anything else never routes to Other.
-    if (hits.length === 0) return { status: "project-inbox", reason: noRepo, project: scope, candidates: [], repository: null, create: null };
-    if (hits[0]!.project.project_id !== scope.project_id) {
-      return { status: "blocked-conflict", reason: "conflicting", project: scope, candidates: [], repository: null, create: null, conflict: { selected: scope.name, others: [hits[0]!.project.name], via: "checkout" } };
-    }
-  }
   if (hits.length === 0) return { status: "project-inbox", reason: noRepo, project: "inbox", candidates: [], repository: null, create };
-  const hit = hits[0]!;
+  const hit = own ?? hits[0]!;
   if (create === null) return { status: "project-inbox", reason: "no-task", project: hit.project, candidates: [], repository: hit.repo, create: null };
   return { status: "placed", reason: "created-task", project: hit.project, candidates: [], repository: hit.repo, create };
 }
@@ -262,14 +261,13 @@ const MESSAGES: Record<PlacementReason, { message: string; remediation: string |
   },
 };
 
-/** KAI-099 (I3): a project-scoped conflict names the selected project and the other one. */
-function conflictText(conflict: NonNullable<PlacementPlan["conflict"]>, reason: PlacementReason): { message: string; remediation: string } {
-  const others = conflict.others.join(" and ");
-  if (reason === "ambiguous") {
-    return { message: `The working directory matches the selected project ${conflict.selected} and also ${others}.`, remediation: "Choose the task explicitly with --task <id>, or give each project its own repository, before writing." };
-  }
+/** KAI-099 (I3): a project-scoped conflict names the selected project and the others. */
+function conflictText(conflict: NonNullable<PlacementPlan["conflict"]>): { message: string; remediation: string } {
   const what = conflict.via === "task" ? "the named task belongs to" : "the working directory belongs to";
-  return { message: `The selected project is ${conflict.selected}, but ${what} ${others}.`, remediation: `Pick ${others} as the project, or name a task of ${conflict.selected}.` };
+  return {
+    message: `The selected project is ${conflict.selected}, but ${what} ${conflict.others.join(" and ")}.`,
+    remediation: `Pick ${conflict.others.join(" or ")} as the project, or name a task of ${conflict.selected}.`,
+  };
 }
 
 // ---------------------------------------------------------------- reads
@@ -456,7 +454,7 @@ export function resolvePlacement(tx: DomainTx, raw: unknown): PlacementDecision 
   let task: PlacementDecision["task"] = found === null ? null : { ...found.task, created: false };
   if (plan.create !== null && project !== null) task = { ...createPlacedTask(tx, project.project_id, project.task_prefix, plan.create.title), created: true };
   const held = plan.status === "blocked-conflict" ? { workspace: null, agent_id: found?.agent_id ?? null } : workspaceFor(tx, found?.agent_id ?? null, input.cwd_repository, task?.task_id ?? null);
-  const text = plan.conflict === undefined ? MESSAGES[plan.reason] : conflictText(plan.conflict, plan.reason);
+  const text = plan.conflict === undefined ? MESSAGES[plan.reason] : conflictText(plan.conflict);
   return {
     status: plan.status,
     cwd: input.cwd,
