@@ -133,9 +133,9 @@ test("mobile automatically syncs desktop appearance on connect and on live setti
   assert.equal(daemon.updates.length, updatesBefore + 2);
 
   // Changing appearance on a synced operate phone updates desktop live too.
-  mobileStores.background.update({ preset: "sand" });
+  mobileStores.background.update({ preset: "slate" });
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(desktopStores.background.current.preset, "sand");
+  assert.equal(desktopStores.background.current.preset, "slate");
 
   desktop.dispose();
   mobile.dispose();
