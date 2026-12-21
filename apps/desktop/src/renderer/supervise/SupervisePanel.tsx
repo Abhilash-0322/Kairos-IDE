@@ -268,6 +268,9 @@ function Tile(props: {
     if (plan.confirm !== null) setPending(plan);
     else props.onResolve(tile, plan);
   };
+  // KAI-335: the status opens the same menu as the pane's ⋯ button or icon.
+  const menuItems = () => resolveItems({ plans, roleItems, othersLive: otherLiveAgents(task, agent as QueueAgent), control, onRun: toggleRun, onRequest: request });
+  const statusMenu = { ariaLabel: `Status and actions for ${name}`, align: "end" as const, contextMenu: true, disabled: props.resolving !== null, items: menuItems };
   // KAI-236: the role in both menus, its icon in the strip below the terminal, and the pane as a place to drop it.
   const roleItems = roleMenuItems(props.bridge, props.model, agent as QueueAgent);
   const orchestrates = isOrchestrator(agent as QueueAgent);
@@ -306,7 +309,8 @@ function Tile(props: {
           <>
             <span className="sv-min-name">{tile.key === task.task_id ? task.title : props.level === "tasks" ? `${task.title} › ${name}` : name}</span>
             {tile.agentCount !== null ? <span className="sv-count">{plural(tile.agentCount, "agent", "agents")}</span> : null}
-            <span className={`sv-state tone-${glance.tone}`} title={runsOnText(device)}>{control?.note ?? joinDisplayParts([glance.word, ...(glance.since === null ? [] : [formatAge(now - glance.since)])])}</span>
+            <MenuButton {...statusMenu} className={`sv-state tone-${glance.tone}`} title={`${runsOnText(device)}\nClick for this agent's actions`}
+              label={control?.note ?? joinDisplayParts([glance.word, ...(glance.since === null ? [] : [formatAge(now - glance.since)])])} />
           </>
         ) : (
           <>
@@ -334,7 +338,7 @@ function Tile(props: {
           </span>
           {props.orchestrator !== null ? <span className="sv-orchestrator" title={`The Orchestrator is looking at this ${props.level === "tasks" ? "task" : "agent"}`}>Orchestrator</span> : null}
           <DeviceTag device={device} now={now} className="sv-device" />
-          <span className={`sv-status tone-${statusTone(status, tile.records)}`} title={fullStatus}>{statusText}</span>
+          <MenuButton {...statusMenu} className={`sv-status tone-${statusTone(status, tile.records)}`} title={`${fullStatus}\nClick for this agent's actions`} label={statusText} />
           <ResolveButton control={control} onRun={toggleRun} plans={plans} roleItems={roleItems} name={name} othersLive={otherLiveAgents(task, agent as QueueAgent)} busy={props.resolving} onRequest={request} />
         </div>
           </>
@@ -367,7 +371,7 @@ function Tile(props: {
             ariaLabel={control === null ? `Actions for ${name}` : `${RUN_WORD[control.action]} agent ${name}`}
             title={joinDisplayParts([name, agentLabel(agent), ...(control === null ? ["click for its actions"] : [control.title, "right-click for Done and more"])])}
             {...(control === null ? {} : { onPrimary: toggleRun })}
-            items={() => resolveItems({ plans, roleItems, othersLive: otherLiveAgents(task, agent as QueueAgent), control, onRun: toggleRun, onRequest: request })}
+            items={menuItems}
             label={control === null ? <ProviderGlyph provider={agentGlyphKey(agent)} /> : (
               <>
                 <span className="sv-run-glyph"><ProviderGlyph provider={agentGlyphKey(agent)} /></span>
