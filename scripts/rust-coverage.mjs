@@ -27,8 +27,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const SOURCES = "services/kairos-pty/rust/src";
 const BASELINE = "scripts/rust-coverage-baseline.json";
 export const THRESHOLD = 30;
-/** Score movement below this is timing noise: which retry or timer branch a run happened to reach. */
-export const NOISE = 2;
+/** Score movement up to this is timing noise: which timer branch a run happened to reach. Two runs of the same code moved Host::settle by 2.2. */
+export const NOISE = 5;
 
 const SUITES = [
   { name: "conformance", cwd: "conformance", files: ["test/pty-conformance.test.mjs", "test/packaging/rust-host-stubs.test.mjs"] },
