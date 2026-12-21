@@ -200,6 +200,10 @@ pub const CONTROL_REQUESTS: &[&str] = &[
     "file.outputs.list",
     "file.outputs.read",
     "file.outputs.open",
+    // KAI-338: chat file links resolve to a Kairos FileRoot (Query) and double-click / outside-root
+    // links open or reveal files on this Mac through /usr/bin/open (receipted Mutation).
+    "file.resolve",
+    "file.open",
     // KAI-193 L4 (M21 section 10): Settings › Devices and the title-bar sync pill. The rows ship
     // dark; an older kairosd answers that it does not know them, and the screen says "not
     // available yet". sync.* is L1's, peer.* is L2's, and sync.files.conflicts is L3's.
@@ -266,6 +270,9 @@ pub const KAI193_CONTROL_REQUESTS: &[&str] = &[
 
 /// KAI-156 lane D's entries above (the task outputs view).
 pub const KAI156_CONTROL_REQUESTS: &[&str] = &["file.outputs.list", "file.outputs.read", "file.outputs.open"];
+
+/// KAI-338's entries above (chat file links and Review Worktree double-click native open).
+pub const KAI338_CONTROL_REQUESTS: &[&str] = &["file.resolve", "file.open"];
 
 /// KAI-122 lane H's entry above (the binary file viewers' byte read).
 pub const KAI122_CONTROL_REQUESTS: &[&str] = &["file.read_bytes"];

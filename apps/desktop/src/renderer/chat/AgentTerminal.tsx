@@ -9,6 +9,8 @@ import { TerminalView, type EarlierState, type TerminalViewHandle } from "../Ter
 import { chatTranscript, dialogRow, type ChatSnapshot } from "../terminal-chat.js";
 import { ChatView } from "./ChatView.js";
 import { chatStyle, useChatPrefs, type AgentView } from "./chat-prefs.js";
+import type { ChatFileLink } from "./file-links.js";
+import type { ReactNode } from "react";
 
 /** Providers whose screens the chat reads (terminal-chat.ts); a plain command stays a terminal. */
 export const CHAT_PROVIDERS: ReadonlySet<string> = new Set(["claude", "codex", "kimi", "copilot", "gemini", "antigravity"]);
@@ -55,8 +57,11 @@ export function AgentTerminal(props: TerminalProps & {
   composer?: boolean;
   /** The empty composer's hint. */
   placeholder?: string | undefined;
+  /** KAI-338: clickable file links in the Chat view. */
+  onOpenFileLink?: ((link: ChatFileLink) => void) | undefined;
+  fileLinkNotice?: ReactNode;
 }) {
-  const { provider, view, busy, ended, compact, composer, placeholder, handleRef, ...terminal } = props;
+  const { provider, view, busy, ended, compact, composer, placeholder, handleRef, onOpenFileLink, fileLinkNotice, ...terminal } = props;
   const prefs = useChatPrefs();
   const chat = chatSupported(provider) && (view ?? prefs.view) === "chat";
   const [snapshot, setSnapshot] = useState<ChatSnapshot | null>(null);
@@ -100,6 +105,8 @@ export function AgentTerminal(props: TerminalProps & {
           onUserScroll={terminal.onUserScroll}
           earlier={earlier}
           onEarlier={() => handle.current?.showEarlier()}
+          onOpenFileLink={onOpenFileLink}
+          fileLinkNotice={fileLinkNotice}
           style={chatStyle(prefs)}
         />
       ) : null}

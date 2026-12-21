@@ -11,6 +11,7 @@ import type { ApprovalDialog } from "@kairos/domain/approval-dialog";
 import { IconArrowUp, IconCopy, IconStopSquare } from "../queue/icons.js";
 import type { EarlierState } from "../TerminalView.js";
 import { chatText, type ChatEntry, type ChatLine, type ChatRun, type ChatTranscript } from "../terminal-chat.js";
+import { chatFileLinkTitle, splitChatLinks, type ChatFileLink } from "./file-links.js";
 
 const LIST_ITEM = /^([-*•◦▪‣]|\d{1,3}[.)])\s+/u;
 /** The composer grows with its text up to this height, then scrolls. */
@@ -18,9 +19,17 @@ const COMPOSER_MAX_PX = 200;
 /** Within this many pixels of the end, the log follows new text. */
 const PIN_SLACK = 24;
 
-function Runs(props: { runs: readonly ChatRun[] }): ReactNode {
+function Runs(props: { runs: readonly ChatRun[]; onOpenFileLink?: ((link: ChatFileLink) => void) | undefined }): ReactNode {
+  const { onOpenFileLink } = props;
   return props.runs.map((run, i) => {
-    let node: ReactNode = run.text;
+    const content: ReactNode = onOpenFileLink === undefined ? run.text : splitChatLinks(run.text).map((seg, j) => (
+      seg.kind === "text" ? <Fragment key={j}>{seg.text}</Fragment> : (
+        <button key={j} type="button" className="chat-file-link" title={chatFileLinkTitle(seg.link)} onClick={() => onOpenFileLink(seg.link)}>
+          {seg.label}
+        </button>
+      )
+    ));
+    let node: ReactNode = content;
     if (run.code) node = <code>{node}</code>;
     if (run.italic) node = <em>{node}</em>;
     if (run.bold) node = <strong>{node}</strong>;
@@ -43,7 +52,7 @@ function withoutMarker(line: ChatLine, marker: string): ChatRun[] {
 }
 
 /** An agent's reply as paragraphs, list items, and monospace blocks (tables, code). */
-export function ReplyBody(props: { lines: readonly ChatLine[] }): ReactNode {
+export function ReplyBody(props: { lines: readonly ChatLine[]; onOpenFileLink?: ((link: ChatFileLink) => void) | undefined }): ReactNode {
   const out: ReactNode[] = [];
   const lines = props.lines;
   for (let i = 0; i < lines.length; i += 1) {
@@ -62,12 +71,12 @@ export function ReplyBody(props: { lines: readonly ChatLine[] }): ReactNode {
       out.push(
         <div key={i} className="chat-li" style={line.indent > 0 ? { marginLeft: `${line.indent * 0.5}em` } : undefined}>
           <span className="chat-li-mark" aria-hidden={mark === "•" || undefined}>{mark}</span>
-          <span><Runs runs={withoutMarker(line, item[0])} /></span>
+          <span><Runs runs={withoutMarker(line, item[0])} onOpenFileLink={props.onOpenFileLink} /></span>
         </div>,
       );
       continue;
     }
-    out.push(<p key={i} style={line.indent > 0 ? { marginLeft: `${line.indent * 0.5}em` } : undefined}><Runs runs={line.runs} /></p>);
+    out.push(<p key={i} style={line.indent > 0 ? { marginLeft: `${line.indent * 0.5}em` } : undefined}><Runs runs={line.runs} onOpenFileLink={props.onOpenFileLink} /></p>);
   }
   return out;
 }
@@ -82,13 +91,13 @@ function CopyButton(props: { text: string }) {
   );
 }
 
-function Entry(props: { entry: ChatEntry; agentName: string; showName: boolean }) {
+function Entry(props: { entry: ChatEntry; agentName: string; showName: boolean; onOpenFileLink?: ((link: ChatFileLink) => void) | undefined }) {
   const { entry } = props;
   if (entry.role === "user") return <div className="chat-user">{chatText(entry)}</div>;
   return (
     <div className="chat-agent">
       {props.showName ? <div className="chat-who"><span className="chat-who-dot" aria-hidden="true" />{props.agentName}</div> : null}
-      <ReplyBody lines={entry.lines} />
+      <ReplyBody lines={entry.lines} onOpenFileLink={props.onOpenFileLink} />
       <div className="chat-agent-tools"><CopyButton text={chatText(entry)} /></div>
     </div>
   );
@@ -127,6 +136,9 @@ export type ChatViewProps = {
   /** An agent on the alternate screen has messages from before this view opened: offered, or loading. */
   earlier?: EarlierState;
   onEarlier?: () => void;
+  /** KAI-338: clickable file links open in Review (or prompt when outside Kairos roots). */
+  onOpenFileLink?: ((link: ChatFileLink) => void) | undefined;
+  fileLinkNotice?: ReactNode;
 };
 
 export function ChatView(props: ChatViewProps) {
@@ -195,7 +207,7 @@ export function ChatView(props: ChatViewProps) {
           ) : null}
           {entries.length === 0 && working === null && dialog === null ? <p className="chat-empty">{props.empty ?? "Nothing said yet. Messages you send and the agent's replies show here; its commands stay in Terminal."}</p> : null}
           {entries.map((entry, i) => (
-            <Entry key={entry.key} entry={entry} agentName={props.agentName} showName={entry.role === "agent" && entries[i - 1]?.role !== "agent"} />
+            <Entry key={entry.key} entry={entry} agentName={props.agentName} showName={entry.role === "agent" && entries[i - 1]?.role !== "agent"} onOpenFileLink={props.onOpenFileLink} />
           ))}
           {dialog !== null ? (
             <div className="chat-ask" role="group" aria-label="Permission request">
@@ -215,6 +227,7 @@ export function ChatView(props: ChatViewProps) {
           ) : null}
         </div>
       </div>
+      {props.fileLinkNotice}
       {readOnly ? null : <div className="chat-dock">
         <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <textarea ref={inputRef} rows={1} value={props.draft} disabled={!props.canSend} spellCheck enterKeyHint="send"

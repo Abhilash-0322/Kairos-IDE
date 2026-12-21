@@ -72,6 +72,8 @@ const WRITES = {
   "peer.configure": "patch", "peer.join_request": "create", "peer.join_approve": "action", "peer.join_deny": "action", "peer.revoke": "action",
   // KAI-156 lane D (services/kairosd/src/files-api/service.ts): reveals or opens the outputs/ file its task and path name; stores only the receipt.
   "file.outputs.open": "action",
+  // KAI-338 (services/kairosd/src/files-api/service.ts): reveals or opens a file on this Mac; stores only the receipt.
+  "file.open": "action",
   // KAI-193 L1 (services/kairosd/src/sync/engine.ts): push merges a peer's logged changes by field
   // clock (fields come from the change log, not the request); add and remove change only this
   // host's subscription and clones.
