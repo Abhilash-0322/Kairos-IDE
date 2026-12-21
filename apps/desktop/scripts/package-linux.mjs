@@ -26,7 +26,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { repoVersion } from "../../../scripts/version.mjs";
 import { assembleRealRuntime } from "./assemble-daemon-payload.mjs";
-import { appImageToolsEnv, assertOnlyPinnedTools, verifyAppImage } from "./package-appimage.mjs";
+import { appImageToolsEnv, assertOnlyPinnedTools, restorePayload, verifyAppImage } from "./package-appimage.mjs";
 import { tauriBuildEnv, verifyPayload } from "./package-mac.mjs";
 
 const desktopDir = fileURLToPath(new URL("..", import.meta.url));
@@ -131,6 +131,7 @@ export async function packageLinux({ version, out, host, appimage = false, keepT
       const image = readdirSync(join(bundle, "appimage")).find((file) => file.endsWith(".AppImage"));
       if (!image) throw new Error(`tauri build left no .AppImage in ${join(bundle, "appimage")}`);
       const file = join(out, image);
+      restorePayload({ image: join(bundle, "appimage", image), appDir: join(bundle, "appimage", "Kairos.AppDir"), payload: join(desktopDir, "build", "daemon"), cache });
       copyFileSync(join(bundle, "appimage", image), file);
       checked.appimage = { file, bytes: statSync(file).size, ...verifyAppImage(file) };
     }

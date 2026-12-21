@@ -6,7 +6,7 @@
 // checked against its SHA-256. LDAI_RUNTIME_FILE hands over the one the last tool would download itself.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { verifyPayload } from "./package-mac.mjs";
@@ -56,6 +56,21 @@ export function assertOnlyPinnedTools(cache) {
   const known = new Set([...Object.keys(APPIMAGE_TOOLS), ...EMBEDDED]);
   const extra = readdirSync(join(cache, "tauri")).filter((name) => !known.has(name));
   if (extra.length) throw new Error(`Tauri fetched AppImage tools that package-appimage.mjs does not pin: ${extra.join(", ")}`);
+}
+
+/**
+ * Puts the payload's own files back and packs the AppImage again. linuxdeploy writes a library path into
+ * every program it finds, so Node, kairos-pty and better-sqlite3 would no longer match manifest.json, and
+ * the app would refuse to stage them. They run from the user's data folder, never from the AppImage.
+ */
+export function restorePayload({ image, appDir, payload, cache }) {
+  const daemon = join(appDir, "usr", "lib", "Kairos", "daemon");
+  rmSync(daemon, { recursive: true });
+  cpSync(payload, daemon, { recursive: true });
+  rmSync(image);
+  const folder = join(cache, "tauri");
+  const env = { ...process.env, ARCH: "x86_64", APPIMAGE_EXTRACT_AND_RUN: "1", LDAI_OUTPUT: image, LDAI_RUNTIME_FILE: join(folder, "runtime-x86_64") };
+  execFileSync(join(folder, "linuxdeploy-plugin-appimage.AppImage"), ["--appdir", appDir], { stdio: "inherit", env });
 }
 
 /** Every switch that turns the web view's sandbox off. None may be in a package (D5, a hard rule). */
