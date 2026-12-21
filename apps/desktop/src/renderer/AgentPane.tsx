@@ -25,6 +25,8 @@ import { RUN_WORD, resumableRuntime, runAgent, runControl, runFailure, useRunSta
 import { HostBadge, hostStateText, hostTagOf, ownerBlocked } from "./peer-host.js"; // KAI-193 L5
 import { AgentTerminal, AgentViewSwitch, chatSupported } from "./chat/AgentTerminal.js"; // KAI-299
 import { useChatPrefs, type AgentView } from "./chat/chat-prefs.js";
+import { useChatFileLinkOpener } from "./chat/useChatFileLink.js"; // KAI-338
+import { useWorkbenchIntents } from "./workbench/intents.js";
 import { remoteHost } from "@kairos/domain/host";
 import type { QueueAgent, QueueTask } from "./api/tasks.js"; // KAI-335: the status line's menu
 import { isPairedClient, roleMenuItems } from "./agent-role.js";
@@ -111,6 +113,13 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
   // KAI-299: this pane's Chat or Terminal view; null follows Settings › Appearance › Agent view.
   const chatDefaults = useChatPrefs();
   const [paneView, setPaneView] = useState<AgentView | null>(null);
+  // KAI-338: clickable file links in the Chat view open in Review (or prompt outside Kairos roots).
+  const intents = useWorkbenchIntents();
+  const fileLinks = useChatFileLinkOpener(bridge, intents, {
+    agent_id: agentId,
+    ...(vm?.agent.task_id !== undefined ? { task_id: vm.agent.task_id } : {}),
+    ...(vm?.task.project_id !== undefined ? { project_id: vm.task.project_id } : {}),
+  });
   const now = useNow();
   const status = vm?.agent.status == null ? null : state.stale ? { ...vm.agent.status, stale: true } : vm.agent.status;
   // The agent's attention records: its own, else the task's records naming it.
@@ -400,6 +409,8 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
           viewKey={runtime}
           visible={props.visible !== false}
           onExit={() => { void load(); }}
+          onOpenFileLink={fileLinks.onOpenFileLink}
+          fileLinkNotice={fileLinks.fileLinkNotice}
           handleRef={(h) => {
             terminalHandle.current = h;
             props.onTerminalHandle?.(h);

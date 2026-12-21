@@ -40,6 +40,8 @@ import { useNow } from "../hooks.js";
 import { AgentNoticeLines, useAgentNotices } from "../agent-notices.js";
 import type { TerminalViewHandle } from "../TerminalView.js";
 import { AgentTerminal } from "../chat/AgentTerminal.js"; // KAI-299: Settings › Appearance › Agent view
+import { useChatFileLinkOpener } from "../chat/useChatFileLink.js"; // KAI-338
+import { useWorkbenchIntents } from "../workbench/intents.js";
 import { useMarkViewed } from "../viewed.js";
 import type { ListModel, ListState } from "../load.js";
 import type { QueueAgent } from "../api/tasks.js";
@@ -273,6 +275,13 @@ function Tile(props: {
   const statusMenu = { ariaLabel: `Status and actions for ${name}`, align: "end" as const, contextMenu: true, disabled: props.resolving !== null, items: menuItems };
   // KAI-236: the role in both menus, its icon in the strip below the terminal, and the pane as a place to drop it.
   const roleItems = roleMenuItems(props.bridge, props.model, agent as QueueAgent);
+  // KAI-338: clickable file links in Supervise Chat tiles open in Review (or prompt outside Kairos roots).
+  const intents = useWorkbenchIntents();
+  const fileLinks = useChatFileLinkOpener(props.bridge, intents, {
+    agent_id: agentId,
+    task_id: task.task_id,
+    ...(task.project_id !== undefined ? { project_id: task.project_id } : {}),
+  });
   const orchestrates = isOrchestrator(agent as QueueAgent);
   const roleDrop = useRoleDropClass(agentId).trim();
   const classes = ["sv-tile", roleDrop, props.focused ? "focused" : "", tile.attention > 0 ? "attention" : "", props.orchestrator !== null ? "orchestrator" : "", props.dragging ? "dragging" : ""].filter((c) => c !== "").join(" ");
@@ -355,7 +364,8 @@ function Tile(props: {
       <div className="sv-tile-body">
         {agent.runtime !== null ? (
           <AgentTerminal provider={agent.provider} busy={statusTone(status, tile.records) === "working"} compact
-            bridge={props.bridge} viewKey={agent.runtime} handleRef={handleRef} visible={props.visible} over={<AgentNoticeLines agent={notices} />} />
+            bridge={props.bridge} viewKey={agent.runtime} handleRef={handleRef} visible={props.visible} over={<AgentNoticeLines agent={notices} />}
+            onOpenFileLink={fileLinks.onOpenFileLink} fileLinkNotice={fileLinks.fileLinkNotice} />
         ) : (
           <div className="pane-empty">
             <span>{status !== null ? statusText : "No runtime"}</span>
