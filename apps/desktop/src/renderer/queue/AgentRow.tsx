@@ -28,7 +28,8 @@ import { RoleBadge, isOrchestrator, roleMenuItems, useRoleDropClass } from "../a
 import { pausedCause, pausedText } from "../session-end-cause.js";
 import { HostBadge, hostStateText, hostTagOf } from "../peer-host.js"; // KAI-193 L5
 import { agentDevice, DeviceTag, runsOnText, useThisDeviceLabel } from "../device-origin.js"; // KAI-300
-import { agentActivity, agentDisplayTitle, agentGlyphKey, agentLabel, agentLabelParts, agentScope, type AgentTaskContext } from "./agent-labels.js";
+import { agentActivity, agentDisplayTitle, agentGlyphKey, agentLabel, agentLabelParts, agentScope, agentSpecParts, agentStartedAt, formatShortTime, type AgentTaskContext } from "./agent-labels.js";
+import { formatTimestamp } from "./queue-view.js";
 
 /**
  * KAI-127: the status colors come from the shared rule in @kairos/domain (statusTone), re-exported
@@ -74,8 +75,10 @@ export function AgentRow(props: {
   restoreTerminalFocus?: (() => void) | undefined;
   /** With a model, the row offers Rename agent and Edit description (agent.update). */
   model?: ListModel | undefined;
-  /** KAI-133: the condensed card's one-line row — glyph, title, model, one merged status pill. */
+  /** KAI-133/KAI-331: the condensed card's minimalist row — one line without provider until clicked. */
   compact?: boolean | undefined;
+  /** KAI-331: when compact, expands the agent component into full details (only when clicked). Defaults to `selected`. */
+  expanded?: boolean | undefined;
   /** The owning task's title, summary, and agent count, for the title and scope fallbacks (KAI-104). */
   task?: AgentTaskContext | undefined;
   /** KAI-296: the owning task, which with a model adds the agent and task actions (Archive agent, Complete task, …) to the menus. */
@@ -256,13 +259,12 @@ export function AgentRow(props: {
     </>
   );
 
-  // KAI-133: the condensed card's one-line row. The provider name drops out (the
-  // glyph carries it), the meta is just the model, and one rounded component
-  // carries the state and its age (KAI-231). Description edits and error notes use the full row.
-  const compactRow = props.compact === true && editMessage === null && runError === null && resolveError === null && pendingResolve === null && (edit === null || (edit.field === "title" && !edit.conflict));
+  // KAI-133 / KAI-331: in minimalist mode, an unclicked agent is a single clean line
+  // (title + plain status word and time, no provider). Clicking it expands into a larger
+  // component showing the full title, provider/model, effort, and start time.
+  const agentExpanded = props.expanded ?? props.selected;
+  const compactRow = props.compact === true && !agentExpanded && editMessage === null && runError === null && resolveError === null && pendingResolve === null && (edit === null || (edit.field === "title" && !edit.conflict));
   if (compactRow) {
-    const metaParts = agentLabelParts(agent);
-    const model = metaParts.length > 1 ? metaParts[1] : null;
     return (
       <div
         data-agent-id={agent.agent_id}
@@ -273,9 +275,8 @@ export function AgentRow(props: {
           e.preventDefault();
           setMenu({ x: e.clientX, y: e.clientY, shown: structuredClone(status ?? ({} as StatusView)) });
         }}
-        title={host === null ? "Open this agent's terminal" : `Open this agent (runs on ${host.label})`}
+        title={host === null ? "Click to expand agent details and open terminal" : `Click to expand agent details (runs on ${host.label})`}
       >
-        {agentIcon}
         <div className="fq-agent-body">
           {edit !== null && edit.field === "title" ? (
             <input className="fq-agent-input" aria-label="Agent name" value={edit.value} maxLength={AGENT_TITLE_MAX} autoFocus placeholder="Agent name"
@@ -284,7 +285,6 @@ export function AgentRow(props: {
           ) : (
             <span className="agent-title" title={canEdit ? `${title}\nDouble-click to rename` : title} onDoubleClick={(e) => { e.stopPropagation(); begin("title"); }}>{title}</span>
           )}
-          {model !== null ? <span className="fq-agent-meta" title={label}>{model}</span> : null}
           {host !== null ? <HostBadge tag={host} now={now} /> : null}
           <span
             className={`status fq-status-pill tone-${tone}`}
@@ -299,6 +299,96 @@ export function AgentRow(props: {
           </span>
         </div>
         {roleBadge}
+        {popovers}
+      </div>
+    );
+  }
+
+  // KAI-331: clicked agent in minimalist mode expands to full title + started time, model, effort, and controls.
+  if (props.compact === true) {
+    const spec = agentSpecParts(agent);
+    const startedAt = agentStartedAt(agent);
+    const modelDisplay = spec.model !== null ? joinDisplayParts([spec.cli, spec.model]) : spec.cli;
+    return (
+      <div
+        data-agent-id={agent.agent_id}
+        className={`agent-row fq-agent compact-expanded${roleClass}${props.selected ? " selected" : ""}${attention !== null ? " needs-attention" : ""}`}
+        onClick={() => { if (edit === null) props.onOpen(); }}
+        onContextMenu={(e) => {
+          if (!hasMenu) return;
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY, shown: structuredClone(status ?? ({} as StatusView)) });
+        }}
+        title={host === null ? "Open this agent's terminal" : `Open this agent (runs on ${host.label})`}
+      >
+        {agentIcon}
+        <div className="fq-agent-body">
+          <div className="fq-agent-line">
+            {edit !== null && edit.field === "title" ? (
+              <input className="fq-agent-input" aria-label="Agent name" value={edit.value} maxLength={AGENT_TITLE_MAX} autoFocus placeholder="Agent name"
+                onClick={(e) => e.stopPropagation()} onChange={(e) => setEdit({ ...edit, value: e.target.value })} onBlur={() => void save()}
+                onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") void save(); else if (e.key === "Escape") cancel(); }} />
+            ) : (
+              <span className="agent-title" title={canEdit ? `${title}\nDouble-click to rename` : title} onDoubleClick={(e) => { e.stopPropagation(); begin("title"); }}>{title}</span>
+            )}
+            {stage !== undefined ? <span className="fq-badge stage" title={`Stage: ${stage}`}>{stage}</span> : null}
+            {canEdit ? (
+              <span className="fq-agent-more" onClick={(e) => e.stopPropagation()}>
+                <MenuButton className="fq-more" align="end" ariaLabel={`More options for agent ${title}`} title={joinDisplayParts([control === null ? "Rename or describe this agent, or change its role" : "Pause or play, rename or describe this agent, or change its role", ...(resolveTask === null ? [] : ["archive or finish it, or complete the task"])])} label={<IconEllipsis />} disabled={editBusy}
+                  items={() => menuItems(null)} />
+              </span>
+            ) : null}
+          </div>
+          <div className="fq-agent-meta">
+            {statusPill}
+            {completion !== null ? <span className={`fq-badge completion${completion.attentionStyling ? ` attention-styled tone-${completionTone(completion, records)}` : ""}`}>{completion.text}</span> : null}
+            {markError ? <span className="mark-error">Mark not saved</span> : null}
+          </div>
+          <dl className="fq-agent-specs">
+            {startedAt !== null ? (
+              <>
+                <dt>Started</dt>
+                <dd title={formatTimestamp(new Date(startedAt).toISOString())}>{formatShortTime(startedAt, now)}</dd>
+              </>
+            ) : null}
+            <dt>Model</dt>
+            <dd title={label}>{modelDisplay}</dd>
+            {spec.effort !== null ? (
+              <>
+                <dt>Effort</dt>
+                <dd>{spec.effort}</dd>
+              </>
+            ) : null}
+          </dl>
+          {runErrorNote}
+          {resolveNotes}
+          {edit !== null && edit.field === "description" ? (
+            <input className="fq-agent-input" aria-label="Agent scope" value={edit.value} maxLength={AGENT_DESCRIPTION_MAX} autoFocus placeholder="This agent's scope in the task"
+              onClick={(e) => e.stopPropagation()} onChange={(e) => setEdit({ ...edit, value: e.target.value })} onBlur={() => void save()}
+              onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") void save(); else if (e.key === "Escape") cancel(); }} />
+          ) : scope !== null ? (
+            <div className={`fq-agent-desc${scope.wholeTask ? " whole-task" : ""}`} title={scope.wholeTask ? `Whole task: ${scope.text}` : scope.text}>
+              {scope.wholeTask ? <span className="fq-agent-scope-tag">Whole task: </span> : null}{scope.text}
+            </div>
+          ) : null}
+          <div className="fq-agent-tail">
+            {activity !== null ? (
+              <div className={`fq-agent-activity ${activity.live ? "live" : "idle"}`} title={activity.tooltip}>
+                <span className="fq-activity-dot" aria-hidden="true" />
+                <span className="fq-activity-text">{activity.text}</span>
+              </div>
+            ) : null}
+            <span className="fq-agent-corner">
+              <DeviceTag device={device} now={now} />
+              {roleBadge}
+            </span>
+          </div>
+          {edit !== null && edit.conflict ? (
+            <div className="fq-conflict-note" role="status">
+              Changed elsewhere. Latest {edit.field === "title" ? "name" : "scope"}: “{(edit.field === "title" ? named.title : named.description) ?? "(none)"}”. Enter saves yours over it, Escape keeps the latest.
+            </div>
+          ) : editMessage !== null ? <div className="fq-card-message">{editMessage}</div> : null}
+        </div>
         {popovers}
       </div>
     );

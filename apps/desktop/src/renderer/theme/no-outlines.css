@@ -102,6 +102,7 @@
 :root:not([data-outlines="on"]) :is(
   .settings-page button.bg-option.on,
   .settings-page button.style-option.on,
+  .queue-rail .fq-card.selected,
   .tm-node.selected,
   .tm-card.selected,
   .fq-sheet button.fq-device.on,
@@ -110,6 +111,15 @@
   .sch-clip.selected
 ) {
   box-shadow: 0 0 0 1px var(--fq-accent-outline) !important;
+}
+
+/* Selected task cards and agent rows keep uniform geometry under borderless mode. */
+:root:not([data-outlines="on"]) .queue-rail :is(.fq-card.selected, .fq-agent.selected) {
+  border-width: 1px;
+  margin: 0;
+}
+:root:not([data-outlines="on"]) .queue-rail .fq-agent.selected {
+  box-shadow: 0 0 0 1px var(--fq-accent-outline-soft) !important;
 }
 
 /* Thinner, muted ring on the pane the Orchestrator is watching (replaces the heavy 2px glow). */

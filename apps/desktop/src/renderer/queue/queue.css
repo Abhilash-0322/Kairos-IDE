@@ -185,8 +185,8 @@
 .fq-title-input { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
 .fq-pinned { color: var(--fq-accent-text); padding-top: 5px; }
 .fq-card-corner { display: flex; flex-direction: column; align-items: flex-end; gap: 0; margin-left: auto; }
-.queue-rail .fq-more { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 20px; padding: 0; background: none; border: none; border-radius: var(--fq-radius-sm); color: var(--fq-accent-text); }
-.fq-more:hover { background: var(--fq-surface-hover); }
+.queue-rail .fq-more { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 20px; padding: 0; background: none; border: none; border-radius: var(--fq-radius-sm); color: var(--fq-text-muted); }
+.fq-more:hover { background: var(--fq-surface-hover); color: var(--fq-text); }
 .fq-key { font: 700 12px/1.2 var(--fq-mono); white-space: nowrap; }
 .priority-critical { --fq-tone: var(--fq-priority-critical); }
 .priority-high { --fq-tone: var(--fq-priority-high); }
@@ -363,9 +363,9 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
 .queue-rail .fq-agent-corner .fq-device { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fq-device-self { font-size: 11px; color: var(--fq-text-faint, var(--fq-text-muted)); }
 .queue-rail .fq-status-pill {
-  display: inline-block; padding: 4px 10px; border-radius: 11px; font-size: 11px; line-height: 1.1;
-  background: var(--fq-surface); border: 1px solid var(--fq-border); color: var(--fq-text-muted);
-  cursor: pointer; max-width: 100%; overflow-wrap: anywhere;
+  display: inline-block; padding: 0; border-radius: 0; font-size: 11px; font-weight: 500; line-height: 1.2;
+  background: transparent; border: none; color: var(--fq-text-muted);
+  cursor: pointer; white-space: nowrap; flex: 0 0 auto;
 }
 /* KAI-127: the pill and the attention badge take their status color (tokens.css, tone-*). */
 .queue-rail .fq-status-pill[class*="tone-"] { color: var(--fq-agent-tone, var(--fq-text-muted)); }
@@ -406,16 +406,18 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
    Context and the ▸ Summary disclosure share the badge row, which never wraps;
    the summary it opens runs edge to edge below the head; agent rows are one
    line; Task details lives only in the ⋯ menu. */
-.fq-card.condensed .fq-card-head { gap: 8px; padding: 8px 10px 2px 8px; }
+.fq-card.condensed .fq-card-head { gap: 8px; padding: 8px 10px 6px 8px; }
 .fq-card.condensed .fq-check { width: 24px; height: 24px; }
 .fq-card.condensed .fq-check .fq-icon { width: 17px; height: 17px; }
 .fq-card.condensed .fq-collapse { width: 20px; height: 18px; }
 .fq-card.condensed .fq-card-main { gap: 4px; }
 .fq-card.condensed .fq-title { font-size: 13px; font-weight: 600; padding-top: 1px; }
 .fq-card.condensed .fq-pinned { padding-top: 2px; }
-.fq-card.condensed .fq-key { font-size: 10.5px; }
+.fq-card.condensed .fq-key { font-size: 10px; font-weight: 500; color: var(--fq-text-muted); }
 .queue-rail .fq-card.condensed .fq-more { width: 24px; height: 16px; }
 .fq-card.condensed .fq-badges { gap: 5px; flex-wrap: nowrap; }
+.fq-card.condensed.selected .fq-badges { flex-wrap: wrap; gap: 6px 8px; }
+.fq-card-created { font-size: 11px; color: var(--fq-text-muted); line-height: 1.3; }
 .queue-rail .fq-card.condensed .fq-badge { font-size: 8.5px; }
 .queue-rail .fq-view-context-inline {
   display: inline-flex; align-items: center; gap: 3px; height: 16px; padding: 0 5px;
@@ -435,15 +437,23 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
 .fq-summary-full .fq-summary { font-size: 11.5px; }
 .fq-card.condensed .fq-agents { gap: 3px; padding: 0 10px 6px; }
 .fq-card.condensed .fq-agents-toggle { font-size: 11px; padding: 1px 0; }
-.queue-rail .fq-agent.compact { align-items: center; gap: 6px; padding: 2px 8px; min-height: 24px; font-size: 11.5px; }
+.queue-rail .fq-agent.compact { align-items: center; gap: 6px; padding: 4px 8px; min-height: 24px; font-size: 11.5px; }
 .queue-rail .fq-agent.compact .fq-agent-glyph { padding-top: 0; }
 .queue-rail .fq-agent.compact .fq-agent-glyph .fq-icon { width: 12px; height: 12px; }
-.queue-rail .fq-agent.compact .fq-agent-body { flex-direction: row; align-items: center; gap: 6px; }
-/* The title keeps the row's width and ellipsizes last; the pill never shrinks. */
+.queue-rail .fq-agent.compact .fq-agent-body { flex-direction: row; align-items: center; gap: 8px; }
+/* The title keeps the row's width and ellipsizes last; the status text stays on one line. */
 .queue-rail .fq-agent.compact .agent-title { font-size: 11.5px; flex: 1 1 auto; min-width: 0; }
 .queue-rail .fq-agent.compact .fq-agent-meta { font-size: 10px; flex: 0 0 auto; }
 .queue-rail .fq-agent.compact .fq-agent-input { flex: 1 1 auto; }
-.queue-rail .fq-agent.compact .fq-status-pill { font-size: 10px; padding: 2px 8px; margin-left: auto; }
+.queue-rail .fq-agent.compact .fq-status-pill { font-size: 10.5px; padding: 0; margin-left: auto; white-space: nowrap; flex: 0 0 auto; }
+/* KAI-331: clicked agent in minimalist mode expands to full title and structured launch details. */
+.queue-rail .fq-agent.compact-expanded { padding: 8px 10px; font-size: 12px; }
+.queue-rail .fq-agent.compact-expanded .agent-title { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.3; }
+.queue-rail .fq-agent.compact-expanded .fq-agent-meta { gap: 4px 8px; }
+.queue-rail .fq-agent.compact-expanded .fq-agent-meta .fq-status-pill { margin-left: 0; font-size: 11px; }
+.queue-rail .fq-agent-specs { display: grid; grid-template-columns: max-content 1fr; gap: 2px 8px; margin: 2px 0 0; font-size: 11px; line-height: 1.35; }
+.queue-rail .fq-agent-specs dt { color: var(--fq-text-faint); font-weight: 500; }
+.queue-rail .fq-agent-specs dd { margin: 0; color: var(--fq-text-muted); overflow-wrap: anywhere; }
 .queue-rail .fq-card.condensed .fq-split-main, .queue-rail .fq-card.condensed .fq-split-menu { height: 22px; font-size: 11px; }
 .fq-card.condensed .fq-new-agent-provider { font-size: 10px; }
 .fq-card.condensed .fq-details { padding: 4px 10px 8px; font-size: 11px; }
