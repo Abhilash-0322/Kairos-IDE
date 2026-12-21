@@ -148,6 +148,10 @@ Every push to main is followed by installing **both** apps, so the change is liv
 - **First drain from an older coordinator.** A running kairosd from before KAI-220 has neither `install.drain` nor the pause, so the notice stays hidden and step 2 cannot run. Once the maintainer approves, start the drain by hand from the canonical checkout: `node scripts/drain-launch.mjs --repo <canonical checkout> --notify-task <KEY>`. The job sees that the coordinator cannot pause and skips step 2. `drain-install`'s restart suspend closes the agents, and the new kairosd resumes them.
 - **Dry run.** `node scripts/drain-launch.mjs --repo <canonical checkout> --dry-run` runs the job's guards without pausing or stopping anything. Its log and `report.md` are in `~/Library/Caches/kairos/drain-<stamp>/`.
 
+## Release (KAI-290)
+
+A release is a Git tag, and pushing one is the maintainer's decision. `git tag v0.1.0-rc.1 && git push origin v0.1.0-rc.1` starts `.github/workflows/release.yml`, which builds, checks and starts the deb and the AppImage, then prepares a draft pre-release with SHA-256 sums for a person to publish. Only `vX.Y.Z` and `vX.Y.Z-rc.N` count as versions. To build the packages without a release, run the workflow by hand (`gh workflow run release.yml --ref <branch>`); a pull request that changes packaging does the same.
+
 ## Add a package
 
 Only add a package that master plan §6 names, or amend §6 first.

@@ -339,7 +339,7 @@ The workbench webview has no Node or OS access by construction. Tauri capabiliti
 |---|---|
 | Kairos never passes `--no-sandbox`, and never sets any switch or environment variable that disables the webview sandbox | Ratified |
 | Never ship an AppImage that disables the sandbox (hard rule, D5) | Under electron-builder this read `appImage.executableArgs: []`; restated for Tauri (the maintainer, 2026-11-23, KAI-073) |
-| Report sandbox state at runtime | Whether WebKitGTK's web process sandbox runs under the Tauri deb and AppImage on 24.04 and 26.04, with `kernel.apparmor_restrict_unprivileged_userns=1`, is not verified |
+| Report sandbox state at runtime | Measured on a hosted Ubuntu 24.04 x64 with `kernel.apparmor_restrict_unprivileged_userns=1` (KAI-290, 2026-12-21): **off in the deb and in the AppImage**. WebKitGTK 4.1 turns it on only when the app asks, and Tauri does not. Forced on, both apps crash at start: AppArmor stops `bwrap` in the deb, and the AppImage looks for a `bwrap` it does not carry. What to do is the maintainer's open decision. 26.04 is not verified. `release.yml` measures it in every run (`linux-launch-check.mjs`) |
 | A required sysctl change is never acceptable | It fails review |
 
 **Sandbox reporting.** The Rust core checks its own environment and command line for a sandbox-disabling switch. P.4 defines the running-process check for WebKitGTK's sandbox. If the sandbox is off, the app shows a persistent warning and records it in diagnostics. P.4 verifies this from running processes, not from a successful launch (M13-C4).

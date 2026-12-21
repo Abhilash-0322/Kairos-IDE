@@ -145,5 +145,5 @@ jobs:
           cd packages
           sha256sum --check SHA256SUMS
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --title "Kairos $TAG" --generate-notes \
-            --notes "Linux x64, built on Ubuntu 24.04. The deb is the supported package; the AppImage is best effort. On macOS, install from source (docs/install.md). Check a download with: sha256sum --check --ignore-missing SHA256SUMS" \
+            --notes "Linux x64, built on Ubuntu 24.04. The deb is the supported package; the AppImage is best effort. The web view's own sandbox is off in both. On macOS, install from source (docs/install.md). Check a download with: sha256sum --check --ignore-missing SHA256SUMS" \
             -- *.deb *.AppImage SHA256SUMS
