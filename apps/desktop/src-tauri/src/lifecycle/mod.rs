@@ -63,13 +63,9 @@ pub async fn daemon_ensure_started(webview: Webview) -> Result<DaemonStatus, Ipc
     // `bundle.resources`); a dev run has none and uses the CLI-installed unit.
     let payload = webview.path().resource_dir().ok().map(|dir| dir.join("daemon")).filter(|dir| dir.join("manifest.json").is_file());
     Ok(blocking(move || {
-        // Every window asks. One start at a time: staging deletes the partial copies it finds, so a
-        // second one would delete the first one's. The second then finds kairosd running.
-        static STARTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _one = STARTING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let endpoint = support::endpoint();
         let find = || daemon::starter_for(&endpoint, payload.as_deref(), coordinator_plist(), &staging::NoHooks);
-        daemon::ensure_started(&endpoint, find, daemon::Timings::default())
+        daemon::ensure_started_once(&endpoint, find, daemon::Timings::default())
     })
     .await)
 }

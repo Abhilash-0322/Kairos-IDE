@@ -1,6 +1,7 @@
 // Starts a packaged Linux app and reports what runs (KAI-290): that a web page process is up, that the app
 // copied its runtime and started kairosd with nobody clicking anything (rule U2), and whether WebKitGTK's sandbox is on, read from the running processes
-// (M13 section 9.2). WebKitGTK sandboxes a page by starting it through bwrap, and only when asked:
+// (M13 section 9.2), and that the app recorded the same state. Then it starts the app again with kairosd
+// already running: that kairosd must be used, not started or copied again. WebKitGTK sandboxes a page by starting it through bwrap, and only when asked:
 // --force-sandbox asks, through WebKitGTK's own variable, to measure whether it would work here.
 //
 // It needs a display (xvfb-run) and a machine whose Kairos data may be written, such as a hosted runner.
@@ -8,7 +9,7 @@
 //
 // Usage: node apps/desktop/scripts/linux-launch-check.mjs --app <program> --runtime <version> [--name <label>] [--force-sandbox]
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -54,13 +55,26 @@ export function report(ours, namespace) {
   };
 }
 
-async function check({ app, runtime, name, force }) {
-  const rt = join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "kairos", "runtime", runtime);
-  const kairosdAnswers = () => existsSync(join(rt, "manifest.json")) && spawnSync(join(rt, "bin", "kairos"), ["session", "list", "--json"], { stdio: "ignore", timeout: 10_000 }).status === 0;
+/** The JSON lines of a log, or none. */
+export function lines(path) {
+  return (read(() => readFileSync(path, "utf8")) ?? "").split("\n").flatMap((line) => read(() => [JSON.parse(line)]) ?? []);
+}
+
+/** What must hold when the app starts a second time and kairosd already runs: it is used, not started or copied again. */
+export function secondStartProblems(before, after) {
+  return [
+    before.kairosd.length !== 1 ? `${before.kairosd.length} kairosd processes before the second start` : null,
+    String(after.kairosd) !== String(before.kairosd) ? `kairosd was ${before.kairosd}, then ${after.kairosd}` : null,
+    after.copied !== before.copied ? "the runtime was copied again" : null,
+    after.connections <= before.connections ? "the app did not connect to kairosd" : null,
+  ].filter((problem) => problem !== null);
+}
+
+const WAIT_STOP_MS = 15_000;
+
+/** Starts the app, watches until `done` or it ends, reads its processes once more, and stops it. */
+async function launch(app, force, watch, done) {
   const started = Date.now();
-  // When the page's process appeared, the copy began (it creates runtime/), the copy ended, kairosd answered.
-  let pageMs = null, copyFromMs = null, stagedMs = null, readyMs = null;
-  const mark = (now, seen) => now ?? (seen() ? Date.now() - started : null);
   const child = spawn(app, [], { stdio: ["ignore", 2, 2], detached: true, env: { ...process.env, ...(force ? { WEBKIT_FORCE_SANDBOX: "1" } : {}) } });
   let ended = null;
   child.on("error", (error) => { ended = error.message; });
@@ -70,19 +84,56 @@ async function check({ app, runtime, name, force }) {
   for (const until = Date.now() + WAIT_MS; Date.now() < until && ended === null;) {
     await new Promise((resolve) => setTimeout(resolve, 100));
     result = report(family(processes(), child.pid), namespace);
-    pageMs = mark(pageMs, () => result.webProcesses > 0);
-    copyFromMs = mark(copyFromMs, () => existsSync(dirname(rt)));
-    stagedMs = mark(stagedMs, () => existsSync(join(rt, "manifest.json")));
-    readyMs = mark(readyMs, kairosdAnswers);
-    if (result.webProcesses > 0 && readyMs !== null) break;
+    watch(result, Date.now() - started);
+    if (done(result)) break;
   }
   // A page that crashes at start would be gone a moment later.
   await new Promise((resolve) => setTimeout(resolve, 5_000));
   if (ended === null) result = report(family(processes(), child.pid), namespace);
-  if (ended === null) process.kill(-child.pid, "SIGTERM");
-  const ok = ended === null && result !== null && result.webProcesses > 0 && readyMs !== null && result.disabledBy.length === 0;
+  const crashed = ended;
+  if (crashed === null) {
+    process.kill(-child.pid, "SIGTERM");
+    // The next start must not find this one: a second app hands over to the first and exits.
+    const running = () => read(() => process.kill(-child.pid, 0)) === true;
+    for (const until = Date.now() + WAIT_STOP_MS; Date.now() < until && running();) await new Promise((resolve) => setTimeout(resolve, 100));
+    if (running()) process.kill(-child.pid, "SIGKILL");
+  }
+  return { ended: crashed, ...result };
+}
+
+async function check({ app, runtime, name, force }) {
+  const support = join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "kairos");
+  const rt = join(support, "runtime", runtime);
+  const kairosdAnswers = () => existsSync(join(rt, "manifest.json")) && spawnSync(join(rt, "bin", "kairos"), ["session", "list", "--json"], { stdio: "ignore", timeout: 10_000 }).status === 0;
+  // The app's own answer on the sandbox, one line for each start (src-tauri/src/sandbox.rs).
+  const recorded = () => lines(join(support, "logs", "desktop.log")).filter((line) => line.event === "web_sandbox").map((line) => line.state);
+  const state = () => ({
+    kairosd: processes().filter((p) => p.command.includes(join(rt, "kairosd", "main.js"))).map((p) => p.pid).sort(),
+    copied: read(() => statSync(join(rt, "manifest.json")).mtimeMs),
+    connections: (read(() => readFileSync(join(support, "logs", "kairosd.log"), "utf8")) ?? "").split("\n").filter((line) => line.includes("ksp.connection.opened") && line.includes("kairos-desktop")).length,
+  });
+  // When the page's process appeared, the copy began (it creates runtime/), the copy ended, kairosd answered.
+  let pageMs = null, copyFromMs = null, stagedMs = null, readyMs = null;
+  const first = await launch(app, force, (result, now) => {
+    if (result.webProcesses > 0) pageMs ??= now;
+    if (existsSync(dirname(rt))) copyFromMs ??= now;
+    if (existsSync(join(rt, "manifest.json"))) stagedMs ??= now;
+    if (readyMs === null && kairosdAnswers()) readyMs = now;
+  }, (result) => result.webProcesses > 0 && readyMs !== null && recorded().length > 0);
+  const firstOk = first.ended === null && first.webProcesses > 0 && readyMs !== null && first.disabledBy.length === 0 && String(recorded()) === first.sandbox;
+  const result = { name, ok: firstOk, pageMs, copyFromMs, stagedMs, readyMs, ...first, appSays: recorded() };
+  if (firstOk) {
+    const before = state();
+    const second = await launch(app, force, () => {}, () => state().connections > before.connections && recorded().length > 1);
+    const after = state();
+    const problems = secondStartProblems(before, after);
+    if (second.ended !== null) problems.push(`the app ended: ${second.ended}`);
+    if (String(recorded()) !== `${first.sandbox},${second.sandbox}`) problems.push(`the app recorded the sandbox as ${recorded()}`);
+    result.second = { problems, before, after, ...second };
+    result.ok = problems.length === 0;
+  }
   if (stagedMs !== null) spawnSync(join(rt, "bin", "kairos-services"), ["remove"], { stdio: ["ignore", 2, 2], timeout: 60_000 });
-  return { name, ok, ended, pageMs, copyFromMs, stagedMs, readyMs, ...result };
+  return result;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

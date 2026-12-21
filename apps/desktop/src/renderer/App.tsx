@@ -22,6 +22,7 @@ import { ShellToolbar } from "./shell/ShellToolbar.js";
 import { ToolbarMore } from "./shell/ToolbarMore.js";
 import { ViewMenu } from "./shell/ViewMenu.js";
 import { StatusBar } from "./shell/StatusBar.js";
+import { SandboxWarning } from "./shell/SandboxWarning.js"; // KAI-290
 import { UsageMeters } from "./usage-limits/UsageMeters.js"; // KAI-173
 import { useModelCatalog } from "./model-catalog.js"; // KAI-242
 import { projectProviders } from "./usage-limits/model.js";
@@ -632,10 +633,11 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
               ? <QChatSidePanel bridge={bridge} projects={listState.projects} onSelectProject={(id) => { void model.selectProject(id); }} projectId={isAppProject(listState.selectedProjectId) ? null : listState.selectedProjectId ?? null} projectName={isAppProject(listState.selectedProjectId) ? null : shownProject?.name ?? null} onClose={() => setChatOpen(false)} dock={qchatDock} onOpenAgent={openAgentAnywhere}
                   {...(projectChat.rightChat ? { preferMode: "assistant" as const, preferSeq: projectChat.assistantSeq } : {})} />
               : inspectorVisible ? <Inspector /> : undefined}
-            statusBar={<StatusBar left={coordinatorLine(listState)} center={daemonReady ? <UsageMeters bridge={bridge} events={model} activeProviders={usageProviders} /> : null} right={<span className="muted">{MODE_LABELS[wb.mode]} mode</span>} />}
+            statusBar={<StatusBar left={coordinatorLine(listState)} center={daemonReady ? <UsageMeters bridge={bridge} events={model} activeProviders={usageProviders} /> : null} right={<><SandboxWarning bridge={bridge} /><span className="muted">{MODE_LABELS[wb.mode]} mode</span></>} />}
           />
         ) : (
           <div className="pane">
+            <SandboxWarning bridge={bridge} full />
             <DaemonGate bridge={bridge} onReady={onReady} />
           </div>
         )}

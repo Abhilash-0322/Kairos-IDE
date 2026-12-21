@@ -26,6 +26,8 @@ on:
       - apps/desktop/scripts/linux-launch-check.mjs
       - apps/desktop/scripts/assemble-daemon-payload.mjs
       - apps/desktop/src-tauri/tauri.conf.json
+      - apps/desktop/src-tauri/src/lifecycle/**
+      - apps/desktop/src-tauri/src/sandbox.rs
 
 permissions:
   contents: read
