@@ -100,6 +100,7 @@ const ORPHANS = {
   "project_repositories.repository_id": `INSERT INTO project_repositories VALUES ('${ID.project2}', '${ID.missing}')`,
   "tasks.project_id": `INSERT INTO tasks (id, project_id, key, title, status, order_key, created_at, updated_at) VALUES ('t-x', '${ID.missing}', 'K-X', 't', 's', 'o', 1, 1)`,
   "agents.task_id": `INSERT INTO agents (id, task_id, provider, created_at, updated_at) VALUES ('a-x', '${ID.missing}', 'p', 1, 1)`,
+  "project_folders.project_id": `INSERT INTO project_folders (project_id, path) VALUES ('${ID.missing}', '/notes')`,
   "workspaces.repository_id": `INSERT INTO workspaces (id, repository_id, task_id, kind, machine_id, immutable_path, state, created_at, updated_at) VALUES ('w-x', '${ID.missing}', '${ID.task}', 'linked', 'm', '/x', 'ready', 1, 1)`,
   "workspaces.task_id": `INSERT INTO workspaces (id, repository_id, task_id, kind, machine_id, immutable_path, state, created_at, updated_at) VALUES ('w-y', '${ID.repo}', '${ID.missing}', 'linked', 'm', '/y', 'ready', 1, 1)`,
   "workspace_assignments.agent_id": `INSERT INTO workspace_assignments VALUES ('${ID.missing}', '${ID.workspace2}', 1)`,
@@ -253,6 +254,8 @@ const DUPLICATES = {
   "peer_project_repositories(host_id,id)": `INSERT INTO peer_project_repositories (host_id, id) VALUES ('h-a', 'x'), ('h-a', 'x')`,
   "peer_agents(host_id,id)": `INSERT INTO peer_agents (host_id, id) VALUES ('h-a', 'x'), ('h-a', 'x')`,
   "peer_sessions(host_id,id)": `INSERT INTO peer_sessions (host_id, id) VALUES ('h-a', 'x'), ('h-a', 'x')`,
+  // Migration 0032 (KAI-327): one folder per project.
+  "project_folders(project_id)": `INSERT INTO project_folders (project_id, path) VALUES ('${ID.project}', '/a'), ('${ID.project}', '/b')`,
   "peer_workspaces(host_id,id)": `INSERT INTO peer_workspaces (host_id, id) VALUES ('h-a', 'x'), ('h-a', 'x')`,
   "peer_attention(host_id,id)": `INSERT INTO peer_attention (host_id, id) VALUES ('h-a', 'x'), ('h-a', 'x')`,
   "peer_completions(host_id,id)": `INSERT INTO peer_completions (host_id, id) VALUES ('h-a', 'x'), ('h-a', 'x')`,

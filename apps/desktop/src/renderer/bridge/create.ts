@@ -39,7 +39,7 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   // KAI-295: Settings › Task cleaner.
   "cleaner.run", "cleaner.report", "cleaner.decide",
   // KAI-110 lane 3: the project wizard.
-  "project.discover", "project.github_check", "project.setup", "project.choose_path", "project.validate",
+  "project.discover", "project.github_check", "project.setup", "project.choose_path", "project.validate", "project.repositories",
   // KAI-110 lane 1: the development process (Process view).
   "development.get", "development.mutate",
   // KAI-110 lane 5: Import from Focus Queue.
@@ -86,6 +86,8 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   "file.compile_latex",
   // KAI-156 lane D: the task outputs view (list, read, reveal or open).
   "file.outputs.list", "file.outputs.read", "file.outputs.open",
+  // KAI-338: chat file links (resolve) and Review Worktree double-click / outside-root open/reveal.
+  "file.resolve", "file.open",
   // KAI-298: the Project Vault (Review's Vault tab and Vault Manager); mirrors policy.rs.
   "vault.status", "vault.list", "vault.set", "vault.delete", "vault.reveal", "vault.import_env", "vault.configure",
   "vault.unlock", "vault.lock", "vault.exec", "vault.request", "vault.dismiss_request", "vault.audit",

@@ -77,7 +77,8 @@ mod tests {
 
     #[test]
     fn the_launch_probe_reports_every_smoke_step_through_probe_report() {
-        for step in ["page", "security_report", "ungranted_plugin", "daemon_status", "daemon_ensure_started", "security_report_final", "done"] {
+        for step in ["second_window", "page", "security_report", "ungranted_plugin", "daemon_status", "daemon_ensure_started", "security_report_final", "done"]
+        {
             assert!(LAUNCH_PROBE.contains(&format!("report(\"{step}\"")), "launch-probe.js lacks step {step}");
         }
         assert!(LAUNCH_PROBE.contains("invoke(\"probe_report\""));
@@ -87,7 +88,7 @@ mod tests {
     fn the_probe_capability_grants_only_probe_report_to_the_workbench() {
         let capability: serde_json::Value = serde_json::from_str(PROBE_CAPABILITY).unwrap();
         assert_eq!(capability["permissions"], serde_json::json!(["allow-probe-report"]));
-        assert_eq!(capability["webviews"], serde_json::json!(["workbench"]));
+        assert_eq!(capability["webviews"], serde_json::json!(["workbench", "workbench-*"]));
         assert!(capability.get("remote").is_none());
     }
 }

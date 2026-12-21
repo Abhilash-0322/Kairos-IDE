@@ -24,7 +24,9 @@ const OBSERVE_CALLS = ["project.list", "task.list", "task.get", "agent.get", "at
   "models.list",
   // KAI-186: the phone's Review tab (an agent's changed files and diffs, read-only Git) and the
   // Agent tab's session grid (a task's Orchestrator chat, task:<KEY> only from a scoped device).
-  "file.diff", "qchat.get"];
+  "file.diff", "qchat.get",
+  // KAI-327: New Task's worktree field (messages.json remote_access "observe", project-scoped).
+  "project.repositories"];
 // task.create: KAI-094 round 2 (lead, 2026-12-02); kairosd refuses a project outside the device scope.
 // prompt.record: New Task's naming and extraction for the task the device made (KAI-094 round 2).
 const RESPOND_CALLS = ["attention.set", "status.feedback", "task.create", "prompt.record",

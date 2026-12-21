@@ -16,6 +16,8 @@ const EXPECTED = {
     // attention.notice_file (KAI-156): the phone reads a kairos notify notice's attached file, scoped by the record's task.
     "attention.notice_file",
     "file.outputs.list", "file.outputs.read",
+    // project.repositories (KAI-327): New Task's worktree toggle on the phone, scoped by its project.
+    "project.repositories",
     // settings.get (KAI-161): paired devices read all CoreSettings.
     "settings.get",
     // KAI-242: New Task's model menus on the phone; CLI model names only, no project data.

@@ -284,6 +284,11 @@ export type FileDiffResponse = (FileDiffList | FileDiffFile);
 export type RepoCommit = { "oid": string; "subject": string; "author": string; "committed_at_ms": number };
 export type FileRepoStatusRequest = { "project_id": Uuid; "fetch"?: boolean };
 export type FileRepoStatusResponse = { "path": string; "main_branch": string; "checked_out": (string | null); "main_oid": (string | null); "head_oid": (string | null); "upstream": (string | null); "ahead": (number | null); "behind": (number | null); "fetched_at_ms": (number | null); "fetch_error": (string | null); "incoming": Array<RepoCommit>; "outgoing": Array<RepoCommit>; "recent": Array<RepoCommit>; "files": Array<DiffEntry>; "files_truncated": boolean };
+export type FileResolveContext = { "agent_id"?: Uuid; "task_id"?: Uuid; "project_id"?: Uuid };
+export type FileResolveRequest = { "path": string; "context"?: FileResolveContext };
+export type FileResolveResponse = { "status": "root" | "root_dir" | "outside" | "outside_dir" | "missing"; "root"?: FileRoot; "path"?: RelativePath; "abs_path"?: string; "name"?: string; "openable"?: boolean; "reason"?: "not_found" | "git" | "symlink" | "invalid" };
+export type FileOpenRequest = ({ "command_id": CommandId; "root": FileRoot; "path": FilePath; "action": OutputsOpenAction } | { "command_id": CommandId; "abs_path": string; "action": OutputsOpenAction });
+export type FileOpenResponse = { "path": string; "action": OutputsOpenAction; "receipt": Receipt };
 
 // identity.schema.json
 export type HelloRequest = { "protocol": Protocol; "token": string; "role": string; "capabilities": Array<Capability>; "client": { "name": string; "version": string } };
@@ -437,6 +442,8 @@ export type ProjectRekey = { "task_id": Uuid; "from": string; "to": string; "rev
 export type ProjectFolderMove = { "from": string; "to": string; "outcome": "moved" | "already" | "linked" | "none" | "conflict" | "failed"; "detail"?: string };
 export type ProjectUpdateRequest = { "command_id": CommandId; "project_id": Uuid; "task_prefix": string; "rekey"?: boolean };
 export type ProjectUpdateResponse = { "project_id": Uuid; "name": string; "task_prefix": string; "previous_prefix": (string | null); "retired_prefixes": Array<string>; "revision": number; "rekeyed": Array<ProjectRekey>; "folders": Array<ProjectFolderMove>; "next_key": string; "receipt": Receipt };
+export type ProjectRepositoriesRequest = { "project_id": Uuid };
+export type ProjectRepositoriesResponse = { "project_id": Uuid; "repositories": Array<{ "repository_id": Uuid; "path": string }>; "folder": string };
 
 // qchat.schema.json
 export type QChatConversationKey = string;
@@ -717,7 +724,7 @@ export type VaultAuditResponse = { "entries": Array<VaultAuditEntry> };
 // workspaces.schema.json
 export type ProjectAddRepositoryRequest = { "command_id": CommandId } & (ProjectAddRepositorySetupRequest);
 export type ProjectAddRepositoryResponse = ProjectAddRepositorySetupResponse;
-export type WorkspaceView = { "workspace_id": Uuid; "repository_id": Uuid; "task_id": (Uuid | null); "agent_id": (Uuid | null); "kind": "primary" | "linked"; "path": string; "trash_path": (string | null); "branch": (string | null); "base_oid": (string | null); "head_oid": (string | null); "state": "provisioning" | "ready" | "missing" | "trashed" | "purged" | "failed"; "ownership": ({ "ok": true } | { "ok": false; "failed": Array<"O1" | "O2" | "O3" | "O4" | "O5" | "O6"> }); "dirty": ({ "staged": number; "unstaged": number; "untracked": number; "conflicted": number } | null); "ahead": (number | null); "behind": (number | null); "merged": (boolean | null); "open_operation": ({ "id": Uuid; "kind": string; "phase": string } | null); "checked_at": Timestamp };
+export type WorkspaceView = { "workspace_id": Uuid; "repository_id": (Uuid | null); "task_id": (Uuid | null); "agent_id": (Uuid | null); "kind": "primary" | "linked" | "folder"; "path": string; "trash_path": (string | null); "branch": (string | null); "base_oid": (string | null); "head_oid": (string | null); "state": "provisioning" | "ready" | "missing" | "trashed" | "purged" | "failed"; "ownership": ({ "ok": true } | { "ok": false; "failed": Array<"O1" | "O2" | "O3" | "O4" | "O5" | "O6"> }); "dirty": ({ "staged": number; "unstaged": number; "untracked": number; "conflicted": number } | null); "ahead": (number | null); "behind": (number | null); "merged": (boolean | null); "open_operation": ({ "id": Uuid; "kind": string; "phase": string } | null); "checked_at": Timestamp };
 export type WorkspaceInspectRequest = { "workspace_id"?: Uuid; "agent_id"?: Uuid } & (Record<string, unknown> | Record<string, unknown>);
 export type WorkspaceInspectResponse = { "workspace": WorkspaceView };
 export type RemoteName = string;
@@ -746,6 +753,7 @@ export interface KspRequests {
   "task.list": TaskListRequest;
   "task.resolve": TaskResolveRequest;
   "project.add_repository": ProjectAddRepositoryRequest;
+  "project.repositories": ProjectRepositoriesRequest;
   "project.discover": ProjectDiscoverRequest;
   "project.github_check": ProjectGithubCheckRequest;
   "project.setup": ProjectSetupRequest;
@@ -826,6 +834,8 @@ export interface KspRequests {
   "file.outputs.list": FileOutputsListRequest;
   "file.outputs.read": FileOutputsReadRequest;
   "file.outputs.open": FileOutputsOpenRequest;
+  "file.resolve": FileResolveRequest;
+  "file.open": FileOpenRequest;
   "development.get": DevelopmentGetRequest;
   "development.mutate": DevelopmentMutateRequest;
   "development.fq_projects": DevelopmentFqProjectsRequest;
@@ -936,6 +946,7 @@ export interface KspResponses {
   "task.list": TaskListResponse;
   "task.resolve": TaskResolveResponse;
   "project.add_repository": ProjectAddRepositoryResponse;
+  "project.repositories": ProjectRepositoriesResponse;
   "project.discover": ProjectDiscoverResponse;
   "project.github_check": ProjectGithubCheckResponse;
   "project.setup": ProjectSetupResponse;
@@ -1016,6 +1027,8 @@ export interface KspResponses {
   "file.outputs.list": FileOutputsListResponse;
   "file.outputs.read": FileReadResponse;
   "file.outputs.open": FileOutputsOpenResponse;
+  "file.resolve": FileResolveResponse;
+  "file.open": FileOpenResponse;
   "development.get": DevelopmentGetResponse;
   "development.mutate": DevelopmentMutateResponse;
   "development.fq_projects": DevelopmentFqProjectsResponse;
@@ -1136,4 +1149,4 @@ export interface KspEvents {
 export type KspRequestType = keyof KspRequests;
 export type KspEventType = keyof KspEvents;
 /** Every registry row type, binary rows included. */
-export const KSP_MESSAGE_TYPES = ["hello","project.list","task.get","agent.get","project.create","task.create","task.list","task.resolve","project.add_repository","project.discover","project.github_check","project.setup","project.choose_path","project.validate","project.update","attention.list","attention.set","notification.claim","notification.report","attention.notify","attention.notice_file","attention.notice_view","task.update","agent.update","agent.activity","agent.report","agent.report","session.create","session.attach","session.list","session.terminate","session.resume","session.suspend_for_restart","session.resume_paused","session.pause","terminal.input","terminal.resize","terminal.snapshot","lease.acquire","terminal.ack","connection.error","daemon.state","session.state","terminal.input_ack","terminal.resized","terminal.exit","terminal.resync","data.place","data.ensure","context.read","settings.get","settings.update","cleaner.run","cleaner.report","cleaner.decide","settings.changed","settings.device.get","settings.device.update","settings.device.report","settings.device.changed","prompt.record","workspace.inspect","cleanup.preview","cleanup.execute","workspace.purge","placement.resolve","workspace.fetch","workspace.push","workspace.pr_create","workspace.pr_view","workspace.remote_delete","repository.configure","usage.record","usage.query","usage.sessions","status.feedback","event.subscribe","event","event.overrun","remote.status","launch.devices","node.status","node.accounts","node.screen.open","node.link","remote.configure","device.pair_begin","device.pair_cancel","device.list","device.update","device.revoke","remote.whoami","remote.state","file.list","file.read","file.read_bytes","file.stat","file.save","file.diff","file.repo_status","file.compile_latex","file.outputs.list","file.outputs.read","file.outputs.open","development.get","development.mutate","development.fq_projects","development.import_fq","development.guideline","development.sync","development.steward_state","development.contracts","development.contract_sign","development.contract_revoke","development.contract_discard_draft","development.contract_generate","development.map","report.generate","report.cancel","report.mark_read","report.list","report.get","report.schedule_set","report.schedule_delete","report.schedules","schedule.list","schedule.add","schedule.cancel","schedule.retime","capacity.get","usage.limits","models.list","approval.list","approval.answer","install.status","install.drain","qchat.get","qchat.send","qchat.stop","qchat.clear","qchat.tab.create","qchat.tab.close","qchat.tab.select","library.commit","library.document","library.list","library.get","library.link","library.unlink","library.delete","library.export","library.validate","canvas.open","canvas.list","canvas.get","canvas.read","canvas.watch","canvas.await","canvas.ack","canvas.reply","canvas.typing","canvas.feedback","canvas.upload","canvas.end","canvas.draft.get","canvas.draft.put","canvas.frame","canvas.browser","sync.hello","sync.pull","sync.push","sync.snapshot","sync.status","sync.catalog","sync.project.add","sync.project.remove","sync.changed","peer.list","peer.github","peer.configure","peer.join_request","peer.join_approve","peer.join_deny","peer.revoke","peer.link_setup","peer.state","sync.files.status","sync.files.conflicts","sync.files.fetch","sync.blob.get","owner.agent_update","owner.request","vault.status","vault.list","vault.set","vault.delete","vault.reveal","vault.import_env","vault.configure","vault.unlock","vault.lock","vault.exec","vault.request","vault.dismiss_request","vault.audit"] as const;
+export const KSP_MESSAGE_TYPES = ["hello","project.list","task.get","agent.get","project.create","task.create","task.list","task.resolve","project.add_repository","project.repositories","project.discover","project.github_check","project.setup","project.choose_path","project.validate","project.update","attention.list","attention.set","notification.claim","notification.report","attention.notify","attention.notice_file","attention.notice_view","task.update","agent.update","agent.activity","agent.report","agent.report","session.create","session.attach","session.list","session.terminate","session.resume","session.suspend_for_restart","session.resume_paused","session.pause","terminal.input","terminal.resize","terminal.snapshot","lease.acquire","terminal.ack","connection.error","daemon.state","session.state","terminal.input_ack","terminal.resized","terminal.exit","terminal.resync","data.place","data.ensure","context.read","settings.get","settings.update","cleaner.run","cleaner.report","cleaner.decide","settings.changed","settings.device.get","settings.device.update","settings.device.report","settings.device.changed","prompt.record","workspace.inspect","cleanup.preview","cleanup.execute","workspace.purge","placement.resolve","workspace.fetch","workspace.push","workspace.pr_create","workspace.pr_view","workspace.remote_delete","repository.configure","usage.record","usage.query","usage.sessions","status.feedback","event.subscribe","event","event.overrun","remote.status","launch.devices","node.status","node.accounts","node.screen.open","node.link","remote.configure","device.pair_begin","device.pair_cancel","device.list","device.update","device.revoke","remote.whoami","remote.state","file.list","file.read","file.read_bytes","file.stat","file.save","file.diff","file.repo_status","file.compile_latex","file.outputs.list","file.outputs.read","file.outputs.open","file.resolve","file.open","development.get","development.mutate","development.fq_projects","development.import_fq","development.guideline","development.sync","development.steward_state","development.contracts","development.contract_sign","development.contract_revoke","development.contract_discard_draft","development.contract_generate","development.map","report.generate","report.cancel","report.mark_read","report.list","report.get","report.schedule_set","report.schedule_delete","report.schedules","schedule.list","schedule.add","schedule.cancel","schedule.retime","capacity.get","usage.limits","models.list","approval.list","approval.answer","install.status","install.drain","qchat.get","qchat.send","qchat.stop","qchat.clear","qchat.tab.create","qchat.tab.close","qchat.tab.select","library.commit","library.document","library.list","library.get","library.link","library.unlink","library.delete","library.export","library.validate","canvas.open","canvas.list","canvas.get","canvas.read","canvas.watch","canvas.await","canvas.ack","canvas.reply","canvas.typing","canvas.feedback","canvas.upload","canvas.end","canvas.draft.get","canvas.draft.put","canvas.frame","canvas.browser","sync.hello","sync.pull","sync.push","sync.snapshot","sync.status","sync.catalog","sync.project.add","sync.project.remove","sync.changed","peer.list","peer.github","peer.configure","peer.join_request","peer.join_approve","peer.join_deny","peer.revoke","peer.link_setup","peer.state","sync.files.status","sync.files.conflicts","sync.files.fetch","sync.blob.get","owner.agent_update","owner.request","vault.status","vault.list","vault.set","vault.delete","vault.reveal","vault.import_env","vault.configure","vault.unlock","vault.lock","vault.exec","vault.request","vault.dismiss_request","vault.audit"] as const;

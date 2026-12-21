@@ -19,6 +19,7 @@ import { geminiBinding } from "./gemini.js";
 import { antigravityBinding } from "./antigravity.js";
 import { kimiBinding } from "./kimi.js";
 import { claudeBinding } from "./claude.js";
+import { isDir } from "./project-workspace.js";
 import { DurableTerminator } from "./terminate.js";
 import { probeOwnRollout, type OwnRuntimeKey } from "./own-rollout-identity.js";
 import { OwnRolloutIdentityCoordinator } from "./own-rollout-coordinator.js";
@@ -361,13 +362,22 @@ export class LaunchRuntime {
    */
   async inspectWorkspace(workspaceId: string): Promise<WorkspaceView | null> {
     const found = await this.#options.storage.query<{
-      workspace: { id: string; repository_id: string; task_id: string | null; kind: string; immutable_path: string; branch: string | null; base_oid: string | null; state: string; trash_path: string | null };
+      workspace: { id: string; repository_id: string | null; task_id: string | null; kind: string; immutable_path: string; branch: string | null; base_oid: string | null; state: string; trash_path: string | null };
       repository: { primary_path: string; common_dir: string; integration_ref: string } | null;
       agent_id: string | null;
       open_operation: { id: string; kind: string; phase: string } | null;
     } | null>("workspace.get", { workspace_id: workspaceId });
-    if (found === null || found.repository === null) return null;
+    if (found === null) return null;
     const ws = found.workspace;
+    if (ws.kind === "folder") {
+      // KAI-327: no branch, base, or ownership marker to read; the folder may hold anything.
+      return {
+        workspace_id: ws.id, repository_id: null, task_id: ws.task_id, agent_id: found.agent_id, kind: "folder", path: ws.immutable_path, trash_path: null, branch: null, base_oid: null, head_oid: null,
+        state: ws.state === "ready" && !isDir(ws.immutable_path) ? "missing" : ws.state as WorkspaceView["state"], ownership: { ok: true }, dirty: null, ahead: null, behind: null, merged: null,
+        open_operation: found.open_operation, checked_at: new Date().toISOString(),
+      };
+    }
+    if (found.repository === null || ws.repository_id === null) return null;
     const view = await inspectWorkspaceGit(
       this.#git,
       { workspace_id: ws.id, repository_id: ws.repository_id, task_id: ws.task_id, agent_id: found.agent_id, kind: ws.kind, state: ws.state, immutable_path: ws.immutable_path, trash_path: ws.trash_path, branch: ws.branch, base_oid: ws.base_oid },

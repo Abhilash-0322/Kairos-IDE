@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { agentActivity, agentDisplayTitle, agentGlyphKey, agentLabel, agentScope, cliLabel, modelLabel } from "../dist/renderer/queue/agent-labels.js";
+import { agentActivity, agentDisplayTitle, agentGlyphKey, agentLabel, agentScope, agentSpecParts, agentStartedAt, cliLabel, formatShortTime, modelLabel, uuidV7Time } from "../dist/renderer/queue/agent-labels.js";
 import { AgentRow } from "../dist/renderer/queue/AgentRow.js";
 import { FakeBridge, agentView, statusView } from "./fake-bridge.mjs";
 import { THIS_HOST } from "@kairos/domain/host";
@@ -164,4 +164,34 @@ test("KAI-300: a full row shows the device in its bottom right corner; a one-lin
   assert.match(pillTitle(compact), /^Runs on Mac Studio\n/, "Minimal: the status hover names the device first");
   assert.doesNotMatch(compact, /fq-agent-corner|fq-device/);
   assert.match(pillTitle(row(far, true)), /^Runs on MacBook\n/);
+});
+
+test("KAI-331: minimalist agent row hides provider until clicked, then expands with full title, start time, model, and effort", () => {
+  // UUIDv7 minted at 2026-12-21T19:00:25.931Z
+  const agent = agentView({
+    agent_id: "01a299f9-f0cb-767a-9a1e-1ca0f9e3e3b6",
+    provider: "claude",
+    cli: "claude",
+    model: "claude-opus-5-5",
+    effort: "xhigh",
+    title: "Refactor minimalist task cards and expandable agent details",
+  });
+  assert.equal(uuidV7Time(agent.agent_id), 0x01a299f9f0cb);
+  assert.equal(uuidV7Time("not-a-uuid"), null);
+  assert.equal(agentStartedAt(agent), 0x01a299f9f0cb);
+  assert.deepEqual(agentSpecParts(agent), { cli: "Claude", model: "Opus 5.5", effort: "xhigh" });
+  assert.ok(formatShortTime(0x01a299f9f0cb, 0x01a299f9f0cb + 60_000).length > 0);
+
+  const unclicked = renderToStaticMarkup(createElement(AgentRow, { bridge: new FakeBridge(), agent, selected: false, onOpen() {}, task: lone, compact: true, expanded: false }));
+  assert.match(unclicked, /class="agent-row fq-agent compact"/);
+  assert.doesNotMatch(unclicked, /aria-label="Claude"|Opus 5\.5|xhigh|fq-agent-specs|fq-agent-glyph|fq-agent-run/, "unclicked compact row omits provider, model, and effort");
+  assert.match(unclicked, /class="status fq-status-pill tone-working"[^>]*>running · \d+ [a-z]+<\/span>/);
+
+  const clicked = renderToStaticMarkup(createElement(AgentRow, { bridge: new FakeBridge(), agent, selected: true, onOpen() {}, task: lone, compact: true, expanded: true }));
+  assert.match(clicked, /class="agent-row fq-agent compact-expanded selected"/);
+  assert.match(clicked, /aria-label="Claude"/, "expanded row restores provider glyph");
+  assert.match(clicked, /<dl class="fq-agent-specs">/, "expanded row shows structured details");
+  assert.match(clicked, /<dt>Started<\/dt><dd[^>]*>[^<]+<\/dd>/);
+  assert.match(clicked, /<dt>Model<\/dt><dd[^>]*>Claude · Opus 5\.5<\/dd>/);
+  assert.match(clicked, /<dt>Effort<\/dt><dd>xhigh<\/dd>/);
 });

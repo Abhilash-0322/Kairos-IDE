@@ -140,6 +140,8 @@ export const TABLE_CLASSES: Readonly<Record<string, SyncClass>> = {
   schema_migrations: "local",
   sqlite_sequence: "local",
   workspace_assignments: "local",
+  // KAI-327: a folder on this machine; another Mac uses its managed project folder
+  project_folders: "local",
   schedule_runs: "local",
   report_schedules: "local",
   // rebuilt from the synced files on each host

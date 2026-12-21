@@ -78,11 +78,20 @@ Kairos does not fetch before provisioning. The base is whatever the local `integ
 1. **At most one live session per agent.** Otherwise two processes share one worktree. M9 requires it; [M8](m8-task-agent.md) and [M4](m4-ksp.md) `session.create` enforce it (D4-M4-8).
 2. **A second isolated worktree in one task means a new agent**, never a new session.
 
+**Folder workspaces** (the maintainer, 2026-12-21, KAI-327). The worktree rule above holds for agents launched with a worktree. An agent launched without one, the default in a project with no Git repository, gets a `workspaces` row of kind `folder`:
+
+- **Row.** `repository_id`, `branch`, and `base_oid` are null, `immutable_path` is the folder's realpath, and the state is `ready` from the launch intent, with no `workspace.provision` operation. Migration `0032-folder-workspaces` allows the null repository for this kind only, and keeps paths unique only among `primary` and `linked` rows.
+- **Assignment.** The same immutable one-agent row, so resume and relaunch return to the folder. The folder is not exclusive: other agents and the user may work there at once, with no isolation.
+- **No Git.** Kairos never cleans up, trashes, purges, fetches, pushes, or diffs it. `cleanup.preview` leaves it out, `file.diff` answers `no_base`, and the remote rows (section 7.6) refuse `E_WORKSPACE_UNAVAILABLE`.
+- **Missing folder.** A relaunch is refused with `E_WORKSPACE_UNAVAILABLE` until the folder is back; the row stays `ready`.
+- It may be a repository's checkout (`worktree: false`). HR2, that no agent is assigned the `primary` row, still holds: the agent has its own folder row.
+
 **Launch and relaunch** (D4-M9-1, D4-M9-2). `session.create` ([M4](m4-ksp.md) section 6.3) chooses the workspace; the client never sends a path.
 
 | `session.create` names | Workspace |
 |---|---|
-| No `agent_id` (a new agent) | Provision a new linked worktree for it in the repository below, at `base` or the repository's `integration_ref` |
+| No `agent_id` (a new agent), launched without a worktree ([M8](m8-task-agent.md) section 3.5b) | A folder workspace (below) |
+| No `agent_id` (a new agent), otherwise | Provision a new linked worktree for it in the repository below, at `base` or the repository's `integration_ref` |
 | An existing `agent_id` whose workspace is `ready` (a relaunch) | Reuse it; no provisioning. Refused with `E_SPAWN_CONFLICT` while that agent has a live session (condition 1; [M4](m4-ksp.md) section 6.3) |
 | An existing `agent_id` whose workspace is `provisioning` (its launch is still open, or in `review`) | Refused with `E_SPAWN_CONFLICT`. That launch's session is still `created` ([M8](m8-task-agent.md) section 6.2, row 1), which counts as live for condition 1 (NEW-M9-1). The retry after that launch ends gets the `ready` or `failed` row |
 | An existing `agent_id` whose workspace is `failed`, `missing`, `trashed`, or `purged` | Refused with `E_WORKSPACE_UNAVAILABLE` and remediation. A `failed` provision ends that agent's workspace for good (section 5); the user creates a new agent |

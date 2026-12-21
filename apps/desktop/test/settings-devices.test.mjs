@@ -220,7 +220,7 @@ test("another Mac's tabs: its saved settings are controls; what only its own app
 
 test("Style on another device changes what it changes here", () => {
   const minimal = styledSnapshot(DEFAULT_APPEARANCE_SNAPSHOT, "minimal");
-  assert.deepEqual([minimal.viewStyle, minimal.taskLayout, minimal.taskView, minimal.supervisePanes, minimal.capacityPanel], ["minimal", "minimal", "minimal", "minimal", false]);
+  assert.deepEqual([minimal.viewStyle, minimal.taskLayout, minimal.taskView, minimal.supervisePanes, minimal.capacityPanel], ["minimal", "minimal", "maximal", "minimal", false], "KAI-334: Minimal keeps cards expanded");
   assert.equal(styledSnapshot(minimal, "maximal").capacityPanel, true);
   assert.deepEqual(styledSnapshot(minimal, "custom"), { ...minimal, viewStyle: "custom" });
 });

@@ -12,6 +12,7 @@ import { detectPlatform } from "../../commands/keyboard.js";
 import { useListState } from "../../hooks.js";
 import { NotificationSettings } from "../../queue/NotificationSettings.js";
 import { ProjectWizard } from "../../queue/ProjectWizard.js";
+import { SandboxWarning } from "../../shell/SandboxWarning.js"; // KAI-290
 import { viewPrefs } from "../../shell/view-prefs.js";
 import { TILES_PER_PAGE_CHOICES } from "../../supervise/model.js";
 import { IDLE_SUSPEND_CHOICES, idleDurationText, idleSuspendMinutes, MAX_AGENTS_CHOICES, maxAgentsSetting, resumeAfterRestart, type CoreSettings } from "../../api/core-agents.js";
@@ -290,6 +291,7 @@ function DiagnosticsCard(props: { ctx: SettingsContext }) {
       <div className="settings-actions">
         <button type="button" onClick={props.ctx.openAnalytics} title="Local prompt and agent token measurements">Token analytics</button>
       </div>
+      <SandboxWarning bridge={props.ctx.bridge} full />
       <PathRow label="Advanced configuration" path={SETTINGS_FILE_PATH}
         detail="kairosd's settings.json. Open it in an editor; kairosd reads it again on the next prompt or launch and drops keys it does not know." />
       <PathRow label="kairosd log" path={KAIROSD_LOG_PATH}

@@ -170,6 +170,15 @@ fn kai129_capacity_entry_passes_on_control_and_stays_off_terminal() {
     assert!(control().check_batch(&evt("capacity.get", json!({}))).is_err());
 }
 
+// KAI-327: the launch sheets' worktree field's read is a control request, never terminal or an event.
+#[test]
+fn kai327_project_repositories_entry_passes_on_control_and_stays_off_terminal() {
+    assert!(CONTROL_REQUESTS.contains(&"project.repositories"));
+    assert!(control().check_batch(&req("project.repositories", json!({}))).is_ok());
+    assert!(Policy::new(ConnKind::Terminal).check_batch(&req("project.repositories", json!({}))).is_err());
+    assert!(control().check_batch(&evt("project.repositories", json!({}))).is_err());
+}
+
 // KAI-173: the status bar's usage-limit read is a control request, never terminal or an event.
 #[test]
 fn kai173_usage_limits_entry_passes_on_control_and_stays_off_terminal() {
@@ -266,6 +275,19 @@ fn kai130_qchat_entries_pass_on_control_and_stay_off_terminal() {
 fn kai156_outputs_entries_pass_on_control_and_stay_off_terminal() {
     assert_eq!(KAI156_CONTROL_REQUESTS, &["file.outputs.list", "file.outputs.read", "file.outputs.open"]);
     for ty in KAI156_CONTROL_REQUESTS {
+        assert!(CONTROL_REQUESTS.contains(ty), "{ty} is in CONTROL_REQUESTS");
+        assert!(!QUEUE_CONTROL_REQUESTS.contains(ty), "{ty} stays off the compact queue");
+        assert!(control().check_batch(&req(ty, json!({}))).is_ok(), "{ty} on control");
+        assert!(Policy::new(ConnKind::Terminal).check_batch(&req(ty, json!({}))).is_err(), "{ty} on terminal");
+        assert!(control().check_batch(&evt(ty, json!({}))).is_err(), "{ty} as an event");
+    }
+}
+
+// KAI-338: file.resolve and file.open are control requests, never terminal or events, and never on the compact queue.
+#[test]
+fn kai338_file_link_entries_pass_on_control_and_stay_off_terminal() {
+    assert_eq!(KAI338_CONTROL_REQUESTS, &["file.resolve", "file.open"]);
+    for ty in KAI338_CONTROL_REQUESTS {
         assert!(CONTROL_REQUESTS.contains(ty), "{ty} is in CONTROL_REQUESTS");
         assert!(!QUEUE_CONTROL_REQUESTS.contains(ty), "{ty} stays off the compact queue");
         assert!(control().check_batch(&req(ty, json!({}))).is_ok(), "{ty} on control");

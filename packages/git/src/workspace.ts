@@ -153,10 +153,11 @@ export interface WorkspaceRow extends WorkspaceFacts {
 
 export interface WorkspaceView {
   workspace_id: string;
-  repository_id: string;
+  /** Null for a folder an agent works in directly (KAI-327). */
+  repository_id: string | null;
   task_id: string | null;
   agent_id: string | null;
-  kind: "primary" | "linked";
+  kind: "primary" | "linked" | "folder";
   path: string;
   trash_path: string | null;
   branch: string | null;

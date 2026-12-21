@@ -214,7 +214,7 @@ export function profileLaunch(profile: LaunchProfile, field: string): { ok: true
 
 /** M16 section 5 row messages for a failed session.create. */
 export function launchFailureMessage(message: string): string {
-  if (message.includes("E_INVALID_ARGUMENT") && /several|repositories/i.test(message)) return "This project has several repositories. Launch from the CLI and name one.";
+  if (message.includes("E_INVALID_ARGUMENT") && /several|repositories/i.test(message)) return "This project has several repositories. Turn off Own worktree and pick a folder, or launch from the CLI and name one.";
   if (message.includes("E_INVALID_ARGUMENT") && /no repository/i.test(message)) return "This project has no repository. Add one first.";
   if (message.includes("E_TASK_CLOSED")) return "This task just closed.";
   return message;
