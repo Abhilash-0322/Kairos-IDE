@@ -46,6 +46,11 @@ test("session list: a mirrored row shows no size, the owner's last report, and t
   const row = { session_id: "01a28600-0000-7000-8000-000000000001", runtime_epoch: 2, cols: 80, rows: 24, state: "running" };
   assert.equal(mirroredSessionRow(row, online, NOW), "01a28600-0000-7000-8000-000000000001      2  -        on Mac Mini: running (Mac Mini's last report, 14:05 UTC)");
   assert.equal(mirroredSessionRow(row, offline, NOW).split("\n")[1], "    Mac Mini offline, last seen 14:02 UTC; actions on it are refused until it is back");
+  const ended = { ...row, state: "exited" };
+  const sleeping = { ...online, state: "sleeping" };
+  assert.equal(mirroredSessionRow(ended, sleeping, NOW), "01a28600-0000-7000-8000-000000000001      2  -        on Mac Mini: exited (Mac Mini's last report: sleeping, 14:05 UTC)");
+  const waiting = { ...online, state: "waiting_approval" };
+  assert.equal(mirroredSessionRow(row, waiting, NOW), "01a28600-0000-7000-8000-000000000001      2  -        on Mac Mini: running (Mac Mini's last report: waiting_approval, 14:05 UTC)");
 });
 
 test("--host: this, this Mac's id, a host_id, or a label in any case; unknown and ambiguous names are usage errors listing the Macs", () => {
