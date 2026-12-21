@@ -5,9 +5,10 @@
 // Spike daemon code may be discarded at outline 1.1 (KAI-010 R8). Outline 1.1
 // (KAI-033) replaced the client endpoint with the KSP v1 server in ./ksp/.
 import { join } from "node:path";
-import { hostname } from "node:os";
+import { spawn } from "node:child_process";
+import { homedir, hostname } from "node:os";
 import { createHash, randomUUID } from "node:crypto";
-import { accessSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, statSync, unlinkSync, chmodSync } from "node:fs";
+import { accessSync, closeSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, openSync, statSync, unlinkSync, chmodSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { KSP_LIMITS, PROTOCOL as KSP_PROTOCOL, SENT_LIMITS, inputHash as requestHash, kspError, kspRegistry, type BinaryFrame, type KspErr } from "@kairos/ksp/ksp";
@@ -643,7 +644,66 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   const projectsReady = new Promise<ProjectResolver>((resolve) => (resolveProjects = resolve));
   // KAI-193 L5 (M21 section 8): other Macs' mirrored agents, sessions, and attention, and forwarding to their owners.
   // KAI-193 L5: L2's live links once PeerService starts (sync on); a test daemon may pass its own.
-  const peerAgents = new PeerAgents({ storage: () => storage, links: () => options.peerLinks?.() ?? peerService?.links ?? NO_PEER_LINKS, trace: (event, detail) => trace(event, detail) });
+  let nodeLinksRef: NodeLinks | null = null;
+  let installMonitorRef: InstallMonitor | null = null;
+  const nodeUpdates = new Map<string, { log: string; running: boolean }>();
+  const peerAgents = new PeerAgents({
+    storage: () => storage,
+    links: () => options.peerLinks?.() ?? peerService?.links ?? NO_PEER_LINKS,
+    headlessUpdate: {
+      status: async (hostId, remote) => {
+        const node = nodeLinksRef?.nodeForHost(hostId) ?? null;
+        if (node === null) return null;
+        const remoteObj = remote !== null && typeof remote === "object" ? remote as Record<string, unknown> : null;
+        if (remoteObj?.["available"] === true) return null;
+        const local = installMonitorRef ? await installMonitorRef.status(60_000).catch(() => null) : null;
+        const sync = syncEngine ? await syncEngine.status().catch(() => null) : null;
+        const peers = Array.isArray(sync?.["peers"]) ? sync["peers"] as { host_id?: string; needs_update?: string | null; schema_version?: number | null; app_version?: string | null }[] : [];
+        const peer = peers.find((p) => p.host_id === hostId);
+        const host = (sync?.["host"] ?? {}) as { schema_version?: number | null; app_version?: string | null };
+        const owed = peer?.needs_update === hostId || (typeof peer?.app_version === "string" && typeof host.app_version === "string" && peer.app_version !== host.app_version);
+        const job = nodeUpdates.get(node);
+        return {
+          available: true,
+          note: `Headless SSH node (${node}) updated from this device.`,
+          repository: local?.repository ?? null,
+          target: local?.target ?? null,
+          last_drain: null,
+          drain_owed: owed && local?.target != null,
+          commits: owed ? (local?.commits ?? []) : [],
+          job: { running: job?.running === true, log: job?.log ?? null, waiting: false, ahead: [], expected_start: null, expected_end: null },
+          checked_at: new Date().toISOString(),
+        };
+      },
+      drain: async (hostId, expected) => {
+        const node = nodeLinksRef?.nodeForHost(hostId) ?? null;
+        if (node === null) return null;
+        if (!/^[0-9a-f]{40}$/.test(expected)) return failWith(kspError("E_INVALID_ARGUMENT", "expected must be a 40-character commit SHA"));
+        const active = nodeUpdates.get(node);
+        if (active?.running) return { started: false, reason: "running", message: `An update for ${node} is already running.`, log: active.log };
+        const local = installMonitorRef ? await installMonitorRef.status(60_000).catch(() => null) : null;
+        if (!local?.repository) return { started: false, reason: "unavailable", message: "The canonical checkout is unknown.", log: null };
+        const script = join(local.repository, "scripts", "update-node.mjs");
+        if (!existsSync(script)) return { started: false, reason: "unavailable", message: `${script} is missing.`, log: null };
+        const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+        const dir = join(homedir(), "Library", "Caches", "kairos", `node-update-${node}-${stamp}`);
+        mkdirSync(dir, { recursive: true });
+        const log = join(dir, "update.log");
+        const fd = openSync(log, "a");
+        nodeUpdates.set(node, { log, running: true });
+        try {
+          const child = spawn(process.execPath, [script, "--node", node, "--repo", local.repository, "--commit", expected], { detached: true, stdio: ["ignore", fd, fd] });
+          child.once("exit", () => { nodeUpdates.set(node, { log, running: false }); });
+          child.once("error", () => { nodeUpdates.set(node, { log, running: false }); });
+          child.unref();
+        } finally {
+          closeSync(fd);
+        }
+        return { started: true, reason: null, message: `Updating headless node ${node} over SSH to ${expected.slice(0, 8)}.`, log };
+      },
+    },
+    trace: (event, detail) => trace(event, detail),
+  });
   const remoteScope = new RemoteProjectScope({ projectsOf: async (refs) => peerAwareResolver(await projectsReady, peerAgents).projectsOf(refs) });
   const handlers = new HandlerRegistry();
   const ksp = new KspServer({
@@ -2257,7 +2317,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     .map((r) => r.agent_id)).size, undefined, async () => (launch === null ? null : await launch.pipeline.slots()), nodes);
   registerUsageLimits(handlers, options.testUsageLimits); // KAI-173: the status bar's provider usage-limit meters
   registerModelCatalog(handlers, options.testModelCatalog); // KAI-242: each CLI's own model list, for the launch menus
-  registerInstall(handlers, options.testInstall ?? new InstallMonitor({ support: layout.support, builds: async () => (await builds?.list()) ?? [] })); // KAI-195: Settings › Updates
+  installMonitorRef = options.testInstall ?? new InstallMonitor({ support: layout.support, builds: async () => (await builds?.list()) ?? [] });
+  registerInstall(handlers, installMonitorRef); // KAI-195: Settings › Updates
   const launchDevices = registerLaunchDevices(handlers, options.testLaunchDevices); // KAI-190: New Task's Device box (Tailscale desktops)
   launchDevices.usePeers(peerAgents); // KAI-193 L5
   launchDevices.useNodes(nodes); // KAI-191
@@ -2599,6 +2660,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           rescan: () => linkedPeer.rescan(),
         },
       });
+      nodeLinksRef = links;
       nodes.useLinks(links, keepLink);
       try {
         for (const node of linkedNodes(layout.support)) links.link(node, false);
@@ -3173,6 +3235,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         storage: opened,
         appVersion: options.version,
         installer,
+        activeHostIds: () => peerService?.currentHostIds() ?? null,
         ...(options.testAddAnswerMs === undefined ? {} : { addAnswerMs: options.testAddAnswerMs }),
         keyStore: ownKeychain ?? systemKeyStore(),
         trace: (event, detail) => trace(event, detail ?? {}),

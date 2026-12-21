@@ -29,6 +29,8 @@ export interface SyncEngineOptions {
   links?: PeerLinks | null;
   /** Clones for `sync.project.add`, the only caller; sync, joining and starting never reach it. */
   installer?: RepoInstaller | null;
+  /** KAI-343: current Tailnet/linked host IDs (null until discovery has scanned); hides removed peers. */
+  activeHostIds?: () => ReadonlySet<string> | null;
   /** Test seam: how long `sync.project.add` may take before it answers E_IN_PROGRESS. */
   addAnswerMs?: number;
   keyStore?: KeyStore;
@@ -105,6 +107,8 @@ interface PeerStatusBody {
   clock_skew_ms: number | null;
   clock_warning: boolean;
   needs_update: string | null;
+  protocol_mismatch: boolean;
+  schema_skew: boolean;
   last_error: string | null;
   subscriptions: string[] | null;
 }
@@ -821,8 +825,10 @@ export class SyncEngineImpl implements SyncEngine {
   async status(): Promise<Record<string, unknown>> {
     const s = await this.#state();
     const online = new Set(this.#links.keys());
+    const allowed = this.#o.activeHostIds?.() ?? null;
+    const isCurrent = (hostId: string) => hostId === s.host_id || allowed === null || allowed.has(hostId) || online.has(hostId);
     const conflicts = this.#conflictCounts(s.subscriptions);
-    const peers = this.#peerStatus(s, online);
+    const peers = this.#peerStatus(s, online).filter((p) => isCurrent(p.host_id));
     const counts = await this.#o.storage.query<CellCounts>("sync.cells");
     const catalog = (await this.catalog()) as unknown as { projects: CatalogProjectBody[] };
     const iso = (ms: unknown) => (typeof ms === "number" ? new Date(ms).toISOString() : null);
@@ -830,7 +836,7 @@ export class SyncEngineImpl implements SyncEngine {
     const parkedTotal = s.pending.reduce((n, p) => n + p.n, 0);
     const arriving = peers.filter((p) => p.online).reduce((n, p) => n + p.missing_here, 0);
     return {
-      // L4's matrix (M21 section 10): this host and every peer as headers, then one cell per
+      // L4's matrix (M21 section 10): this host and every current peer as headers, then one cell per
       // project and host. kairosd's cell wins over what the screen would derive from the catalog.
       host_id: s.host_id,
       pending_changes: parkedTotal + arriving,
@@ -850,13 +856,15 @@ export class SyncEngineImpl implements SyncEngine {
       ],
       projects: catalog.projects.map((project) => ({
         project_id: project.project_id,
-        cells: project.hosts.map((h) => {
+        cells: project.hosts.filter((h) => isCurrent(h.host_id)).map((h) => {
           const self = h.host_id === s.host_id;
           const peer = peers.find((p) => p.host_id === h.host_id);
           const pending = self
             ? (counts.parked[project.project_id] ?? 0) + (s.needs_snapshot.includes(project.project_id) ? 1 : 0)
             : (counts.peer_pending[h.host_id]?.[project.project_id] ?? 0);
-          const update = peer?.needs_update ?? null;
+          // KAI-343: only a sync protocol major mismatch pauses sync and overrides every project cell;
+          // schema-only skew keeps syncing and stays in the device column header.
+          const update = peer?.protocol_mismatch === true ? peer.needs_update : null;
           const state =
             !self && peer !== undefined && !peer.online ? "offline"
             : update !== null ? "needs_update"
@@ -900,11 +908,13 @@ export class SyncEngineImpl implements SyncEngine {
         const theirVector = link?.hello?.vector ?? p.vector;
         const theirMajor = typeof p["protocol_version"] === "string" ? Number(String(p["protocol_version"]).split(".")[0]) : null;
         const theirSchema = typeof p["schema_version"] === "number" ? (p["schema_version"] as number) : null;
+        const protocolMismatch = theirMajor !== null && theirMajor !== SYNC_PROTOCOL.major;
+        const schemaSkew = theirSchema !== null && theirSchema !== s.schema_version;
         const needsUpdate =
-          theirMajor !== null && theirMajor !== SYNC_PROTOCOL.major
-            ? theirMajor < SYNC_PROTOCOL.major ? p.host_id : s.host_id
-            : theirSchema !== null && theirSchema !== s.schema_version
-              ? theirSchema < s.schema_version ? p.host_id : s.host_id
+          protocolMismatch
+            ? theirMajor! < SYNC_PROTOCOL.major ? p.host_id : s.host_id
+            : schemaSkew
+              ? theirSchema! < s.schema_version ? p.host_id : s.host_id
               : null;
         return {
           host_id: p.host_id,
@@ -921,6 +931,8 @@ export class SyncEngineImpl implements SyncEngine {
           clock_skew_ms: (p["clock_skew_ms"] as number | null | undefined) ?? null,
           clock_warning: typeof p["clock_skew_ms"] === "number" && Math.abs(p["clock_skew_ms"] as number) > 5 * 60_000,
           needs_update: needsUpdate,
+          protocol_mismatch: protocolMismatch,
+          schema_skew: schemaSkew,
           last_error: link?.lastError ?? null,
           subscriptions: (p["subscriptions"] as string[] | null | undefined) ?? null,
         };
@@ -930,8 +942,11 @@ export class SyncEngineImpl implements SyncEngine {
   async catalog(): Promise<Record<string, unknown>> {
     const out = await this.#o.storage.query<{ host_id: string; projects: CatalogProjectBody[] }>("sync.catalog");
     const online = new Set(this.#links.keys());
+    const allowed = this.#o.activeHostIds?.() ?? null;
+    const isCurrent = (hostId: string) => hostId === out.host_id || allowed === null || allowed.has(hostId) || online.has(hostId);
     const counts = await this.#o.storage.query<CellCounts>("sync.cells");
     for (const p of out.projects) {
+      p.hosts = p.hosts.filter((h) => isCurrent(h.host_id));
       for (const h of p.hosts) {
         (h as Record<string, unknown>)["running_agents"] = counts.running[h.host_id]?.[p.project_id] ?? 0;
         if (h.host_id === out.host_id) h.conflicts = this.#conflictCounts([p.project_id])[p.project_id] ?? 0;

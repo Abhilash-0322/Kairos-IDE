@@ -2820,7 +2820,8 @@
       "request": "install.schema.json#/$defs/install.status.request",
       "response": "install.schema.json#/$defs/install.status.response",
       "event": null,
-      "remote_access": "observe"
+      "remote_access": "observe",
+      "peer": true
     },
     {
       "type": "install.drain",
@@ -2840,7 +2841,8 @@
       "request": "install.schema.json#/$defs/install.drain.request",
       "response": "install.schema.json#/$defs/install.drain.response",
       "event": null,
-      "remote_access": "operate"
+      "remote_access": "operate",
+      "peer": true
     },
     {
       "type": "qchat.get",

@@ -1668,8 +1668,24 @@ function hostRow(db: QueryDb): { host_id: string; label: string } {
   return row;
 }
 
+function activePeers(db: QueryDb, hostId: string): string[] {
+  const hasMembers = db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'peer_hosts'") !== undefined;
+  const hasOtherMember = hasMembers && db.get("SELECT 1 FROM peer_hosts WHERE host_id <> ? LIMIT 1", hostId) !== undefined;
+  if (!hasOtherMember) return (db.all("SELECT host_id FROM sync_peers WHERE host_id <> ? ORDER BY host_id", hostId) as { host_id: string }[]).map((r) => r.host_id);
+  return (
+    db.all(
+      `SELECT p.host_id FROM sync_peers p
+        WHERE p.host_id <> ?
+          AND EXISTS (SELECT 1 FROM peer_hosts h WHERE h.host_id = p.host_id AND h.revoked_at IS NULL)
+        ORDER BY p.host_id`,
+      hostId,
+    ) as { host_id: string }[]
+  ).map((r) => r.host_id);
+}
+
 function state(db: QueryDb): Record<string, unknown> {
   const host = hostRow(db);
+  const active = new Set(activePeers(db, host.host_id));
   return {
     host_id: host.host_id,
     label: host.label,
@@ -1687,12 +1703,14 @@ function state(db: QueryDb): Record<string, unknown> {
     floors: Object.fromEntries((db.all("SELECT origin_host_id, origin_seq FROM sync_log_floor") as { origin_host_id: string; origin_seq: number }[]).map((r) => [r.origin_host_id, r.origin_seq])),
     log: db.get("SELECT count(*) AS entries, max(seq) AS last_seq FROM sync_changes"),
     pending: db.all("SELECT reason, count(*) AS n FROM sync_pending GROUP BY reason"),
-    peers: (db.all("SELECT * FROM sync_peers ORDER BY host_id") as Row[]).map((p) => ({
-      ...p,
-      subscriptions: p["subscriptions_json"] === null ? null : JSON.parse(String(p["subscriptions_json"])),
-      conflicts: p["conflicts_json"] === null ? null : JSON.parse(String(p["conflicts_json"])),
-      vector: Object.fromEntries((db.all("SELECT origin_host_id, origin_seq FROM sync_vectors WHERE peer_host_id = ?", p["host_id"]) as { origin_host_id: string; origin_seq: number }[]).map((r) => [r.origin_host_id, r.origin_seq])),
-    })),
+    peers: (db.all("SELECT * FROM sync_peers ORDER BY host_id") as Row[])
+      .filter((p) => active.has(String(p["host_id"])))
+      .map((p) => ({
+        ...p,
+        subscriptions: p["subscriptions_json"] === null ? null : JSON.parse(String(p["subscriptions_json"])),
+        conflicts: p["conflicts_json"] === null ? null : JSON.parse(String(p["conflicts_json"])),
+        vector: Object.fromEntries((db.all("SELECT origin_host_id, origin_seq FROM sync_vectors WHERE peer_host_id = ?", p["host_id"]) as { origin_host_id: string; origin_seq: number }[]).map((r) => [r.origin_host_id, r.origin_seq])),
+      })),
   };
 }
 
@@ -1703,8 +1721,8 @@ function state(db: QueryDb): Record<string, unknown> {
  */
 function cells(db: QueryDb): Record<string, unknown> {
   const pairs = (rows: unknown[]) => Object.fromEntries((rows as { k: string | null; n: number }[]).filter((r) => r.k !== null).map((r) => [r.k, r.n]));
-  const peers = (db.all("SELECT host_id FROM sync_peers") as { host_id: string }[]).map((r) => r.host_id);
   const host = hostRow(db);
+  const peers = activePeers(db, host.host_id);
   return {
     last_change_at: pairs(db.all("SELECT project_id AS k, max(received_at) AS n FROM sync_changes GROUP BY project_id")),
     parked: pairs(db.all("SELECT c.project_id AS k, count(*) AS n FROM sync_pending p JOIN sync_changes c ON c.origin_host_id = p.origin_host_id AND c.origin_seq = p.origin_seq GROUP BY c.project_id")),
@@ -1870,7 +1888,9 @@ function order(table: string): number {
 function catalog(db: QueryDb): Record<string, unknown> {
   const host = hostRow(db);
   const subs = subscribed(db);
-  const peers = db.all("SELECT host_id, label, subscriptions_json, conflicts_json FROM sync_peers ORDER BY host_id") as Row[];
+  const active = new Set(activePeers(db, host.host_id));
+  const peers = (db.all("SELECT host_id, label, subscriptions_json, conflicts_json FROM sync_peers ORDER BY host_id") as Row[])
+    .filter((peer) => active.has(String(peer["host_id"])));
   const projects = db.all("SELECT id, name, task_prefix, settings_scope FROM projects ORDER BY id") as Row[];
   const localRepos = db.all(
     "SELECT pr.project_id, r.id, r.origin_url, r.primary_path FROM project_repositories pr JOIN repositories r ON r.id = pr.repository_id",
