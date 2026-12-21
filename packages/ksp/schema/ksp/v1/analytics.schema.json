@@ -295,6 +295,23 @@
             }
           ],
           "$comment": "IANA zone for day keys; absent or null means kairosd's local zone"
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "$comment": "Opaque offset cursor from a previous page's next_cursor"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "$comment": "Optional maximum number of sessions per page; responses are also bounded to fit within max_control_body"
         }
       },
       "required": [
@@ -581,7 +598,6 @@
       },
       "required": [
         "agent_id",
-        "task_id",
         "task_key",
         "title",
         "provider",
@@ -590,7 +606,6 @@
         "first_context_tokens",
         "peak_context_tokens",
         "context_window",
-        "totals",
         "days"
       ]
     },
@@ -622,6 +637,16 @@
           "items": {
             "type": "string"
           }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -656,6 +681,16 @@
           "items": {
             "type": "string"
           }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [

@@ -72,12 +72,15 @@ export interface UsageSessionsResult {
   files_skipped: number;
   bytes_read: number;
   data_quality: string[];
+  next_cursor: string | null;
 }
 
 export interface UsageSessionsBody {
   from: string | number;
   to: string | number;
   time_zone?: string;
+  cursor?: string | null;
+  limit?: number;
 }
 
 /** The KSP error code on a bridge failure, or null. */
@@ -143,6 +146,17 @@ function parseSession(value: unknown): UsageSession | null {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
     days[day] = { ...parseCounts(raw), turns: count(record(raw)?.["turns"]) };
   }
+  const totals = record(s["totals"]) !== null
+    ? parseCounts(s["totals"])
+    : Object.values(days).reduce<UsageTokenCounts>(
+      (sum, d) => ({
+        uncached_input: sum.uncached_input + d.uncached_input,
+        cache_read: sum.cache_read + d.cache_read,
+        cache_write: sum.cache_write + d.cache_write,
+        output: sum.output + d.output,
+      }),
+      { uncached_input: 0, cache_read: 0, cache_write: 0, output: 0 },
+    );
   return {
     agent_id: agentId,
     task_id: text(s["task_id"]),
@@ -154,7 +168,7 @@ function parseSession(value: unknown): UsageSession | null {
     first_context_tokens: count(s["first_context_tokens"]),
     peak_context_tokens: count(s["peak_context_tokens"]),
     context_window: count(s["context_window"]),
-    totals: parseCounts(s["totals"]),
+    totals,
     days,
   };
 }
@@ -162,7 +176,14 @@ function parseSession(value: unknown): UsageSession | null {
 export function parseUsageSessions(body: unknown): UsageSessionsResult {
   const b = record(body);
   const sessions = Array.isArray(b?.["sessions"]) ? (b["sessions"] as unknown[]).map(parseSession).filter((s): s is UsageSession => s !== null) : [];
-  return { sessions, files_read: count(b?.["files_read"]), files_skipped: count(b?.["files_skipped"]), bytes_read: count(b?.["bytes_read"]), data_quality: notes(b?.["data_quality"]) };
+  return {
+    sessions,
+    files_read: count(b?.["files_read"]),
+    files_skipped: count(b?.["files_skipped"]),
+    bytes_read: count(b?.["bytes_read"]),
+    data_quality: notes(b?.["data_quality"]),
+    next_cursor: text(b?.["next_cursor"]),
+  };
 }
 
 export async function queryUsage(bridge: KairosBridge, body: UsageQueryBody): Promise<UsageQueryResult> {

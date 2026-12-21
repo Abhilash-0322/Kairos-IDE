@@ -6,7 +6,9 @@
 // waiting line beyond which callers get E_BUSY. A per-file cache keyed by path, size, and mtime
 // makes reopening the page cheap. Counts only: no transcript text enters the answer.
 import {
+  MAX_SESSIONS_RESPONSE_BYTES,
   TranscriptFileCache,
+  paginateUsageSessions,
   parseUsageSessionsQuery,
   scanClaudeTranscripts,
   scanCodexSessions,
@@ -30,9 +32,15 @@ export interface UsageSessionsOptions {
   cache?: TranscriptFileCache;
   /** Requests that may wait behind the running scan before E_BUSY; default 4. */
   maxWaiting?: number;
+  /** Maximum JSON bytes per response page; default MAX_SESSIONS_RESPONSE_BYTES (200,000). */
+  maxResponseBytes?: number;
+  /** How long a shaped scan result is cached for subsequent cursor pages; default 60,000 ms. */
+  pageCacheTtlMs?: number;
 }
 
 const EMPTY: TranscriptScan = { sessions: [], files_read: 0, files_skipped: 0, bytes_read: 0, lines_skipped: 0, unchanged_ids: [] };
+const PAGE_CACHE_TTL_MS = 60_000;
+const PAGE_CACHE_MAX = 4;
 
 export class UsageSessions {
   readonly cache: TranscriptFileCache;
@@ -41,6 +49,7 @@ export class UsageSessions {
   #tail: Promise<unknown> = Promise.resolve();
   #pending = 0;
   readonly #inflight = new Map<string, Promise<UsageSessionsResult>>();
+  readonly #pages = new Map<string, { at: number; result: UsageSessionsResult }>();
 
   constructor(storage: UsageSessionsStorage, options: UsageSessionsOptions = {}) {
     this.#storage = storage;
@@ -48,12 +57,34 @@ export class UsageSessions {
     this.cache = options.cache ?? new TranscriptFileCache();
   }
 
-  /** Validates, then answers from one serialized scan. Errors are KSP failures or storage errors for the caller to map. */
-  query(body: unknown): Promise<UsageSessionsResult> {
+  /** Validates, then answers one byte-bounded page from a serialized scan (cached briefly for cursor paging). */
+  async query(body: unknown): Promise<UsageSessionsResult> {
     const parsed = parseUsageSessionsQuery(body);
     if (!parsed.ok) return failWith(kspError("E_INVALID_ARGUMENT", parsed.problem));
     const { query } = parsed;
-    const key = JSON.stringify(query);
+    const offset = query.offset ?? 0;
+    const limit = query.limit ?? null;
+    const maxBytes = this.#options.maxResponseBytes ?? MAX_SESSIONS_RESPONSE_BYTES;
+    const key = JSON.stringify({ from: query.from, to: query.to, time_zone: query.time_zone });
+    const ttl = this.#options.pageCacheTtlMs ?? PAGE_CACHE_TTL_MS;
+    if (offset > 0 && ttl > 0) {
+      const cached = this.#pages.get(key);
+      if (cached !== undefined && Date.now() - cached.at <= ttl) {
+        return paginateUsageSessions(cached.result, offset, limit, maxBytes);
+      }
+    }
+    const full = await this.#scan(key, query);
+    if (ttl > 0) {
+      if (this.#pages.size >= PAGE_CACHE_MAX && !this.#pages.has(key)) {
+        const oldest = this.#pages.keys().next().value;
+        if (oldest !== undefined) this.#pages.delete(oldest);
+      }
+      this.#pages.set(key, { at: Date.now(), result: full });
+    }
+    return paginateUsageSessions(full, offset, limit, maxBytes);
+  }
+
+  #scan(key: string, query: { from: number; to: number; time_zone: string | null }): Promise<UsageSessionsResult> {
     const shared = this.#inflight.get(key);
     if (shared !== undefined) return shared;
     if (this.#pending > (this.#options.maxWaiting ?? 4)) return failWith(kspError("E_BUSY", "a usage scan is already running; retry shortly"));

@@ -97,7 +97,7 @@ test("usage.sessions answers per-agent transcript usage: Claude with its subagen
   assert.equal(registry.validateBody("usage.sessions", "response", out), null, "the answer matches its schema");
   assert.deepEqual(out.sessions, [
     {
-      ...agents.claude, title: "Parser refactor", provider: "claude", provider_session_id: CLAUDE_ID,
+      agent_id: agents.claude.agent_id, task_key: agents.claude.task_key, title: "Parser refactor", provider: "claude", provider_session_id: CLAUDE_ID,
       turns: 3, first_context_tokens: 20010, peak_context_tokens: 20402, context_window: 200_000,
       totals: { uncached_input: 20, cache_read: 40300, cache_write: 21400, output: 240 },
       days: {
@@ -106,9 +106,8 @@ test("usage.sessions answers per-agent transcript usage: Claude with its subagen
       },
     },
     {
-      ...agents.codex, title: null, provider: "codex", provider_session_id: CODEX_ID,
+      agent_id: agents.codex.agent_id, task_key: agents.codex.task_key, title: null, provider: "codex", provider_session_id: CODEX_ID,
       turns: 2, first_context_tokens: 12000, peak_context_tokens: 12500, context_window: 258_400,
-      totals: { uncached_input: 13500, cache_read: 11000, cache_write: 0, output: 350 },
       days: {
         "2026-11-30": { turns: 1, uncached_input: 12000, cache_read: 0, cache_write: 0, output: 200 },
         "2026-12-01": { turns: 1, uncached_input: 1500, cache_read: 11000, cache_write: 0, output: 150 },
@@ -181,7 +180,7 @@ test("storage refusals map to KSP codes; a scan of no agents reads no transcript
   assert.equal(await code(endpoint(service(failing("WEIRD")))(RANGE)), "E_INTERNAL");
   // No agents: the default home roots are never touched, so the answer is empty and deterministic.
   const none = service({ apply: async () => ({ result: {} }), query: async () => [] }, {});
-  assert.deepEqual(await endpoint(none)(RANGE), { sessions: [], files_read: 0, files_skipped: 0, bytes_read: 0, data_quality: [] });
+  assert.deepEqual(await endpoint(none)(RANGE), { sessions: [], files_read: 0, files_skipped: 0, bytes_read: 0, data_quality: [], next_cursor: null });
 });
 
 test("one scan at a time: identical requests share it, and a full waiting line answers E_BUSY", async () => {
@@ -206,7 +205,7 @@ test("one scan at a time: identical requests share it, and a full waiting line a
   assert.equal(queries, 1, "the second scan waits for the first");
   release();
   const [a, b] = await Promise.all([first, same]);
-  assert.equal(a, b, "identical concurrent requests share one answer");
+  assert.deepEqual(a, b, "identical concurrent requests share one answer");
   await Promise.all(others);
   assert.equal(queries, 3, "three distinct scans ran, one after another");
   // The line drained, so a new request runs.
@@ -262,7 +261,7 @@ test("usage.sessions scans Gemini chats by header session ID, subagent chats inc
   const row = out.sessions.find((r) => r.agent_id === gemini.agent_id);
   assert.deepEqual({ provider: row.provider, provider_session_id: row.provider_session_id, turns: row.turns, totals: row.totals, days: row.days }, {
     provider: "gemini", provider_session_id: GEMINI_ID, turns: 1,
-    totals: { uncached_input: 600, cache_read: 600, cache_write: 0, output: 60 },
+    totals: undefined,
     days: { "2026-12-01": { turns: 2, uncached_input: 600, cache_read: 600, cache_write: 0, output: 60 } },
   });
   assert.equal(JSON.stringify(out).includes(CANARY), false);
@@ -287,7 +286,53 @@ test("usage.sessions reads an Antigravity conversation by its ID, within the sch
   const out = await endpoint(s)(RANGE);
   assert.equal(registry.validateBody("usage.sessions", "response", out), null, "the answer matches its schema");
   const row = out.sessions.find((r) => r.agent_id === agent.agent_id);
-  assert.deepEqual([row.provider, row.turns, row.totals], ["antigravity", 2, { uncached_input: 410, cache_read: 600, cache_write: 0, output: 55 }]);
+  assert.deepEqual([row.provider, row.turns, row.totals, row.days["2026-12-01"]], [
+    "antigravity", 2, undefined, { turns: 2, uncached_input: 410, cache_read: 600, cache_write: 0, output: 55 },
+  ]);
   assert.equal(JSON.stringify(out).includes(CANARY), false);
   await s.close();
+});
+
+// KAI-332 CI guard: with 600+ sessions (past the old ~478-session single-frame cliff), every
+// usage.sessions page stays strictly within KSP's max_control_body, omits redundant fields,
+// and returns every agent exactly once across pages.
+test("KAI-332: usage.sessions paginates 600+ sessions within max_control_body and omits redundant fields", async () => {
+  const { paginateUsageSessions } = await import("@kairos/analytics");
+  const totalSessions = 650;
+  const rows = Array.from({ length: totalSessions }, (_, i) => ({
+    agent_id: `0193a1b2-c3d4-7e5f-8a6b-${String(i).padStart(12, "0")}`,
+    task_key: `KAI-${String(i % 900 + 100)}`,
+    title: `Session title for agent ${i} working on analytics`,
+    provider: "claude",
+    provider_session_id: `0b0e2c58-6c1e-4f7e-9a51-${String(i).padStart(12, "0")}`,
+    turns: 12,
+    first_context_tokens: 20_000 + i,
+    peak_context_tokens: 80_000 + i,
+    context_window: 200_000,
+    days: {
+      "2026-11-30": { turns: 6, uncached_input: 100, cache_read: 40_000, cache_write: 2_000, output: 500 },
+      "2026-12-01": { turns: 6, uncached_input: 120, cache_read: 50_000, cache_write: 1_500, output: 600 },
+    },
+  }));
+  const full = { sessions: rows, files_read: totalSessions, files_skipped: 0, bytes_read: totalSessions * 4096, data_quality: ["note"] };
+  const seen = new Set();
+  let cursor = null;
+  let pages = 0;
+  do {
+    const page = paginateUsageSessions(full, cursor === null ? 0 : Number(cursor));
+    const encoded = Buffer.byteLength(JSON.stringify(page), "utf8");
+    assert.ok(encoded <= ksp.SENT_LIMITS.max_control_body, `page ${pages} is ${encoded} bytes, over max_control_body ${ksp.SENT_LIMITS.max_control_body}`);
+    assert.equal(registry.validateBody("usage.sessions", "response", page), null, `page ${pages} matches schema`);
+    for (const row of page.sessions) {
+      assert.equal(Object.hasOwn(row, "task_id"), false, "redundant task_id omitted");
+      assert.equal(Object.hasOwn(row, "totals"), false, "derivable totals omitted");
+      assert.equal(seen.has(row.agent_id), false, `duplicate agent ${row.agent_id}`);
+      seen.add(row.agent_id);
+    }
+    pages += 1;
+    cursor = page.next_cursor;
+  } while (cursor !== null && pages < 50);
+  assert.equal(cursor, null, "final page clears next_cursor");
+  assert.ok(pages >= 2, `expected multiple pages for ${totalSessions} sessions, got ${pages}`);
+  assert.equal(seen.size, totalSessions, "every session returned exactly once");
 });

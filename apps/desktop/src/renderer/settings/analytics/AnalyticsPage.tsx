@@ -36,12 +36,21 @@ export function AnalyticsPage(props: { bridge: KairosBridge; onClose: () => void
     return () => { live = false; };
   }, [props.bridge, opened]);
   const model = useMemo(() => buildAnalytics(input ?? emptyInput(opened.now, opened.timeZone)), [input, opened]);
-  return <AnalyticsView model={model} loading={input === null} range={range} onRange={setRange} onClose={props.onClose} />;
+  const exportSnapshot = input === null ? undefined : () => {
+    const blob = new Blob([JSON.stringify(input, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kairos-token-analytics-${new Date(input.now).toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  return <AnalyticsView model={model} loading={input === null} range={range} onRange={setRange} onClose={props.onClose} onExport={exportSnapshot} />;
 }
 
 const RANGE_CHOICES = RANGE_OPTIONS.map((n) => ({ value: String(n), label: n === 1 ? "1 day" : `${n} days` }));
 
-export function AnalyticsView(props: { model: AnalyticsModel; loading: boolean; range: RangeDays; onRange(next: RangeDays): void; onClose(): void }) {
+export function AnalyticsView(props: { model: AnalyticsModel; loading: boolean; range: RangeDays; onRange(next: RangeDays): void; onClose(): void; onExport?: (() => void) | undefined }) {
   const { model, range } = props;
   return (
     <div className="analytics-page" role="region" aria-label="Token analytics">
@@ -50,6 +59,9 @@ export function AnalyticsView(props: { model: AnalyticsModel; loading: boolean; 
         <h1>Token analytics</h1>
         {props.loading ? <span className="analytics-spinner" role="progressbar" aria-label="Loading" /> : null}
         <span className="analytics-spacer" />
+        {props.onExport !== undefined ? (
+          <button type="button" className="settings-btn" onClick={props.onExport}>Export JSON</button>
+        ) : null}
         <Segmented label="Range" value={String(range)} choices={RANGE_CHOICES}
           onChange={(next) => { const n = Number(next); if (isRangeDays(n)) props.onRange(n); }} />
       </header>
