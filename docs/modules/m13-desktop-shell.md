@@ -68,7 +68,11 @@ On macOS, `tauri-plugin-updater` installed an ad hoc v2 updater archive over an 
 
 **Linux signing (`Phase P: P.1`).** "Signed" means a detached GPG signature plus SHA-256 sums, as KAI-003 SC7 defines it.
 
-**The update feed.** The repo is private, so an anonymous GitHub feed cannot work. The feed is chosen at `Phase 5: 5.4`; KAI-008 R3 logged the options. Until then, drills use a loopback HTTP feed, a drill-only F1 exception. Tauri's updater refuses plain HTTP unless the build sets an insecure-transport flag (not verified, qualified in outline 0.7). Only drill builds may set it, and release builds never carry it. The feed must meet F1 to F4:
+**The version (KAI-290).** The Git tag is the only place a version is set, and `scripts/version.mjs` reads it: `0.2.0` on the tag `v0.2.0`, `0.2.1-dev.5` five commits later, `0.1.0-dev.<commits>` before the first tag. Every manifest in the repository stays at `0.0.0`, which means "not set here". The packages, `kairos --version`, `kairosd --version` and Settings › General › About show the version, all but the packages with the commit (`0.2.0+0123456789ab`). A CLI-installed runtime keeps its `cli-<commit>` folder name and records `app_version` beside `source_commit` in its `manifest.json`. `kairos-pty` still says `0.0.0`: a version compiled into it would change the program at every install, and macOS then asks for its folder access again (KAI-113).
+
+**Releases (KAI-290).** `.github/workflows/release.yml` builds the deb and the AppImage for a tag `v*`, checks and starts both, and prepares a draft GitHub pre-release with SHA-256 sums. A person publishes it. Started by hand, or on a pull request that changes packaging, it only uploads the packages to the run. macOS builds stay out until Developer ID signing (`Phase 5: 5.4`).
+
+**The update feed.** The proposed feed is GitHub Releases: the repository is public (since 2026-12-16), so the app can read a release's files with no credential, as F2 asks. It is not decided or built. It needs the update-signing key (F3), and where that key lives is the maintainer's open decision (section 13). The feed is chosen at `Phase 5: 5.4`; KAI-008 R3 logged the options. Until then, drills use a loopback HTTP feed, a drill-only F1 exception. Tauri's updater refuses plain HTTP unless the build sets an insecure-transport flag (not verified, qualified in outline 0.7). Only drill builds may set it, and release builds never carry it. The feed must meet F1 to F4:
 
 | ID | Requirement |
 |---|---|
@@ -679,10 +683,10 @@ No §1.1 cell names M13. Its gates are the packaging row of §5.2, M13's own pac
 | Apple identity and lead time | The maintainer | `Phase 5: 5.4`; enroll at Phase 5 entry (the maintainer, 2026-11-11). Enrollment needs separate approval. |
 | Resource targets for packaging | KAI-011 | Master plan §9 row, unchanged |
 | Ubuntu deb sandbox and update prompts on real hardware | Phase P | AP-05, `Phase P: P.4` |
-| Update feed choice | The maintainer | `Phase 5: 5.4`, under F1 to F4; options in KAI-008's log |
+| Update feed choice. Proposed: GitHub Releases (KAI-290, section 3), which needs the update-signing key below | The maintainer | `Phase 5: 5.4`, under F1 to F4; options in KAI-008's log |
 | Can a standard user register a Windows logon task? | Phase P | `Phase P: P.4`; section 6.3 fallback |
 | How does the Rust core detect a translocated or read-only app path and guide the move to `~/Applications`? (**Not verified.**) | `Phase 5: 5.4` | M13-C1 |
-| Must the AppImage build tools be pinned? Tauri's AppImage bundling fetches its own tools (not verified) | Phase P | `Phase P: P.4`; tool versions recorded |
+| Must the AppImage build tools be pinned? Answered yes (KAI-290, 2026-12-21): Tauri 2.12.6 fetches one from a release page whose files are replaced in place, so `package-appimage.mjs` supplies all four by SHA-256 and fails if Tauri fetches another | Phase P | Done |
 | Exact Tauri 2.x, CLI, `@tauri-apps/api`, and plugin pins | The maintainer | Outline 0.7 start |
 | Preview surface mechanism | Outline 0.7 | Section 9.4; M13-C16 |
 | Does `tauri-plugin-updater` install an ad hoc build on the development Mac? Answered yes (KAI-081 drill, 2026-11-24): 0.3.1 to 0.3.2, no bundle swap | Outline 0.7 | M13-C6 |

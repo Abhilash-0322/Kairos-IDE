@@ -68,7 +68,7 @@ pnpm --filter @kairos/desktop run tauri:dev    # dev app on the Vite server; bui
 pnpm --filter @kairos/desktop run tauri:build  # release Kairos.app, ad hoc signed, at <target>/release/bundle/macos/
 pnpm --filter @kairos/desktop run build:deps   # tsc -b over the workspace packages apps/desktop/tsconfig.json references
 node apps/desktop/scripts/launch-smoke.mjs --build  # probe build, hidden launch, baseline and kairosd checks
-pnpm --filter @kairos/desktop run package:mac --version 0.0.1  # distributable .app and DMG with the real payload
+pnpm --filter @kairos/desktop run package:mac  # distributable .app and DMG with the real payload
 ```
 
 - **Workspace packages first.** The renderer imports `@kairos/domain`, `@kairos/ksp`, and `@kairos/terminal-state` from their built `dist/`. `tauri:dev` and `tauri:build` run `build:deps` first, so a fresh checkout works. A package added to the renderer needs only a reference in `apps/desktop/tsconfig.json`.
@@ -115,13 +115,13 @@ Every push to main is followed by installing **both** apps, so the change is liv
    `ios:install` (`apps/desktop/scripts/ios-install.mjs`) finds the paired iPhone, refuses an ipa older than HEAD's commit (the usual reason a phone "does not show the fix"), installs, and relaunches the app. Pass `--device <udid>` when several phones are paired.
 3. **Desktop app** (`~/Applications/Kairos.app`). If nothing under `*.rs`, `Cargo.*`, `services` or `packages/ksp` changed since the installed runtime (`~/Library/Application Support/Kairos/runtime/cli-<sha>`), a frontend-only install is enough and leaves kairosd and running agents alone:
    ```sh
-   pnpm run heavy -- --label "package-mac <sha>" -- node apps/desktop/scripts/package-mac.mjs --version <next version> \
+   pnpm run heavy -- --label "package-mac <sha>" -- node apps/desktop/scripts/package-mac.mjs \
      --host "$HOME/Library/Application Support/Kairos/runtime/cli-<installed sha>/kairos-pty/kairos-pty" --out <dir>
    osascript -e 'tell application id "io.github.haelyra.kairos" to quit'
    ditto <dir>/Kairos.app ~/Applications/Kairos.app && open ~/Applications/Kairos.app
    ```
    Otherwise run `node scripts/install-cli.mjs --commit <sha>` in the canonical checkout first, inside the same heavy job as the fast-forward, so canonical main cannot move while the job waits. Then package against the new runtime's `kairos-pty`.
-4. **Check both.** Open the changed screen on the phone and in the app. The installed desktop version is `PlistBuddy -c 'Print CFBundleShortVersionString' ~/Applications/Kairos.app/Contents/Info.plist`.
+4. **Check both.** Open the changed screen on the phone and in the app. The version comes from the Git tags (`node scripts/version.mjs`): never type one, because a hand-numbered `0.0.x` sorts below what is installed. The installed desktop version is `PlistBuddy -c 'Print CFBundleShortVersionString' ~/Applications/Kairos.app/Contents/Info.plist`.
 
 ### Install tiers and batched drains (KAI-195)
 
