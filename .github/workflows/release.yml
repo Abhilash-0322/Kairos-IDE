@@ -74,7 +74,7 @@ jobs:
           sudo loginctl enable-linger "$USER"
           echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
 
-      # Each app gets its own data folder, so each has to stage its own runtime.
+      # Each start gets its own data folder.
       - name: Install the deb and start both apps
         run: |
           set -o pipefail
@@ -85,10 +85,15 @@ jobs:
           test "$(kairos --version)" = "kairos $runtime"
           failed=0
           start() {
-            XDG_DATA_HOME="$RUNNER_TEMP/data-$1" xvfb-run -a pnpm exec node apps/desktop/scripts/linux-launch-check.mjs --name "$1" --app "$2" --runtime "$runtime" | tee "$RUNNER_TEMP/launch-$1.json" || failed=1
+            XDG_DATA_HOME="$RUNNER_TEMP/data-$1" xvfb-run -a pnpm exec node apps/desktop/scripts/linux-launch-check.mjs --name "$1" --app "$2" --runtime "$runtime" "${@:3}" | tee "$RUNNER_TEMP/launch-$1.json"
           }
-          start deb /usr/bin/Kairos
-          start appimage "$(jq -r .appimage.file "$record")"
+          appimage="$(jq -r .appimage.file "$record")"
+          start deb /usr/bin/Kairos || failed=1
+          start appimage "$appimage" || failed=1
+          # Measured, not required: would the web view's sandbox work here if the app turned it on?
+          sysctl kernel.apparmor_restrict_unprivileged_userns
+          start deb-sandbox /usr/bin/Kairos --force-sandbox || true
+          start appimage-sandbox "$appimage" --force-sandbox || true
           exit "$failed"
 
       - name: SHA-256 sums

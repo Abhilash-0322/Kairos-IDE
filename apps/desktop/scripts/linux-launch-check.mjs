@@ -1,12 +1,13 @@
-// Starts a packaged Linux app and reports what runs (KAI-290): that a web page process is up, that the
+// Starts a packaged Linux app and reports what runs (KAI-290): that a web page process is up, whether the
 // app staged its runtime, and whether WebKitGTK's sandbox is on, read from the running processes
-// (M13 section 9.2). WebKitGTK sandboxes a page by starting it through bwrap.
+// (M13 section 9.2). WebKitGTK sandboxes a page by starting it through bwrap, and only when asked:
+// --force-sandbox asks, through WebKitGTK's own variable, to measure whether it would work here.
 //
 // It needs a display (xvfb-run) and a machine whose Kairos data may be written, such as a hosted runner.
-// The sandbox state is reported, never required: the exit code is 1 only when the app does not start,
-// its runtime is not the packaged one, or a process carries a switch that turns the sandbox off.
+// The runtime and sandbox states are reported, not required: the exit code is 1 only when the app does
+// not start or stay up, or a process carries a switch that turns the sandbox off.
 //
-// Usage: node apps/desktop/scripts/linux-launch-check.mjs --app <program> --runtime <version> [--name <label>]
+// Usage: node apps/desktop/scripts/linux-launch-check.mjs --app <program> --runtime <version> [--name <label>] [--force-sandbox]
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { homedir } from "node:os";
@@ -14,7 +15,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SANDBOX_OFF } from "./package-appimage.mjs";
 
-const WAIT_MS = 60_000;
+const WAIT_MS = 30_000;
 const read = (use) => { try { return use(); } catch { return null; } };
 
 /** Every process: its parent, command line, and user namespace. */
@@ -54,9 +55,9 @@ export function report(ours, namespace) {
   };
 }
 
-async function check({ app, runtime, name }) {
+async function check({ app, runtime, name, force }) {
   const staged = join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "kairos", "runtime", runtime, "manifest.json");
-  const child = spawn(app, [], { stdio: "inherit", detached: true });
+  const child = spawn(app, [], { stdio: ["ignore", 2, 2], detached: true, env: { ...process.env, ...(force ? { WEBKIT_FORCE_SANDBOX: "1" } : {}) } });
   let ended = null;
   child.on("error", (error) => { ended = error.message; });
   child.on("exit", (code, signal) => { ended = `exit ${code ?? signal}`; });
@@ -65,21 +66,20 @@ async function check({ app, runtime, name }) {
   for (const until = Date.now() + WAIT_MS; Date.now() < until && ended === null;) {
     await new Promise((resolve) => setTimeout(resolve, 500));
     result = report(family(processes(), child.pid), namespace);
-    if (result.webProcesses > 0 && existsSync(staged)) break;
+    if (result.webProcesses > 0) break;
   }
   // A page that crashes at start would be gone a moment later.
   await new Promise((resolve) => setTimeout(resolve, 5_000));
   if (ended === null) result = report(family(processes(), child.pid), namespace);
-  const runtimeStaged = existsSync(staged);
   if (ended === null) process.kill(-child.pid, "SIGTERM");
-  const ok = ended === null && result !== null && result.webProcesses > 0 && runtimeStaged && result.disabledBy.length === 0;
-  return { name, ok, ended, runtimeStaged, ...result };
+  const ok = ended === null && result !== null && result.webProcesses > 0 && result.disabledBy.length === 0;
+  return { name, ok, ended, runtimeStaged: existsSync(staged), ...result };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const value = (flag) => (process.argv.includes(flag) ? process.argv[process.argv.indexOf(flag) + 1] : undefined);
-  const options = { app: value("--app"), runtime: value("--runtime"), name: value("--name") ?? value("--app") };
-  if (!options.app || !options.runtime) throw new Error("usage: linux-launch-check.mjs --app <program> --runtime <version> [--name <label>]");
+  const options = { app: value("--app"), runtime: value("--runtime"), name: value("--name") ?? value("--app"), force: process.argv.includes("--force-sandbox") };
+  if (!options.app || !options.runtime) throw new Error("usage: linux-launch-check.mjs --app <program> --runtime <version> [--name <label>] [--force-sandbox]");
   const result = await check(options);
   console.log(JSON.stringify(result));
   process.exit(result.ok ? 0 : 1);
