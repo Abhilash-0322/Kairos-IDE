@@ -59,6 +59,8 @@ import type { CanvasService } from "./canvas/service.js";
 // KAI-110 lane 3: the project wizard's methods (project.discover, github_check, setup, choose_path).
 import { registerProjectSetup } from "./project-setup/register.js";
 import type { ProjectSetupKsp } from "./project-setup/ksp.js";
+// KAI-340: project archive, restore, and deletion (project.lifecycle.*, project.archive*, project.restore, project.delete).
+import { registerProjectLifecycle, PROJECT_LIFECYCLE_HANDLER_MODULE, type ProjectLifecycleService } from "./project-lifecycle/index.js";
 import { FILES_HANDLER_MODULE } from "./files-api/store.js";
 import type { FilesService } from "./files-api/service.js";
 // KAI-110 lane 1: the development process (development.get, development.mutate).
@@ -555,6 +557,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   // KAI-110 lane 3: the project wizard, built at step 4 with storage.
   let resolveProjectSetup!: (service: ProjectSetupKsp) => void;
   const projectSetupReady = new Promise<ProjectSetupKsp>((resolve) => (resolveProjectSetup = resolve));
+  // KAI-340: project archive, restore, and deletion, built at step 4 with storage.
+  let resolveProjectLifecycle!: (service: ProjectLifecycleService) => void;
+  let projectLifecycleRef: ProjectLifecycleService | null = null;
+  const projectLifecycleReady = new Promise<ProjectLifecycleService>((resolve) => (resolveProjectLifecycle = resolve));
   // KAI-110 lane 1: the Development group and its store, built at step 4 with storage.
   let resolveDevelopment!: (service: DevelopmentService) => void;
   const developmentReady = new Promise<DevelopmentService>((resolve) => (resolveDevelopment = resolve));
@@ -2228,6 +2234,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerCanvas(handlers, () => canvasReady); // KAI-116
   registerVault(handlers, () => vaultReady); // KAI-298
   registerProjectSetup(handlers, () => projectSetupReady); // KAI-110 lane 3
+  registerProjectLifecycle(handlers, () => projectLifecycleReady); // KAI-340
   registerDevelopment(handlers, () => developmentReady); // KAI-110 lane 1
   registerDevelopmentFq(handlers, () => developmentFqReady); // KAI-110 lane 5
   registerDevelopmentTools(handlers, () => developmentToolsReady); // KAI-110 lane 2
@@ -2414,7 +2421,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       trace("reports.unavailable", { message: String((error as Error)?.message ?? error).slice(0, 300) });
       return null;
     });
-    const storageHandlerModules = [...IDENTITY_HANDLER_MODULES, LAUNCH_HANDLER_MODULE, REMOTE_HANDLER_MODULE, REMOTE_STORE_MODULE, PEER_STORE_MODULE, CLEANUP_HANDLER_MODULE, EVENT_QUERY_MODULE, COMPLETION_QUERY_MODULE, PEER_AGENTS_QUERY_MODULE, ...CONTEXT_HANDLER_MODULES, FILES_HANDLER_MODULE, LIBRARY_HANDLER_MODULE, CANVAS_HANDLER_MODULE, DEVELOPMENT_HANDLER_MODULE, FQ_IMPORT_HANDLER_MODULE, SCHEDULE_HANDLER_MODULE, SYNC_FILES_HANDLER_MODULE, SYNC_HANDLER_MODULE, ...(analytics === null ? [] : [analytics.ANALYTICS_HANDLER_MODULE]), ...(reportsApi === null ? [] : [reportsApi.REPORTS_HANDLER_MODULE])];
+    const storageHandlerModules = [...IDENTITY_HANDLER_MODULES, LAUNCH_HANDLER_MODULE, REMOTE_HANDLER_MODULE, REMOTE_STORE_MODULE, PEER_STORE_MODULE, CLEANUP_HANDLER_MODULE, EVENT_QUERY_MODULE, COMPLETION_QUERY_MODULE, PEER_AGENTS_QUERY_MODULE, ...CONTEXT_HANDLER_MODULES, FILES_HANDLER_MODULE, LIBRARY_HANDLER_MODULE, CANVAS_HANDLER_MODULE, DEVELOPMENT_HANDLER_MODULE, FQ_IMPORT_HANDLER_MODULE, SCHEDULE_HANDLER_MODULE, SYNC_FILES_HANDLER_MODULE, SYNC_HANDLER_MODULE, PROJECT_LIFECYCLE_HANDLER_MODULE, ...(analytics === null ? [] : [analytics.ANALYTICS_HANDLER_MODULE]), ...(reportsApi === null ? [] : [reportsApi.REPORTS_HANDLER_MODULE])];
     const opening = openStorage({
       supportDir: layout.support,
       lock: { path: layout.lock, acquiredAt: lockAcquiredAt },
@@ -2813,6 +2820,33 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       ...(options.testVault === undefined ? {} : options.testVault),
     });
     resolveVault(vaultRef);
+    // KAI-340: project archive, restore, and permanent deletion service + startup recovery.
+    const lifecycleApi = await import("./project-lifecycle/index.js");
+    projectLifecycleRef = new lifecycleApi.ProjectLifecycleService({
+      support: layout.support,
+      storage: {
+        query: (name, params) => opened.query(name, params),
+        apply: async (name, args) => {
+          const out = await opened.apply(name, args);
+          return { result: out.result };
+        },
+      },
+      terminateSession: async (agent) => {
+        if (launch === null) return;
+        await launch.terminator.terminate(
+          { command_id: uuidv7(Date.now()), session_id: agent.session_id, runtime_epoch: agent.runtime_epoch, grace_ms: 5000 },
+          "kairosd",
+        );
+      },
+      onChanged: () => {
+        eventHub?.notify();
+      },
+      trace: (event, detail) => trace(event, detail ?? {}),
+    });
+    resolveProjectLifecycle(projectLifecycleRef);
+    await projectLifecycleRef.recoverTransient().catch((error: unknown) => {
+      trace("project_lifecycle.recovery_failed", { error: (error as Error).message });
+    });
     // KAI-110 lane 1: the concept recorder and the development service, over the store built above.
     const { readBooleanSetting, STORE_PROMPTS_SETTING } = await import("./context/placement.js");
     conceptRecorder = developmentApi.createConceptRecorder({
@@ -3179,6 +3213,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         originUrlOf: syncApi.gitOriginUrl(options.gitPath ?? locateGit()),
         taskClosed: (taskId) => void cleanupRuntime.cleanupTask(taskId, "kairosd", uuidv7, UUID_V7).catch((error: unknown) => trace("sync.cleanup_failed", { task_id: taskId, message: String((error as Error)?.message ?? error).slice(0, 300) })),
         taskReopened: (taskId) => void cleanupRuntime.restoreTask(taskId).catch((error: unknown) => trace("sync.cleanup_failed", { task_id: taskId, message: String((error as Error)?.message ?? error).slice(0, 300) })),
+        projectLifecycleChanged: (projectId, nextState) => void projectLifecycleRef?.handlePeerStateChange(projectId, nextState).catch((error: unknown) => trace("sync.project_lifecycle_failed", { project_id: projectId, state: nextState, message: String((error as Error)?.message ?? error).slice(0, 300) })),
       });
       await syncEngine.start();
     } catch (error) {

@@ -38,6 +38,8 @@ export interface SyncEngineOptions {
   taskClosed?: (taskId: string) => void;
   /** KAI-317: a task moved through a peer and is not closed; bring back the worktrees its closing removed, if any. */
   taskReopened?: (taskId: string) => void;
+  /** KAI-340: a peer updated projects.state to 'archived' or 'deleted'. */
+  projectLifecycleChanged?: (projectId: string, state: string) => void;
   /** `git config --get remote.origin.url` in a repository; null when it has none. */
   originUrlOf?: (path: string) => Promise<string | null>;
   /** How often the engine looks for new log entries to push while a peer is linked. */
@@ -551,6 +553,14 @@ export class SyncEngineImpl implements SyncEngine {
           (finished ? this.#o.taskClosed : this.#o.taskReopened)?.(row.row_id);
         } catch (error) {
           this.#trace("sync.cleanup_failed", { task_id: row.row_id, message: String((error as Error).message) });
+        }
+      }
+      // KAI-340: a peer archived or permanently deleted a project ("Delete everywhere").
+      if (row.table === "projects" && typeof row.fields["state"] === "string" && (row.fields["state"] === "archived" || row.fields["state"] === "deleted")) {
+        try {
+          this.#o.projectLifecycleChanged?.(row.row_id, row.fields["state"]);
+        } catch (error) {
+          this.#trace("sync.project_lifecycle_failed", { project_id: row.row_id, state: row.fields["state"], message: String((error as Error).message) });
         }
       }
     }
