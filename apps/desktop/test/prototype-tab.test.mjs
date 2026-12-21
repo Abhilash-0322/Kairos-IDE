@@ -165,12 +165,14 @@ function rustSurface() {
   };
 }
 
-test("Save and Finish and the mode buttons sit above the mockup, and nothing sits below it", () => {
+test("Save and Finish, Undo, and the mode buttons sit together in one toolbar above the mockup, and nothing sits below it", () => {
   const preview = { show: async () => {}, place: async () => {}, send: async () => {}, hide: async () => {} };
   const html = renderToStaticMarkup(createElement(BridgeContext.Provider, { value: { preview, ksp: { call: async () => ({}) } } }, createElement(CanvasPanel, { visible: true })));
   const at = (text) => { const i = html.indexOf(text); assert.notEqual(i, -1, text); return i; };
   const stage = at('class="cv-stage"');
-  for (const text of ["Note sent with", "Apply edits", "Save and Finish</button>", ">End<", ">Edit<", ">Interact<"]) assert.ok(at(text) < stage, `${text} is above the stage`);
+  for (const text of ["Note sent with", "Apply edits", "Save and Finish</button>", ">End<", ">Open in browser<", ">Edit<", ">Interact<", ">Undo<", ">Redo<", ">Remove<", ">Reset<"]) assert.ok(at(text) < stage, `${text} is above the stage`);
+  assert.doesNotMatch(html, /class="cv-send"/, "no separate send row");
+  assert.equal((html.match(/class="cv-toolbar cv-edit-bar"/g) ?? []).length, 1, "one combined toolbar row");
   assert.doesNotMatch(html.slice(stage), /<button|<input/);
 });
 
