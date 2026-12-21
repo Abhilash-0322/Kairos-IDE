@@ -89,8 +89,10 @@ function Invoke-Agreed([string]$Reason, [string]$Command) {
     "", $Reason, "  $Command" | Write-Log
     if (-not (Confirm-Step 'Run this?')) { return 1 }
     if ($Yes) { $Command = $Command -replace 'winget install', 'winget install --accept-package-agreements --accept-source-agreements' }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     $global:LASTEXITCODE = 0
-    try { Invoke-Expression $Command 2>&1 | ForEach-Object { "$_" } | Write-Log } catch { Write-Log "$_"; return 1 }
+    try { Invoke-Expression $Command 2>&1 | ForEach-Object { "$_" } | Write-Log } catch { Write-Log "$_"; return 1 } finally { $ErrorActionPreference = $previous }
     return $LASTEXITCODE
 }
 
