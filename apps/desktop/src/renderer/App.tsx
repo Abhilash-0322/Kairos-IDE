@@ -75,8 +75,16 @@ import { taskHandle } from "./queue/queue-view.js";
 import { requestReveal, revealAnywhere } from "./development/context.js";
 import { RoleLayer } from "./agent-role.js";
 
-/** One main window until M13 adds more; the layout payload records it (M14). */
+/** The first workbench window's ID; saved layouts are kept under it (M14). */
 export const MAIN_WINDOW_ID = "main";
+
+/**
+ * KAI-330: the ID a workbench window saves its layout under, from its webview label. The first
+ * window keeps "main", the ID from before there were more, so its saved layout still opens.
+ */
+export function windowIdFor(label: string | null): string {
+  return label !== null && label.startsWith("workbench-") ? label : MAIN_WINDOW_ID;
+}
 
 function DaemonGate(props: { bridge: KairosBridge; onReady: () => void }) {
   const { bridge, onReady } = props;
@@ -160,9 +168,10 @@ export function launchDimensions(handles: Iterable<{ dimensions(): { cols: numbe
   return fallback();
 }
 
-export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: DraftData; mobileConnection?: ConnectionInfo | null }) {
+export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: DraftData; mobileConnection?: ConnectionInfo | null; windowId?: string }) {
   const bridge = useMemo(() => props.bridge ?? hostBridge(), [props.bridge]);
   const layout = useMemo(() => props.layout ?? chooseLayout(), [props.layout]);
+  const windowId = props.windowId ?? MAIN_WINDOW_ID;
   // Draft screens (parity.ts status "draft") show demo data until their mobile sources go live.
   const drafts = useMemo(() => props.drafts ?? demoDrafts(), [props.drafts]);
   const model = useMemo(() => new ListModel(bridge), [bridge]);
@@ -223,7 +232,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     let initialAgentId: string | null = null;
     try { initialAgentId = storage?.getItem(SELECTED_AGENT_KEY) ?? null; } catch { initialAgentId = null; }
     return new WorkbenchController({
-      windowId: MAIN_WINDOW_ID,
+      windowId,
       storage,
       initialAgentId,
       taskForAgent: (agentId) => taskForAgent(model.current, agentId),
@@ -252,7 +261,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
       },
       onLog: (entry) => console.info(`[workbench] ${entry}`),
     });
-  }, [bridge, model, storage]);
+  }, [bridge, model, storage, windowId]);
   useEffect(() => () => controller.dispose(), [controller]);
 
   // KAI-241: a Review with nothing to show fills with the project once the list loads, and a project

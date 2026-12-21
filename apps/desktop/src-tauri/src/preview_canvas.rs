@@ -18,13 +18,14 @@
 //   screen. Commands back to the editor are a fixed uc:* list, serialized with
 //   serde_json and evaluated as `window.__eccUiCanvasHandle(<json>)`.
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::sync::Mutex;
 
 use serde::Deserialize;
 use tauri::http::{Method, Response, StatusCode};
 use tauri::ipc::Channel;
 
-use crate::preview::{ORIGIN, WEBVIEW_LABEL};
+use crate::preview::{ORIGIN, is_preview, label_for};
 
 /// The in-page editor (ported from Focus Queue's UICanvasEditorScript, MIT from ECC).
 pub const EDITOR_JS: &str = include_str!("../../../../packages/domain/src/canvas-editor.js");
@@ -75,7 +76,7 @@ pub const TO_EDITOR: &[&str] = &[
     "uc:scroll-to",
 ];
 
-/// The canvas on screen: one at a time (the docking caveat, M13 section 9.4).
+/// The canvas on screen: one at a time in each workbench window (the docking caveat, M13 section 9.4).
 pub struct Shown {
     pub key: String,
     pub nonce: String,
@@ -91,16 +92,26 @@ impl Shown {
 
 #[derive(Default)]
 pub struct CanvasState {
-    pub shown: Mutex<Option<Shown>>,
-    /// Held by show, bounds and hide while they move the one webview, so a page closing as another
+    /// By the label of the preview webview that shows it (KAI-330: each window has its own).
+    pub shown: Mutex<HashMap<String, Shown>>,
+    /// Held by show, bounds and hide while they move a preview webview, so a page closing as another
     /// opens (the canvas and a dropped file's tab, KAI-174) never blanks or hides the newer one.
     pub turn: tauri::async_runtime::Mutex<()>,
 }
 
 impl CanvasState {
-    /// Whether the page `key` names is the one on the surface.
-    pub fn shows(&self, key: &str) -> bool {
-        self.shown.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().is_some_and(|s| s.key == key)
+    fn shown(&self) -> std::sync::MutexGuard<'_, HashMap<String, Shown>> {
+        self.shown.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Whether the page `key` names is the one on the surface `preview`.
+    pub fn shows(&self, preview: &str, key: &str) -> bool {
+        self.shown().get(preview).is_some_and(|s| s.key == key)
+    }
+
+    /// The workbench window was destroyed, and its preview webview with it.
+    pub fn closed(&self, workbench: &str) {
+        self.shown().remove(&label_for(workbench));
     }
 }
 
@@ -157,7 +168,7 @@ pub enum Relay {
 /// Checks one editor POST: it must come from the preview webview, while a
 /// canvas is on screen, for that page, with a known uc: type.
 pub fn editor_message(webview_label: &str, shown: Option<&Shown>, body: &[u8]) -> Relay {
-    if webview_label != WEBVIEW_LABEL {
+    if !is_preview(webview_label) {
         return Relay::Drop("not the preview webview");
     }
     let Some(shown) = shown else { return Relay::Drop("no canvas on screen") };
@@ -187,8 +198,8 @@ pub fn serve(webview_label: &str, state: &CanvasState, method: &Method, path: &s
     if path != EDITOR_PATH && path != CHANNEL_PATH && !path.starts_with("/canvas/") {
         return None;
     }
-    let shown = state.shown.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(current) = shown.as_ref().filter(|_| webview_label == WEBVIEW_LABEL) else {
+    let shown = state.shown();
+    let Some(current) = shown.get(webview_label).filter(|_| is_preview(webview_label)) else {
         return Some(not_found());
     };
     if path == CHANNEL_PATH {
@@ -264,7 +275,7 @@ pub fn title_bar_height(content_height: f64, layout_top: f64) -> f64 {
 pub mod commands {
     //! The workbench-only canvas commands. Async: `Window::add_child` waits on
     //! the main thread, so these must not run on it.
-    use super::{Bounds, CanvasState, Channel, MAX_HTML_BYTES, Shown, WEBVIEW_LABEL, handle_script, page_url, valid_key};
+    use super::{Bounds, CanvasState, Channel, MAX_HTML_BYTES, Shown, handle_script, label_for, page_url, valid_key};
     use crate::preview::is_preview_url;
     use crate::security::IpcError;
     use tauri::{LogicalPosition, LogicalSize, Manager, State, Webview, WebviewBuilder, WebviewUrl};
@@ -308,7 +319,7 @@ pub mod commands {
     }
 
     fn preview_webview(webview: &Webview) -> Option<Webview> {
-        webview.app_handle().get_webview(WEBVIEW_LABEL)
+        webview.app_handle().get_webview(&label_for(webview.label()))
     }
 
     #[tauri::command(rename_all = "snake_case")]
@@ -331,8 +342,10 @@ pub mod commands {
         let _turn = state.turn.lock().await;
         let nonce = format!("{:016x}", rand_nonce());
         let url = {
-            let mut shown = state.shown.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            page_url(shown.insert(Shown { key, nonce, html: html.into_bytes(), channel: Some(channel) }))
+            let page = Shown { key, nonce, html: html.into_bytes(), channel: Some(channel) };
+            let url = page_url(&page);
+            state.shown().insert(label_for(webview.label()), page);
+            url
         };
         let url = tauri::Url::parse(&url).map_err(|e| failed("url", e))?;
         let bounds = in_window(&webview, bounds);
@@ -346,7 +359,7 @@ pub mod commands {
                 .add_child(
                     // KAI-083's qualified builder (navigation pinned to the preview origin), plus: a
                     // mockup opens no window and saves no download.
-                    WebviewBuilder::new(WEBVIEW_LABEL, WebviewUrl::CustomProtocol(url))
+                    WebviewBuilder::new(label_for(webview.label()), WebviewUrl::CustomProtocol(url))
                         .on_navigation(is_preview_url)
                         .on_new_window(|_url, _features| tauri::webview::NewWindowResponse::Deny)
                         .on_download(|_webview, _event| false),
@@ -371,7 +384,7 @@ pub mod commands {
         let bounds = bounds.checked().ok_or_else(|| IpcError::sender("bounds out of range"))?;
         let _turn = state.turn.lock().await;
         // A panel moves or hides only its own page.
-        if key.is_some_and(|key| !state.shows(&key)) {
+        if key.is_some_and(|key| !state.shows(&label_for(webview.label()), &key)) {
             return Ok(());
         }
         let Some(preview) = preview_webview(&webview) else { return Ok(()) };
@@ -386,7 +399,7 @@ pub mod commands {
     pub async fn preview_canvas_send(webview: Webview, state: State<'_, CanvasState>, key: String, message: serde_json::Value) -> Result<(), IpcError> {
         check(&webview)?;
         let script = handle_script(&message).map_err(IpcError::sender)?;
-        if !state.shows(&key) {
+        if !state.shows(&label_for(webview.label()), &key) {
             return Err(IpcError::sender("that canvas is not on screen"));
         }
         let Some(preview) = preview_webview(&webview) else { return Ok(()) };
@@ -397,8 +410,9 @@ pub mod commands {
     pub async fn preview_canvas_hide(webview: Webview, state: State<'_, CanvasState>, key: String) -> Result<(), IpcError> {
         check(&webview)?;
         let _turn = state.turn.lock().await;
-        if state.shows(&key) {
-            *state.shown.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        let label = label_for(webview.label());
+        if state.shows(&label, &key) {
+            state.shown().remove(&label);
             if let Some(preview) = preview_webview(&webview) {
                 if let Ok(blank) = tauri::Url::parse("preview://localhost/") {
                     let _ = preview.navigate(blank);
@@ -421,6 +435,7 @@ pub mod commands {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::preview::WEBVIEW_LABEL;
 
     fn shown() -> Shown {
         Shown {
@@ -432,7 +447,7 @@ mod tests {
     }
 
     fn state(with: Option<Shown>) -> CanvasState {
-        CanvasState { shown: Mutex::new(with), ..Default::default() }
+        CanvasState { shown: Mutex::new(with.map(|page| (WEBVIEW_LABEL.to_string(), page)).into_iter().collect()), ..Default::default() }
     }
 
     #[test]
@@ -448,6 +463,22 @@ mod tests {
         assert_eq!(serve(WEBVIEW_LABEL, &on, &Method::GET, "/canvas/0123456789ab/old/index.html", b"").unwrap().status(), StatusCode::NOT_FOUND);
         assert!(serve(WEBVIEW_LABEL, &on, &Method::GET, "/probe.html", b"").is_none(), "other paths fall through to preview.rs");
         assert_eq!(serve(WEBVIEW_LABEL, &on, &Method::POST, &page, b"").unwrap().status(), StatusCode::METHOD_NOT_ALLOWED);
+    }
+
+    /// KAI-330: a canvas in one window neither serves nor hides the other window's.
+    #[test]
+    fn each_window_shows_its_own_canvas() {
+        let both = state(Some(shown()));
+        let other = Shown { key: "ba9876543210".into(), ..shown() };
+        let other_page = other.page_path();
+        both.shown().insert(label_for("workbench-2"), other);
+        assert!(both.shows("preview", "0123456789ab") && both.shows("preview-2", "ba9876543210"));
+        assert!(!both.shows("preview", "ba9876543210"));
+        assert_eq!(serve("preview-2", &both, &Method::GET, &other_page, b"").unwrap().status(), StatusCode::OK);
+        assert_eq!(serve("preview", &both, &Method::GET, &other_page, b"").unwrap().status(), StatusCode::NOT_FOUND);
+        both.closed("workbench-2");
+        assert_eq!(serve("preview-2", &both, &Method::GET, &other_page, b"").unwrap().status(), StatusCode::NOT_FOUND);
+        assert!(both.shows("preview", "0123456789ab"), "the first window keeps its canvas");
     }
 
     #[test]
@@ -556,7 +587,7 @@ mod tests {
         assert!(Bounds { width: f64::NAN, ..b }.checked().is_none());
         assert!(Bounds { x: -1.0, ..b }.checked().is_none());
         let capability: serde_json::Value = serde_json::from_str(WORKBENCH_CANVAS_CAPABILITY).unwrap();
-        assert_eq!(capability["webviews"], serde_json::json!(["workbench"]), "only the workbench may drive the canvas");
+        assert_eq!(capability["webviews"], serde_json::json!(["workbench", "workbench-*"]), "only the workbench windows may drive the canvas");
         assert!(capability.get("windows").is_none(), "a window grant would cover the preview child webview");
         assert!(capability.get("remote").is_none());
         assert_eq!(
