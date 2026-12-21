@@ -297,6 +297,8 @@ The Rust core discovers or starts `kairosd`. The daemon's lifetime stays indepen
 4. Poll the endpoint every 100 ms for up to 5,000 ms.
 5. On failure, the window still opens and shows remediation.
 
+On Windows and Linux the window's first check runs steps 1 to 5, so a new package's first launch stages its runtime and starts `kairosd` with no click (Linux: KAI-290). On macOS the first check runs steps 1 and 2 only, and **Retry** runs the rest. Only one start runs at a time, because staging deletes the partial copies it finds.
+
 `kairos-services` is a short-lived child of the app that exits after `ensure`. The OS service manager starts `kairosd`, never the app. The first window never waits on the daemon, so the cold-start gate measures only the app.
 
 ## 9. Webview security and the bridge

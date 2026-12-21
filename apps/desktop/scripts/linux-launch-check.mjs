@@ -1,21 +1,20 @@
-// Starts a packaged Linux app and reports what runs (KAI-290): that a web page process is up, whether the
-// app staged its runtime, and whether WebKitGTK's sandbox is on, read from the running processes
+// Starts a packaged Linux app and reports what runs (KAI-290): that a web page process is up, that the app
+// copied its runtime and started kairosd with nobody clicking anything (rule U2), and whether WebKitGTK's sandbox is on, read from the running processes
 // (M13 section 9.2). WebKitGTK sandboxes a page by starting it through bwrap, and only when asked:
 // --force-sandbox asks, through WebKitGTK's own variable, to measure whether it would work here.
 //
 // It needs a display (xvfb-run) and a machine whose Kairos data may be written, such as a hosted runner.
-// The runtime and sandbox states are reported, not required: the exit code is 1 only when the app does
-// not start or stay up, or a process carries a switch that turns the sandbox off.
+// The sandbox state is reported, not required. At the end it removes the services the app installed.
 //
 // Usage: node apps/desktop/scripts/linux-launch-check.mjs --app <program> --runtime <version> [--name <label>] [--force-sandbox]
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SANDBOX_OFF } from "./package-appimage.mjs";
 
-const WAIT_MS = 30_000;
+const WAIT_MS = 60_000;
 const read = (use) => { try { return use(); } catch { return null; } };
 
 /** Every process: its parent, command line, and user namespace. */
@@ -56,7 +55,10 @@ export function report(ours, namespace) {
 }
 
 async function check({ app, runtime, name, force }) {
-  const staged = join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "kairos", "runtime", runtime, "manifest.json");
+  const rt = join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "kairos", "runtime", runtime);
+  const kairosdAnswers = () => existsSync(join(rt, "manifest.json")) && spawnSync(join(rt, "bin", "kairos"), ["session", "list", "--json"], { stdio: "ignore", timeout: 10_000 }).status === 0;
+  const started = Date.now();
+  let stagedMs = null, readyMs = null;
   const child = spawn(app, [], { stdio: ["ignore", 2, 2], detached: true, env: { ...process.env, ...(force ? { WEBKIT_FORCE_SANDBOX: "1" } : {}) } });
   let ended = null;
   child.on("error", (error) => { ended = error.message; });
@@ -64,16 +66,19 @@ async function check({ app, runtime, name, force }) {
   const namespace = readlinkSync("/proc/self/ns/user");
   let result = null;
   for (const until = Date.now() + WAIT_MS; Date.now() < until && ended === null;) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 100));
     result = report(family(processes(), child.pid), namespace);
-    if (result.webProcesses > 0) break;
+    if (stagedMs === null && existsSync(join(rt, "manifest.json"))) stagedMs = Date.now() - started;
+    if (readyMs === null && kairosdAnswers()) readyMs = Date.now() - started;
+    if (result.webProcesses > 0 && readyMs !== null) break;
   }
   // A page that crashes at start would be gone a moment later.
   await new Promise((resolve) => setTimeout(resolve, 5_000));
   if (ended === null) result = report(family(processes(), child.pid), namespace);
   if (ended === null) process.kill(-child.pid, "SIGTERM");
-  const ok = ended === null && result !== null && result.webProcesses > 0 && result.disabledBy.length === 0;
-  return { name, ok, ended, runtimeStaged: existsSync(staged), ...result };
+  const ok = ended === null && result !== null && result.webProcesses > 0 && readyMs !== null && result.disabledBy.length === 0;
+  if (stagedMs !== null) spawnSync(join(rt, "bin", "kairos-services"), ["remove"], { stdio: ["ignore", 2, 2], timeout: 60_000 });
+  return { name, ok, ended, stagedMs, readyMs, ...result };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
