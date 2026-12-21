@@ -11,8 +11,8 @@
 //     the __data section after them, on pages of their own: without the last, the map overwrites __data.
 //   - The host starts each session's keeper with a clean environment, so a keeper writes its counters
 //     to LLVM's default file name in the session's folder, mostly the repository root.
-//   - The coverage runtime adds __LLVM_PROFILE_RT_INIT_ONCE to the environment, so the test that a
-//     child gets an exact environment (SPX-26) fails here. The other lanes run it on the real binary.
+//   - The coverage runtime adds __LLVM_PROFILE_RT_INIT_ONCE to the environment, so the tests that a
+//     child gets an exact environment (SP-01, all SPX rows) fail here. They pass on the ordinary build.
 //
 // It replaces target/release/kairos-pty with a coverage build, so it refuses to run outside CI unless
 // told. Runs in .github/workflows/rust-coverage.yml (macOS: the shipped host).
@@ -91,7 +91,7 @@ export function summary({ report, suites, lineCoverage }) {
   }
   out.push("", "## Tests behind the numbers", "", ...table(["Suite", "Passed", "Failed", "Skipped"], suites.map((suite) => [suite.name, suite.passed, suite.failed.length, suite.skipped])));
   const failed = suites.flatMap((suite) => suite.failed.map((name) => `- ${suite.name}: ${name}`));
-  if (failed.length) out.push("", "Failed under the coverage build, which adds a variable to the environment and runs slower. The Rust and local CI lanes decide whether a test passes.", "", ...failed);
+  if (failed.length) out.push("", "Failed under the coverage build, which adds a variable to the environment and runs slower. The ordinary test lanes decide whether a test passes.", "", "<details><summary>Failed tests</summary>", "", ...failed, "", "</details>");
   return `${out.join("\n")}\n`;
 }
 
