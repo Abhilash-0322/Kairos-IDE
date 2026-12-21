@@ -9,7 +9,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { UUID_V7, uuidv7 } from "@kairos/storage";
 import { type Parsed, UsageError, intFlag, parseArgs } from "./args.js";
 import { attach, type Key } from "./attach.js";
-import { createBody, providerCreateBody } from "./bodies.js";
+import { createBody, environmentFlags, providerCreateBody } from "./bodies.js";
 import { open, type Connection, type RuntimeAuth } from "./connect.js";
 import { agentIdentity, contextText, ensureLines, placeBody, placementExit, placementLines, reportAuth, scopeOf, targetFor } from "./data.js";
 import { type Endpoint, EndpointError, readToken, resolveEndpoint } from "./endpoint.js";
@@ -133,6 +133,9 @@ ${ORCHESTRATOR_USAGE}
                         ends it after its first finished turn; --task also takes the task key;
                         --node <name> launches for a cluster node: an agent runs here and sends its
                         heavy work there, a generic command runs there, and none is a login shell;
+                        --worktree gives a new agent its own Git worktree, --no-worktree makes it work
+                        directly in the project's checkout or folder, --folder <dir> in that folder;
+                        none of them: a worktree exactly when the project has a repository;
                         --host <host_id|label> launches on another of your ${THIS_HOST_PLURAL} that has the project)
   kairos session create --provider <name> --prompt <text> [--provider-session <id>] ...
                         (no --task: kairosd places the launch from this directory and the prompt)
@@ -798,7 +801,7 @@ function onPath(name: string, env: NodeJS.ProcessEnv): string | null {
 }
 
 async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.ProcessEnv): Promise<ExitCode> {
-  const args = parseArgs(argv, spec({ value: ["task", "agent", "cwd", "cols", "rows", "provider", "repository", "base", "binary", "codex-home", "prompt", "provider-session", "role", "permissions", "exit-when-idle", "node", "host", ...MUTATION.value], boolean: ["exit-when-done"], repeat: ["env", "resume-arg"] }));
+  const args = parseArgs(argv, spec({ value: ["task", "agent", "cwd", "cols", "rows", "provider", "repository", "base", "binary", "codex-home", "prompt", "provider-session", "role", "permissions", "exit-when-idle", "node", "folder", "host", ...MUTATION.value], boolean: ["exit-when-done", "worktree", "no-worktree"], repeat: ["env", "resume-arg"] }));
   if (args.positionals.length > 0) throw new UsageError(`unexpected ${args.positionals[0]}: put the command after --`);
   let task = args.value("task");
   const agent = args.value("agent");
@@ -815,6 +818,10 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
   if (role !== undefined && provider === undefined) throw new UsageError("--role needs --provider");
   if (args.has("permissions") && provider === undefined) throw new UsageError("--permissions needs --provider");
   if (args.has("node") && provider === undefined) throw new UsageError("--node needs --provider");
+  // KAI-327: where a new agent works; an agent that exists keeps its workspace.
+  const environment = environmentFlags(args, ctx.cwd ?? process.cwd());
+  const [environmentFlag] = ["worktree", "no-worktree", "folder"].filter((flag) => args.has(flag));
+  if (environmentFlag !== undefined && (provider === undefined || agent !== undefined)) throw new UsageError(`--${environmentFlag} is for a new agent: --provider without --agent`);
   // KAI-156: end the session once the agent has been idle (turn ended, nothing pending) this many minutes.
   if (args.has("exit-when-idle") && args.has("exit-when-done")) throw new UsageError("--exit-when-idle and --exit-when-done contradict each other; --exit-when-done is --exit-when-idle 0");
   const idleExitMinutes = args.has("exit-when-done") ? 0 : args.has("exit-when-idle") ? intFlag(args, "exit-when-idle", 0, 0, 1440) : undefined;
@@ -867,7 +874,7 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
     ...(firstPrompt === "" ? {} : { prompt: firstPrompt }), ...(role === undefined ? {} : { role }),
     ...(idleExitMinutes === undefined ? {} : { idleExitMinutes }),
     repository: args.value("repository"), base: args.value("base"),
-    binary, codexHome: args.value("codex-home"), permissions: args.value("permissions"), node: args.value("node"),
+    binary, codexHome: args.value("codex-home"), permissions: args.value("permissions"), node: args.value("node"), environment,
     ...(placed ? { placement: {
       cwd: ctx.cwd ?? process.cwd(), prompt: args.value("prompt")!,
       ...(args.has("provider-session") ? { provider_session_id: args.value("provider-session") } : {}),

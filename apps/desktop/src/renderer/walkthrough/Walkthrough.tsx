@@ -188,7 +188,7 @@ function LaunchCompare() {
       </div>
       <div>
         <dt>New Agent on a task card</dt>
-        <dd>One more agent on this task. No placement step: it starts right away in its own worktree, branch, and terminal.</dd>
+        <dd>One more agent on this task. No placement step: it starts right away in its own terminal, with its own worktree and branch when the project has a Git repository.</dd>
       </div>
     </dl>
   );

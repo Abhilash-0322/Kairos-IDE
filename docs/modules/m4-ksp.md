@@ -292,6 +292,7 @@ Every request can also return the errors in section 9. `Key`, `Dims`, and `Exit`
 | Analytics | `status.feedback` | req | Control (acknowledged label append) | 1.8 | M10 section 7; approved status-marker experiment |
 | Workspaces | `workspace.create` | req | Mutation | 1.7 | M9 section 7.1 |
 | Workspaces | `workspace.inspect` | req | Query | 1.7 | M9 section 7.2 (by `workspace_id`, or by `agent_id` since KAI-088) |
+| Identity | `project.repositories` | Query | `{ project_id }` → `{ project_id, repositories: [{ repository_id, path }], folder }`: its real checkouts on this machine, and where its agents work without a worktree. `desktop`, `cli`; `remote` at `observe`, project-scoped (KAI-327) | M8 section 3.5b |
 | Workspaces | `placement.resolve` | req | Mutation | 1.7 (KAI-088) | [M8](m8-task-agent.md) section 3.6 |
 | Workspaces | `cleanup.preview` / `cleanup.execute` | req | Query / Mutation | 5.1 | M9 section 7.3 |
 | Workspaces | `workspace.fetch`, `workspace.push`, `workspace.pr_create`, `workspace.remote_delete`, `repository.configure` | req | Mutation | 5.1 (KAI-088) | M9 section 7.6 |

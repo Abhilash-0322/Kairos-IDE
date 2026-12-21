@@ -216,6 +216,26 @@
       "remote_access": null
     },
     {
+      "type": "project.repositories",
+      "variant": null,
+      "group": "Identity",
+      "kind": "req",
+      "class": "Query",
+      "roles": [
+        "desktop",
+        "cli"
+      ],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": null,
+      "core": false,
+      "phase": "KAI-327",
+      "request": "project-setup.schema.json#/$defs/project.repositories.request",
+      "response": "project-setup.schema.json#/$defs/project.repositories.response",
+      "event": null,
+      "remote_access": "observe"
+    },
+    {
       "type": "project.discover",
       "variant": null,
       "group": "Identity",

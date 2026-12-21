@@ -39,7 +39,7 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   // KAI-295: Settings › Task cleaner.
   "cleaner.run", "cleaner.report", "cleaner.decide",
   // KAI-110 lane 3: the project wizard.
-  "project.discover", "project.github_check", "project.setup", "project.choose_path", "project.validate",
+  "project.discover", "project.github_check", "project.setup", "project.choose_path", "project.validate", "project.repositories",
   // KAI-110 lane 1: the development process (Process view).
   "development.get", "development.mutate",
   // KAI-110 lane 5: Import from Focus Queue.

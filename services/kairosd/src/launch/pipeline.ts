@@ -11,6 +11,7 @@ import { launchPromptText } from "@kairos/providers";
 // host that does not report the key fails the session with remediation (M1 section 7 rows 13
 // and 14). The plaintext tokens live only in this process, between minting and pty.spawn.
 import { chmodSync, lstatSync, mkdirSync, writeFileSync } from "node:fs";
+import { environmentProblem, isDir } from "./project-workspace.js";
 import { delimiter, join } from "node:path";
 import { GitError, RepoMutex, type Git } from "@kairos/git";
 import { isNodeName, readAliases } from "@kairos/remote";
@@ -212,7 +213,7 @@ interface LaunchView {
   parent: OperationRow;
   children: OperationRow[];
   session: SessionRow | null;
-  workspace: { id: string; state: string; immutable_path: string; repository_id: string } | null;
+  workspace: { id: string; state: string; immutable_path: string; repository_id: string | null } | null;
   agent: { id: string; task_id: string; provider: string } | null;
   task: { id: string; project_id: string; key: string } | null;
 }
@@ -267,6 +268,9 @@ function validate(body: Record<string, unknown>): void {
   const idleProblem = idleExitProblem((options as Record<string, unknown>)["idle_exit_minutes"]);
   if (idleProblem !== null) fail("E_INVALID_ARGUMENT", `session.create: provider_options.${idleProblem}`, { field: "provider_options.idle_exit_minutes" });
   // KAI-191: a cluster node's ssh Host alias. A terminal there takes its command in argv only, never as a launch prompt.
+  // KAI-327: a relaunch carries its first launch's choice; kairosd has already turned a new one into `folder` or `repository_id`.
+  const environment = environmentProblem(options as Record<string, unknown>);
+  if (environment !== null) fail("E_INVALID_ARGUMENT", `session.create: provider_options.${environment.message}`, { field: `provider_options.${environment.field}` });
   const node = (options as Record<string, unknown>)["node"];
   if (node !== undefined && node !== null && !isNodeName(node)) fail("E_INVALID_ARGUMENT", "session.create: provider_options.node must be a Host name from ~/.ssh/config", { field: "provider_options.node" });
   const startArgs = (options as Record<string, unknown>)["start_args"];
@@ -276,6 +280,9 @@ function validate(body: Record<string, unknown>): void {
   if (body["repository_id"] !== undefined && body["repository_id"] !== null && typeof body["repository_id"] !== "string") bad("repository_id");
   if (body["base"] !== undefined && body["base"] !== null && typeof body["base"] !== "string") bad("base");
 }
+
+/** What #preflight resolved: a repository and base commit, or a folder agents work in directly (KAI-327). */
+type Resolved = { repository_id: string; base_oid: string | null } | { folder: string; machine_id: string };
 
 type Outcome = { outcome: "applied" | "failed"; trigger: string | null; cause: Cause | null; remediation?: string; host_instance_id?: string | null; exit?: Record<string, unknown>; warnings?: string[] };
 
@@ -578,14 +585,22 @@ export class LaunchPipeline {
 
   // ---------------------------------------------------------------- preflight
 
-  async #preflight(body: Record<string, unknown>): Promise<{ repository_id: string; base_oid: string | null } | null> {
+  async #preflight(body: Record<string, unknown>): Promise<Resolved | null> {
     const agentId = typeof body["agent_id"] === "string" ? body["agent_id"] : null;
     const pre = await this.#deps.storage.query<{
       task: { project_id: string } | null;
       repositories: { id: string; primary_path: string; integration_ref: string }[];
-      workspace: { repository_id: string; base_oid: string | null } | null;
+      workspace: { id: string; kind: string; state: string; immutable_path: string; machine_id: string; repository_id: string | null; base_oid: string | null } | null;
     }>("launch.preflight", { task_id: body["task_id"], agent_id: agentId });
-    if (pre.workspace !== null) return { repository_id: pre.workspace.repository_id, base_oid: body["base"] === undefined || body["base"] === null ? pre.workspace.base_oid : await this.#base(pre.repositories.find((r) => r.id === pre.workspace!.repository_id), body["base"] as string) };
+    const ws = pre.workspace;
+    if (ws !== null && ws.repository_id !== null) return { repository_id: ws.repository_id, base_oid: body["base"] === undefined || body["base"] === null ? ws.base_oid : await this.#base(pre.repositories.find((r) => r.id === ws.repository_id), body["base"] as string) };
+    if (ws !== null) {
+      // KAI-327: a relaunch returns to its folder, which may be back after having been away (an unmounted disk).
+      if (ws.state === "ready" && !isDir(ws.immutable_path)) return fail("E_WORKSPACE_UNAVAILABLE", `the agent's folder ${ws.immutable_path} no longer exists`, { workspace_id: ws.id, remediation: "Restore the folder and launch again, or create a new agent for this task in another folder." });
+      return { folder: ws.immutable_path, machine_id: ws.machine_id };
+    }
+    // launch.intent refuses a missing task with its own code.
+    if (typeof body["folder"] === "string") return pre.task === null ? null : { folder: body["folder"], machine_id: this.#deps.installId };
     const wanted = typeof body["repository_id"] === "string" ? body["repository_id"] : null;
     const repo = wanted !== null ? pre.repositories.find((r) => r.id === wanted) : pre.repositories.length === 1 ? pre.repositories[0] : undefined;
     // No task, no repository, or an ambiguous choice: launch.intent refuses with the exact code (M9-C18).

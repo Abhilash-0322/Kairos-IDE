@@ -148,6 +148,9 @@ pub const CONTROL_REQUESTS: &[&str] = &[
     // KAI-129: the capacity panel (this Mac's CPU and memory load). Read-only; an older kairosd
     // answers that it does not know it, and the panel says the reading is unavailable.
     "capacity.get",
+    // KAI-327: the worktree field of New Task and New Agent (a project's checkouts and its folder).
+    // Read-only; an older kairosd answers that it does not know it, and the sheets hide the field.
+    "project.repositories",
     // KAI-173: the status bar's provider usage-limit meters. Read-only; an older kairosd answers
     // that it does not know it, and the status bar shows no meters.
     "usage.limits",

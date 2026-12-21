@@ -170,6 +170,15 @@ fn kai129_capacity_entry_passes_on_control_and_stays_off_terminal() {
     assert!(control().check_batch(&evt("capacity.get", json!({}))).is_err());
 }
 
+// KAI-327: the launch sheets' worktree field's read is a control request, never terminal or an event.
+#[test]
+fn kai327_project_repositories_entry_passes_on_control_and_stays_off_terminal() {
+    assert!(CONTROL_REQUESTS.contains(&"project.repositories"));
+    assert!(control().check_batch(&req("project.repositories", json!({}))).is_ok());
+    assert!(Policy::new(ConnKind::Terminal).check_batch(&req("project.repositories", json!({}))).is_err());
+    assert!(control().check_batch(&evt("project.repositories", json!({}))).is_err());
+}
+
 // KAI-173: the status bar's usage-limit read is a control request, never terminal or an event.
 #[test]
 fn kai173_usage_limits_entry_passes_on_control_and_stays_off_terminal() {

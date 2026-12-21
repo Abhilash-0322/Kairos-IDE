@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { hostname } from "node:os";
 import { createHash, randomUUID } from "node:crypto";
 import { accessSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, statSync, unlinkSync, chmodSync } from "node:fs";
+import { realpath } from "node:fs/promises";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { KSP_LIMITS, PROTOCOL as KSP_PROTOCOL, SENT_LIMITS, inputHash as requestHash, kspError, kspRegistry, type BinaryFrame, type KspErr } from "@kairos/ksp/ksp";
 import { Git, gitChildEnvironment, locateGit } from "@kairos/git";
@@ -1376,8 +1377,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     if (typeof body["provider"] === "string" && !("argv" in body)) {
       if (launch === null || state !== "ready") failWith(err("E_NOT_READY", "kairosd is still recovering", true));
       if (body["task_id"] === undefined && body["placement"] !== undefined) return placedCreate(body, clientRole);
-      // KAI-156: the receipt hashes the body the client sent, not the one withUsableRepository extends.
-      return launch!.pipeline.create(await withUsableRepository(body), clientRole, requestHash(body));
+      // KAI-156: the receipt hashes the body the client sent, not the one withEnvironment extends.
+      return launch!.pipeline.create(await withEnvironment(body), clientRole, requestHash(body));
     }
     const commandId = body["command_id"];
     const argv = body["argv"];
@@ -1458,19 +1459,42 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
    * launch's, so a retry replays the same placement and never makes a second task.
    */
   /**
-   * KAI-099: a project's repository is optional. Before a launch, the project's one usable
-   * checkout is chosen, or a scratch repository is made and registered (launch/project-workspace.ts).
+   * KAI-327: where a new agent of the project works (launch/project-workspace.ts): its own worktree when
+   * the project has a repository, else the project's folder, unless the body's `provider_options.worktree`
+   * or `.folder` says otherwise. Several repositories and no choice refuse before anything is written.
    */
-  async function projectRepository(target: { project_id?: string; task_id?: string }) {
-    const { usableRepository } = await import("./launch/project-workspace.js");
+  async function environmentFor(target: { project_id?: string; task_id?: string }, body: Record<string, unknown>, repositoryId?: string | null) {
+    const { SEVERAL_REPOSITORIES, environmentChoice, environmentProblem, isDir, launchEnvironment } = await import("./launch/project-workspace.js");
+    const refuse = (field: string, message: string, more: Record<string, unknown> = {}) => failWith(err("E_INVALID_ARGUMENT", `session.create: ${message}`, false, { field, ...more }));
+    const given = body["provider_options"];
+    const problem = typeof given === "object" && given !== null ? environmentProblem(given as Record<string, unknown>) : null;
+    if (problem !== null) refuse(`provider_options.${problem.field}`, `provider_options.${problem.message}`);
+    const choice = environmentChoice(body);
+    if (choice.folder !== undefined) {
+      if (choice.repository_id !== undefined) refuse("provider_options.folder", "name a repository or a folder, not both");
+      try { choice.folder = await realpath(choice.folder); } catch { refuse("provider_options.folder", "folder does not exist"); }
+      if (!isDir(choice.folder!)) refuse("provider_options.folder", "folder is not a directory");
+    }
+    if (body["base"] != null && (choice.folder !== undefined || choice.worktree === false)) refuse("base", "base needs a worktree");
+    if (choice.repository_id === undefined && repositoryId != null && choice.folder === undefined) choice.repository_id = repositoryId;
     const setup = await setupReady;
-    return usableRepository({
+    const environment = await launchEnvironment({
       query: (name, params) => storage!.query(name, params),
       addRepository: async (repoBody) => (await setup.mutate("project.add_repository", repoBody, "desktop")) as { repository_id: string },
       support: layout.support,
       gitPath: options.gitPath ?? locateGit(),
       env: process.env,
-    }, target);
+    }, target, choice);
+    return environment.kind === "several" ? refuse("repository_id", SEVERAL_REPOSITORIES, { reason_code: "several_repositories" }) : environment;
+  }
+
+  /** The body the launch pipeline takes: `repository_id` for a worktree, or `folder` (kairosd's own field, never the client's). */
+  function inEnvironment(body: Record<string, unknown>, environment: Awaited<ReturnType<typeof environmentFor>> | null): Record<string, unknown> {
+    const { folder: _sent, ...rest } = body;
+    if (environment === null || environment.kind === "no-project") return rest; // The launch's own checks name a missing task or project.
+    if (environment.kind === "worktree") return { ...rest, repository_id: environment.repository_id };
+    const { repository_id: _none, ...folderOnly } = rest;
+    return { ...folderOnly, folder: environment.folder };
   }
 
   /**
@@ -1514,11 +1538,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     eventHub?.notify();
   }
 
-  /** A new agent on a task names its repository when the project has exactly one usable (or a scratch) checkout. */
-  async function withUsableRepository(body: Record<string, unknown>): Promise<Record<string, unknown>> {
-    if (typeof body["task_id"] !== "string" || body["agent_id"] != null || body["repository_id"] != null || storage === null) return body;
-    const repo = await projectRepository({ task_id: body["task_id"] });
-    return repo.kind === "one" ? { ...body, repository_id: repo.repository_id } : body;
+  /** A new agent on a task gets its environment; an existing agent keeps its own (M9 section 3.3). */
+  async function withEnvironment(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (typeof body["task_id"] !== "string" || body["agent_id"] != null || storage === null) return inEnvironment(body, null);
+    return inEnvironment(body, await environmentFor({ task_id: body["task_id"] }, body));
   }
 
   async function placedCreate(body: Record<string, unknown>, clientRole: string): Promise<object> {
@@ -1529,24 +1552,30 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       failWith(err("E_SCHEMA", "session.create: placement must be an object with cwd and prompt", false, { field: "placement" }));
     }
     let input = given as Record<string, unknown>;
-    // KAI-099: a project-named placement runs from the project's usable checkout, or its scratch repository.
+    // KAI-099, KAI-327: a project-named placement runs from the checkout or the folder its agent will work in.
+    let environment: Awaited<ReturnType<typeof environmentFor>> | null = null;
     if (typeof input["project_id"] === "string" && (input["cwd"] === undefined || input["cwd"] === null) && storage !== null) {
-      const repo = await projectRepository({ project_id: input["project_id"] });
-      if (repo.kind === "one") input = { ...input, cwd: repo.primary_path };
+      environment = await environmentFor({ project_id: input["project_id"] }, body);
+      if (environment.kind === "worktree" && environment.primary_path !== "") input = { ...input, cwd: environment.primary_path };
+      if (environment.kind === "folder") input = { ...input, cwd: environment.folder };
     }
     // KAI-166: a full host refuses before placement creates the task, so nothing is left behind. The
     // place is held through the launch, so New Tasks sent together cannot each create a task for one slot.
     const place = await launch!.pipeline.reserve(commandId as string, body);
     try {
-      const request = placementBody({ ...input, command_id: placementCommandId(commandId as string), create: true });
+      const request = { ...placementBody({ ...input, command_id: placementCommandId(commandId as string), create: true }), ...(environment?.kind === "folder" ? { folder: true } : {}) };
       const { record } = await (await placementReady).resolve(request, clientRole);
       const refused = (code: string) => failWith(err(code, `placement is ${record.status} (${record.reason}): ${record.message}${record.remediation === null ? "" : ` ${record.remediation}`} Nothing was started.`, false, {
         placement_status: record.status, reason: record.reason, remediation: record.remediation, record_path: record.record_path, project_id: record.project_id, task_id: record.task_id,
       }));
       if (record.status === "blocked-conflict") refused("E_WORKSPACE_CONFLICT");
-      if (record.status !== "placed" || record.repository_id === null || record.task_id === null) refused("E_WORKSPACE_UNAVAILABLE");
+      if (record.status !== "placed" || (record.repository_id === null && environment?.kind !== "folder") || record.task_id === null) refused("E_WORKSPACE_UNAVAILABLE");
       const { placement: _placement, ...rest } = body;
-      const placed = { ...rest, task_id: record.task_id, agent_id: body["agent_id"] ?? record.agent_id ?? null, repository_id: body["repository_id"] ?? record.repository_id };
+      const agentId = body["agent_id"] ?? record.agent_id ?? null;
+      const named = { ...rest, task_id: record.task_id, agent_id: agentId };
+      // A found agent relaunches in its own workspace. A placement by directory settled its repository just now.
+      const placed = agentId !== null ? inEnvironment({ ...named, ...(environment?.kind === "folder" ? {} : { repository_id: body["repository_id"] ?? record.repository_id }) }, null)
+        : inEnvironment(named, environment ?? await environmentFor({ task_id: record.task_id! }, body, record.repository_id));
       // KAI-156: the receipt hashes the body the client sent (with placement), not the placed one.
       const result = await launch!.pipeline.create(placed, clientRole, requestHash(body));
       return { ...result, placement: record };
@@ -2186,13 +2215,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   handlers.register("placement.resolve", async (request, body) => {
     if (request.readonly) return failWith(err("E_PROTOCOL_MAJOR", "placement requires a compatible writable connection", false));
     if (request.role !== "cli" && request.role !== "desktop") return failWith(err("E_ROLE_FORBIDDEN", "only desktop and cli may resolve a placement", false));
-    // KAI-152: New Task asks for a match before it launches; like its launch, that runs from the project's usable checkout.
-    let input = body;
-    if (body["match"] === true && body["create"] === false && typeof body["project_id"] === "string" && body["cwd"] == null && storage !== null) {
-      const repo = await projectRepository({ project_id: body["project_id"] });
-      if (repo.kind === "one") input = { ...body, cwd: repo.primary_path };
-    }
-    return (await placementReady).handle(input, request.role);
+    return (await placementReady).handle(body, request.role);
   });
   registerRemote(handlers, () => remoteReady);
   registerCleanup(handlers, () => cleanupKsp, () => state === "ready");

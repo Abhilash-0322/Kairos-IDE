@@ -21,6 +21,7 @@ import {
 } from "../launch-options.js";
 import { useFreshModels } from "../model-catalog.js"; // KAI-242
 import { placementQueueFor } from "./placement-queue.js";
+import { WorkspaceField, useWorkspaceChoice, workspaceNote, type WorkspaceChoice } from "./workspace-choice.js";
 import { createTaskJob, launchAgentJob, launchTaskJob, orchestratorPlan, scheduleTaskJob, type NewTaskRequest } from "./placements.js";
 import { ProjectWizard } from "./ProjectWizard.js";
 import { activityEnabled, loadCoreSettings, permissionSetting } from "../api/core-agents.js";
@@ -279,7 +280,7 @@ export { announceOrchestrator, orchestratorPlan } from "./placements.js";
  * only required field. With "Launch an agent now" on, the sheet sends session.create with no
  * task_id and `placement { project_id, prompt }`: kairosd routes it (M8 section 3.6), adding the
  * agent to an open task the prompt names (`Continue KAI-012`) or creating `<PREFIX>-NNN` titled
- * from the prompt's first line, and provisions the agent's worktree. A new task then takes the
+ * from the prompt's first line, and provisions the agent's worktree, if it gets one (KAI-327). A new task then takes the
  * optional title, summary, and priority through task.update. With it off, task.create makes the
  * task from the same fields and the prompt becomes its summary.
  */
@@ -314,6 +315,7 @@ export function NewTaskSheet(props: {
   // KAI-190: the Device box under the Agent box, read once when the launch form shows.
   const showDevices = props.devices !== false && launches;
   const devices = useLaunchDevices(props.bridge, showDevices, props.projectId);
+  const workspace = useWorkspaceChoice(props.bridge, props.projectId, { active: launches, picker: props.devices !== false }); // KAI-327
   // KAI-128: Focus Queue's Start and Repeat (TaskCreatorView launchSchedule). Start defaults to now.
   const [start, setStart] = useState(() => localInputValue(Date.now()));
   const [repeats, setRepeats] = useState(false);
@@ -348,7 +350,7 @@ export function NewTaskSheet(props: {
     // from schedule.add's `prompt` when the launch fires.
     const planned = launches ? launch.plan(when === null ? promptText : "") : null;
     if (planned !== null && !planned.ok) { setMessage(planned.message); return; }
-    const plan = planned === null ? null : nodePlan(planned, target.remote ? undefined : target.node); // KAI-191
+    const plan = planned === null ? null : workspace.apply(nodePlan(planned, target.remote ? undefined : target.node), target.remote); // KAI-191, KAI-327
     if (target.remote && plan?.firstPrompt !== undefined) { setMessage(remoteFirstPromptMessage(target.name)); return; }
     const problem = when === null ? null : scheduleProblem(when, promptText);
     if (problem !== null) { setMessage(problem); return; }
@@ -406,7 +408,7 @@ export function NewTaskSheet(props: {
             </label>
           </div>
         ) : props.launchNote != null ? <p className="muted fq-launch-note">{props.launchNote}</p> : null}
-        {launches ? <AgentLaunchFields choices={launch} permissionDefaults={permissions} node={shown.remote ? undefined : shown.node} /> : null}
+        {launches ? <AgentLaunchFields choices={launch} permissionDefaults={permissions} node={shown.remote ? undefined : shown.node} workspace={workspace} remote={shown.remote} /> : null}
         {showDevices ? <LaunchDeviceField devices={devices} bridge={props.bridge} terminal={LAUNCH_PROFILES[launch.profile].provider === "generic"} /> : null}
         {launches ? (
           <StartRepeatFields start={start} onStart={(v) => { setStart(v); setTiming(timingFor(v, repeats, repeatAmount, repeatUnit, launches)); }}
@@ -528,13 +530,15 @@ export function useLaunchChoices(bridge: KairosBridge): LaunchChoicesState {
  * Queue's AgentLaunchOptions, shared by New Task and New Agent. Fields a CLI cannot take are hidden,
  * with a note saying why.
  */
-export function AgentLaunchFields(props: { choices: LaunchChoicesState; disabled?: boolean; permissionDefaults?: Record<PermissionProvider, PermissionMode> | null; node?: string | undefined }) {
+export function AgentLaunchFields(props: { choices: LaunchChoicesState; disabled?: boolean; permissionDefaults?: Record<PermissionProvider, PermissionMode> | null; node?: string | undefined; workspace?: WorkspaceChoice; remote?: boolean }) {
   const { profile, choices } = props.choices;
   const caps = PROFILE_CAPS[profile];
   const models = modelChoices(profile);
   const efforts = effortChoices(profile, choices.model);
   const set = (patch: Partial<LaunchChoices>) => props.choices.setChoices({ ...choices, ...patch });
   const permProvider = permissionProvider(profile);
+  // KAI-327: another Mac decides by its own copy of the project, so nothing is claimed for it.
+  const note = props.workspace === undefined || props.remote === true ? null : workspaceNote(props.workspace.places, props.workspace.edit);
   const permDefault = permProvider === null ? null : props.permissionDefaults?.[permProvider] ?? null;
   return (
     <div className="fq-launch-fields">
@@ -585,7 +589,8 @@ export function AgentLaunchFields(props: { choices: LaunchChoicesState; disabled
           <span>Start the agent with this prompt</span>
         </label>
       ) : null}
-      <small className="muted">{profile === "shell" && props.node !== undefined ? `Shell opens a login shell on ${props.node}; the prompt is not sent to it.` : caps.note ?? "Kairos runs the installed CLI with the model and effort picked here; each provider starts at the ones you last launched it with. The agent gets its own worktree."}</small>
+      {props.workspace === undefined ? null : <WorkspaceField choice={props.workspace} remote={props.remote === true} disabled={props.disabled} />}
+      <small className="muted">{profile === "shell" && props.node !== undefined ? `Shell opens a login shell on ${props.node}; the prompt is not sent to it.` : caps.note ?? "Kairos runs the installed CLI with the model and effort picked here; each provider starts at the ones you last launched it with."}{note === null ? null : ` ${note}`}</small>
     </div>
   );
 }
@@ -608,6 +613,7 @@ export function NewAgentSheet(props: {
   const [message, setMessage] = useState<string | null>(null);
   const launch = useLaunchChoices(props.bridge);
   const devices = useLaunchDevices(props.bridge, true, props.task.project_id); // KAI-190: the same Device box as New Task
+  const workspace = useWorkspaceChoice(props.bridge, props.task.project_id, { active: true, picker: devices.state.phase !== "hidden" }); // KAI-327
   const { extraction, activity, permissions } = useLaunchFeatures(props.bridge);
   const submitted = useRef(false);
   const close = () => { taskDrafts.save(); props.onClose(); };
@@ -618,7 +624,7 @@ export function NewAgentSheet(props: {
     const planned = launch.plan(prompt);
     if (!planned.ok) { setMessage(planned.message); return; }
     const target = launchTarget(props.bridge, devices); // KAI-193 L5
-    const plan = nodePlan(planned, target.remote ? undefined : target.node);
+    const plan = workspace.apply(nodePlan(planned, target.remote ? undefined : target.node), target.remote);
     if (target.remote && plan.firstPrompt !== undefined) { setMessage(remoteFirstPromptMessage(target.name)); return; }
     submitted.current = true;
     launch.remember();
@@ -652,7 +658,7 @@ export function NewAgentSheet(props: {
             <input aria-label="Agent description (optional)" placeholder="Leave blank to describe it from the prompt" value={description} maxLength={AGENT_DESCRIPTION_MAX} onChange={(e) => setDescription(e.target.value)} />
           </label>
         </div>
-        <AgentLaunchFields choices={launch} permissionDefaults={permissions} node={shown.remote ? undefined : shown.node} />
+        <AgentLaunchFields choices={launch} permissionDefaults={permissions} node={shown.remote ? undefined : shown.node} workspace={workspace} remote={shown.remote} />
         <LaunchDeviceField devices={devices} bridge={props.bridge} terminal={LAUNCH_PROFILES[launch.profile].provider === "generic"} />
         <AdvancedFeatures extraction={extraction} activity={activity} subject="agent" />
         {message !== null ? <div className="fq-card-message" role="status">{message}</div> : null}
@@ -750,7 +756,7 @@ function RepositorySheet(props: { bridge: KairosBridge; model: ListModel; onClos
         <label className="fq-field">
           <span>{adding ? "Repository path" : "Repository path (optional)"}</span>
           <input className="mono" value={path} onChange={(e) => setPath(e.target.value)} placeholder="/absolute/path/to/repository" spellCheck={false} autoFocus={adding} disabled={busy !== null} />
-          {adding ? null : <small className="muted">Suggested for code work. Without one, each agent gets its own worktree of a private scratch repository.</small>}
+          {adding ? null : <small className="muted">Suggested for code work. Without one, agents work directly in the project's folder, with no worktree.</small>}
         </label>
         <label className="fq-field">
           <span>Integration ref</span>

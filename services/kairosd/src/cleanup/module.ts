@@ -256,16 +256,16 @@ function describe(db: QueryDb, ws: Record<string, unknown>): unknown {
 
 export const queries: Record<string, (db: QueryDb, params: unknown) => unknown> = {
   /**
-   * Preview's scope (M9 section 7.3): a task's linked workspaces, a repository's workspaces
+   * Preview's scope (M9 section 7.3): a task's linked workspaces (never a folder an agent worked in, KAI-327), a repository's workspaces
    * (the primary included, so it is visibly refused), or named workspaces. Already-retired
    * (`trashed`, `purged`) and never-provisioned (`failed`) workspaces have nothing to clean.
    */
   "cleanup.scope": (db, raw) => {
     const p = (raw ?? {}) as { task_id?: string; repository_id?: string; workspace_ids?: string[] };
     let rows: Record<string, unknown>[];
-    if (typeof p.task_id === "string") rows = db.all(`SELECT ${WORKSPACE_COLUMNS} FROM workspaces w WHERE w.task_id = ? AND w.state NOT IN ('trashed','purged','failed') ORDER BY w.id`, p.task_id) as Record<string, unknown>[];
+    if (typeof p.task_id === "string") rows = db.all(`SELECT ${WORKSPACE_COLUMNS} FROM workspaces w WHERE w.task_id = ? AND w.kind <> 'folder' AND w.state NOT IN ('trashed','purged','failed') ORDER BY w.id`, p.task_id) as Record<string, unknown>[];
     else if (typeof p.repository_id === "string") rows = db.all(`SELECT ${WORKSPACE_COLUMNS} FROM workspaces w WHERE w.repository_id = ? AND w.state NOT IN ('trashed','purged','failed') ORDER BY w.id`, p.repository_id) as Record<string, unknown>[];
-    else if (Array.isArray(p.workspace_ids)) rows = p.workspace_ids.map((id) => db.get(`SELECT ${WORKSPACE_COLUMNS} FROM workspaces w WHERE w.id = ?`, id)).filter((r) => r !== undefined) as Record<string, unknown>[];
+    else if (Array.isArray(p.workspace_ids)) rows = p.workspace_ids.map((id) => db.get(`SELECT ${WORKSPACE_COLUMNS} FROM workspaces w WHERE w.id = ? AND w.kind <> 'folder'`, id)).filter((r) => r !== undefined) as Record<string, unknown>[];
     else rows = [];
     const task = typeof p.task_id === "string" ? (db.get("SELECT id, key, status FROM tasks WHERE id = ?", p.task_id) ?? null) : null;
     const repository = typeof p.repository_id === "string" ? (db.get("SELECT id FROM repositories WHERE id = ?", p.repository_id) ?? null) : null;
