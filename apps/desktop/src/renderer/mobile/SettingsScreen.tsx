@@ -24,6 +24,7 @@ import { SettingsSection } from "../settings/primitives.js";
 import { AgentConfigsTab } from "../settings/sections/AgentConfigsTab.js";
 import { AppearanceTab } from "../settings/sections/AppearanceTab.js";
 import { GeneralTab } from "../settings/sections/GeneralTab.js";
+import { appVersionLabel } from "../settings/general-model.js";
 import { HarnessTab } from "../settings/sections/HarnessTab.js";
 import {
   TEXT_SIZE_MAX, TEXT_SIZE_MIN, readCheckGateway, readTerminalPrefs, readTheme, saveCheckGateway, saveTerminalPrefs, saveTheme,
@@ -47,8 +48,6 @@ export type ConnectionInfo = {
   retryNow?: () => void;
   forget?: () => Promise<void>;
 };
-
-export const APP_VERSION = "0.0.0";
 
 /** The link state in a few words, with the pill tone MobileShell's pills use. */
 export function linkLabel(link: LinkState | null, now: number = Date.now()): { tone: "ok" | "warn" | "bad"; text: string } {
@@ -463,7 +462,7 @@ export function SettingsScreen(props: {
               <section className="m-card m-set" aria-labelledby="set-about">
                 <h2 id="set-about" className="m-set-title">About this app</h2>
                 <div className="m-set-rows">
-                  <Row label="App" value={`Kairos ${APP_VERSION}`} />
+                  <Row label="App" value={`Kairos ${appVersionLabel()}`} />
                 </div>
               </section>
             </>

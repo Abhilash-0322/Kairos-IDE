@@ -10,8 +10,8 @@ export const KAIROS_SOURCE_VERSION = "0.0.0";
 
 /**
  * The release version package-mac stamps into this build (the Git tags' version and the commit, passed to the
- * renderer build as VITE_KAIROS_APP_VERSION), or null in a build it did not make: tauri dev, the
- * iPhone debug build, the demo, and node tests. Vite replaces import.meta.env; node has none.
+ * renderer build as VITE_KAIROS_APP_VERSION), or null in a build without one: tauri
+ * dev, the demo, and node tests. with-ios-toolchain.sh passes it to the iPhone build. Vite replaces import.meta.env; node has none.
  */
 export const KAIROS_RELEASE_VERSION: string | null = releaseVersion(
   (import.meta as { env?: { VITE_KAIROS_APP_VERSION?: unknown } }).env?.VITE_KAIROS_APP_VERSION,

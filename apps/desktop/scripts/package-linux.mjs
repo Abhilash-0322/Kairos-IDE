@@ -14,11 +14,11 @@
 // the user runs ~/.local/share/kairos/runtime/<version>/bin/kairos-services remove.
 //
 // --appimage also builds an AppImage, best effort (package-appimage.mjs; x64 only).
-// The version comes from the Git tags (scripts/version.mjs) unless --version gives one.
+// The version comes from the Git tags (scripts/version.mjs).
 //
 // Output: <out>/Kairos_<version>_<arch>.deb, with --appimage <out>/Kairos_<version>_amd64.AppImage, and
 // <out>/build-record.json.
-// Usage: node apps/desktop/scripts/package-linux.mjs [--version <v>] [--out <dir>] [--host <file>] [--appimage] [--keep-target]
+// Usage: node apps/desktop/scripts/package-linux.mjs [--out <dir>] [--host <file>] [--appimage] [--keep-target]
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -93,8 +93,7 @@ export function verifyDeb(deb) {
 
 function parse(argv) {
   const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
-  const options = { version: value("--version") ?? repoVersion(repoRoot).version, out: value("--out"), host: value("--host"), appimage: argv.includes("--appimage"), keepTarget: argv.includes("--keep-target") };
-  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(options.version)) throw new Error("usage: package-linux.mjs [--version <semver>] [--out <dir>] [--host <file>] [--appimage] [--keep-target]");
+  const options = { version: repoVersion(repoRoot).version, out: value("--out"), host: value("--host"), appimage: argv.includes("--appimage"), keepTarget: argv.includes("--keep-target") };
   options.out = resolve(options.out ?? join(desktopDir, "release", options.version));
   return options;
 }
