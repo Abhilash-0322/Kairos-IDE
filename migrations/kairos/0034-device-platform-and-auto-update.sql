@@ -1,4 +1,4 @@
--- 0033-device-platform-and-auto-update: KAI-343 (the maintainer, 2026-12-21).
+-- 0034-device-platform-and-auto-update: KAI-343 (the maintainer, 2026-12-21).
 --   devices.platform                structured mobile/companion platform ('iphone', 'ipad', 'android',
 --                                   'browser', or NULL for legacy rows inferred from label).
 --   peer_settings.auto_update_peers automatically update connected peers/nodes after a drain succeeds

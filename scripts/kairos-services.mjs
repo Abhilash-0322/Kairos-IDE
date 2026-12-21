@@ -236,11 +236,21 @@ function run(command, args, timeout = 10_000) {
   return { code: result.error ? -1 : result.status, out: `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`.trim() };
 }
 
+/** How to run this runtime's CLI: Windows has no executable bin/kairos wrapper, only its node entry. */
+export function runtimeCli(layout, args, platform = process.platform) {
+  return platform === "win32"
+    ? { command: join(layout.rt, "node", "bin", "node.exe"), args: [join(layout.rt, "apps", "cli", "dist", "main.js"), ...args] }
+    : { command: join(layout.rt, "bin", "kairos"), args };
+}
+
 export async function main(argv, scriptPath = fileURLToPath(import.meta.url), env = process.env) {
   const layout = layoutOf(scriptPath);
   const labels = labelsForLayout(layout, env);
   const system = {
-    kairos: (args) => run(join(layout.rt, "bin", "kairos"), args, 30_000),
+    kairos: (args) => {
+      const cli = runtimeCli(layout, args);
+      return run(cli.command, cli.args, 30_000);
+    },
     commandLines: () => {
       // Windows has no ps: the same command lines, one per line, from PowerShell.
       const listed = process.platform === "win32"

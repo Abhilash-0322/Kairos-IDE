@@ -7,7 +7,7 @@
 // Sending goes through TerminalViewHandle.sendMessage (agent-message.ts), as the phone's prompt line.
 // Prototype: apps/desktop/prototypes/agent-chat-view.html (class names match chat.css).
 import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import type { ApprovalDialog } from "@kairos/domain/approval-dialog";
+import type { ApprovalDialog, ChoiceDialog } from "@kairos/domain/approval-dialog";
 import { IconArrowUp, IconCopy, IconStopSquare } from "../queue/icons.js";
 import type { EarlierState } from "../TerminalView.js";
 import { chatText, type ChatEntry, type ChatLine, type ChatRun, type ChatTranscript } from "../terminal-chat.js";
@@ -109,8 +109,12 @@ export type ChatViewProps = {
   agentName: string;
   /** An open permission prompt, from the screen (@kairos/domain/approval-dialog). */
   dialog: ApprovalDialog | null;
+  /** An open non-permission interactive menu (e.g. Claude's resume-from-summary prompt). */
+  choice?: ChoiceDialog | null;
   /** Whether the agent works now: its spinner, or its status. Shows the working line and offers Stop. */
   working: string | null;
+  /** Switches the pane to Terminal view (used by the unparsed-output fallback). */
+  onShowTerminal?: (() => void) | undefined;
   /** False once the session ended: the composer is off. */
   canSend: boolean;
   /** Sends a message; returns why it was not sent, or null. */
@@ -147,6 +151,8 @@ export function ChatView(props: ChatViewProps) {
   const pinned = useRef(true);
   const [error, setError] = useState<string | null>(null);
   const { transcript, dialog, working } = props;
+  const choice = props.choice ?? null;
+  const openDialog = dialog ?? choice;
   const readOnly = props.composer === false;
   const earlier = props.earlier ?? null;
   // The log's height when earlier messages were asked for: they come in above what the person reads.
@@ -177,7 +183,7 @@ export function ChatView(props: ChatViewProps) {
   }, [props.draft]);
 
   const text = props.draft.trim();
-  const stop = working !== null && text === "" && dialog === null;
+  const stop = working !== null && text === "" && openDialog === null;
   const send = () => {
     if (!props.canSend) return;
     if (stop) { props.onStop(); return; }
@@ -205,10 +211,18 @@ export function ChatView(props: ChatViewProps) {
               {earlier === "loading" ? "Loading earlier messages…" : "Show earlier messages"}
             </button>
           ) : null}
-          {entries.length === 0 && working === null && dialog === null ? <p className="chat-empty">{props.empty ?? "Nothing said yet. Messages you send and the agent's replies show here; its commands stay in Terminal."}</p> : null}
+          {entries.length === 0 && working === null && openDialog === null ? <p className="chat-empty">{props.empty ?? "Nothing said yet. Messages you send and the agent's replies show here; its commands stay in Terminal."}</p> : null}
           {entries.map((entry, i) => (
             <Entry key={entry.key} entry={entry} agentName={props.agentName} showName={entry.role === "agent" && entries[i - 1]?.role !== "agent"} onOpenFileLink={props.onOpenFileLink} />
           ))}
+          {transcript.unparsedOutput === true && working === null && openDialog === null ? (
+            <div className="chat-unparsed" role="status">
+              <span>The agent produced output that couldn&apos;t be formatted for Chat.</span>
+              {props.onShowTerminal !== undefined ? (
+                <button type="button" onClick={props.onShowTerminal}>View in Terminal</button>
+              ) : null}
+            </div>
+          ) : null}
           {dialog !== null ? (
             <div className="chat-ask" role="group" aria-label="Permission request">
               <div className="chat-ask-title">The agent is asking for permission</div>
@@ -221,8 +235,23 @@ export function ChatView(props: ChatViewProps) {
                 ))}
               </div>
             </div>
+          ) : choice !== null ? (
+            <div className="chat-ask" role="group" aria-label="Interactive menu">
+              <div className="chat-ask-title">Choose an option to continue</div>
+              {choice.detail.length > 0 ? <div className="chat-ask-detail">{choice.detail.join("\n")}</div> : null}
+              <div className="chat-ask-options">
+                {choice.options.map((option, i) => (
+                  <button key={i} type="button" className={i === choice.selected ? "primary" : undefined} disabled={!props.canSend || readOnly} onClick={() => props.onOption(i + 1)}>
+                    {i + 1}. {option}
+                  </button>
+                ))}
+                {choice.cancelable ? (
+                  <button type="button" disabled={!props.canSend || readOnly} onClick={props.onStop}>Cancel (Esc)</button>
+                ) : null}
+              </div>
+            </div>
           ) : null}
-          {working !== null && dialog === null ? (
+          {working !== null && openDialog === null ? (
             <div className="chat-working" aria-label="Agent working"><span className="chat-dots" aria-hidden="true"><i /><i /><i /></span>{working}</div>
           ) : null}
         </div>

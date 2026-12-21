@@ -132,7 +132,7 @@ export function wins(hlc: string, value: unknown, heldHlc: string, heldValue: un
 }
 
 function subscribed(tx: { all(sql: string, ...p: unknown[]): unknown[] }): Set<string> {
-  const set = new Set((tx.all("SELECT project_id FROM sync_subscriptions") as { project_id: string }[]).map((r) => r.project_id));
+  const set = new Set((tx.all("SELECT project_id FROM sync_subscriptions WHERE ignored_at IS NULL") as { project_id: string }[]).map((r) => r.project_id));
   set.add(ALL_PROJECT_ID);
   return set;
 }
@@ -1891,7 +1891,7 @@ function catalog(db: QueryDb): Record<string, unknown> {
   const active = new Set(activePeers(db, host.host_id));
   const peers = (db.all("SELECT host_id, label, subscriptions_json, conflicts_json FROM sync_peers ORDER BY host_id") as Row[])
     .filter((peer) => active.has(String(peer["host_id"])));
-  const projects = db.all("SELECT id, name, task_prefix, settings_scope FROM projects ORDER BY id") as Row[];
+  const projects = db.all("SELECT id, name, task_prefix, settings_scope, state, archived_at FROM projects WHERE state <> 'deleted' ORDER BY id") as Row[];
   const localRepos = db.all(
     "SELECT pr.project_id, r.id, r.origin_url, r.primary_path FROM project_repositories pr JOIN repositories r ON r.id = pr.repository_id",
   ) as Row[];
@@ -1922,6 +1922,8 @@ function catalog(db: QueryDb): Record<string, unknown> {
         task_prefix: p["task_prefix"],
         prefix: p["task_prefix"],
         settings_scope: p["settings_scope"],
+        state: p["state"] ?? "active",
+        archived_at: p["archived_at"] ?? null,
         origin_urls: [...origins].sort(),
         hosts: [
           hostEntry(host.host_id, host.label, subs.has(id), localRepos, null),
