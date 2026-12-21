@@ -390,7 +390,6 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
   return (
     <div className="cv-panel">
       <div className="cv-toolbar cv-edit-bar">
-        <span className="cv-title" title={summary === null ? undefined : joinDisplayParts([summary.task_key, displayTitle({ title: summary.title, file: summary.file })])}>{summary === null ? "Loading…" : joinDisplayParts([summary.task_key, displayTitle({ title: summary.title, file: summary.file })])}</span>
         {preview !== undefined && !ended ? (
           <>
             <CanvasModeSwitch mode={editor.mode} onMode={(mode) => { modeRef.current = mode; setEditor((e) => ({ ...e, mode })); command({ type: "uc:set-mode", mode }); }} />
@@ -405,18 +404,18 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
         <ViewportPicker key={`${viewport.width}x${viewport.height}`} value={viewport} onChange={setViewport} />
         {!ended ? (
           <input className="cv-note-input" aria-label={`Note for ${agent}`} value={note} onChange={(e) => setNote(e.target.value)}
-            placeholder="Note sent with Apply edits or Save and Finish…" />
+            placeholder="Note…" title="Note sent with Apply or Finish" />
         ) : null}
         {busy !== null ? <span className="muted cv-busy">{busy}…</span> : null}
         {!ended ? (
           <div className="cv-actions">
-            <button type="button" disabled={busy !== null || preview === undefined || editor.edits.length === 0} onClick={() => void act("Apply", "edits")}>Apply edits</button>
-            <button type="button" className="primary" disabled={busy !== null || artifact === null} onClick={() => void act("Save and Finish", "finish")}>Save and Finish</button>
+            <button type="button" title="Apply edits" disabled={busy !== null || preview === undefined || editor.edits.length === 0} onClick={() => void act("Apply", "edits")}>Apply</button>
+            <button type="button" className="primary" title="Save and Finish" disabled={busy !== null || artifact === null} onClick={() => void act("Save and Finish", "finish")}>Finish</button>
             <button type="button" disabled={busy !== null} onClick={() => void end()}>End</button>
-            <button type="button" className="cv-open-browser" disabled={busy !== null || ref === null} onClick={() => void openBrowser()}>Open in browser</button>
+            <button type="button" className="cv-open-browser" title="Open in browser" disabled={busy !== null || ref === null} onClick={() => void openBrowser()}>Browser</button>
           </div>
         ) : null}
-        <span className={`cv-presence ${session?.presence ?? "waiting"}`}>{session === null ? "" : presenceLabel(session.presence, agent)}</span>
+        {session !== null ? <span className={`cv-presence-dot ${session.presence}`} role="status" aria-label={presenceLabel(session.presence, agent)} title={presenceLabel(session.presence, agent)} /> : null}
       </div>
       {preview !== undefined && !ended && (editor.edits.length > 0 || error !== null || browserUrl !== null) ? (
         <div className="cv-meta-bar">
