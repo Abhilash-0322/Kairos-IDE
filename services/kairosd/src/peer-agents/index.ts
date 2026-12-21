@@ -18,9 +18,9 @@ import { decodeCursor, encodeCursor } from "../ksp/identity.js";
 import type { ProjectResolver, Ref } from "../remote/scope.js";
 import type { PeerInstallState, PeerLaunchSource, PeerLaunchTarget } from "../launch-devices.js";
 import { PeerTerminalRelay } from "./relay.js";
-import { installForwarding, registerOwnerAgentUpdate, servePeers, NO_PEER_LINKS, OWNER_REQUEST_TYPES, sendToOwner, type OwnedRef, type OwnerRouter, type PeerLinksLike } from "./forward.js";
+import { installForwarding, registerOwnerAgentUpdate, registerOwnerApprovals, servePeers, NO_PEER_LINKS, OWNER_REQUEST_TYPES, sendToOwner, type OwnedRef, type OwnerRouter, type PeerLinksLike } from "./forward.js";
 import type { MirrorAgent, MirrorHost, MirrorSession } from "./queries.js";
-import { agentView, attentionView, hostStates, mergePage, sessionOrder, sessionView, type PeerHostState } from "./view.js";
+import { agentView, attentionView, hostStates, mergePage, sessionOrder, sessionView, tagFor, type PeerHostState } from "./view.js";
 
 export { NO_PEER_LINKS, type PeerLinksLike, type PeerHandleLike, type RelayFrame } from "./forward.js";
 export { PeerTerminalRelay, RELAYED_EVENTS, type TerminalSink } from "./relay.js";
@@ -44,6 +44,8 @@ export type PeerAgentsOptions = {
 
 /** How long New Task waits for a peer's `sync.status` before it reports the peer's projects unknown. */
 export const INSTALL_READ_TIMEOUT_MS = 3_000;
+/** How long `approval.list` / `approval.answer` waits for one connected peer to scan its screens. */
+export const APPROVAL_PEER_TIMEOUT_MS = 30_000;
 
 /**
  * A peer's own `sync.status` answer (L1) read for one project. Accepted shapes, so the Device box
@@ -195,6 +197,25 @@ export class PeerAgents implements OwnerRouter, PeerLaunchSource {
   async projectsOf(refs: readonly Ref[]): Promise<(string | null)[]> {
     return this.#query<(string | null)[]>("peer_agents.projects_of", { refs }, refs.map(() => null));
   }
+
+  trace(event: string, detail: Record<string, unknown>): void {
+    this.#options.trace?.(event, detail);
+  }
+}
+
+/** Runs a peer request with a bounded wait so one stuck peer never stalls other computers. */
+async function callPeerWithTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`peer did not answer within ${timeoutMs} ms`)), timeoutMs);
+    timer.unref?.();
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+function tagApprovalRows(rows: unknown, tag: ReturnType<typeof tagFor>): Record<string, unknown>[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null).map((r) => ({ ...r, host: tag }));
 }
 
 const attentionPosition = (r: Record<string, unknown>): string => `${Date.parse(String(r["raised_at"]))}:${String(r["attention_id"])}`;
@@ -255,6 +276,112 @@ export function installPeerAgents(handlers: HandlerRegistry, peers: PeerAgents):
   servePeers(handlers);
   installForwarding(handlers, peers);
   registerOwnerAgentUpdate(handlers);
+  // KAI-191: cross-device permission approvals. Capture the local handlers before wrapping so
+  // incoming `owner.approval_*` requests run locally and never fan back out.
+  const localApprovalList = handlers.get("approval.list")?.handler;
+  const localApprovalAnswer = handlers.get("approval.answer")?.handler;
+  registerOwnerApprovals(handlers, { list: localApprovalList, answer: localApprovalAnswer });
+  if (localApprovalList !== undefined) {
+    handlers.wrap("approval.list", (inner) => async (request, body) => {
+      if ((request.role as string) === "peer") return inner(request, body);
+      const connected = peers.links.peers();
+      if (connected.length === 0) return inner(request, body);
+      const now = peers.now();
+      const [local, hosts, ...peerAnswers] = await Promise.all([
+        inner(request, body) as Promise<{ prompts: Record<string, unknown>[]; scanned: number; unreadable: Record<string, unknown>[] }>,
+        peers.hosts(),
+        ...connected.map((peer) =>
+          callPeerWithTimeout(peer.request<Record<string, unknown>>("owner.approval_list", body), APPROVAL_PEER_TIMEOUT_MS)
+            .then((answer) => ({ peer, answer, error: null as unknown }))
+            .catch((error: unknown) => ({ peer, answer: null, error })),
+        ),
+      ]);
+      const prompts = [...local.prompts];
+      const unreadable = [...local.unreadable];
+      let scanned = local.scanned;
+      for (const item of peerAnswers) {
+        if (item.error !== null || item.answer === null) {
+          peers.trace("peer_agents.approvals_failed", { type: "owner.approval_list", host_id: item.peer.hostId, message: String((item.error as Error)?.message ?? item.error).slice(0, 300) });
+          continue;
+        }
+        const tag = tagFor(item.peer.hostId, hosts, { state: null, at: now.toISOString() }, now);
+        prompts.push(...tagApprovalRows(item.answer["prompts"], tag));
+        unreadable.push(...tagApprovalRows(item.answer["unreadable"], tag));
+        if (typeof item.answer["scanned"] === "number") scanned += item.answer["scanned"];
+      }
+      return { prompts, scanned, unreadable };
+    });
+  }
+  if (localApprovalAnswer !== undefined) {
+    handlers.wrap("approval.answer", (inner) => async (request, body) => {
+      if ((request.role as string) === "peer") return inner(request, body);
+      const now = peers.now();
+      const agentIds = Array.isArray(body["agent_ids"]) ? (body["agent_ids"] as string[]) : null;
+      if (agentIds !== null) {
+        const owners = await Promise.all(agentIds.map((id) => peers.ownerOf({ kind: "agent", id })));
+        const localIds: string[] = [];
+        const byOwner = new Map<string, string[]>();
+        agentIds.forEach((id, i) => {
+          const owner = owners[i] ?? null;
+          if (owner === null) localIds.push(id);
+          else byOwner.set(owner, [...(byOwner.get(owner) ?? []), id]);
+        });
+        if (byOwner.size === 0) return inner(request, body);
+        const singleRemote = localIds.length === 0 && byOwner.size === 1;
+        const hosts = await peers.hosts();
+        const [local, ...peerAnswers] = await Promise.all([
+          localIds.length === 0
+            ? Promise.resolve({ results: [] as Record<string, unknown>[], scanned: 0, unreadable: [] as Record<string, unknown>[] })
+            : (inner(request, { ...body, agent_ids: localIds }) as Promise<{ results: Record<string, unknown>[]; scanned: number; unreadable: Record<string, unknown>[] }>),
+          ...[...byOwner.entries()].map(([hostId, ids]) =>
+            callPeerWithTimeout(sendToOwner(peers, hostId, "owner.approval_answer", { ...body, agent_ids: ids }) as Promise<Record<string, unknown>>, APPROVAL_PEER_TIMEOUT_MS)
+              .then((answer) => ({ hostId, answer, error: null as unknown }))
+              .catch((error: unknown) => ({ hostId, answer: null, error })),
+          ),
+        ]);
+        const results = [...local.results];
+        const unreadable = [...local.unreadable];
+        let scanned = local.scanned;
+        for (const item of peerAnswers) {
+          if (item.error !== null || item.answer === null) {
+            if (singleRemote) throw item.error;
+            peers.trace("peer_agents.approvals_failed", { type: "owner.approval_answer", host_id: item.hostId, message: String((item.error as Error)?.message ?? item.error).slice(0, 300) });
+            continue;
+          }
+          const tag = tagFor(item.hostId, hosts, { state: null, at: now.toISOString() }, now);
+          results.push(...tagApprovalRows(item.answer["results"], tag));
+          unreadable.push(...tagApprovalRows(item.answer["unreadable"], tag));
+          if (typeof item.answer["scanned"] === "number") scanned += item.answer["scanned"];
+        }
+        return { results, scanned, unreadable };
+      }
+      const connected = peers.links.peers();
+      if (connected.length === 0) return inner(request, body);
+      const [local, hosts, ...peerAnswers] = await Promise.all([
+        inner(request, body) as Promise<{ results: Record<string, unknown>[]; scanned: number; unreadable: Record<string, unknown>[] }>,
+        peers.hosts(),
+        ...connected.map((peer) =>
+          callPeerWithTimeout(peer.request<Record<string, unknown>>("owner.approval_answer", body), APPROVAL_PEER_TIMEOUT_MS)
+            .then((answer) => ({ peer, answer, error: null as unknown }))
+            .catch((error: unknown) => ({ peer, answer: null, error })),
+        ),
+      ]);
+      const results = [...local.results];
+      const unreadable = [...local.unreadable];
+      let scanned = local.scanned;
+      for (const item of peerAnswers) {
+        if (item.error !== null || item.answer === null) {
+          peers.trace("peer_agents.approvals_failed", { type: "owner.approval_answer", host_id: item.peer.hostId, message: String((item.error as Error)?.message ?? item.error).slice(0, 300) });
+          continue;
+        }
+        const tag = tagFor(item.peer.hostId, hosts, { state: null, at: now.toISOString() }, now);
+        results.push(...tagApprovalRows(item.answer["results"], tag));
+        unreadable.push(...tagApprovalRows(item.answer["unreadable"], tag));
+        if (typeof item.answer["scanned"] === "number") scanned += item.answer["scanned"];
+      }
+      return { results, scanned, unreadable };
+    });
+  }
   // owner.request: one call this host makes for its client on another Mac (New Task's placed launch).
   handlers.register("owner.request", async (request, body) => {
     if (request.readonly) return failWith(kspError("E_PROTOCOL_MAJOR", "owner.request needs a compatible writable connection"));

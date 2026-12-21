@@ -165,13 +165,14 @@ test("peer list: live agents (distinct, live sessions only) and open attention p
   assert.equal(peerListLines(body).some((l) => l.includes("live agent")), false);
 });
 
-test("agent approvals: named agents and a task's agents that another Mac runs say where their prompts are read", async () => {
+test("agent approvals: named agents and a task's agents on an offline Mac warn why they are skipped", async () => {
   const c = conn({
-    "agent.get": ({ agent_id }) => ({ agent: agent_id === "a-mini" ? { agent_id, host: online } : { agent_id } }),
-    "task.get": () => ({ task: { agents: [{ agent_id: "a-mini", host: online }, { agent_id: "b-mini", host: online, resolution: null }, { agent_id: "c-mini", host: online, resolution: "completed" }, { agent_id: "local" }] } }),
+    "agent.get": ({ agent_id }) => ({ agent: agent_id === "a-mini-off" ? { agent_id, host: offline } : agent_id === "a-mini" ? { agent_id, host: online } : { agent_id } }),
+    "task.get": () => ({ task: { agents: [{ agent_id: "a-mini-off", host: offline }, { agent_id: "b-mini-off", host: offline, resolution: null }, { agent_id: "c-mini-off", host: offline, resolution: "completed" }, { agent_id: "a-mini", host: online }, { agent_id: "local" }] } }),
   });
-  assert.deepEqual(await elsewhereLines(c, { agent_ids: ["a-mini", "local"] }), ["elsewhere   a-mini runs on Mac Mini; its screen is read there: run kairos agent approvals on Mac Mini"]);
-  assert.deepEqual(await elsewhereLines(c, { agent_ids: ["a-mini"], task_id: "t" }), ["elsewhere   2 agents run on Mac Mini; their screens are read there: run kairos agent approvals on Mac Mini"]);
+  assert.deepEqual(await elsewhereLines(c, { agent_ids: ["a-mini", "local"] }), [], "online peers are scanned directly");
+  assert.deepEqual(await elsewhereLines(c, { agent_ids: ["a-mini-off", "local"] }), ["elsewhere   a-mini-off runs on Mac Mini (Mac Mini offline, last seen 14:02 UTC); approvals are skipped until Mac Mini is back"]);
+  assert.deepEqual(await elsewhereLines(c, { agent_ids: ["a-mini-off"], task_id: "t" }), ["elsewhere   2 agents run on Mac Mini (Mac Mini offline, last seen 14:02 UTC); approvals are skipped until Mac Mini is back"]);
   assert.deepEqual(await elsewhereLines(c, {}), []);
 });
 

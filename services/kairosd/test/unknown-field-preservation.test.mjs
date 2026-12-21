@@ -86,6 +86,8 @@ const WRITES = {
   "settings.device.update": "patch", "settings.device.report": "action",
   // KAI-193 L5: owner.agent_update runs agent.update's own handler for a peer.
   "owner.agent_update": "action",
+  // KAI-191: owner.approval_answer runs approval.answer's own handler for a peer.
+  "owner.approval_answer": "action",
   // KAI-298 vault (services/kairosd/src/vault/service.ts): set keeps the kind, description and value a
   // request omits, and configure the auto-lock minutes; import_env and request add records; the rest
   // are transitions named by the project, key or request.

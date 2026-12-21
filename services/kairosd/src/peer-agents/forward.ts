@@ -202,3 +202,30 @@ export function registerOwnerAgentUpdate(handlers: HandlerRegistry, registry: Re
     return entry.handler({ ...request, role: "desktop", remote: null }, body);
   }, { serial: true });
 }
+
+/**
+ * KAI-191: the owner side of `owner.approval_list` and `owner.approval_answer`. Another of the user's
+ * paired computers lists and answers open permission prompts on this computer's live agents. Served
+ * only on role peer; phones never reach either row (remote_access is null). Calls the captured local
+ * handlers directly, so a peer request can never fan back out.
+ */
+export function registerOwnerApprovals(
+  handlers: HandlerRegistry,
+  local: { list?: Handler | undefined; answer?: Handler | undefined },
+  registry: ReturnType<typeof kspRegistry> = kspRegistry(),
+): void {
+  handlers.register("owner.approval_list", async (request, body) => {
+    if ((request.role as string) !== "peer") return failWith(kspError("E_ROLE_FORBIDDEN", `owner.approval_list is served only to another of your ${THIS_HOST_PLURAL}`));
+    const violation = registry.validateBody("approval.list", "request", body);
+    if (violation !== null) return failWith(kspError("E_SCHEMA", "approval.list body does not match its schema", { pointer: violation.pointer, keyword: violation.keyword }));
+    if (local.list === undefined) return failWith(kspError("E_UNKNOWN_TYPE", `this ${THIS_HOST} does not serve approval.list`));
+    return local.list({ ...request, role: "cli", remote: null }, body);
+  });
+  handlers.register("owner.approval_answer", async (request, body) => {
+    if ((request.role as string) !== "peer") return failWith(kspError("E_ROLE_FORBIDDEN", `owner.approval_answer is served only to another of your ${THIS_HOST_PLURAL}`));
+    const violation = registry.validateBody("approval.answer", "request", body);
+    if (violation !== null) return failWith(kspError("E_SCHEMA", "approval.answer body does not match its schema", { pointer: violation.pointer, keyword: violation.keyword }));
+    if (local.answer === undefined) return failWith(kspError("E_UNKNOWN_TYPE", `this ${THIS_HOST} does not serve approval.answer`));
+    return local.answer({ ...request, role: "cli", remote: null }, body);
+  });
+}

@@ -50,4 +50,10 @@ test("the lines name the agent, the command, and what happened", () => {
     `held (recursive delete)  KAI-7 · ${ID} · claude · Bash command rm -rf build (cut short on screen)`,
     "held prompts: kairos agent approve <agent_id> --risky",
   ]);
+  const peer = { ...row, host: { host_id: ID, label: "NODE2", online: true, last_seen: null, state: null, state_at: null, disabled_reason: null } };
+  assert.deepEqual(listLines({ prompts: [peer], scanned: 1, unreadable: [{ agent_id: ID, task_key: "KAI-9", reason: "busy", host: peer.host }] }), [
+    "1 open permission prompt; 1 live agents read",
+    `open  KAI-7 · ${ID} "Review W01" · codex · on NODE2 · $ gh run view 1 --log`,
+    `unreadable  KAI-9 · ${ID} · on NODE2 · busy`,
+  ]);
 });
