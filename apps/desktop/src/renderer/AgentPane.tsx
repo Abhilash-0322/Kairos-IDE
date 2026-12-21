@@ -411,6 +411,7 @@ export function AgentPane(props: { bridge: KairosBridge; agentId: string; loads:
           onExit={() => { void load(); }}
           onOpenFileLink={fileLinks.onOpenFileLink}
           fileLinkNotice={fileLinks.fileLinkNotice}
+          onShowTerminal={() => setPaneView("terminal")}
           handleRef={(h) => {
             terminalHandle.current = h;
             props.onTerminalHandle?.(h);
