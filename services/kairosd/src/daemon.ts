@@ -23,7 +23,7 @@ import { HandlerRegistry, KspFailure, failWith, type RequestContext, type Runtim
 import { NO_RUNTIME_TOKENS, decodeCursor, encodeCursor, registerIdentity, storageIdentitySource, type IdentitySource, type RuntimeTokenSource } from "./ksp/identity.js";
 import { HookObservationSink, registerObservations } from "./ksp/observations.js";
 import { HeuristicSampler, TranscriptDriver } from "./ksp/status-drivers.js";
-import { launchPromptText, antigravityAdapter, claudeAdapter, codexAdapter, copilotAdapter, geminiAdapter, kimiAdapter, type ManifestEntry } from "@kairos/providers";
+import { launchPromptText, antigravityAdapter, openrouterAdapter, openrouterInputIsReady, grokAdapter, grokInputIsReady, opencodeAdapter, opencodeInputIsReady, claudeAdapter, codexAdapter, copilotAdapter, geminiAdapter, kimiAdapter, type ManifestEntry } from "@kairos/providers";
 import { hooksOff, type HooksFacts, type HooksOff } from "./launch/hooks-off.js";
 import { StatusAnalyticsBridge } from "./ksp/status-analytics-bridge.js";
 import { ApprovalService, registerApprovals, type LiveAgent } from "./approvals/service.js";
@@ -2171,7 +2171,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     return readinessCheck(readinessFor(provider, mode), mode, key.runtime_epoch, {
       session: async () => {
         const row = storage === null ? null : await storage.query<{ epoch: number; state: string; agent_id: string } | null>("session.get", { session_id: key.session_id });
-        if (row === null || (provider !== "copilot" && provider !== "gemini" && provider !== "antigravity")) return row;
+        if (row === null || (provider !== "copilot" && provider !== "gemini" && provider !== "antigravity" && provider !== "openrouter" && provider !== "grok" && provider !== "opencode")) return row;
         const snapshot = await (await observationsReady).snapshot(row.agent_id);
         if (snapshot.status_runtime?.session_id !== key.session_id || snapshot.status_runtime.runtime_epoch !== key.runtime_epoch || snapshot.status === null) return null;
         return { ...row, state: snapshot.status.state, wait_reason: snapshot.status.wait_reason, status_source: snapshot.status.source, stale: snapshot.status.stale };
@@ -2180,6 +2180,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       copilotInputBox: () => currentInput(copilotInputIsReady),
       geminiInputBox: () => currentInput(geminiInputIsReady),
       antigravityInputBox: () => currentInput(antigravityInputIsReady),
+      openrouterInputBox: () => currentInput(openrouterInputIsReady),
+      grokInputBox: () => currentInput(grokInputIsReady),
+      opencodeInputBox: () => currentInput(opencodeInputIsReady),
     });
   }
 
@@ -2556,7 +2559,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     stopObservationTimers = () => observationSink.stop();
     transcriptDriver = new TranscriptDriver({
       sink: observationSink,
-      adapters: { codex: codexAdapter, copilot: copilotAdapter, gemini: geminiAdapter, antigravity: antigravityAdapter, kimi: kimiAdapter, claude: claudeAdapter },
+      adapters: { codex: codexAdapter, copilot: copilotAdapter, gemini: geminiAdapter, antigravity: antigravityAdapter, openrouter: openrouterAdapter, grok: grokAdapter, opencode: opencodeAdapter, kimi: kimiAdapter, claude: claudeAdapter },
       facts: (key) => opened.query<{ runtime_epoch: number; provider: string; cwd: string; provider_home: string | null; started_at: number | null; entry: ManifestEntry | null; resumed_provider_session_id: string | null } | null>("launch.own_identity_source", { session_id: key.session_id })
         .then((row) => (row === null || row.runtime_epoch !== key.runtime_epoch ? null : row)),
       trace,
@@ -3029,7 +3032,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
             ...(request.stop_at_draft === true ? { stopAtDraft: true } : {}),
           });
           // KAI-240: Copilot, Gemini and Antigravity are ready only at an empty prompt, so a draft there reads as not ready.
-          if (result.outcome === "not_sent" && result.reason === NOT_READY_REASON && ["copilot", "gemini", "antigravity"].includes(request.provider) && typedInput.pending(keyId(key))) {
+          if (result.outcome === "not_sent" && result.reason === NOT_READY_REASON && ["copilot", "gemini", "antigravity", "openrouter", "grok", "opencode"].includes(request.provider) && typedInput.pending(keyId(key))) {
             const row = await opened.query<{ epoch: number; state: string } | null>("session.get", { session_id: key.session_id }).catch(() => null);
             if (row?.epoch === key.runtime_epoch && row.state === "waiting_input") return { outcome: "not_sent", reason: DRAFT_REASON };
           }

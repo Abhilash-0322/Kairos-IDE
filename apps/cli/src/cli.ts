@@ -873,7 +873,7 @@ async function sessionCreate(argv: string[], ctx: RunContext, env: NodeJS.Proces
   if (!placed && args.has("provider-session")) throw new UsageError("--provider-session places a launch that has no --task");
   // KAI-124: with --task, --prompt is the new agent's first prompt (launch only, never replayed).
   const firstPrompt = !placed && args.has("prompt") ? (args.value("prompt") ?? "").trim() : "";
-  if (!placed && args.has("prompt") && (provider !== "claude" && provider !== "codex" && provider !== "copilot" && provider !== "gemini" && provider !== "antigravity")) throw new UsageError("--prompt with --task needs --provider claude, codex, copilot, gemini, or antigravity (Kimi and generic commands take no launch prompt)");
+  if (!placed && args.has("prompt") && (provider !== "claude" && provider !== "codex" && provider !== "copilot" && provider !== "gemini" && provider !== "antigravity" && provider !== "openrouter" && provider !== "grok" && provider !== "opencode")) throw new UsageError("--prompt with --task needs --provider claude, codex, copilot, gemini, antigravity, openrouter, grok, or opencode (Kimi and generic commands take no launch prompt)");
   if (!placed && args.has("prompt") && firstPrompt === "") throw new UsageError("--prompt must not be empty");
   const role = args.value("role");
   if (role !== undefined && role !== "engineering" && role !== "orchestrator") throw new UsageError("--role must be engineering or orchestrator");
