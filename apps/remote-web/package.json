@@ -12,7 +12,6 @@
   },
   "scripts": {
     "build:web": "vite build",
-    "icons": "node scripts/make-icons.mjs",
     "mock": "node dev/mock-gateway.mjs"
   },
   "dependencies": {

@@ -103,13 +103,7 @@
 .tour-logo {
   width: 40px;
   height: 40px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--fq-on-accent);
-  background: var(--fq-accent);
+  background: url("./logo.png") center / contain no-repeat;
 }
 
 .tour-kicker {

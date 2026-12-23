@@ -110,7 +110,7 @@ export function Walkthrough(props: { bridge: KairosBridge; state: ListState; sto
         <div className="tour-card" key={step}>
           {/* KAI-240: only this part scrolls. Next takes the focus, which would scroll a tall card to its end. */}
           <div className="tour-scroll">
-            {step === "welcome" ? <div className="tour-logo" aria-hidden="true">K</div> : <div className="tour-kicker">{spec.kicker}</div>}
+            {step === "welcome" ? <div className="tour-logo" aria-hidden="true" /> : <div className="tour-kicker">{spec.kicker}</div>}
             <h2 id="tour-title" className={step === "welcome" ? "tour-title big" : "tour-title"}>{spec.title}</h2>
             <p className="tour-message">{spec.message}</p>
             {step === "welcome" ? <WelcomeContent storage={props.storage} /> : null}
