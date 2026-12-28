@@ -141,7 +141,12 @@ test("OutputsList: empty and missing folders have their own empty state; loading
   assert.match(missing, /No outputs yet\./);
   assert.doesNotMatch(missing, /Show in Finder/, "no folder to show");
   const empty = renderToStaticMarkup(createElement(OutputsList, { listing: { exists: true, entries: [], truncated: false }, onOpen: () => {}, onReveal: () => {} }));
-  assert.match(empty, /The outputs folder is empty\./);
+  assert.match(empty, /No outputs in this task(&#x27;|')s outputs\/ folder\./);
+  // KAI-354: the panel knows the task's key, so both empty states name it.
+  const named = (exists) => renderToStaticMarkup(createElement(OutputsList, { taskLabel: "KAI-354", listing: { exists, entries: [], truncated: false }, onOpen: () => {}, onReveal: () => {} }));
+  assert.match(named(false), /No outputs for KAI-354 yet\./);
+  assert.match(named(true), /No outputs in KAI-354 outputs\/ folder\./);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(OutputsList, { taskLabel: "KAI-354", listing: LISTING, now: NOW, onOpen: () => {}, onReveal: () => {} })), /No outputs/);
   assert.match(empty, /Show in Finder/);
   assert.match(renderToStaticMarkup(createElement(OutputsList, { listing: null, onOpen: () => {}, onReveal: () => {} })), /Loading outputs/);
   const truncated = renderToStaticMarkup(createElement(OutputsList, { listing: { ...LISTING, truncated: true }, now: NOW, onOpen: () => {}, onReveal: () => {} }));

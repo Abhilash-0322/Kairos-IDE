@@ -30,6 +30,7 @@
 // grid back on the page the user left. The zoomed pane keeps its terminal.
 // KAI-220 (the maintainer, 2026-12-15): each pane has the agent's Pause or Play (agent-run.ts), on its
 // provider glyph (KAI-231), as the first item of its menu, and large in the body of a pane whose agent has ended.
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { formatAge, formatStateAge, formatStatus, joinDisplayParts, statusTone, type StatusTone } from "@kairos/domain/format-status";
 import { useBridge, type KairosBridge } from "../bridge.js";
@@ -44,12 +45,14 @@ import { useChatFileLinkOpener } from "../chat/useChatFileLink.js"; // KAI-338
 import { useWorkbenchIntents } from "../workbench/intents.js";
 import { useMarkViewed } from "../viewed.js";
 import type { ListModel, ListState } from "../load.js";
-import type { QueueAgent } from "../api/tasks.js";
+import type { QueueAgent, QueueTask } from "../api/tasks.js";
 import { agentTitle } from "../queue/AgentRow.js";
 import { agentDevice, DeviceTag, runsOnText, useThisDeviceLabel } from "../device-origin.js"; // KAI-300
-import { IconChevronDown, IconChevronRight, IconSearch, ProviderGlyph, RunIcon } from "../queue/icons.js";
+import { IconChevronDown, IconChevronRight, IconPlus, IconSearch, ProviderGlyph, RunIcon } from "../queue/icons.js";
 import { agentGlyphKey, agentLabel } from "../queue/agent-labels.js";
 import { MenuButton, type MenuItem } from "../queue/Menu.js";
+import { NewAgentSheet, NewTaskSheet, PromptDraftEntry } from "../queue/Sheets.js"; // KAI-354
+import type { TaskPromptDraft } from "../queue/task-drafts.js";
 import type { ControllerSnapshot, WorkbenchController } from "../workbench/controller.js";
 import { useWorkbenchServices } from "../workbench/services.js";
 import { ViewMenu, useViewPrefs } from "../shell/ViewMenu.js";
@@ -445,6 +448,35 @@ export function AgentSearch(props: { query: string; onQuery: (query: string) => 
   );
 }
 
+/** KAI-354: what the empty multiplexer's Launch agent opens; pinned at the click, so a list change cannot retarget an open sheet. */
+type LaunchSheet = { draft: TaskPromptDraft | null } & ({ kind: "agent"; task: QueueTask } | { kind: "task"; project: { project_id: string; name: string } });
+
+/**
+ * KAI-354: the multiplexer with no agents. Launch agent opens the creator the queue's own buttons
+ * open: New Agent for the open task, else New Task in the selected project.
+ */
+function NoAgents(props: { task: QueueTask | null; project: { project_id: string; name: string } | null; onLaunch: (sheet: LaunchSheet) => void }) {
+  const { task, project } = props;
+  const launch = (draft: TaskPromptDraft | null) => {
+    if (task !== null) props.onLaunch({ kind: "agent", task, draft });
+    else if (project !== null) props.onLaunch({ kind: "task", project, draft });
+  };
+  const blocked = task === null && project === null;
+  const projectId = task?.project_id ?? project?.project_id ?? null;
+  return (
+    <div className="sv-empty sv-empty-centered">
+      <p>{task === null ? "No agents" : `No agents on ${task.title}`}</p>
+      <p className="muted">{blocked ? "Select a project in the queue to launch an agent." : "Launch one and its terminal appears here."}</p>
+      <PromptDraftEntry key={task?.task_id ?? projectId ?? "no-project"} projectId={projectId} {...(task !== null ? { taskId: task.task_id } : {})} onChoose={launch}>
+        <button type="button" className="primary sv-empty-launch" disabled={blocked} onClick={() => launch(null)}
+          title={task !== null ? "Start an agent on this task with a prompt" : project !== null ? `Start an agent on a new task in ${project.name}` : "Select a project first"}>
+          <IconPlus /> Launch agent
+        </button>
+      </PromptDraftEntry>
+    </div>
+  );
+}
+
 export function SupervisePanel(props: { visible?: boolean }) {
   const bridge = useBridge();
   const { model, controller, onTerminalHandle } = useWorkbenchServices();
@@ -474,7 +506,11 @@ export function SupervisePanel(props: { visible?: boolean }) {
   const levelNoun = searching || screen.level === "agents" ? "Agents" : "Tasks";
   // Keep the state matching the screen once the list is loaded, so a later
   // list change cannot move the view by itself (settleNav).
-  const settled = list.phase === "ready" ? settleNav(wb.supervise, searching ? superviseScreen(wb.supervise, list.tasks, panesPerPage) : screen) : null;
+  const base = searching ? superviseScreen(wb.supervise, list.tasks, panesPerPage) : screen;
+  // KAI-354: a task without agents has no agents level, so the screen falls back to the tasks. When no other
+  // task has agents either, the panel stays on the opened task (not settled away): it names it and launches on it.
+  const agentlessTask = base.tiles.length === 0 ? list.tasks.find((task) => task.task_id === wb.supervise.taskId && task.archived !== true) ?? null : null;
+  const settled = list.phase === "ready" && agentlessTask === null ? settleNav(wb.supervise, base) : null;
   useEffect(() => {
     if (settled !== null) controller.superviseSettle(wb.supervise, settled);
   }, [controller, wb.supervise, settled]);
@@ -599,6 +635,12 @@ export function SupervisePanel(props: { visible?: boolean }) {
 
   const preset = layout.preset;
 
+  // KAI-354: held here, not in the empty state, so an agent appearing meanwhile does not close a sheet being typed in.
+  const intents = useWorkbenchIntents();
+  const [launchSheet, setLaunchSheet] = useState<LaunchSheet | null>(null);
+  const closeLaunch = () => setLaunchSheet(null);
+  const project = list.projects.find((p) => p.project_id === list.selectedProjectId) ?? null;
+
   return (
     <div className="sv">
       <div className="sv-tab-row">
@@ -615,14 +657,12 @@ export function SupervisePanel(props: { visible?: boolean }) {
         ) : null}
       </div>
       {screen.tiles.length === 0 ? (
-        <div className="sv-empty">
-          {list.phase === "loading" || list.phase === "idle" ? <p>Loading tasks…</p> : (
-            <>
-              <p>{searching ? "No agents match your search." : "No task has agents yet."}</p>
-              <p className="muted">{searching ? "Try another keyword or work state, or clear search to show all agents." : "Start an agent from a task in the queue; its terminal appears here beside the others."}</p>
-            </>
-          )}
-        </div>
+        list.phase === "loading" || list.phase === "idle" ? <div className="sv-empty"><p>Loading tasks…</p></div> : searching ? (
+          <div className="sv-empty">
+            <p>No agents match your search.</p>
+            <p className="muted">Try another keyword or work state, or clear search to show all agents.</p>
+          </div>
+        ) : <NoAgents task={agentlessTask} project={project} onLaunch={setLaunchSheet} />
       ) : (
         <div className={`sv-grid${drag !== null ? " dragging" : ""}`} data-layout={preset}>
           <div className="sv-stage" ref={stage}>
@@ -667,6 +707,14 @@ export function SupervisePanel(props: { visible?: boolean }) {
           </div>
         </div>
       )}
+      {/* In the body, as the drafts popover is, so the workbench's panels cannot clip or shift the sheet. */}
+      {launchSheet === null ? null : createPortal(launchSheet.kind === "agent" ? (
+        <NewAgentSheet key={launchSheet.task.task_id} bridge={bridge} task={launchSheet.task} initialDraft={launchSheet.draft} onClose={closeLaunch}
+          onLaunched={(id) => intents.openAgent(id)} onSucceeded={() => model.commandSucceeded(launchSheet.task.task_id)} />
+      ) : (
+        <NewTaskSheet key={launchSheet.project.project_id} bridge={bridge} model={model} projectId={launchSheet.project.project_id} projectName={launchSheet.project.name}
+          initialDraft={launchSheet.draft} onClose={closeLaunch} onLaunched={(id) => intents.openAgent(id)} />
+      ), document.body)}
     </div>
   );
 }
