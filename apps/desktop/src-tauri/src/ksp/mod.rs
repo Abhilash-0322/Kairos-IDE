@@ -587,7 +587,13 @@ fn pump(relay: &Relay, conn: &Conn, mut stream: Stream, leftover: Vec<u8>) -> Op
                 Err(_) => return Some(CLOSED_DAEMON_LOST),
             },
         };
-        let Ok((whole, frames)) = splitter.push(&chunk) else { return Some(CLOSED_ERROR) };
+        let (whole, frames) = match splitter.push(&chunk) {
+            Ok(decoded) => decoded,
+            Err(e) => {
+                eprintln!("ksp relay conn {}: bad frame from kairosd: {}", conn.id, e.0);
+                return Some(CLOSED_ERROR);
+            }
+        };
         if whole.is_empty() {
             continue;
         }

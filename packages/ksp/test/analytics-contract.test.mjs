@@ -112,17 +112,21 @@ test("KAI-127: usage.sessions is a read-only Query for desktop and cli, never re
   assert.equal(registry.validateBody("usage.sessions", "request", { from: "x", to: true, time_zone: 5, zz: 1 }), null);
   assert.equal(registry.validateBody("usage.sessions", "request", []).keyword, "type");
   const input = registry.schemas.node("analytics.schema.json#/$defs/UsageSessionsInput").node;
-  assert.deepEqual(Object.keys(input.properties), ["from", "to", "time_zone"]);
+  assert.deepEqual(Object.keys(input.properties), ["from", "to", "time_zone", "cursor", "limit"]);
   assert.deepEqual(input.required, ["from", "to"]);
 });
 
-test("KAI-127: a usage.sessions row carries counts, IDs and labels only, with every field required", () => {
+test("KAI-127: a usage.sessions row carries counts, IDs and labels only, with redundant fields optional", () => {
   const body = (rows) => ({ sessions: rows, files_read: 2, files_skipped: 0, bytes_read: 512, data_quality: [] });
   assert.equal(registry.validateBody("usage.sessions", "response", body([sessionRow, { ...sessionRow, task_id: null, task_key: null, title: null, provider: "codex", days: {} }])), null);
+  const compact = structuredClone(sessionRow);
+  delete compact.task_id;
+  delete compact.totals;
+  assert.equal(registry.validateBody("usage.sessions", "response", { ...body([compact]), next_cursor: "100" }), null);
   // Additive fields stay readable by older clients.
   assert.equal(registry.validateBody("usage.sessions", "response", { ...body([{ ...sessionRow, future: 1 }]), future: true }), null);
   const row = registry.schemas.node("analytics.schema.json#/$defs/UsageSessionRow").node;
-  assert.deepEqual([...row.required].sort(), Object.keys(sessionRow).sort());
+  assert.deepEqual([...row.required].sort(), Object.keys(compact).sort());
   for (const field of row.required) {
     const missing = structuredClone(sessionRow);
     delete missing[field];

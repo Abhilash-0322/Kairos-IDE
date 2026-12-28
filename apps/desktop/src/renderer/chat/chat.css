@@ -36,6 +36,7 @@
   font-family: var(--fq-mono); font-size: 0.82em; line-height: 1.25; margin: 0 0 0.75em; padding: 10px 12px; border-radius: 10px;
   background: var(--fq-surface); border: 1px solid var(--fq-border); overflow-x: auto; white-space: pre; overflow-wrap: normal;
 }
+.chat-agent hr.chat-rule { border: 0; border-top: 1px solid var(--fq-border-strong); margin: 0.9em 0; height: 0; }
 .chat-li { display: flex; gap: 0.5em; margin: 0 0 0.35em; }
 .chat-li-mark { flex-shrink: 0; min-width: 1.1em; color: var(--fq-text-muted); text-align: right; font-variant-numeric: tabular-nums; }
 .chat-agent > :last-child, .chat-agent > .chat-agent-tools { margin-bottom: 0; }

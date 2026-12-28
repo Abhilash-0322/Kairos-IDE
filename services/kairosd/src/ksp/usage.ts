@@ -9,7 +9,7 @@ import type { UsageService } from "../usage.js";
 const RECORD_FIELDS = ["id", "revision", "ts", "source", "component", "provider", "model", "task_id", "run_id", "scope",
   "characters", "estimate_method", "actual_input_tokens", "actual_output_tokens", "actual_total_tokens", "cached_input_tokens", "component_detail"] as const;
 const QUERY_FIELDS = ["group_by", "from", "to", "filter"] as const;
-const SESSIONS_FIELDS = ["from", "to", "time_zone"] as const;
+const SESSIONS_FIELDS = ["from", "to", "time_zone", "cursor", "limit"] as const;
 const FILTER_FIELDS = ["task_id", "project_id", "provider", "model", "source", "component"] as const;
 const FEEDBACK_FIELDS = ["agent_id", "verdict", "correct", "note", "surface", "shown"] as const;
 const VIEW_FIELDS = ["state", "activity", "source", "channel", "since", "confirmed_at", "stale", "provider_state", "corroboration", "ended", "exit_code", "completion", "wait_reason"] as const;
