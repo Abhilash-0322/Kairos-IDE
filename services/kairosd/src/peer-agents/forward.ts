@@ -85,8 +85,8 @@ export const FORWARDED_TYPES = [
  */
 export const TERMINAL_TYPES: ReadonlySet<string> = new Set(["session.attach", "terminal.snapshot", "terminal.resize", "lease.acquire"]);
 
-/** `owner.request`'s allowed types: New Task's launch on another Mac, and that Mac's Settings (KAI-306). */
-export const OWNER_REQUEST_TYPES: ReadonlySet<string> = new Set(["session.create", "task.update", "prompt.record", "task.get", "agent.get", "settings.get", "settings.update"]);
+/** `owner.request`'s allowed types: New Task's launch on another device, that device's Settings (KAI-306), and its update/drain controls (KAI-343). */
+export const OWNER_REQUEST_TYPES: ReadonlySet<string> = new Set(["session.create", "task.update", "prompt.record", "task.get", "agent.get", "settings.get", "settings.update", "install.status", "install.drain"]);
 
 export interface OwnerRouter {
   /** The owner of a mirrored record, or null when the record is this host's own (or unknown). */
@@ -171,7 +171,8 @@ export const PEER_SERVED_TYPES: ReadonlySet<string> = new Set([
   "attention.set", "attention.notice_file", "session.terminate", "session.resume",
   "schedule.add", "schedule.cancel", "schedule.retime",
   "session.attach", "terminal.snapshot", "terminal.resize", "lease.acquire",
-  "settings.get", "settings.update", // KAI-306: Settings on another Mac.
+  "settings.get", "settings.update", // KAI-306: Settings on another device.
+  "install.status", "install.drain", // KAI-343: drain and update controls across devices.
 ]);
 
 /**
@@ -201,4 +202,31 @@ export function registerOwnerAgentUpdate(handlers: HandlerRegistry, registry: Re
     if (entry === undefined) return failWith(kspError("E_UNKNOWN_TYPE", `this ${THIS_HOST} does not serve agent.update`));
     return entry.handler({ ...request, role: "desktop", remote: null }, body);
   }, { serial: true });
+}
+
+/**
+ * KAI-191: the owner side of `owner.approval_list` and `owner.approval_answer`. Another of the user's
+ * paired computers lists and answers open permission prompts on this computer's live agents. Served
+ * only on role peer; phones never reach either row (remote_access is null). Calls the captured local
+ * handlers directly, so a peer request can never fan back out.
+ */
+export function registerOwnerApprovals(
+  handlers: HandlerRegistry,
+  local: { list?: Handler | undefined; answer?: Handler | undefined },
+  registry: ReturnType<typeof kspRegistry> = kspRegistry(),
+): void {
+  handlers.register("owner.approval_list", async (request, body) => {
+    if ((request.role as string) !== "peer") return failWith(kspError("E_ROLE_FORBIDDEN", `owner.approval_list is served only to another of your ${THIS_HOST_PLURAL}`));
+    const violation = registry.validateBody("approval.list", "request", body);
+    if (violation !== null) return failWith(kspError("E_SCHEMA", "approval.list body does not match its schema", { pointer: violation.pointer, keyword: violation.keyword }));
+    if (local.list === undefined) return failWith(kspError("E_UNKNOWN_TYPE", `this ${THIS_HOST} does not serve approval.list`));
+    return local.list({ ...request, role: "cli", remote: null }, body);
+  });
+  handlers.register("owner.approval_answer", async (request, body) => {
+    if ((request.role as string) !== "peer") return failWith(kspError("E_ROLE_FORBIDDEN", `owner.approval_answer is served only to another of your ${THIS_HOST_PLURAL}`));
+    const violation = registry.validateBody("approval.answer", "request", body);
+    if (violation !== null) return failWith(kspError("E_SCHEMA", "approval.answer body does not match its schema", { pointer: violation.pointer, keyword: violation.keyword }));
+    if (local.answer === undefined) return failWith(kspError("E_UNKNOWN_TYPE", `this ${THIS_HOST} does not serve approval.answer`));
+    return local.answer({ ...request, role: "cli", remote: null }, body);
+  });
 }

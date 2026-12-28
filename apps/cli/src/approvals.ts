@@ -45,8 +45,12 @@ export function promptLine(row: Row): string {
   const command = /(?:^|\s)\$ (.+)$/.exec(detail)?.[1];
   return clip(command === undefined ? detail : `$ ${command}`, 200) + (row["truncated"] === true ? " (cut short on screen)" : "");
 }
-const line = (row: Row): string => joinDisplayParts([String(row["task_key"]), `${String(row["agent_id"])}${row["agent_title"] ? ` "${clip(String(row["agent_title"]), 40)}"` : ""}`, String(row["provider"]), promptLine(row)]);
-const unreadableLines = (body: Row): string[] => ((body["unreadable"] ?? []) as Row[]).map((u) => `unreadable  ${joinDisplayParts([String(u["task_key"]), String(u["agent_id"]), String(u["reason"])])}`);
+const hostParts = (row: Row): string[] => {
+  const host = hostOf(row);
+  return host === null ? [] : [`on ${host.label}`];
+};
+const line = (row: Row): string => joinDisplayParts([String(row["task_key"]), `${String(row["agent_id"])}${row["agent_title"] ? ` "${clip(String(row["agent_title"]), 40)}"` : ""}`, String(row["provider"]), ...hostParts(row), promptLine(row)]);
+const unreadableLines = (body: Row): string[] => ((body["unreadable"] ?? []) as Row[]).map((u) => `unreadable  ${joinDisplayParts([String(u["task_key"]), String(u["agent_id"]), ...hostParts(u), String(u["reason"])])}`);
 
 export function listLines(body: Row): string[] {
   const prompts = (body["prompts"] ?? []) as Row[];
@@ -86,17 +90,20 @@ async function filterOf(args: Parsed, endpoint: Endpoint, io: Io, deps: Approval
 }
 
 /**
- * KAI-193 L6: kairosd reads only this Mac's screens, so prompts of agents another Mac runs never show
- * here. For named agents and a named task, say which Mac reads them instead of a silent empty list.
+ * KAI-191: connected peers are now scanned and answered through kairosd (`owner.approval_*`), so
+ * only offline peer Macs still need an `elsewhere` hint.
  */
 export async function elsewhereLines(c: Connection, filter: Row): Promise<string[]> {
   const ids = (filter["agent_ids"] ?? []) as string[];
-  const byHost = new Map<string, string[]>();
-  const add = (label: string, agentId: string) => byHost.set(label, [...(byHost.get(label) ?? []), agentId]);
+  const byHost = new Map<string, { agents: string[]; reason: string | null }>();
+  const add = (label: string, agentId: string, reason: string | null) => {
+    const prev = byHost.get(label);
+    byHost.set(label, { agents: [...(prev?.agents ?? []), agentId], reason: prev?.reason ?? reason });
+  };
   for (const id of ids) {
     try {
       const host = hostOf((await c.call("agent.get", { agent_id: id }))["agent"] as Row);
-      if (host !== null) add(host.label, id);
+      if (host !== null && !host.online) add(host.label, id, host.disabled_reason);
     } catch { /* an unknown agent is kairosd's to report */ }
   }
   if (typeof filter["task_id"] === "string") {
@@ -104,11 +111,11 @@ export async function elsewhereLines(c: Connection, filter: Row): Promise<string
       const agents = (((await c.call("task.get", { task_id: filter["task_id"] }))["task"] as Row)["agents"] ?? []) as Row[];
       for (const agent of agents) {
         const host = hostOf(agent);
-        if (host !== null && agent["resolution"] == null && !ids.includes(String(agent["agent_id"]))) add(host.label, String(agent["agent_id"]));
+        if (host !== null && !host.online && agent["resolution"] == null && !ids.includes(String(agent["agent_id"]))) add(host.label, String(agent["agent_id"]), host.disabled_reason);
       }
     } catch { /* the task's own read failed; the scan above still answered */ }
   }
-  return [...byHost].map(([label, agents]) => `elsewhere   ${agents.length === 1 ? `${agents[0]} runs on ${label}; its screen is read there` : `${agents.length} agents run on ${label}; their screens are read there`}: run kairos agent approvals on ${label}`);
+  return [...byHost].map(([label, { agents, reason }]) => `elsewhere   ${agents.length === 1 ? `${agents[0]} runs on ${label}` : `${agents.length} agents run on ${label}`} (${reason ?? `${label} offline`}); approvals are skipped until ${label} is back`);
 }
 
 export async function agentApprovals(argv: string[], io: Io, deps: ApprovalsDeps): Promise<ExitCode> {

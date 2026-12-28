@@ -46,6 +46,11 @@ test("session list: a mirrored row shows no size, the owner's last report, and t
   const row = { session_id: "01a28600-0000-7000-8000-000000000001", runtime_epoch: 2, cols: 80, rows: 24, state: "running" };
   assert.equal(mirroredSessionRow(row, online, NOW), "01a28600-0000-7000-8000-000000000001      2  -        on Mac Mini: running (Mac Mini's last report, 14:05 UTC)");
   assert.equal(mirroredSessionRow(row, offline, NOW).split("\n")[1], "    Mac Mini offline, last seen 14:02 UTC; actions on it are refused until it is back");
+  const ended = { ...row, state: "exited" };
+  const sleeping = { ...online, state: "sleeping" };
+  assert.equal(mirroredSessionRow(ended, sleeping, NOW), "01a28600-0000-7000-8000-000000000001      2  -        on Mac Mini: exited (Mac Mini's last report: sleeping, 14:05 UTC)");
+  const waiting = { ...online, state: "waiting_approval" };
+  assert.equal(mirroredSessionRow(row, waiting, NOW), "01a28600-0000-7000-8000-000000000001      2  -        on Mac Mini: running (Mac Mini's last report: waiting_approval, 14:05 UTC)");
 });
 
 test("--host: this, this Mac's id, a host_id, or a label in any case; unknown and ambiguous names are usage errors listing the Macs", () => {
@@ -160,13 +165,14 @@ test("peer list: live agents (distinct, live sessions only) and open attention p
   assert.equal(peerListLines(body).some((l) => l.includes("live agent")), false);
 });
 
-test("agent approvals: named agents and a task's agents that another Mac runs say where their prompts are read", async () => {
+test("agent approvals: named agents and a task's agents on an offline Mac warn why they are skipped", async () => {
   const c = conn({
-    "agent.get": ({ agent_id }) => ({ agent: agent_id === "a-mini" ? { agent_id, host: online } : { agent_id } }),
-    "task.get": () => ({ task: { agents: [{ agent_id: "a-mini", host: online }, { agent_id: "b-mini", host: online, resolution: null }, { agent_id: "c-mini", host: online, resolution: "completed" }, { agent_id: "local" }] } }),
+    "agent.get": ({ agent_id }) => ({ agent: agent_id === "a-mini-off" ? { agent_id, host: offline } : agent_id === "a-mini" ? { agent_id, host: online } : { agent_id } }),
+    "task.get": () => ({ task: { agents: [{ agent_id: "a-mini-off", host: offline }, { agent_id: "b-mini-off", host: offline, resolution: null }, { agent_id: "c-mini-off", host: offline, resolution: "completed" }, { agent_id: "a-mini", host: online }, { agent_id: "local" }] } }),
   });
-  assert.deepEqual(await elsewhereLines(c, { agent_ids: ["a-mini", "local"] }), ["elsewhere   a-mini runs on Mac Mini; its screen is read there: run kairos agent approvals on Mac Mini"]);
-  assert.deepEqual(await elsewhereLines(c, { agent_ids: ["a-mini"], task_id: "t" }), ["elsewhere   2 agents run on Mac Mini; their screens are read there: run kairos agent approvals on Mac Mini"]);
+  assert.deepEqual(await elsewhereLines(c, { agent_ids: ["a-mini", "local"] }), [], "online peers are scanned directly");
+  assert.deepEqual(await elsewhereLines(c, { agent_ids: ["a-mini-off", "local"] }), ["elsewhere   a-mini-off runs on Mac Mini (Mac Mini offline, last seen 14:02 UTC); approvals are skipped until Mac Mini is back"]);
+  assert.deepEqual(await elsewhereLines(c, { agent_ids: ["a-mini-off"], task_id: "t" }), ["elsewhere   2 agents run on Mac Mini (Mac Mini offline, last seen 14:02 UTC); approvals are skipped until Mac Mini is back"]);
   assert.deepEqual(await elsewhereLines(c, {}), []);
 });
 

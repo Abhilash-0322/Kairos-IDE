@@ -61,9 +61,10 @@ export function hostText(tag: HostTag, now: number): string {
 
 /** What the owner last reported for a mirrored row: "running (Mac Mini's last report, 14:05 UTC)". */
 export function reportedState(tag: HostTag, fallback: string | null, now: number): string {
-  const state = tag.state ?? fallback;
+  const state = fallback ?? tag.state;
   if (state === null) return `no report from ${tag.label} yet`;
-  return `${state} (${tag.label}'s last report${tag.state_at === null ? "" : `, ${seenText(tag.state_at, now)}`})`;
+  const detail = tag.state !== null && fallback !== null && tag.state !== fallback ? `: ${tag.state}` : "";
+  return `${state} (${tag.label}'s last report${detail}${tag.state_at === null ? "" : `, ${seenText(tag.state_at, now)}`})`;
 }
 
 /** One `kairos session list` row for a mirrored session: no size (the owner sends none), the owner's state, then where it runs. */
