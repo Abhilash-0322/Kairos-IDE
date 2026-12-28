@@ -5,7 +5,7 @@
 // activity) without seeing Dockview. Panel lifetime (M14 decision C): every
 // kind uses onlyWhenVisible; previews would use always, and none exist yet.
 // In-window docking only (decision A): floating groups and popouts are off.
-import { useEffect, useMemo, useState, type ComponentType, type FunctionComponent } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ComponentType, type FunctionComponent } from "react";
 import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockviewHeaderActionsProps, type IDockviewPanelProps } from "dockview-react";
 import type { WorkbenchSurface } from "../workbench/controller.js";
 import type { Position } from "../workbench/modes.js";
@@ -28,12 +28,20 @@ function useHostState(api: IDockviewPanelProps["api"]): { visible: boolean; acti
   return state;
 }
 
-function wrap(kind: PanelKind, Inner: ComponentType<HostPanelProps>): FunctionComponent<IDockviewPanelProps> {
+/**
+ * KAI-353: true while a page covers the workbench. Dockview still counts its panels as visible then,
+ * and a preview's native webview draws above any HTML, whatever its z-index, so the panels must hear it.
+ */
+export const WorkbenchCoveredContext = createContext(false);
+
+/** One panel kind as a Dockview component. */
+export function hostPanel(kind: PanelKind, Inner: ComponentType<HostPanelProps>): FunctionComponent<IDockviewPanelProps> {
   const Wrapped = (props: IDockviewPanelProps) => {
     const { visible, active } = useHostState(props.api);
+    const covered = useContext(WorkbenchCoveredContext);
     const params = useMemo(() => parseParams(kind, props.params), [props.params]);
     if (params === null) return <div className="pane-empty">This panel's resource is no longer valid.</div>;
-    return <Inner panelId={props.api.id} params={params} visible={visible} active={active} />;
+    return <Inner panelId={props.api.id} params={params} visible={visible && !covered} active={active} />;
   };
   Wrapped.displayName = `WorkbenchPanel(${kind})`;
   return Wrapped;
@@ -134,11 +142,13 @@ export function WorkbenchHost(props: {
   /** KAI-304: drawn before the tabs of every group, told which panels that group holds. Keep one component for the host's lifetime. */
   header?: ComponentType<{ panelIds: readonly string[] }>;
   className?: string;
+  /** KAI-353: a page is over the workbench: every panel is told it is not visible. */
+  covered?: boolean;
 }) {
   const { components, onReady } = props;
   const wrapped = useMemo(() => {
     const out: Record<string, FunctionComponent<IDockviewPanelProps>> = {};
-    for (const [kind, component] of Object.entries(components)) out[kind] = wrap(kind as PanelKind, component);
+    for (const [kind, component] of Object.entries(components)) out[kind] = hostPanel(kind as PanelKind, component);
     return out;
   }, [components]);
   const { header: Header } = props;
@@ -147,20 +157,22 @@ export function WorkbenchHost(props: {
     return function WorkbenchGroupHeader(group: IDockviewHeaderActionsProps) { return <Header panelIds={group.panels.map((p) => p.id)} />; };
   }, [Header]);
   return (
-    <DockviewReact
-      className={props.className ?? "wb-dockview"}
-      theme={WORKBENCH_THEME}
-      components={wrapped}
-      disableFloatingGroups
-      {...(prefix !== undefined ? { prefixHeaderActionsComponent: prefix } : {})}
-      getTabContextMenuItems={() => ["close", "closeOthers", "separator", "maximize"]}
-      onReady={(event: DockviewReadyEvent) => {
-        // Probe builds only (compiled out elsewhere): the four-panel move test
-        // (KAI-119, outline 3.3) moves, resizes, hides and restores panels
-        // through Dockview's own API, as a drag would.
-        if (import.meta.env.VITE_KAIROS_PROBE === "1") (globalThis as { __kairosDockview?: DockviewApi }).__kairosDockview = event.api;
-        onReady(dockviewSurface(event.api));
-      }}
-    />
+    <WorkbenchCoveredContext.Provider value={props.covered === true}>
+      <DockviewReact
+        className={props.className ?? "wb-dockview"}
+        theme={WORKBENCH_THEME}
+        components={wrapped}
+        disableFloatingGroups
+        {...(prefix !== undefined ? { prefixHeaderActionsComponent: prefix } : {})}
+        getTabContextMenuItems={() => ["close", "closeOthers", "separator", "maximize"]}
+        onReady={(event: DockviewReadyEvent) => {
+          // Probe builds only (compiled out elsewhere): the four-panel move test
+          // (KAI-119, outline 3.3) moves, resizes, hides and restores panels
+          // through Dockview's own API, as a drag would.
+          if (import.meta.env.VITE_KAIROS_PROBE === "1") (globalThis as { __kairosDockview?: DockviewApi }).__kairosDockview = event.api;
+          onReady(dockviewSurface(event.api));
+        }}
+      />
+    </WorkbenchCoveredContext.Provider>
   );
 }

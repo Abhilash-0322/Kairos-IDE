@@ -11,6 +11,7 @@ import { ksp } from "@kairos/ksp";
 import { CanvasPanel, anchorInsert, awaitingCount, defaultAgent, fitPreview, listCanvases, providerOfAgentName, readCanvas, sendCanvas, watchCanvas } from "../dist/renderer/canvas/index.js";
 import { tauriHost } from "../dist/renderer/bridge/tauri.js";
 import { CALLABLE_TYPES } from "../dist/renderer/bridge/create.js";
+import { WorkbenchCoveredContext, hostPanel } from "../dist/renderer/workbench-host/WorkbenchHost.js";
 import { BridgeContext } from "../dist/renderer/bridge.js";
 import { PrototypeScreen } from "../dist/renderer/mobile/PrototypeScreen.js";
 
@@ -186,4 +187,18 @@ test("KAI-144: selection inspector offers group transforms and Focus Queue style
 
 test("KAI-144: a group anchor names every selected component", () => {
   assert.equal(anchorInsert({ selector: "#a", tag: "div", snippet: "A", members: [{ selector: "#a" }, { selector: "#b" }] }), "[2 components: #a, #b] ");
+});
+
+// The hiding itself runs in a browser: live/demo/scenarios.process-cover.mjs.
+test("KAI-353: a page over the workbench makes every panel not visible, whatever Dockview says", () => {
+  const seen = [];
+  const Panel = hostPanel("placeholder", (props) => { seen.push(props.visible); return null; });
+  const off = () => ({ dispose() {} });
+  const render = (isVisible, covered) => renderToStaticMarkup(createElement(WorkbenchCoveredContext.Provider, { value: covered },
+    createElement(Panel, { api: { id: "p", isVisible, isActive: true, onDidVisibilityChange: off, onDidActiveChange: off }, params: { kind: "placeholder", slot: "preview" } })));
+  render(true, false);
+  render(true, true);
+  render(false, false);
+  render(false, true);
+  assert.deepEqual(seen, [true, false, false, false]);
 });

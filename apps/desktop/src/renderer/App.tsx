@@ -33,7 +33,7 @@ import { badgeProject, badgeTask, badgeTaskById } from "./shell/TaskBadge.js";
 import { ScopePicker } from "./shell/ScopePicker.js"; // KAI-241
 import { SELECTED_AGENT_KEY, WorkbenchController, type KeyValueStore } from "./workbench/controller.js";
 import { WorkbenchServicesContext, type WorkbenchServices } from "./workbench/services.js";
-import { ModeSwitcher, Workbench, useControllerSnapshot } from "./workbench/Workbench.js";
+import { ModeSwitcher, PROCESS_LABEL, Workbench, useControllerSnapshot } from "./workbench/Workbench.js";
 import { MODE_LABELS, REVIEW_PLAN_PATH, resolveProjectPlan } from "./workbench/modes.js";
 import { hideOtherVaults } from "./vault/index.js"; // KAI-298
 import { statFiles } from "./api/files.js";
@@ -203,7 +203,10 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     schedule.setPageOpen(tab === "schedule");
   }, [schedule]);
   const closeProcess = useCallback(() => openProcessTab(null), [openProcessTab]);
-  const toggleProcess = useCallback(() => openProcessTab(processTab !== null ? null : lastProcessTab.current), [openProcessTab, processTab]);
+  // KAI-353: Process is one of the mode switcher's choices: choosing it opens the last tab used, choosing a mode closes it.
+  const openProcess = useCallback(() => openProcessTab(lastProcessTab.current), [openProcessTab]);
+  // Any page over the workbench hides its panels, above all their native previews, which no z-index covers.
+  const workbenchCovered = processTab !== null || settingsOpen || remoteOpen;
   const openTaskMap = useCallback((view: TaskMapView | null) => openProcessTab(view), [openProcessTab]);
   const openSettings = useCallback(() => { setRemoteOpen(false); setProcessTab(null); schedule.setPageOpen(false); setSettingsOpen(true); }, [schedule]);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
@@ -605,23 +608,22 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
               qchatSide={qchatSide} />}
             toolbar={
               <>
-                <ShellToolbar title={MODE_LABELS[wb.mode]}
+                <ShellToolbar title={processTab !== null ? PROCESS_LABEL : MODE_LABELS[wb.mode]}
                   badge={taskBadgeShownIn(wb.mode) ? <ScopePicker task={reviewedTask} mode={wb.mode} list={listState} current={reviewedTask?.taskId || wb.shownProjectId}
                     onPickTask={openReviewTask} onPickProject={(id) => intents.openProject?.(id)} onOpenQueue={openRail} onOpen={() => void model.expandClosed()} /> : undefined}
                   detail={wb.mode === "supervise" ? <SuperviseSummary /> : undefined} viewMenu={wb.mode === "supervise" ? <SuperviseViewMenu /> : <ViewMenu />} sidebarVisible={sidebarVisible} onToggleSidebar={toggleSidebar} inspectorVisible={inspectorVisible && !qchatRight} onToggleInspector={toggleInspector} />
                 <ModeSwitcher mode={wb.mode} onMode={intents.setMode} onReset={() => controller.resetLayout()}
                   badges={{ prototype: canvasAwaiting }}
-                  onProcess={toggleProcess} processActive={processTab !== null} processDisabled={false} />
+                  onProcess={openProcess} processActive={processTab !== null} />
                 <UpdatesPill store={updates} onOpen={openUpdates} />
                 <SyncPill store={sync} onOpen={openDevices} />
                 <button type="button" className="chrome icon tour-help" data-fit-hide="help" aria-label="Walkthrough" title="Replay the walkthrough" onClick={() => setTourOpen(true)}>?</button>
-                <ToolbarMore onReset={() => controller.resetLayout()} onProcess={toggleProcess}
-                  processDisabled={false} onTour={() => setTourOpen(true)} />
+                <ToolbarMore onReset={() => controller.resetLayout()} onTour={() => setTourOpen(true)} />
               </>
             }
             content={
               <>
-                <Workbench controller={controller} />
+                <Workbench controller={controller} covered={workbenchCovered} />
                 {remoteOpen ? (
                   <div className="remote-sheet">
                     <RemotePanel store={remote} projects={listState.projects} onClose={() => setRemoteOpen(false)} />
@@ -639,7 +641,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
               ? <QChatSidePanel bridge={bridge} projects={listState.projects} onSelectProject={(id) => { void model.selectProject(id); }} projectId={isAppProject(listState.selectedProjectId) ? null : listState.selectedProjectId ?? null} projectName={isAppProject(listState.selectedProjectId) ? null : shownProject?.name ?? null} onClose={() => setChatOpen(false)} dock={qchatDock} onOpenAgent={openAgentAnywhere}
                   {...(projectChat.rightChat ? { preferMode: "assistant" as const, preferSeq: projectChat.assistantSeq } : {})} />
               : inspectorVisible ? <Inspector /> : undefined}
-            statusBar={<StatusBar left={coordinatorLine(listState)} center={daemonReady ? <UsageMeters bridge={bridge} events={model} activeProviders={usageProviders} /> : null} right={<><SandboxWarning bridge={bridge} /><span className="muted">{MODE_LABELS[wb.mode]} mode</span></>} />}
+            statusBar={<StatusBar left={coordinatorLine(listState)} center={daemonReady ? <UsageMeters bridge={bridge} events={model} activeProviders={usageProviders} /> : null} right={<><SandboxWarning bridge={bridge} /><span className="muted">{processTab !== null ? PROCESS_LABEL : MODE_LABELS[wb.mode]} mode</span></>} />}
           />
         ) : (
           <div className="pane">

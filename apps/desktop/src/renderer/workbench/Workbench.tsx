@@ -15,6 +15,9 @@ import { useWorkbenchServices } from "./services.js";
 import { useFileDropZone } from "../file-drop/useFileDrop.js"; // KAI-174
 import type { DroppedFile } from "../bridge.js";
 
+/** KAI-353: the Process view's name in the mode switcher and the title bar; it is a page over the workbench, not a WorkMode. */
+export const PROCESS_LABEL = "Process";
+
 /** KAI-174: at most this many files of one drop open in Review or Prototype; the rest are named in a note. */
 export const REVIEW_DROP_MAX = 8;
 
@@ -68,7 +71,8 @@ function WorktreeHeader(props: { panelIds: readonly string[] }) {
   return <WorktreeToggle open={worktreeOpen} onToggle={toggle} />;
 }
 
-export function Workbench(props: { controller: WorkbenchController }) {
+/** `covered`: a page (Process, Settings, Remote access) is over the workbench, so none of its panels is on screen. */
+export function Workbench(props: { controller: WorkbenchController; covered?: boolean }) {
   const { controller } = props;
   const onReady = useCallback((surface: WorkbenchSurface) => {
     // Probe builds only: drivers open and close panels through the same intents the rail uses.
@@ -113,7 +117,7 @@ export function Workbench(props: { controller: WorkbenchController }) {
         </div>
       ) : null}
       <div className="wb-host">
-        <WorkbenchHost components={PANEL_COMPONENTS} onReady={onReady} header={WorktreeHeader} />
+        <WorkbenchHost components={PANEL_COMPONENTS} onReady={onReady} header={WorktreeHeader} covered={props.covered === true} />
       </div>
     </div>
   );
@@ -121,32 +125,39 @@ export function Workbench(props: { controller: WorkbenchController }) {
 
 export function ModeSwitcher(props: { mode: WorkMode; onMode: (mode: WorkMode) => void; onReset: () => void; onProcess?: () => void; processActive?: boolean; processDisabled?: boolean; processTitle?: string; badges?: Partial<Record<WorkMode, number>> }) {
   const waiting = WORK_MODES.reduce((n, mode) => n + (props.badges?.[mode] ?? 0), 0);
+  // KAI-353: Process covers the workbench, so while it is open it is the one choice marked.
+  const processOpen = props.onProcess !== undefined && props.processActive === true;
+  const current = processOpen ? PROCESS_LABEL : MODE_LABELS[props.mode];
+  const { onProcess } = props;
   return (
     <span className="wb-mode-switcher">
       <span className="wb-segmented" data-fit-hide="modes" role="radiogroup" aria-label="Work mode">
         {WORK_MODES.map((mode) => {
           const badge = props.badges?.[mode] ?? 0;
           return (
-            <button key={mode} type="button" role="radio" aria-checked={props.mode === mode} onClick={() => props.onMode(mode)}>
+            <button key={mode} type="button" role="radio" aria-checked={!processOpen && props.mode === mode} onClick={() => props.onMode(mode)}>
               {MODE_LABELS[mode]}
               {badge > 0 ? <span className="wb-mode-badge" aria-label={`${badge} waiting on you`}>{badge}</span> : null}
             </button>
           );
         })}
+        {/* KAI-110 / KAI-325 / KAI-353: the unified Process view (Tree, Board, Grid, Schedule, Devices, Dev plan). */}
+        {onProcess !== undefined ? (
+          <button type="button" role="radio" className="wb-mode-process" aria-checked={processOpen} title={props.processTitle ?? "Open the Process view (experimental): Tree, Board, Grid, Schedule, Devices, Dev plan (⇧⌘D)"} disabled={props.processDisabled === true} onClick={onProcess}>{PROCESS_LABEL}<span className="wb-experimental">Experimental</span></button>
+        ) : null}
       </span>
-      {/* KAI-240: the same choice as one button, for a bar too narrow for all three (toolbar-fit.ts). */}
+      {/* KAI-240: the same choice as one button, for a bar too narrow for all of them (toolbar-fit.ts). */}
       <span className="wb-mode-menu">
-        <MenuButton className="chrome" ariaLabel={`Work mode: ${MODE_LABELS[props.mode]}`} title="Switch the work mode" align="end"
-          label={<>{MODE_LABELS[props.mode]} ▾{waiting > 0 ? <span className="wb-mode-badge" aria-label={`${waiting} waiting on you`}>{waiting}</span> : null}</>}
-          items={() => WORK_MODES.map((mode) => {
-            const badge = props.badges?.[mode] ?? 0;
-            return { label: MODE_LABELS[mode], checked: props.mode === mode, ...(badge > 0 ? { hint: `${badge} waiting` } : {}), onSelect: () => props.onMode(mode) };
-          })} />
+        <MenuButton className="chrome" ariaLabel={`Work mode: ${current}`} title="Switch the work mode" align="end"
+          label={<>{current} ▾{waiting > 0 ? <span className="wb-mode-badge" aria-label={`${waiting} waiting on you`}>{waiting}</span> : null}</>}
+          items={() => [
+            ...WORK_MODES.map((mode) => {
+              const badge = props.badges?.[mode] ?? 0;
+              return { label: MODE_LABELS[mode], checked: !processOpen && props.mode === mode, ...(badge > 0 ? { hint: `${badge} waiting` } : {}), onSelect: () => props.onMode(mode) };
+            }),
+            ...(onProcess !== undefined ? [{ label: PROCESS_LABEL, checked: processOpen, hint: "Experimental", disabled: props.processDisabled === true, onSelect: onProcess }] : []),
+          ]} />
       </span>
-      {/* KAI-110 / KAI-325: the Process button toggles the unified Process view (Tree, Board, Grid, Schedule, Devices, Dev plan). */}
-      {props.onProcess !== undefined ? (
-        <button type="button" className="chrome" data-fit-hide="process" aria-pressed={props.processActive === true} title={props.processTitle ?? "Open the Process view: Tree, Board, Grid, Schedule, Devices, Dev plan (⇧⌘D)"} disabled={props.processDisabled === true} onClick={props.onProcess}>Process<span className="wb-experimental">Experimental</span></button>
-      ) : null}
       <button type="button" className="chrome" data-fit-hide="reset" title="Restore this mode's default layout" onClick={props.onReset}>Reset layout</button>
     </span>
   );

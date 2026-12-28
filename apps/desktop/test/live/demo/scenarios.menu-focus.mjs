@@ -51,7 +51,7 @@ const WIDTHS = ["800px", "700px", "600px", "520px", "600px", "700px", "800px", "
 
 export const SCENARIOS = [
   scenario("view", [...openTask, wait(300), choose(VIEW, "2 panes", VIEW)]),
-  // An agent's Review leaves room for all three mode buttons, so the chosen one stands in for the menu's button.
+  // An agent's Review leaves room for all the mode buttons, so the chosen one stands in for the menu's button.
   scenario("mode", [...openTask, wait(300), choose(".wb-mode-menu button", "Review", ".wb-segmented [aria-checked=true]")], 900, { agent: "working" }),
   // A project's Review docks QChat on the right (KAI-298): the bar stays narrow and the menu's button keeps the focus.
   scenario("mode-project", [...openTask, wait(300), choose(".wb-mode-menu button", "Review", ".wb-mode-menu button")], 900),

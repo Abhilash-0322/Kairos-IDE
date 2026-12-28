@@ -261,7 +261,7 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
     }
   }, [preview, ref]);
 
-  // Place the preview over the stage; hide it whenever the panel is hidden.
+  // Place the preview over the stage; hide it whenever the panel is hidden or a page covers the workbench.
   const place = useCallback(() => {
     const el = stage.current;
     if (preview === undefined || el === null || key === null) return;
@@ -284,7 +284,12 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
     if (el === null) return;
     const rect = el.getBoundingClientRect();
     // KAI-174: the same page shown again (its tab came back to the front) starts clean: replay the unsent edits.
-    if (shownPage.current === artifact && editsRef.current.length > 0) restoreOnReady.current = editsRef.current;
+    // KAI-353: until the page answers again, nothing is selected in it and it cannot be exported.
+    if (shownPage.current === artifact) {
+      if (editsRef.current.length > 0) restoreOnReady.current = editsRef.current;
+      setEditor((e) => ({ ...e, ready: false }));
+      setSelection(null);
+    }
     shownPage.current = artifact;
     void preview.show(ref.key, artifact.html, fitPreview(viewport, { x: rect.left, y: rect.top, width: rect.width, height: rect.height }), onEditorMessage)
       .catch((e) => setError(message(e)));

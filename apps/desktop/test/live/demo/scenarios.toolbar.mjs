@@ -33,6 +33,8 @@ const check = { eval: `(async () => {
   const texts = parts.map(name);
   const more = bar.querySelector(".toolbar-more button");
   if (shown(more)) { more.click(); await new Promise((r) => setTimeout(r, 60)); texts.push(...[...bar.querySelectorAll(".fq-menu-label")].map((el) => el.textContent)); more.click(); await new Promise((r) => setTimeout(r, 60)); }
+  const modes = bar.querySelector(".wb-mode-menu button");
+  if (shown(modes)) { modes.click(); await new Promise((r) => setTimeout(r, 60)); texts.push(...[...bar.querySelectorAll(".fq-menu-label")].map((el) => el.textContent)); modes.click(); await new Promise((r) => setTimeout(r, 60)); }
   const has = (...any) => any.some((want) => texts.some((text) => text.startsWith(want)));
   if (!has("Hide queue", "Show queue")) bad.push("no queue toggle");
   if (!has("View options")) bad.push("no View menu");
@@ -79,7 +81,8 @@ export const SCENARIOS = [
   ...dark("pill", openTask, { drain: 1 }),
   ...dark("inspector", [...openTask, inspector]),
   ...dark("wide-font", [...openTask, wideFont, nudge]),
+  // The open inspector leaves the least room, so "⋯" holds both Reset layout and the walkthrough.
   ...["toolbar-more", "wb-mode-menu"].map((menu) => (
-    { name: `toolbar-keys-${menu}-900-dark`, width: 900, colorScheme: "dark", query: { fresh: 1 }, steps: [skipTour, ...openTask, wait(300), menuKeys(`.${menu} button`), check] })),
+    { name: `toolbar-keys-${menu}-900-dark`, width: 900, colorScheme: "dark", query: { fresh: 1 }, steps: [skipTour, ...openTask, inspector, wait(300), menuKeys(`.${menu} button`), check] })),
   { name: "toolbar-menu-900-dark", width: 900, colorScheme: "dark", query: { fresh: 1 }, steps: [skipTour, ...openTask, wait(300), check, { click: ".toolbar-more button" }, { waitFor: ".toolbar-more .fq-menu" }] },
 ];
