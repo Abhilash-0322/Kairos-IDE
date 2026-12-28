@@ -34,6 +34,7 @@ import {
 import { HoverIntent, TASK_DRAFT_AUTOSAVE_MS, TASK_DRAFT_CHANGE_EVENT, TaskDraftStore, taskDraftMenuPlacement, type TaskPromptDraft } from "./task-drafts.js";
 import { IconClose, IconDocument, IconOrchestrator } from "./icons.js";
 import { insertIntoField, useFileDropZone } from "../file-drop/useFileDrop.js"; // KAI-174
+import { insertIntoLiveField, useClipboardImagePaste } from "../file-drop/paste.js"; // KAI-348
 import { promptDropText } from "../file-drop/text.js";
 import { choiceKey, LaunchDeviceField, launchTarget, rememberDevice, useLaunchDevices, type LaunchTarget } from "./LaunchDevices.js"; // KAI-190; KAI-193 L5 launchTarget; KAI-191 nodes
 import { remoteHost } from "@kairos/domain/host";
@@ -83,6 +84,17 @@ function usePromptDrop(sheet: RefObject<HTMLDivElement | null>, field: RefObject
     label: "Add to the prompt",
     accepts: () => true,
     onDrop: (files) => insertIntoField(field.current, prompt, change, promptDropText(files)),
+  });
+}
+
+/**
+ * KAI-348: pasting a clipboard image into a New task or New agent prompt saves it and inserts its
+ * path at the caret without clobbering characters typed while it saves.
+ */
+function usePromptImagePaste(field: RefObject<HTMLTextAreaElement | null>, prompt: string, change: (next: string) => void, onError: (message: string) => void) {
+  return useClipboardImagePaste({
+    onFiles: (files) => insertIntoLiveField(field.current, prompt, change, promptDropText(files)),
+    onError,
   });
 }
 
@@ -373,6 +385,7 @@ export function NewTaskSheet(props: {
   const label = timing !== null ? "Schedule ⌘↩" : launches ? "Launch ⌘↩" : "Create Task ⌘↩";
   const promptRef = useRef<HTMLTextAreaElement | null>(null);
   usePromptDrop(sheetRef, promptRef, prompt, taskDrafts.change);
+  const onPromptPaste = usePromptImagePaste(promptRef, prompt, taskDrafts.change, setMessage);
   const shown = launchTarget(props.bridge, showDevices ? devices : null); // KAI-191: whose load the panel shows
   return (
     <Sheet title={`New task in ${props.projectName}`} onClose={close} wide sheetRef={sheetRef}>
@@ -380,7 +393,7 @@ export function NewTaskSheet(props: {
       <form onSubmit={submit} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } }}>
         <label className="fq-field">
           <span>Prompt</span>
-          <textarea ref={promptRef} value={prompt} onChange={(e) => taskDrafts.change(e.target.value)} onBlur={() => taskDrafts.save()} placeholder="Enter prompt" aria-label="Task prompt" rows={6} autoFocus />
+          <textarea ref={promptRef} value={prompt} onChange={(e) => taskDrafts.change(e.target.value)} onPaste={onPromptPaste} onBlur={() => taskDrafts.save()} placeholder="Enter prompt" aria-label="Task prompt" rows={6} autoFocus />
           <small className="muted">{launches
             ? "Kairos routes it: a prompt naming an open task (such as “Continue KAI-012”) adds the agent there; with Task matching on in Settings, so does a prompt that belongs to an open task, and Kairos asks you when it is not sure. Anything else becomes a new task. The task placement agent names blank fields."
             : "The task is created without an agent. The task placement agent names blank fields from the prompt."}</small>
@@ -638,6 +651,7 @@ export function NewAgentSheet(props: {
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const promptRef = useRef<HTMLTextAreaElement | null>(null);
   usePromptDrop(sheetRef, promptRef, prompt, taskDrafts.change);
+  const onPromptPaste = usePromptImagePaste(promptRef, prompt, taskDrafts.change, setMessage);
   const shown = launchTarget(props.bridge, devices);
   return (
     <Sheet title={`New agent on ${props.task.title}`} onClose={close} wide sheetRef={sheetRef}>
@@ -646,7 +660,7 @@ export function NewAgentSheet(props: {
       <form onSubmit={(e) => submit(e)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } }}>
         <label className="fq-field">
           <span>Prompt</span>
-          <textarea ref={promptRef} value={prompt} onChange={(e) => taskDrafts.change(e.target.value)} onBlur={() => taskDrafts.save()} placeholder="Enter prompt" aria-label="Agent prompt" rows={5} autoFocus />
+          <textarea ref={promptRef} value={prompt} onChange={(e) => taskDrafts.change(e.target.value)} onPaste={onPromptPaste} onBlur={() => taskDrafts.save()} placeholder="Enter prompt" aria-label="Agent prompt" rows={5} autoFocus />
         </label>
         <div className="fq-launch-row">
           <label className="fq-field">

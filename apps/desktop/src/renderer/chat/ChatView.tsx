@@ -12,6 +12,9 @@ import { IconArrowUp, IconCopy, IconStopSquare } from "../queue/icons.js";
 import type { EarlierState } from "../TerminalView.js";
 import { chatText, isRuleText, type ChatEntry, type ChatLine, type ChatRun, type ChatTranscript } from "../terminal-chat.js";
 import { chatFileLinkTitle, splitChatLinks, type ChatFileLink } from "./file-links.js";
+import { insertIntoField, useFileDropZone } from "../file-drop/useFileDrop.js"; // KAI-348
+import { insertIntoLiveField, useClipboardImagePaste } from "../file-drop/paste.js";
+import { promptDropText } from "../file-drop/text.js";
 
 const LIST_ITEM = /^([-*•◦▪‣]|\d{1,3}[.)])\s+/u;
 /** The composer grows with its text up to this height, then scrolls. */
@@ -151,6 +154,7 @@ export type ChatViewProps = {
 };
 
 export function ChatView(props: ChatViewProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const pinned = useRef(true);
@@ -160,6 +164,23 @@ export function ChatView(props: ChatViewProps) {
   const openDialog = dialog ?? choice;
   const readOnly = props.composer === false;
   const earlier = props.earlier ?? null;
+  // KAI-348: file drops and clipboard image pastes insert paths into the Chat composer, matching Terminal mode.
+  useFileDropZone(rootRef, readOnly ? null : {
+    label: "Add to the message",
+    accepts: () => props.canSend,
+    onDrop: (files) => {
+      setError(null);
+      insertIntoField(inputRef.current, props.draft, props.onDraft, promptDropText(files));
+    },
+  });
+  const onPaste = useClipboardImagePaste({
+    enabled: () => !readOnly && props.canSend,
+    onFiles: (files) => {
+      setError(null);
+      insertIntoLiveField(inputRef.current, props.draft, props.onDraft, promptDropText(files));
+    },
+    onError: setError,
+  });
   // The log's height when earlier messages were asked for: they come in above what the person reads.
   const asked = useRef<number | null>(null);
 
@@ -207,7 +228,7 @@ export function ChatView(props: ChatViewProps) {
 
   const entries = transcript.entries;
   return (
-    <div className={`chat${props.compact === true ? " compact" : ""}`} style={props.style}>
+    <div ref={rootRef} className={`chat${props.compact === true ? " compact" : ""}`} style={props.style}>
       <div ref={logRef} className="chat-log" onScroll={onScroll} onTouchMove={props.onUserScroll} onWheel={props.onUserScroll} role="log" aria-label="Conversation" aria-live="polite">
         <div className="chat-column">
           {earlier !== null ? (
@@ -266,7 +287,7 @@ export function ChatView(props: ChatViewProps) {
         <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <textarea ref={inputRef} rows={1} value={props.draft} disabled={!props.canSend} spellCheck enterKeyHint="send"
             placeholder={props.canSend ? props.placeholder ?? "Message the agent" : "The session ended"} aria-label="Message the agent"
-            onChange={(e) => { setError(null); props.onDraft(e.target.value); }} onKeyDown={onKeyDown} />
+            onChange={(e) => { setError(null); props.onDraft(e.target.value); }} onPaste={onPaste} onKeyDown={onKeyDown} />
           <button type="submit" className={`chat-send${stop ? " stop" : ""}`} disabled={!props.canSend || (!stop && text === "")}
             aria-label={stop ? "Stop the agent" : "Send"} title={stop ? "Stop (Esc)" : "Send (Return)"}>
             {stop ? <IconStopSquare size={12} /> : <IconArrowUp size={16} />}

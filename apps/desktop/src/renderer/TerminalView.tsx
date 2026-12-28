@@ -29,6 +29,7 @@ import { FIRST_PROMPT_ENTER_GAP_MS, checkFirstPrompt, hasFirstPrompt } from "./f
 import { onAppearanceChange, readAppTokens, readAppearance, resolveTheme, terminalOptions, watchAppTheme, type TerminalAppearance } from "./terminal-appearance.js";
 import { cellAt, clickCursorKeys } from "./terminal-click-cursor.js";
 import { useFileDropZone } from "./file-drop/useFileDrop.js"; // KAI-174
+import { clipboardImages, saveClipboardImages } from "./file-drop/paste.js"; // KAI-348
 import { terminalDropText } from "./file-drop/text.js";
 import { ChatSource, type ChatSnapshot } from "./terminal-chat.js"; // KAI-299
 
@@ -860,6 +861,29 @@ export function TerminalView(props: {
     container.addEventListener("mousedown", onMouseDown, true);
     container.addEventListener("mouseup", onMouseUp, true);
 
+    // KAI-348: intercept clipboard image pastes before xterm's textarea listener sees them, save
+    // each image to a private temp file, and paste its shell-escaped path (bracketed when enabled).
+    const onPaste = (event: ClipboardEvent) => {
+      if (!dropOpen()) return;
+      const images = clipboardImages(event.clipboardData);
+      if (images.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const save = props.bridge.drops?.saveClipboardImage;
+      if (save === undefined) {
+        raiseNotice({ kind: "error", message: "Pasting images is not supported on this host." });
+        return;
+      }
+      void saveClipboardImages(images, save).then(
+        (files) => { if (!disposed && files.length > 0) dropPaste.current?.paste(terminalDropText(files)); },
+        (error: unknown) => {
+          if (disposed) return;
+          raiseNotice({ kind: "error", message: error instanceof Error ? error.message : "Could not paste image." });
+        },
+      );
+    };
+    container.addEventListener("paste", onPaste, true);
+
     // KAI-128: Cmd+C copies the selection and Cmd+A selects the whole buffer,
     // as in Terminal.app; without a selection Cmd+C falls through to the app.
     term.attachCustomKeyEventHandler((event) => {
@@ -1042,6 +1066,7 @@ export function TerminalView(props: {
       themeWatch?.dispose();
       container.removeEventListener("mousedown", onMouseDown, true);
       container.removeEventListener("mouseup", onMouseUp, true);
+      container.removeEventListener("paste", onPaste, true);
       forceDomWatch.dispose();
       rendererRef.current = null;
       renderer.dispose();

@@ -20,7 +20,7 @@
 //   `{ kind: "closed", reason }`. A new control `ksp_open` sends `limit` to
 //   the old control connection.
 // - A rejection carries `{ code, message }` or a "CODE: message" string.
-import { BridgeError, type BannerClick, type DaemonStatus, type DropMessage, type DroppedStat, type KairosBridge, type OsBanner } from "../bridge.js";
+import { BridgeError, type BannerClick, type DaemonStatus, type DropMessage, type DroppedFile, type DroppedStat, type KairosBridge, type OsBanner } from "../bridge.js";
 import type { BridgeHost } from "./create.js";
 import type { KspConnection, KspEvent, KspResponse, LinkBinary, LinkHandlers, OpenConnection, TerminalKey } from "./link.js";
 
@@ -225,6 +225,12 @@ export function tauriDrops(core: TauriCore): NonNullable<KairosBridge["drops"]> 
     },
     write: async (path, text, expected) => {
       try { return await core.invoke<DroppedStat>("dropped_file_write", { path, text, expected }); }
+      catch (error) { throw bridgeError(error); }
+    },
+    saveClipboardImage: async (bytes, mediaType) => {
+      const headers: Record<string, string> = {};
+      if (mediaType !== undefined && mediaType !== "") headers["kairos-image-type"] = mediaType;
+      try { return await core.invoke<DroppedFile>("clipboard_image_save", bytes, { headers }); }
       catch (error) { throw bridgeError(error); }
     },
   };
