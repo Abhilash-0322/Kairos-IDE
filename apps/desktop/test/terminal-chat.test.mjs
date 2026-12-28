@@ -348,3 +348,30 @@ test("KAI-158: a message that was sent is no error, so the composer clears", () 
   assert.equal(sendChat({ sendMessage: () => "Not sent." }, "hi", "claude"), "Not sent.");
   assert.match(sendChat(null, "hi", "claude"), /not connected/);
 });
+
+test("KAI-347: a rule the agent draws between parts of a reply shows as a line, and the text after it stays", () => {
+  const rule = "─".repeat(40);
+  const layouts = [
+    ["❯ hi", "", "⏺ Part one.", "", `  ${rule}`, "", "  Part two.", "", "❯ "], // Claude: indented under the marker
+    ["❯ hi", "", "⏺ Part one.", "", rule, "", "  Part two.", "", "❯ "], // a rule at the left edge
+    ["› hi", "", "• Part one.", "", `  ${rule}`, "  Part two.", "", "› "], // Codex
+  ];
+  for (const rows of layouts) {
+    const read = chatTranscript(lines(rows), { inputRow: rows.length - 1 });
+    assert.equal(read.entries.length, 2, rows.join("|"));
+    const reply = read.entries[1].lines.filter((l) => l.text !== "").map((l) => l.text);
+    assert.deepEqual(reply, ["Part one.", rule, "Part two."], rows.join("|"));
+    const html = renderToStaticMarkup(createElement(ReplyBody, { lines: read.entries[1].lines }));
+    assert.match(html, /<p[^>]*>Part one\.<\/p><hr class="chat-rule"\/><p[^>]*>Part two\.<\/p>/, rows.join("|"));
+    assert.doesNotMatch(html, /<pre/);
+  }
+  // The input box's own edge, and a rule with a title in it, still drop.
+  for (const top of [rule, `──── my session ${"─".repeat(20)}`]) {
+    const rows = ["❯ hi", "", "⏺ Done.", "", top, "❯ "];
+    const read = chatTranscript(lines(rows), { inputRow: rows.length - 1 });
+    assert.deepEqual(said(read), ["user: hi", "agent: Done."], top);
+  }
+  // Without an input row to cut at, a rule left at the end of a reply is not shown.
+  const bare = ["❯ hi", "", "⏺ Done.", "", rule];
+  assert.deepEqual(said(chatTranscript(lines(bare))), ["user: hi", "agent: Done."]);
+});

@@ -207,6 +207,9 @@ function chatRuns(runs: readonly Run[], skip: number): ChatRun[] {
 
 /** The input box above the input: its top edge (a rule, maybe with a title in it) or an empty row between its sides. */
 const BOX_TOP = /^(?:[─━═▔▁▀▄╭┌┏][^┬┴┼└┘├┤│]*|[│┃]\s*[│┃]?)$/u;
+/** A row of nothing but a horizontal rule: the agent's divider between parts of a reply (shown as a line). */
+const RULE = /^[─━═╌╍┄┅┈┉▔]{3,}$/u;
+export const isRuleText = (text: string): boolean => RULE.test(text.trim());
 
 /** A block's lines as chat lines: the marker and the block's indent removed, tool rows and summaries dropped. */
 function chatLines(block: Block): ChatLine[] {
@@ -270,7 +273,10 @@ export function chatTranscript(lines: readonly LogicalLine[], o: { inputRow?: nu
       continue;
     }
     if (kind === "plain") {
-      if (!seen || block.lines[0]!.art || CHROME.test(head) || BOX_TOP.test(head)) continue;
+      const lastEntry = entries[entries.length - 1];
+      // A bare rule right after a reply is the agent's divider, not the input box's edge (that was cut above).
+      const divider = isRuleText(head) && lastEntry?.role === "agent";
+      if (!seen || (!divider && (block.lines[0]!.art || BOX_TOP.test(head))) || CHROME.test(head)) continue;
       if (SUMMARY.test(head) && (allDim(block.lines[0]!) || SUMMARY_WORDS.test(head))) continue;
       const last = entries[entries.length - 1];
       // Text a provider prints with no marker after a reply joins the reply; indented prose after a
@@ -296,6 +302,14 @@ export function chatTranscript(lines: readonly LogicalLine[], o: { inputRow?: nu
     }
     entries.push({ role, lines, key: `${role}:${block.row}` });
   }
+  // A divider at the edge of a reply divides nothing (the input box's own top edge, drawn as one).
+  for (const entry of entries) {
+    if (entry.role !== "agent") continue;
+    while (entry.lines.length > 0 && (entry.lines[0]!.text === "" || isRuleText(entry.lines[0]!.text))) entry.lines.shift();
+    while (entry.lines.length > 0 && (entry.lines[entry.lines.length - 1]!.text === "" || isRuleText(entry.lines[entry.lines.length - 1]!.text))) entry.lines.pop();
+  }
+  const kept = entries.filter((e) => e.lines.length > 0);
+  entries.splice(0, entries.length, ...kept);
   // Text before the first prompt of a session is the CLI's own notices (a model retiring, a login hint).
   if (o.fromStart === true) {
     const firstUser = entries.findIndex((e) => e.role === "user");

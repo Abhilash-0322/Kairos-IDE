@@ -10,7 +10,7 @@ import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type R
 import type { ApprovalDialog, ChoiceDialog } from "@kairos/domain/approval-dialog";
 import { IconArrowUp, IconCopy, IconStopSquare } from "../queue/icons.js";
 import type { EarlierState } from "../TerminalView.js";
-import { chatText, type ChatEntry, type ChatLine, type ChatRun, type ChatTranscript } from "../terminal-chat.js";
+import { chatText, isRuleText, type ChatEntry, type ChatLine, type ChatRun, type ChatTranscript } from "../terminal-chat.js";
 import { chatFileLinkTitle, splitChatLinks, type ChatFileLink } from "./file-links.js";
 
 const LIST_ITEM = /^([-*•◦▪‣]|\d{1,3}[.)])\s+/u;
@@ -58,9 +58,14 @@ export function ReplyBody(props: { lines: readonly ChatLine[]; onOpenFileLink?: 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!;
     if (line.text.trim() === "") continue;
+    // A row of ─ the agent drew as a divider: a line across the reply, not a code block of dashes.
+    if (isRuleText(line.text)) {
+      out.push(<hr key={i} className="chat-rule" />);
+      continue;
+    }
     if (line.mono) {
       const block: string[] = [];
-      while (i < lines.length && lines[i]!.mono) { block.push(lines[i]!.text); i += 1; }
+      while (i < lines.length && lines[i]!.mono && !isRuleText(lines[i]!.text)) { block.push(lines[i]!.text); i += 1; }
       i -= 1;
       out.push(<pre key={i}>{block.join("\n")}</pre>);
       continue;
