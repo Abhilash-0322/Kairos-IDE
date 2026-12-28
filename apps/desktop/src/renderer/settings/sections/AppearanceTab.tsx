@@ -18,6 +18,7 @@ import {
 import { terminalColorVars, useTerminalTheme } from "../../mobile/terminal-theme.js";
 import type { SettingsContext } from "../model.js";
 import { BackgroundPicker } from "./BackgroundPicker.js";
+import { GlowPicker } from "./GlowPicker.js";
 import { HighlightPicker } from "./HighlightPicker.js";
 import { StylePicker } from "./StylePicker.js";
 import type { ViewStyle } from "../../shell/view-prefs.js";
@@ -116,6 +117,7 @@ export function AppearanceCards(props: { detail?: string | undefined; agentView?
         <BackgroundPicker />
         <StylePicker />
         <HighlightPicker />
+        <GlowPicker />
         <Segmented<AccentStyle> label="Accent colors" value={prefs.accent} choices={ACCENT_SEGMENTS} onChange={(accent) => update({ accent })} />
         <ul className="appearance-swatches" aria-label="Accent color preview">
           {SWATCHES.map((s) => (

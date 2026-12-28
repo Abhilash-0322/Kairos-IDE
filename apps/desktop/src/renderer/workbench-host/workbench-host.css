@@ -47,9 +47,9 @@
   --dv-background-color: var(--fq-bg);
   font-family: var(--fq-font);
 }
-/* The active tab carries an accent underline, like Focus Queue's selected card. */
+/* The active tab carries an upward under-light glow (KAI-352). */
 .dockview-theme-kairos .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab {
-  box-shadow: inset 0 -1px 0 var(--fq-accent);
+  box-shadow: var(--fq-glow-shadow-tab);
 }
 /* KAI-304: a group opened from zero width keeps Dockview's overflow menu, which then clips the one
    tab it lists. A lone tab needs no menu. */

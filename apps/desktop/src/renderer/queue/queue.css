@@ -306,7 +306,7 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
   cursor: pointer;
 }
 .queue-rail .fq-agent:hover { background: var(--fq-surface-hover); }
-.queue-rail .fq-agent.selected { background: var(--fq-accent-soft); border-color: var(--fq-accent); border-width: 0.5px; margin: 0.5px; outline: none; }
+.queue-rail .fq-agent.selected { background: var(--fq-accent-soft); background-image: var(--fq-glow-gradient); border-color: transparent; box-shadow: var(--fq-glow-shadow-soft); outline: none; }
 .queue-rail .fq-agent-glyph { color: var(--fq-text-muted); padding-top: 2px; }
 .queue-rail .fq-agent-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .queue-rail .fq-agent-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -579,10 +579,10 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
   .fq-draft-list li, .fq-draft-popover.open .fq-draft-list li { transform: none; transition: opacity 80ms linear; }
 }
 
-/* The card the Inspector shows: a hairline accent border (KAI-112). Attention no
+/* The card the Inspector shows: a subtle under-light glow (KAI-352). Attention no
    longer colors borders; the card's attention badge and the agent rows' attention
-   lines carry it. The 0.5px margin offsets the thinner border so nothing shifts. */
-.queue-rail .fq-card.selected { border-color: var(--fq-accent); border-width: 0.5px; margin: 0.5px; }
+   lines carry it. */
+.queue-rail .fq-card.selected { border-color: transparent; background-image: var(--fq-glow-gradient); box-shadow: var(--fq-glow-shadow); position: relative; z-index: 2; }
 
 /* After a save conflict: the latest saved version beside the user's kept text. */
 .queue-rail .fq-conflict-note { padding: 6px 8px; border-radius: var(--fq-radius-sm); background: var(--fq-warning-soft); color: var(--fq-warning); font-size: 12px; overflow-wrap: anywhere; }
@@ -623,7 +623,7 @@ button.fq-badge:hover:not(:disabled) { text-decoration: underline; text-underlin
 .fq-device-head .fq-connection { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .fq-device-list { display: flex; flex-direction: column; gap: 4px; }
 .fq-sheet button.fq-device { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "dot name meta" ". detail detail"; align-items: center; column-gap: 8px; row-gap: 1px; width: 100%; padding: 6px 8px; text-align: left; background: var(--fq-surface); border: 1px solid var(--fq-border); border-radius: var(--fq-radius); }
-.fq-sheet button.fq-device.on { border-color: var(--fq-accent); box-shadow: 0 0 0 1px var(--fq-accent) inset; }
+.fq-sheet button.fq-device.on { border-color: transparent; background-image: var(--fq-glow-gradient); box-shadow: var(--fq-glow-shadow); }
 .fq-sheet button.fq-device.unavailable, .fq-sheet button.fq-device:disabled { cursor: default; opacity: 0.6; }
 .fq-device .fq-dot { grid-area: dot; }
 .fq-device .fq-dot.online { background: var(--fq-sync-live); }

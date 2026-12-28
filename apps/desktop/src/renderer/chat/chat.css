@@ -77,7 +77,7 @@
   max-width: 760px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px; padding: 10px 10px 10px 16px;
   border-radius: 22px; border: 1px solid var(--fq-border-strong); background: var(--fq-surface);
 }
-.chat-composer:focus-within { border-color: var(--fq-accent); box-shadow: 0 0 0 1px var(--fq-accent); }
+.chat-composer:focus-within { border-color: transparent; box-shadow: var(--fq-glow-shadow-soft); }
 .chat-composer textarea {
   flex: 1; min-height: 24px; resize: none; border: none; outline: none; background: none; color: var(--fq-text);
   font: var(--chat-size) / var(--chat-leading) var(--chat-font); padding: 2px 0; margin: 0;

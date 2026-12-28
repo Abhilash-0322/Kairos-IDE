@@ -39,12 +39,12 @@ body {
 
 .project-name { font-weight: 600; margin: 8px 4px 4px; }
 .task { border: 1px solid transparent; border-radius: 4px; margin: 2px 0; padding: 4px 6px; }
-.task.selected { border-color: var(--accent); }
+.task.selected { border-color: transparent; background-image: var(--fq-glow-gradient); box-shadow: var(--fq-glow-shadow); }
 .task-title { font-weight: 600; }
 .badge { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: 10px; color: var(--fg-dim); font-size: 11px; line-height: 1.1; margin-left: 6px; }
 .agent-row { display: flex; align-items: baseline; gap: 6px; padding: 3px 6px 3px 16px; border-radius: 4px; cursor: default; }
 .agent-row:hover { background: var(--bg); }
-.agent-row.selected { background: var(--bg); outline: 1px solid var(--accent); }
+.agent-row.selected { background: var(--bg); background-image: var(--fq-glow-gradient); outline: none; box-shadow: var(--fq-glow-shadow-soft); }
 .agent-row .status { color: var(--fg-dim); font-size: 12px; }
 .agent-row .attention { color: var(--fq-agent-tone, var(--fq-agent-needs-you)); font-size: 12px; }
 .muted { color: var(--fg-dim); }

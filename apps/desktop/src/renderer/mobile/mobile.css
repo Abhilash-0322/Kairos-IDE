@@ -48,7 +48,7 @@
   display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-align: left;
   min-height: 52px; padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border);
 }
-.m-agent.selected { border-color: var(--accent); }
+.m-agent.selected { border-color: transparent; background-image: var(--fq-glow-gradient); box-shadow: var(--fq-glow-shadow-soft); }
 .m-agent-top { display: flex; gap: 8px; align-items: baseline; }
 .m-agent-title { font-weight: 600; flex: 1; }
 .m-provider { color: var(--fg-dim); font-size: 12px; }
@@ -456,7 +456,7 @@
 .m-primary { min-height: 44px; border-radius: 10px; font-weight: 600; }
 .m-process-track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .m-process-track span { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--fq-success) var(--fill, 0%), var(--border) var(--fill, 0%)); }
-.m-process-track span.current { outline: 2px solid var(--accent); outline-offset: 1px; }
+.m-process-track span.current { outline: none; box-shadow: var(--fq-glow-shadow-soft); }
 .m-process-next { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 10px; border: 1px solid var(--border); }
 .m-process-tabs { display: flex; gap: 4px; overflow-x: auto; }
 .m-process-tabs button { flex: none; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
@@ -585,7 +585,7 @@
   border: 1px solid var(--border); border-top: 3px solid var(--m-tile-accent); border-radius: 12px; background: var(--bg-alt);
   -webkit-tap-highlight-color: transparent;
 }
-.m-grid-tile.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.m-grid-tile.current { border-color: transparent; background-image: var(--fq-glow-gradient); box-shadow: var(--fq-glow-shadow); }
 .m-grid-tile:active { transform: scale(0.98); }
 .m-grid-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; min-width: 0; }
 .m-grid-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fq-agent-tone, var(--m-tile-accent)); }

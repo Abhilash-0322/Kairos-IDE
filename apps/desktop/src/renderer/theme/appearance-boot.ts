@@ -6,6 +6,7 @@
 // rewritten whenever the background changes.
 import { appearancePrefs } from "./appearance-prefs.js";
 import { backgroundPrefs } from "./background-theme.js";
+import { glowPrefs } from "./glow-prefs.js";
 import { highlightPrefs } from "./highlight-color.js";
 import { surfaceStylePrefs } from "./surface-style.js";
 
@@ -14,6 +15,7 @@ surfaceStylePrefs.apply();
 backgroundPrefs.setGlassStyle(surfaceStylePrefs.current === "glass");
 backgroundPrefs.apply();
 highlightPrefs.apply();
+glowPrefs.apply();
 surfaceStylePrefs.subscribe(() => backgroundPrefs.setGlassStyle(surfaceStylePrefs.current === "glass"));
 backgroundPrefs.subscribe(() => highlightPrefs.apply());
 try {
@@ -23,6 +25,7 @@ try {
       surfaceStylePrefs.refresh();
       backgroundPrefs.refresh();
       highlightPrefs.refresh();
+      glowPrefs.refresh();
     }
   });
 } catch { /* No window: nothing to follow. */ }

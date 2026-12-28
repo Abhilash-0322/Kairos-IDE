@@ -144,7 +144,7 @@
 
 /* Composer: a rounded field with the round send (or stop) button inside it. */
 .qchat-composer { display: flex; align-items: flex-end; gap: 6px; flex-shrink: 0; padding: 5px 5px 5px 10px; border-radius: 14px; border: 1px solid var(--fq-border-strong); background: var(--fq-surface); }
-.qchat-composer:focus-within { border-color: var(--fq-accent); box-shadow: 0 0 0 1px var(--fq-accent); }
+.qchat-composer:focus-within { border-color: transparent; box-shadow: var(--fq-glow-shadow-soft); }
 .qchat-composer textarea { flex: 1; min-height: 20px; resize: none; padding: 3px 0; border: none; outline: none; background: none; color: var(--fq-text); font: 12.5px/1.45 var(--fq-font); }
 .qchat-composer textarea::placeholder { color: var(--fq-text-faint); }
 .qchat-send { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; border: none; background: var(--fq-accent); color: var(--fq-on-accent); }
