@@ -3,6 +3,7 @@
 //   project.github_check  Query     { directory, repository, create } -> account, check, error
 //   project.setup         Mutation  { command_id, draft } -> { project_id, project_dir, repository_id?, receipt }
 //   project.choose_path   Query     { kind, prompt } -> { paths }, desktop only (registry roles)
+//   project.repositories  Query     { project_id } -> { project_id, repositories, folder }: where new agents can work (KAI-327)
 //   project.validate      Query     { draft, scope: folder | all } -> { ok: true }, else Focus Queue's refusal
 // project.setup follows the files API's order (files-api/service.ts `mutation`): replay first, then
 // the effect (folder, GitHub repository, documents, development.json), then one receipted storage
@@ -16,6 +17,7 @@ import { kspError } from "@kairos/ksp/ksp";
 import { failWith, KspFailure } from "../ksp/handlers.js";
 import type { StorageCodeMap } from "../ksp/identity.js";
 import { receipted, type ReceiptedStorage } from "../ksp/receipted.js";
+import { projectFolder, realRepositories, type ProjectRepositories } from "../launch/project-workspace.js";
 import type { DevelopmentStore } from "./development-stand-in.js";
 import { DRAFT_DEFAULTS, projectDirectory, ProjectSetupError, ProjectSetupService, type ExistingProject, type ProjectSetupDraft } from "./service.js";
 
@@ -24,6 +26,8 @@ export interface ProjectSetupKsp {
   githubCheck(body: Record<string, unknown>): Promise<object>;
   setup(body: Record<string, unknown>, role: string): Promise<object>;
   choosePath(body: Record<string, unknown>): Promise<object>;
+  /** KAI-327: the checkouts and the folder launch/project-workspace.ts would choose from; reads only. */
+  repositories(body: Record<string, unknown>): Promise<object>;
   /** Focus Queue's wizard checks: `folder` is validateWorkingFolder (step 1), `all` is validate (before Review). */
   validate(body: Record<string, unknown>): Promise<object>;
 }
@@ -189,6 +193,16 @@ export function createProjectSetupKsp(options: ProjectSetupKspOptions): ProjectS
       try { return await service.discover(path); } catch (error) { return refusal(error); }
     },
 
+    async repositories(body) {
+      const project = await storage.query<ProjectRepositories | null>("project.repositories", { project_id: body["project_id"] });
+      if (project === null) return failWith(kspError("E_NOT_FOUND", "no project with that project_id"));
+      return {
+        project_id: project.project_id,
+        repositories: realRepositories(project.repositories).map((r) => ({ repository_id: r.repository_id, path: r.primary_path })),
+        folder: projectFolder(options.support, project),
+      };
+    },
+
     async githubCheck(body) {
       const directory = str(body, "directory", 4096);
       const repository = str(body, "repository", 2048);
@@ -224,7 +238,7 @@ export function createProjectSetupKsp(options: ProjectSetupKspOptions): ProjectS
                 });
               }
               const repository = prepared.repository_path === "" ? null : await repositoryFacts(prepared.repository_path);
-              return { project_id: current.project_id, name: current.name.trim(), task_prefix: current.task_prefix.trim().toUpperCase(), repository };
+              return { project_id: current.project_id, name: current.name.trim(), task_prefix: current.task_prefix.trim().toUpperCase(), repository, folder: repository === null ? await realpath(prepared.workspace_path) : null };
             } catch (error) { return refusal(error, current); }
           },
         }).catch((error: unknown) => {

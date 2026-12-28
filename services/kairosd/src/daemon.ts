@@ -5,9 +5,11 @@
 // Spike daemon code may be discarded at outline 1.1 (KAI-010 R8). Outline 1.1
 // (KAI-033) replaced the client endpoint with the KSP v1 server in ./ksp/.
 import { join } from "node:path";
-import { hostname } from "node:os";
+import { spawn } from "node:child_process";
+import { homedir, hostname } from "node:os";
 import { createHash, randomUUID } from "node:crypto";
-import { accessSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, statSync, unlinkSync, chmodSync } from "node:fs";
+import { accessSync, closeSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, openSync, statSync, unlinkSync, chmodSync } from "node:fs";
+import { realpath } from "node:fs/promises";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { KSP_LIMITS, PROTOCOL as KSP_PROTOCOL, SENT_LIMITS, inputHash as requestHash, kspError, kspRegistry, type BinaryFrame, type KspErr } from "@kairos/ksp/ksp";
 import { Git, gitChildEnvironment, locateGit } from "@kairos/git";
@@ -21,7 +23,7 @@ import { HandlerRegistry, KspFailure, failWith, type RequestContext, type Runtim
 import { NO_RUNTIME_TOKENS, decodeCursor, encodeCursor, registerIdentity, storageIdentitySource, type IdentitySource, type RuntimeTokenSource } from "./ksp/identity.js";
 import { HookObservationSink, registerObservations } from "./ksp/observations.js";
 import { HeuristicSampler, TranscriptDriver } from "./ksp/status-drivers.js";
-import { launchPromptText, antigravityAdapter, claudeAdapter, codexAdapter, copilotAdapter, geminiAdapter, kimiAdapter, type ManifestEntry } from "@kairos/providers";
+import { launchPromptText, antigravityAdapter, openrouterAdapter, openrouterInputIsReady, grokAdapter, grokInputIsReady, opencodeAdapter, opencodeInputIsReady, claudeAdapter, codexAdapter, copilotAdapter, geminiAdapter, kimiAdapter, type ManifestEntry } from "@kairos/providers";
 import { hooksOff, type HooksFacts, type HooksOff } from "./launch/hooks-off.js";
 import { StatusAnalyticsBridge } from "./ksp/status-analytics-bridge.js";
 import { ApprovalService, registerApprovals, type LiveAgent } from "./approvals/service.js";
@@ -58,6 +60,8 @@ import type { CanvasService } from "./canvas/service.js";
 // KAI-110 lane 3: the project wizard's methods (project.discover, github_check, setup, choose_path).
 import { registerProjectSetup } from "./project-setup/register.js";
 import type { ProjectSetupKsp } from "./project-setup/ksp.js";
+// KAI-340: project archive, restore, and deletion (project.lifecycle.*, project.archive*, project.restore, project.delete).
+import { registerProjectLifecycle, PROJECT_LIFECYCLE_HANDLER_MODULE, type ProjectLifecycleService } from "./project-lifecycle/index.js";
 import { FILES_HANDLER_MODULE } from "./files-api/store.js";
 import type { FilesService } from "./files-api/service.js";
 // KAI-110 lane 1: the development process (development.get, development.mutate).
@@ -554,6 +558,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   // KAI-110 lane 3: the project wizard, built at step 4 with storage.
   let resolveProjectSetup!: (service: ProjectSetupKsp) => void;
   const projectSetupReady = new Promise<ProjectSetupKsp>((resolve) => (resolveProjectSetup = resolve));
+  // KAI-340: project archive, restore, and deletion, built at step 4 with storage.
+  let resolveProjectLifecycle!: (service: ProjectLifecycleService) => void;
+  let projectLifecycleRef: ProjectLifecycleService | null = null;
+  const projectLifecycleReady = new Promise<ProjectLifecycleService>((resolve) => (resolveProjectLifecycle = resolve));
   // KAI-110 lane 1: the Development group and its store, built at step 4 with storage.
   let resolveDevelopment!: (service: DevelopmentService) => void;
   const developmentReady = new Promise<DevelopmentService>((resolve) => (resolveDevelopment = resolve));
@@ -642,7 +650,66 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   const projectsReady = new Promise<ProjectResolver>((resolve) => (resolveProjects = resolve));
   // KAI-193 L5 (M21 section 8): other Macs' mirrored agents, sessions, and attention, and forwarding to their owners.
   // KAI-193 L5: L2's live links once PeerService starts (sync on); a test daemon may pass its own.
-  const peerAgents = new PeerAgents({ storage: () => storage, links: () => options.peerLinks?.() ?? peerService?.links ?? NO_PEER_LINKS, trace: (event, detail) => trace(event, detail) });
+  let nodeLinksRef: NodeLinks | null = null;
+  let installMonitorRef: InstallMonitor | null = null;
+  const nodeUpdates = new Map<string, { log: string; running: boolean }>();
+  const peerAgents = new PeerAgents({
+    storage: () => storage,
+    links: () => options.peerLinks?.() ?? peerService?.links ?? NO_PEER_LINKS,
+    headlessUpdate: {
+      status: async (hostId, remote) => {
+        const node = nodeLinksRef?.nodeForHost(hostId) ?? null;
+        if (node === null) return null;
+        const remoteObj = remote !== null && typeof remote === "object" ? remote as Record<string, unknown> : null;
+        if (remoteObj?.["available"] === true) return null;
+        const local = installMonitorRef ? await installMonitorRef.status(60_000).catch(() => null) : null;
+        const sync = syncEngine ? await syncEngine.status().catch(() => null) : null;
+        const peers = Array.isArray(sync?.["peers"]) ? sync["peers"] as { host_id?: string; needs_update?: string | null; schema_version?: number | null; app_version?: string | null }[] : [];
+        const peer = peers.find((p) => p.host_id === hostId);
+        const host = (sync?.["host"] ?? {}) as { schema_version?: number | null; app_version?: string | null };
+        const owed = peer?.needs_update === hostId || (typeof peer?.app_version === "string" && typeof host.app_version === "string" && peer.app_version !== host.app_version);
+        const job = nodeUpdates.get(node);
+        return {
+          available: true,
+          note: `Headless SSH node (${node}) updated from this device.`,
+          repository: local?.repository ?? null,
+          target: local?.target ?? null,
+          last_drain: null,
+          drain_owed: owed && local?.target != null,
+          commits: owed ? (local?.commits ?? []) : [],
+          job: { running: job?.running === true, log: job?.log ?? null, waiting: false, ahead: [], expected_start: null, expected_end: null },
+          checked_at: new Date().toISOString(),
+        };
+      },
+      drain: async (hostId, expected) => {
+        const node = nodeLinksRef?.nodeForHost(hostId) ?? null;
+        if (node === null) return null;
+        if (!/^[0-9a-f]{40}$/.test(expected)) return failWith(kspError("E_INVALID_ARGUMENT", "expected must be a 40-character commit SHA"));
+        const active = nodeUpdates.get(node);
+        if (active?.running) return { started: false, reason: "running", message: `An update for ${node} is already running.`, log: active.log };
+        const local = installMonitorRef ? await installMonitorRef.status(60_000).catch(() => null) : null;
+        if (!local?.repository) return { started: false, reason: "unavailable", message: "The canonical checkout is unknown.", log: null };
+        const script = join(local.repository, "scripts", "update-node.mjs");
+        if (!existsSync(script)) return { started: false, reason: "unavailable", message: `${script} is missing.`, log: null };
+        const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+        const dir = join(homedir(), "Library", "Caches", "kairos", `node-update-${node}-${stamp}`);
+        mkdirSync(dir, { recursive: true });
+        const log = join(dir, "update.log");
+        const fd = openSync(log, "a");
+        nodeUpdates.set(node, { log, running: true });
+        try {
+          const child = spawn(process.execPath, [script, "--node", node, "--repo", local.repository, "--commit", expected], { detached: true, stdio: ["ignore", fd, fd] });
+          child.once("exit", () => { nodeUpdates.set(node, { log, running: false }); });
+          child.once("error", () => { nodeUpdates.set(node, { log, running: false }); });
+          child.unref();
+        } finally {
+          closeSync(fd);
+        }
+        return { started: true, reason: null, message: `Updating headless node ${node} over SSH to ${expected.slice(0, 8)}.`, log };
+      },
+    },
+    trace: (event, detail) => trace(event, detail),
+  });
   const remoteScope = new RemoteProjectScope({ projectsOf: async (refs) => peerAwareResolver(await projectsReady, peerAgents).projectsOf(refs) });
   const handlers = new HandlerRegistry();
   const ksp = new KspServer({
@@ -1376,8 +1443,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     if (typeof body["provider"] === "string" && !("argv" in body)) {
       if (launch === null || state !== "ready") failWith(err("E_NOT_READY", "kairosd is still recovering", true));
       if (body["task_id"] === undefined && body["placement"] !== undefined) return placedCreate(body, clientRole);
-      // KAI-156: the receipt hashes the body the client sent, not the one withUsableRepository extends.
-      return launch!.pipeline.create(await withUsableRepository(body), clientRole, requestHash(body));
+      // KAI-156: the receipt hashes the body the client sent, not the one withEnvironment extends.
+      return launch!.pipeline.create(await withEnvironment(body), clientRole, requestHash(body));
     }
     const commandId = body["command_id"];
     const argv = body["argv"];
@@ -1458,19 +1525,42 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
    * launch's, so a retry replays the same placement and never makes a second task.
    */
   /**
-   * KAI-099: a project's repository is optional. Before a launch, the project's one usable
-   * checkout is chosen, or a scratch repository is made and registered (launch/project-workspace.ts).
+   * KAI-327: where a new agent of the project works (launch/project-workspace.ts): its own worktree when
+   * the project has a repository, else the project's folder, unless the body's `provider_options.worktree`
+   * or `.folder` says otherwise. Several repositories and no choice refuse before anything is written.
    */
-  async function projectRepository(target: { project_id?: string; task_id?: string }) {
-    const { usableRepository } = await import("./launch/project-workspace.js");
+  async function environmentFor(target: { project_id?: string; task_id?: string }, body: Record<string, unknown>, repositoryId?: string | null) {
+    const { SEVERAL_REPOSITORIES, environmentChoice, environmentProblem, isDir, launchEnvironment } = await import("./launch/project-workspace.js");
+    const refuse = (field: string, message: string, more: Record<string, unknown> = {}) => failWith(err("E_INVALID_ARGUMENT", `session.create: ${message}`, false, { field, ...more }));
+    const given = body["provider_options"];
+    const problem = typeof given === "object" && given !== null ? environmentProblem(given as Record<string, unknown>) : null;
+    if (problem !== null) refuse(`provider_options.${problem.field}`, `provider_options.${problem.message}`);
+    const choice = environmentChoice(body);
+    if (choice.folder !== undefined) {
+      if (choice.repository_id !== undefined) refuse("provider_options.folder", "name a repository or a folder, not both");
+      try { choice.folder = await realpath(choice.folder); } catch { refuse("provider_options.folder", "folder does not exist"); }
+      if (!isDir(choice.folder!)) refuse("provider_options.folder", "folder is not a directory");
+    }
+    if (body["base"] != null && (choice.folder !== undefined || choice.worktree === false)) refuse("base", "base needs a worktree");
+    if (choice.repository_id === undefined && repositoryId != null && choice.folder === undefined) choice.repository_id = repositoryId;
     const setup = await setupReady;
-    return usableRepository({
+    const environment = await launchEnvironment({
       query: (name, params) => storage!.query(name, params),
       addRepository: async (repoBody) => (await setup.mutate("project.add_repository", repoBody, "desktop")) as { repository_id: string },
       support: layout.support,
       gitPath: options.gitPath ?? locateGit(),
       env: process.env,
-    }, target);
+    }, target, choice);
+    return environment.kind === "several" ? refuse("repository_id", SEVERAL_REPOSITORIES, { reason_code: "several_repositories" }) : environment;
+  }
+
+  /** The body the launch pipeline takes: `repository_id` for a worktree, or `folder` (kairosd's own field, never the client's). */
+  function inEnvironment(body: Record<string, unknown>, environment: Awaited<ReturnType<typeof environmentFor>> | null): Record<string, unknown> {
+    const { folder: _sent, ...rest } = body;
+    if (environment === null || environment.kind === "no-project") return rest; // The launch's own checks name a missing task or project.
+    if (environment.kind === "worktree") return { ...rest, repository_id: environment.repository_id };
+    const { repository_id: _none, ...folderOnly } = rest;
+    return { ...folderOnly, folder: environment.folder };
   }
 
   /**
@@ -1514,11 +1604,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     eventHub?.notify();
   }
 
-  /** A new agent on a task names its repository when the project has exactly one usable (or a scratch) checkout. */
-  async function withUsableRepository(body: Record<string, unknown>): Promise<Record<string, unknown>> {
-    if (typeof body["task_id"] !== "string" || body["agent_id"] != null || body["repository_id"] != null || storage === null) return body;
-    const repo = await projectRepository({ task_id: body["task_id"] });
-    return repo.kind === "one" ? { ...body, repository_id: repo.repository_id } : body;
+  /** A new agent on a task gets its environment; an existing agent keeps its own (M9 section 3.3). */
+  async function withEnvironment(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (typeof body["task_id"] !== "string" || body["agent_id"] != null || storage === null) return inEnvironment(body, null);
+    return inEnvironment(body, await environmentFor({ task_id: body["task_id"] }, body));
   }
 
   async function placedCreate(body: Record<string, unknown>, clientRole: string): Promise<object> {
@@ -1529,24 +1618,30 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       failWith(err("E_SCHEMA", "session.create: placement must be an object with cwd and prompt", false, { field: "placement" }));
     }
     let input = given as Record<string, unknown>;
-    // KAI-099: a project-named placement runs from the project's usable checkout, or its scratch repository.
+    // KAI-099, KAI-327: a project-named placement runs from the checkout or the folder its agent will work in.
+    let environment: Awaited<ReturnType<typeof environmentFor>> | null = null;
     if (typeof input["project_id"] === "string" && (input["cwd"] === undefined || input["cwd"] === null) && storage !== null) {
-      const repo = await projectRepository({ project_id: input["project_id"] });
-      if (repo.kind === "one") input = { ...input, cwd: repo.primary_path };
+      environment = await environmentFor({ project_id: input["project_id"] }, body);
+      if (environment.kind === "worktree" && environment.primary_path !== "") input = { ...input, cwd: environment.primary_path };
+      if (environment.kind === "folder") input = { ...input, cwd: environment.folder };
     }
     // KAI-166: a full host refuses before placement creates the task, so nothing is left behind. The
     // place is held through the launch, so New Tasks sent together cannot each create a task for one slot.
     const place = await launch!.pipeline.reserve(commandId as string, body);
     try {
-      const request = placementBody({ ...input, command_id: placementCommandId(commandId as string), create: true });
+      const request = { ...placementBody({ ...input, command_id: placementCommandId(commandId as string), create: true }), ...(environment?.kind === "folder" ? { folder: true } : {}) };
       const { record } = await (await placementReady).resolve(request, clientRole);
       const refused = (code: string) => failWith(err(code, `placement is ${record.status} (${record.reason}): ${record.message}${record.remediation === null ? "" : ` ${record.remediation}`} Nothing was started.`, false, {
         placement_status: record.status, reason: record.reason, remediation: record.remediation, record_path: record.record_path, project_id: record.project_id, task_id: record.task_id,
       }));
       if (record.status === "blocked-conflict") refused("E_WORKSPACE_CONFLICT");
-      if (record.status !== "placed" || record.repository_id === null || record.task_id === null) refused("E_WORKSPACE_UNAVAILABLE");
+      if (record.status !== "placed" || (record.repository_id === null && environment?.kind !== "folder") || record.task_id === null) refused("E_WORKSPACE_UNAVAILABLE");
       const { placement: _placement, ...rest } = body;
-      const placed = { ...rest, task_id: record.task_id, agent_id: body["agent_id"] ?? record.agent_id ?? null, repository_id: body["repository_id"] ?? record.repository_id };
+      const agentId = body["agent_id"] ?? record.agent_id ?? null;
+      const named = { ...rest, task_id: record.task_id, agent_id: agentId };
+      // A found agent relaunches in its own workspace. A placement by directory settled its repository just now.
+      const placed = agentId !== null ? inEnvironment({ ...named, ...(environment?.kind === "folder" ? {} : { repository_id: body["repository_id"] ?? record.repository_id }) }, null)
+        : inEnvironment(named, environment ?? await environmentFor({ task_id: record.task_id! }, body, record.repository_id));
       // KAI-156: the receipt hashes the body the client sent (with placement), not the placed one.
       const result = await launch!.pipeline.create(placed, clientRole, requestHash(body));
       return { ...result, placement: record };
@@ -2076,7 +2171,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     return readinessCheck(readinessFor(provider, mode), mode, key.runtime_epoch, {
       session: async () => {
         const row = storage === null ? null : await storage.query<{ epoch: number; state: string; agent_id: string } | null>("session.get", { session_id: key.session_id });
-        if (row === null || (provider !== "copilot" && provider !== "gemini" && provider !== "antigravity")) return row;
+        if (row === null || (provider !== "copilot" && provider !== "gemini" && provider !== "antigravity" && provider !== "openrouter" && provider !== "grok" && provider !== "opencode")) return row;
         const snapshot = await (await observationsReady).snapshot(row.agent_id);
         if (snapshot.status_runtime?.session_id !== key.session_id || snapshot.status_runtime.runtime_epoch !== key.runtime_epoch || snapshot.status === null) return null;
         return { ...row, state: snapshot.status.state, wait_reason: snapshot.status.wait_reason, status_source: snapshot.status.source, stale: snapshot.status.stale };
@@ -2085,6 +2180,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       copilotInputBox: () => currentInput(copilotInputIsReady),
       geminiInputBox: () => currentInput(geminiInputIsReady),
       antigravityInputBox: () => currentInput(antigravityInputIsReady),
+      openrouterInputBox: () => currentInput(openrouterInputIsReady),
+      grokInputBox: () => currentInput(grokInputIsReady),
+      opencodeInputBox: () => currentInput(opencodeInputIsReady),
     });
   }
 
@@ -2186,13 +2284,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   handlers.register("placement.resolve", async (request, body) => {
     if (request.readonly) return failWith(err("E_PROTOCOL_MAJOR", "placement requires a compatible writable connection", false));
     if (request.role !== "cli" && request.role !== "desktop") return failWith(err("E_ROLE_FORBIDDEN", "only desktop and cli may resolve a placement", false));
-    // KAI-152: New Task asks for a match before it launches; like its launch, that runs from the project's usable checkout.
-    let input = body;
-    if (body["match"] === true && body["create"] === false && typeof body["project_id"] === "string" && body["cwd"] == null && storage !== null) {
-      const repo = await projectRepository({ project_id: body["project_id"] });
-      if (repo.kind === "one") input = { ...body, cwd: repo.primary_path };
-    }
-    return (await placementReady).handle(input, request.role);
+    return (await placementReady).handle(body, request.role);
   });
   registerRemote(handlers, () => remoteReady);
   registerCleanup(handlers, () => cleanupKsp, () => state === "ready");
@@ -2205,6 +2297,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   registerCanvas(handlers, () => canvasReady); // KAI-116
   registerVault(handlers, () => vaultReady); // KAI-298
   registerProjectSetup(handlers, () => projectSetupReady); // KAI-110 lane 3
+  registerProjectLifecycle(handlers, () => projectLifecycleReady); // KAI-340
   registerDevelopment(handlers, () => developmentReady); // KAI-110 lane 1
   registerDevelopmentFq(handlers, () => developmentFqReady); // KAI-110 lane 5
   registerDevelopmentTools(handlers, () => developmentToolsReady); // KAI-110 lane 2
@@ -2234,7 +2327,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     .map((r) => r.agent_id)).size, undefined, async () => (launch === null ? null : await launch.pipeline.slots()), nodes);
   registerUsageLimits(handlers, options.testUsageLimits); // KAI-173: the status bar's provider usage-limit meters
   registerModelCatalog(handlers, options.testModelCatalog); // KAI-242: each CLI's own model list, for the launch menus
-  registerInstall(handlers, options.testInstall ?? new InstallMonitor({ support: layout.support, builds: async () => (await builds?.list()) ?? [] })); // KAI-195: Settings › Updates
+  installMonitorRef = options.testInstall ?? new InstallMonitor({ support: layout.support, builds: async () => (await builds?.list()) ?? [] });
+  registerInstall(handlers, installMonitorRef); // KAI-195: Settings › Updates
   const launchDevices = registerLaunchDevices(handlers, options.testLaunchDevices); // KAI-190: New Task's Device box (Tailscale desktops)
   launchDevices.usePeers(peerAgents); // KAI-193 L5
   launchDevices.useNodes(nodes); // KAI-191
@@ -2391,7 +2485,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       trace("reports.unavailable", { message: String((error as Error)?.message ?? error).slice(0, 300) });
       return null;
     });
-    const storageHandlerModules = [...IDENTITY_HANDLER_MODULES, LAUNCH_HANDLER_MODULE, REMOTE_HANDLER_MODULE, REMOTE_STORE_MODULE, PEER_STORE_MODULE, CLEANUP_HANDLER_MODULE, EVENT_QUERY_MODULE, COMPLETION_QUERY_MODULE, PEER_AGENTS_QUERY_MODULE, ...CONTEXT_HANDLER_MODULES, FILES_HANDLER_MODULE, LIBRARY_HANDLER_MODULE, CANVAS_HANDLER_MODULE, DEVELOPMENT_HANDLER_MODULE, FQ_IMPORT_HANDLER_MODULE, SCHEDULE_HANDLER_MODULE, SYNC_FILES_HANDLER_MODULE, SYNC_HANDLER_MODULE, ...(analytics === null ? [] : [analytics.ANALYTICS_HANDLER_MODULE]), ...(reportsApi === null ? [] : [reportsApi.REPORTS_HANDLER_MODULE])];
+    const storageHandlerModules = [...IDENTITY_HANDLER_MODULES, LAUNCH_HANDLER_MODULE, REMOTE_HANDLER_MODULE, REMOTE_STORE_MODULE, PEER_STORE_MODULE, CLEANUP_HANDLER_MODULE, EVENT_QUERY_MODULE, COMPLETION_QUERY_MODULE, PEER_AGENTS_QUERY_MODULE, ...CONTEXT_HANDLER_MODULES, FILES_HANDLER_MODULE, LIBRARY_HANDLER_MODULE, CANVAS_HANDLER_MODULE, DEVELOPMENT_HANDLER_MODULE, FQ_IMPORT_HANDLER_MODULE, SCHEDULE_HANDLER_MODULE, SYNC_FILES_HANDLER_MODULE, SYNC_HANDLER_MODULE, PROJECT_LIFECYCLE_HANDLER_MODULE, ...(analytics === null ? [] : [analytics.ANALYTICS_HANDLER_MODULE]), ...(reportsApi === null ? [] : [reportsApi.REPORTS_HANDLER_MODULE])];
     const opening = openStorage({
       supportDir: layout.support,
       lock: { path: layout.lock, acquiredAt: lockAcquiredAt },
@@ -2465,7 +2559,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     stopObservationTimers = () => observationSink.stop();
     transcriptDriver = new TranscriptDriver({
       sink: observationSink,
-      adapters: { codex: codexAdapter, copilot: copilotAdapter, gemini: geminiAdapter, antigravity: antigravityAdapter, kimi: kimiAdapter, claude: claudeAdapter },
+      adapters: { codex: codexAdapter, copilot: copilotAdapter, gemini: geminiAdapter, antigravity: antigravityAdapter, openrouter: openrouterAdapter, grok: grokAdapter, opencode: opencodeAdapter, kimi: kimiAdapter, claude: claudeAdapter },
       facts: (key) => opened.query<{ runtime_epoch: number; provider: string; cwd: string; provider_home: string | null; started_at: number | null; entry: ManifestEntry | null; resumed_provider_session_id: string | null } | null>("launch.own_identity_source", { session_id: key.session_id })
         .then((row) => (row === null || row.runtime_epoch !== key.runtime_epoch ? null : row)),
       trace,
@@ -2576,6 +2670,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           rescan: () => linkedPeer.rescan(),
         },
       });
+      nodeLinksRef = links;
       nodes.useLinks(links, keepLink);
       try {
         for (const node of linkedNodes(layout.support)) links.link(node, false);
@@ -2790,6 +2885,33 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       ...(options.testVault === undefined ? {} : options.testVault),
     });
     resolveVault(vaultRef);
+    // KAI-340: project archive, restore, and permanent deletion service + startup recovery.
+    const lifecycleApi = await import("./project-lifecycle/index.js");
+    projectLifecycleRef = new lifecycleApi.ProjectLifecycleService({
+      support: layout.support,
+      storage: {
+        query: (name, params) => opened.query(name, params),
+        apply: async (name, args) => {
+          const out = await opened.apply(name, args);
+          return { result: out.result };
+        },
+      },
+      terminateSession: async (agent) => {
+        if (launch === null) return;
+        await launch.terminator.terminate(
+          { command_id: uuidv7(Date.now()), session_id: agent.session_id, runtime_epoch: agent.runtime_epoch, grace_ms: 5000 },
+          "kairosd",
+        );
+      },
+      onChanged: () => {
+        eventHub?.notify();
+      },
+      trace: (event, detail) => trace(event, detail ?? {}),
+    });
+    resolveProjectLifecycle(projectLifecycleRef);
+    await projectLifecycleRef.recoverTransient().catch((error: unknown) => {
+      trace("project_lifecycle.recovery_failed", { error: (error as Error).message });
+    });
     // KAI-110 lane 1: the concept recorder and the development service, over the store built above.
     const { readBooleanSetting, STORE_PROMPTS_SETTING } = await import("./context/placement.js");
     conceptRecorder = developmentApi.createConceptRecorder({
@@ -2910,7 +3032,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
             ...(request.stop_at_draft === true ? { stopAtDraft: true } : {}),
           });
           // KAI-240: Copilot, Gemini and Antigravity are ready only at an empty prompt, so a draft there reads as not ready.
-          if (result.outcome === "not_sent" && result.reason === NOT_READY_REASON && ["copilot", "gemini", "antigravity"].includes(request.provider) && typedInput.pending(keyId(key))) {
+          if (result.outcome === "not_sent" && result.reason === NOT_READY_REASON && ["copilot", "gemini", "antigravity", "openrouter", "grok", "opencode"].includes(request.provider) && typedInput.pending(keyId(key))) {
             const row = await opened.query<{ epoch: number; state: string } | null>("session.get", { session_id: key.session_id }).catch(() => null);
             if (row?.epoch === key.runtime_epoch && row.state === "waiting_input") return { outcome: "not_sent", reason: DRAFT_REASON };
           }
@@ -3150,12 +3272,14 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         storage: opened,
         appVersion: options.version,
         installer,
+        activeHostIds: () => peerService?.currentHostIds() ?? null,
         ...(options.testAddAnswerMs === undefined ? {} : { addAnswerMs: options.testAddAnswerMs }),
         keyStore: ownKeychain ?? systemKeyStore(),
         trace: (event, detail) => trace(event, detail ?? {}),
         originUrlOf: syncApi.gitOriginUrl(options.gitPath ?? locateGit()),
         taskClosed: (taskId) => void cleanupRuntime.cleanupTask(taskId, "kairosd", uuidv7, UUID_V7).catch((error: unknown) => trace("sync.cleanup_failed", { task_id: taskId, message: String((error as Error)?.message ?? error).slice(0, 300) })),
         taskReopened: (taskId) => void cleanupRuntime.restoreTask(taskId).catch((error: unknown) => trace("sync.cleanup_failed", { task_id: taskId, message: String((error as Error)?.message ?? error).slice(0, 300) })),
+        projectLifecycleChanged: (projectId, nextState) => void projectLifecycleRef?.handlePeerStateChange(projectId, nextState).catch((error: unknown) => trace("sync.project_lifecycle_failed", { project_id: projectId, state: nextState, message: String((error as Error)?.message ?? error).slice(0, 300) })),
       });
       await syncEngine.start();
     } catch (error) {

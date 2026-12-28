@@ -37,7 +37,7 @@ const ACCENT_SEGMENTS = ACCENT_STYLES.map((value) => ({ value, label: ACCENT_LAB
 
 const LAYOUT_SEGMENTS: readonly { value: CardMode; label: string; title: string }[] = [
   { value: "maximal", label: "Maximal", title: "The full card: summary, View Context, agents and the details row" },
-  { value: "minimal", label: "Minimal", title: "Smaller type, a ▸ Summary disclosure, View Context in the badge row, one-line agents" },
+  { value: "minimal", label: "Minimal", title: "Minimal cards with View Context, ▸ Summary, and one-line agents; click a task or agent to expand details" },
 ];
 const VIEW_SEGMENTS: readonly { value: CardMode; label: string; title: string }[] = [
   { value: "maximal", label: "Maximal", title: "Cards open expanded" },
@@ -45,7 +45,7 @@ const VIEW_SEGMENTS: readonly { value: CardMode; label: string; title: string }[
 ];
 
 const STYLE_SEGMENTS: readonly { value: ViewStyle; label: string; title: string }[] = [
-  { value: "minimal", label: "Minimal", title: "Compressed cards, name-and-state Supervise panes, no capacity panel" },
+  { value: "minimal", label: "Minimal", title: "Condensed cards, name-and-state Supervise panes, no capacity panel" },
   { value: "custom", label: "Custom", title: "Your own mix of the settings below" },
   { value: "maximal", label: "Maximal", title: "Full cards, full Supervise panes, and the capacity panel" },
 ];
@@ -136,7 +136,7 @@ export function AppearanceCards(props: { detail?: string | undefined; agentView?
         <SettingRow label="Style" detail="Minimal and Maximal set everything below at once. Changing one setting makes the style Custom.">
           <Segmented<ViewStyle> label="Style" value={cards.viewStyle} choices={STYLE_SEGMENTS} onChange={actions.style} />
         </SettingRow>
-        <SettingRow label="Task layout" detail="Minimal: smaller type, the summary behind ▸ Summary, View Context beside the badges, one-line agents.">
+        <SettingRow label="Task layout" detail="Minimal: ultra-minimal cards with View Context, ▸ Summary, and one-line agents; click a task or agent to expand details.">
           <Segmented<CardMode> label="Task layout" value={cards.taskLayout} choices={LAYOUT_SEGMENTS} onChange={(layout) => actions.customize({ layout })} />
         </SettingRow>
         <SettingRow label="Task view" detail="Minimal: cards open compressed to their title row.">

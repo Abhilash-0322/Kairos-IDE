@@ -221,16 +221,31 @@ test("project_id in place of cwd places from the project's one repository checko
   assert.equal(joined.task_id, r.task_id);
 });
 
-test("project_id refuses a project with no repository or several, and a body with neither cwd nor project_id", async () => {
+test("project_id refuses a project with several repositories, and a body with neither cwd nor project_id", async () => {
   const count = await taskCount();
-  const empty = (await store.run("project.create", { name: "Empty" })).project_id;
-  await assert.rejects(service.handle({ command_id: uuidv7(Date.now()), project_id: empty, prompt: "x" }, "desktop"), (e) => e.error?.code === "E_INVALID_ARGUMENT" && /no repository/.test(e.error.message));
   const twin = makeRepo(tmp.dir, "alpha-two").primary;
   await register(alpha, twin);
   await assert.rejects(service.handle({ command_id: uuidv7(Date.now()), project_id: alpha, prompt: "x" }, "desktop"), (e) => e.error?.code === "E_INVALID_ARGUMENT" && /several repositories/.test(e.error.message));
   await assert.rejects(service.handle({ command_id: uuidv7(Date.now()), prompt: "x" }, "desktop"), (e) => e.error?.code === "E_INVALID_ARGUMENT" && e.error.details?.field === "cwd");
   await assert.rejects(service.handle({ command_id: uuidv7(Date.now()), project_id: "Alpha", prompt: "x" }, "desktop"), (e) => e.error?.details?.field === "project_id");
   assert.equal(await taskCount(), count, "a refused placement creates nothing");
+});
+
+// KAI-327: no repository is needed; the agent works in the project's folder, which only a launch makes.
+test("KAI-327: project_id places a project without a repository, or with only a scratch one, from its folder", async () => {
+  for (const scratchRepository of [false, true]) {
+    const notes = (await store.run("project.create", { name: scratchRepository ? "Diary" : "Notes" })).project_id;
+    if (scratchRepository) {
+      mkdirSync(join(tmp.dir, "support", "scratch-workspaces"), { recursive: true });
+      await register(notes, makeRepo(join(tmp.dir, "support", "scratch-workspaces"), notes).primary);
+    }
+    const { placement: r } = await service.handle({ command_id: uuidv7(Date.now()), project_id: notes, prompt: "Outline the essay" }, "desktop");
+    assert.equal(r.status, "placed", r.message);
+    assert.equal(r.project_id, notes);
+    assert.equal(r.task_created, true);
+    assert.equal(r.repository_id, null);
+    assert.ok(r.cwd.endsWith(join("projects", notes, "workspace")), r.cwd);
+  }
 });
 
 // KAI-182: a project's scratch repository (KAI-099) only stands in; a real checkout beside it is the one.
