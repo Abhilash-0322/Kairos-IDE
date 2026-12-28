@@ -292,7 +292,10 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // null until the user opens or closes it: then a first run shows it once the list is ready.
   const [tourChoice, setTourOpen] = useState<boolean | null>(null);
   const tourAuto = useMemo(() => shouldAutoStart(storage), [storage]);
-  const tourOpen = tourChoice ?? (tourAuto && listState.phase === "ready");
+  // Once the first list load lands, the tour stays open: a later reload (phase "loading") must not unmount it and drop its step.
+  const [tourAutoStarted, setTourAutoStarted] = useState(false);
+  if (!tourAutoStarted && tourAuto && listState.phase === "ready") setTourAutoStarted(true);
+  const tourOpen = tourChoice ?? tourAutoStarted;
   const finishTour = useCallback(() => { setTourOpen(false); markCompleted(storage); }, [storage]);
   const wb = useControllerSnapshot(controller);
 
