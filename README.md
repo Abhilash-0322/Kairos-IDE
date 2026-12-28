@@ -37,7 +37,7 @@ Automatic capture is still being tuned, so check what it saves.
 | macOS 15 or later, Apple silicon | Works on the development Mac. A fresh install is untested |
 | macOS on Intel | Untested |
 | Linux | Untested. An install script exists; it has only run in test containers. The desktop app has opened on one Ubuntu 24.04 computer, in development mode |
-| Windows | Experimental. Contributors have installed the services and command, and run agents, on Windows 11 x64. No desktop app package yet |
+| Windows | Experimental. Contributors have installed the services, command and desktop app, and run agents, on Windows 11 x64 |
 | iPhone app | Works on the development iPhone. You build it with Xcode |
 | Android | No native app yet. The web app should work in Chrome, but is untested |
 
@@ -79,7 +79,7 @@ In PowerShell:
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
-This installs the background services and the `kairos` command. Contributors have run it on Windows 11 x64; there is no desktop app package yet.
+This installs the background services, the `kairos` command and the desktop app, which you open from the Start menu or the desktop shortcut. Contributors have run it on Windows 11 x64.
 
 The [install guide](docs/install.md) has the requirements for each system, updating, uninstalling and common problems.
 
