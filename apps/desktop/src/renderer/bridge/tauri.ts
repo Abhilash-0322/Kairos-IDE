@@ -153,6 +153,7 @@ export function tauriHost(core: TauriCore, web: KspWeb): BridgeHost {
     daemonStatus: () => call<DaemonStatus>("daemon_status"),
     daemonEnsureStarted: () => call<DaemonStatus>("daemon_ensure_started"),
     securityReport: () => call<Record<string, unknown>>("security_report"),
+    chooseProjectPath: (kind, prompt) => call<string[] | null>("choose_project_path", { kind, prompt }),
     openExternal: async (target) => {
       try { await core.invoke<void>("open_external", { target }); }
       catch (error) { throw bridgeError(error); }

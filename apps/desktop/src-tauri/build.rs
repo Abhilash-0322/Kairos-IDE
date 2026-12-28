@@ -11,6 +11,7 @@ const COMMANDS: &[&str] = &[
     "ksp_credit",
     "ksp_close",
     "open_external",
+    "choose_project_path",
     // KAI-102 (decision D1 option A): walkthrough provider sign-in, fixed scripts only.
     "provider_status",
     "provider_sign_in",

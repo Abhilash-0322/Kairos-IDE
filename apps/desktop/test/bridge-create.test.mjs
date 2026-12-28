@@ -79,3 +79,24 @@ test("ksp.call forwards KAI-091 lane 10's agent.update and refuses the agent.upd
   assert.deepEqual(requests.map((r) => r.type), ["agent.update"]);
   await assert.rejects(bridge.ksp.call("agent.updated", {}), (error) => error.code === "E_IPC_DENIED");
 });
+
+test("Linux project chooser uses the desktop picker even with an old coordinator", async (t) => {
+  let opened = false;
+  const selections = [];
+  const bridge = createBridge({
+    open: async () => { opened = true; throw new Error("old coordinator"); },
+    daemonStatus: async () => ({ state: "ready", remediation: null }),
+    daemonEnsureStarted: async () => ({ state: "ready", remediation: null }),
+    securityReport: async () => ({}),
+    chooseProjectPath: async (kind, prompt) => {
+      selections.push({ kind, prompt });
+      return kind === "folder" ? ["/home/user/My project"] : [];
+    },
+  });
+  t.after(() => bridge.dispose());
+  assert.deepEqual(await bridge.ksp.call("project.choose_path", { kind: "folder", prompt: "Choose" }), { paths: ["/home/user/My project"] });
+  assert.deepEqual(await bridge.ksp.call("project.choose_path", { kind: "documents", prompt: "Documents" }), { paths: [] });
+  await assert.rejects(bridge.ksp.call("project.choose_path", { kind: "bad", prompt: "Choose" }));
+  assert.deepEqual(selections, [{ kind: "folder", prompt: "Choose" }, { kind: "documents", prompt: "Documents" }]);
+  assert.equal(opened, false);
+});
