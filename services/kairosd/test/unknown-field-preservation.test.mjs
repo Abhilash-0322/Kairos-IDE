@@ -28,6 +28,7 @@ const REGISTRY = JSON.parse(readFileSync(new URL("../../../packages/ksp/schema/k
  */
 const WRITES = {
   "project.create": "create", "task.create": "create", "project.add_repository": "create", "project.setup": "create",
+  "project.archive": "action", "project.restore": "action", "project.delete": "action", // KAI-340
   "attention.set": "action", "notification.claim": "action", "notification.report": "action",
   "task.update": "patch", "agent.update": "patch", "agent.activity": "patch", "agent.report": "create",
   "session.create": "create", "session.terminate": "action", "session.resume": "action", "session.suspend_for_restart": "action", "session.resume_paused": "action", "session.pause": "action",
@@ -72,6 +73,8 @@ const WRITES = {
   "peer.configure": "patch", "peer.join_request": "create", "peer.join_approve": "action", "peer.join_deny": "action", "peer.revoke": "action",
   // KAI-156 lane D (services/kairosd/src/files-api/service.ts): reveals or opens the outputs/ file its task and path name; stores only the receipt.
   "file.outputs.open": "action",
+  // KAI-338 (services/kairosd/src/files-api/service.ts): reveals or opens a file on this Mac; stores only the receipt.
+  "file.open": "action",
   // KAI-193 L1 (services/kairosd/src/sync/engine.ts): push merges a peer's logged changes by field
   // clock (fields come from the change log, not the request); add and remove change only this
   // host's subscription and clones.
@@ -86,6 +89,8 @@ const WRITES = {
   "settings.device.update": "patch", "settings.device.report": "action",
   // KAI-193 L5: owner.agent_update runs agent.update's own handler for a peer.
   "owner.agent_update": "action",
+  // KAI-191: owner.approval_answer runs approval.answer's own handler for a peer.
+  "owner.approval_answer": "action",
   // KAI-298 vault (services/kairosd/src/vault/service.ts): set keeps the kind, description and value a
   // request omits, and configure the auto-lock minutes; import_env and request add records; the rest
   // are transitions named by the project, key or request.

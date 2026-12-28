@@ -15,6 +15,9 @@ export function currentSurface(): "workbench" | "queue" {
   return new URLSearchParams(globalThis.location.search).get("surface") === "queue" ? "queue" : "workbench";
 }
 
+/** The demo stand-in for tauri-entry's currentLabel (KAI-330): the demo is always the first window. */
+export const currentLabel = (): string => currentSurface();
+
 export function installTauriBridge(): boolean {
   const query = new URLSearchParams(globalThis.location.search);
   const still = query.get("live") === "0";

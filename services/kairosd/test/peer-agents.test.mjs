@@ -29,7 +29,7 @@ const { storageIdentity } = await dist("identity/index.js");
 const { registerAttention, storageAttentionSource } = await dist("ksp/attention.js");
 const { RemoteProjectScope, storageProjectResolver } = await dist("remote/scope.js");
 const { REMOTE_STORE_MODULE } = await dist("remote/store.js");
-const { servePeers, PEER_SERVED_TYPES, registerOwnerAgentUpdate } = await dist("peer-agents/forward.js");
+const { servePeers, PEER_SERVED_TYPES, registerOwnerAgentUpdate, registerOwnerApprovals } = await dist("peer-agents/forward.js");
 const { PeerAgents, installPeerAgents, peerAwareResolver, installStateOf, PEER_AGENTS_QUERY_MODULE } = await dist("peer-agents/index.js");
 const { sessionOrder } = await dist("peer-agents/view.js");
 const { devicesView, peerReason, LaunchDevicesMonitor } = await dist("launch-devices.js");
@@ -426,6 +426,86 @@ test("R2 #5: the server holds a peer Mac's request, input and event to M12's row
   assert.deepEqual(refused.details, { needed: "operate", access: "respond" });
   assert.equal(peerRefusal({ ...terminate, remote_access: null }).code, "E_ROLE_FORBIDDEN", "a phone-forbidden row stays forbidden to a peer");
   assert.equal(peerRefusal(registry.lookup("owner.agent_update", {})), null, "owner.* is peer-only");
+  assert.equal(peerRefusal(registry.lookup("owner.approval_list", {})), null, "owner.approval_list is peer-only");
+  assert.equal(peerRefusal(registry.lookup("owner.approval_answer", {})), null, "owner.approval_answer is peer-only");
+});
+
+test("KAI-191: owner.approval_list and owner.approval_answer run locally for peers only, and approval.list/answer fan out with host tags", async () => {
+  const { peerRefusal } = await dist("ksp/server.js");
+  const kspReg = ksp.kspRegistry();
+  const prompt = (agentId, taskKey) => ({
+    dialog_id: "0123456789abcdef", agent_id: agentId, agent_title: null, provider: "antigravity",
+    task_id: taskA.task_id, task_key: taskKey, session_id: randomUUID(), runtime_epoch: 1,
+    detail: "Run?", options: ["Yes", "No"], can_always: true, risk: null, truncated: false,
+  });
+  const localPrompt = prompt(localAgent, "KAI-1");
+  const remotePrompt = prompt(mirroredAgent, "KAI-2");
+  const fake = fakeLinks();
+  fake.online.set(MACBOOK, "MacBook");
+  fake.answers.set("owner.approval_list", { prompts: [remotePrompt], scanned: 2, unreadable: [] });
+  fake.answers.set("owner.approval_answer", (body) => ({
+    results: body.agent_ids?.includes(mirroredAgent) || body.all === true ? [{ ...remotePrompt, outcome: "approved", note: null, asks_again: false }] : [],
+    scanned: 2,
+    unreadable: [],
+  }));
+  const localCalls = [];
+  const handlers = new HandlerRegistry();
+  registerIdentity(handlers, async () => storageIdentitySource(storageIdentity(store.storage), STORAGE_CODES, SNAPSHOT), () => null);
+  registerAttention(handlers, async () => storageAttentionSource(store.storage, STORAGE_CODES));
+  handlers.register("session.list", () => ({ sessions: [], next_cursor: null }));
+  handlers.register("approval.list", (req, body) => { localCalls.push({ type: "list", role: req.role, body }); return { prompts: [localPrompt], scanned: 1, unreadable: [] }; });
+  handlers.register("approval.answer", (req, body) => { localCalls.push({ type: "answer", role: req.role, body }); return { results: [{ ...localPrompt, outcome: "approved", note: null, asks_again: false }], scanned: 1, unreadable: [] }; });
+  const peers = new PeerAgents({ storage: () => store.storage, links: fake.links, now: () => NOW });
+  installPeerAgents(handlers, peers);
+  const call = (type, body, role = "cli") => handlers.get(type).handler({ connectionId: 1, socket: null, role, capabilities: new Set(), binding: null, readonly: false, remote: null }, body);
+
+  // Peer-only enforcement: phones/desktops cannot call owner.approval_* directly; peers can.
+  await assert.rejects(call("owner.approval_list", {}, "remote"), failsWith("E_ROLE_FORBIDDEN"));
+  await assert.rejects(call("owner.approval_list", {}, "desktop"), failsWith("E_ROLE_FORBIDDEN"));
+  assert.equal(peerRefusal(kspReg.lookup("owner.approval_list", {})), null);
+  assert.equal(peerRefusal(kspReg.lookup("owner.approval_answer", {})), null);
+  assert.equal(peerRefusal(kspReg.lookup("approval.list", {})).code, "E_ROLE_FORBIDDEN");
+  assert.equal(peerRefusal(kspReg.lookup("approval.answer", {})).code, "E_ROLE_FORBIDDEN");
+
+  // Incoming peer request runs locally without re-forwarding.
+  const peerList = await call("owner.approval_list", {}, "peer");
+  assert.equal(peerList.scanned, 1);
+  assert.equal(fake.sent.length, 0, "incoming owner.approval_list never fans out");
+  assert.equal(localCalls[0].role, "cli");
+
+  // Local CLI approval.list fans out to connected peers and tags their rows with `host`.
+  const listed = await call("approval.list", {});
+  assert.equal(kspReg.validateBody("approval.list", "response", listed), null);
+  assert.equal(listed.scanned, 3);
+  assert.equal(listed.prompts.length, 2);
+  assert.equal(listed.prompts[0].host, undefined, "local prompt keeps its exact shape");
+  assert.equal(listed.prompts[1].host.label, "MacBook");
+
+  // Local CLI approval.answer with targeted remote agent routes only to its owner.
+  const cmdId = "01a29a05-0000-7000-8000-0000000000a1";
+  const single = await call("approval.answer", { command_id: cmdId, agent_ids: [mirroredAgent], choice: "once" });
+  assert.equal(kspReg.validateBody("approval.answer", "response", single), null);
+  assert.equal(single.results.length, 1);
+  assert.equal(single.results[0].host.label, "MacBook");
+  assert.equal(localCalls.filter((c) => c.type === "answer").length, 0, "remote-only agent_ids skips local scan");
+
+  // approval.answer with --all fans out to local and connected peers.
+  const all = await call("approval.answer", { command_id: "01a29a05-0000-7000-8000-0000000000a2", all: true, choice: "once" });
+  assert.equal(kspReg.validateBody("approval.answer", "response", all), null);
+  assert.equal(all.scanned, 3);
+  assert.equal(all.results.length, 2);
+
+  // When the only targeted peer is offline, approval.answer fails clearly with E_OWNER_UNAVAILABLE.
+  fake.online.delete(MACBOOK);
+  await assert.rejects(call("approval.answer", { command_id: "01a29a05-0000-7000-8000-0000000000a3", agent_ids: [mirroredAgent], choice: "once" }), failsWith("E_OWNER_UNAVAILABLE"));
+
+  // registerOwnerApprovals rejects bad schemas.
+  const standalone = new HandlerRegistry();
+  registerOwnerApprovals(standalone, { list: () => ({ prompts: [], scanned: 0, unreadable: [] }) });
+  await assert.rejects(
+    standalone.get("owner.approval_list").handler({ connectionId: 1, socket: null, role: "peer", capabilities: new Set(), binding: null, readonly: false, remote: null }, { task_id: "not-a-uuid" }),
+    failsWith("E_SCHEMA"),
+  );
 });
 
 test("a mirrored agent carries its owner's revision (L1 0027), so a rename or resolve passes the owner's check", async () => {

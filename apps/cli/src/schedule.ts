@@ -15,6 +15,7 @@ import { joinDisplayParts } from "@kairos/domain/format-status";
 import { isNodeName } from "@kairos/remote";
 import { UUID_V7 } from "@kairos/storage";
 import { UsageError } from "./args.js";
+import { environmentFlags } from "./bodies.js";
 import type { Connection } from "./connect.js";
 import { EXIT, type ExitCode, KspRequestError } from "./errors.js";
 import { type Io, printResult } from "./render.js";
@@ -26,6 +27,7 @@ export const SCHEDULE_USAGE = `  kairos schedule add <TASK> <title> <prompt> --i
                       [--every <minutes>] [--provider <claude|codex|kimi|copilot|gemini|antigravity>]
                       [--role engineering|orchestrator] [--permissions <mode>] [--codex-home <abs dir>]
                       [--exit-when-idle <minutes, 0 = when its turn ends>] [--node <cluster node>]
+                      [--worktree | --no-worktree | --folder <dir>]
                       [--window-end <time> [--on-late skip|next-day]] [-- <provider args...>]
   kairos schedule add <TASK> <title> --command [--cwd <abs dir>] --in|--at ... [--every <minutes>]
                       [--window-end <time> [--on-late skip|next-day]] -- <command> [args...]
@@ -55,12 +57,14 @@ export const SCHEDULE_LAUNCH_OPTIONS = Object.freeze({ argv: [] as string[] });
 /** What a launch with no --provider uses: the caller's provider is not in an agent's environment, and kairosd keeps no default provider. */
 export const DEFAULT_SCHEDULE_PROVIDER = "claude";
 /** Flags only a new agent's launch takes (KAI-156); a resume's agent keeps its own. */
-const LAUNCH_ONLY = ["role", "permissions", "codex-home", "exit-when-idle", "node"] as const;
+const LAUNCH_ONLY = ["role", "permissions", "codex-home", "exit-when-idle", "node", "folder", "worktree", "no-worktree"] as const;
 /** The new flags a schedule add takes (KAI-156). */
-const ADD_FLAGS = ["role", "permissions", "codex-home", "exit-when-idle", "node", "window-end", "on-late", "cwd"] as const;
+const ADD_FLAGS = ["role", "permissions", "codex-home", "exit-when-idle", "node", "folder", "window-end", "on-late", "cwd"] as const;
+/** KAI-327: the flags of an add that take no value. */
+const ADD_SWITCHES = ["worktree", "no-worktree"] as const;
 
 /** The provider_options a launch stores: what `kairos session create --provider <p> [--role] [--codex-home] -- <args>` would send, plus --permissions, minus binary and start_args. */
-export function scheduleLaunchOptions(provider: string, input: { argv: string[]; role?: string | undefined; permissions?: string | undefined; codexHome?: string | undefined; exitWhenIdle?: string | undefined; node?: string | undefined }): Record<string, unknown> {
+export function scheduleLaunchOptions(provider: string, input: { argv: string[]; role?: string | undefined; permissions?: string | undefined; codexHome?: string | undefined; exitWhenIdle?: string | undefined; node?: string | undefined; environment?: { worktree?: boolean; folder?: string } }): Record<string, unknown> {
   if (input.role !== undefined && input.role !== "engineering" && input.role !== "orchestrator") throw new UsageError("--role must be engineering or orchestrator");
   if (input.permissions !== undefined && !isProviderPermissionMode(provider, input.permissions)) throw new UsageError(`--permissions for ${provider} must be one of ${permissionModes(provider).join(", ")}`);
   if (input.codexHome !== undefined && (provider !== "codex" || !isAbsolute(input.codexHome))) throw new UsageError("--codex-home needs --provider codex and an absolute path");
@@ -76,6 +80,7 @@ export function scheduleLaunchOptions(provider: string, input: { argv: string[];
     ...(input.role === undefined ? {} : { role: input.role }),
     ...(idle === undefined ? {} : { idle_exit_minutes: idle }),
     ...(input.node === undefined ? {} : { node: input.node }),
+    ...input.environment,
   };
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -107,6 +112,8 @@ function optionsText(s: Schedule): string | null {
   if (typeof o["codex_home"] === "string") parts.push(`codex home ${o["codex_home"]}`);
   if (typeof o["idle_exit_minutes"] === "number") parts.push(o["idle_exit_minutes"] === 0 ? "exit when done" : `exit after ${o["idle_exit_minutes"]} min idle`);
   if (typeof o["node"] === "string") parts.push(`node ${o["node"]}`);
+  if (typeof o["folder"] === "string") parts.push(`folder ${o["folder"]}`);
+  if (typeof o["worktree"] === "boolean") parts.push(o["worktree"] ? "own worktree" : "no worktree");
   if (Array.isArray(o["argv"]) && o["argv"].length > 0) parts.push(`args ${commandLine({ argv: o["argv"] as string[] })}`);
   return parts.length === 0 ? null : joinDisplayParts(parts);
 }
@@ -203,12 +210,12 @@ async function resolveTask(deps: ScheduleDeps, io: Io, endpoint: ReturnType<Work
 export async function scheduleCommand(verb: string | undefined, argv: string[], io: Io, deps: ScheduleDeps): Promise<ExitCode> {
   const args = deps.parse(argv, {
     value: [...deps.mutationFlags, "in", "at", "every", "provider", "resume-agent", "latest-at", "grace-minutes", ...ADD_FLAGS],
-    boolean: ["command"],
+    boolean: ["command", ...ADD_SWITCHES],
   });
   const endpoint = (): ReturnType<WorkspaceDeps["endpointOf"]> => deps.endpointOf(args);
   const json = args.has("json");
   const flagsOnly = (what: string) => {
-    for (const flag of ["in", "at", "every", "provider", "resume-agent", "latest-at", "grace-minutes", ...ADD_FLAGS, "command"]) {
+    for (const flag of ["in", "at", "every", "provider", "resume-agent", "latest-at", "grace-minutes", ...ADD_FLAGS, ...ADD_SWITCHES, "command"]) {
       if (what !== "add" && what !== "retime" && args.has(flag)) throw new UsageError(`schedule ${what} takes no --${flag}`);
     }
   };
@@ -284,7 +291,7 @@ export async function scheduleCommand(verb: string | undefined, argv: string[], 
       const providerOptions = command
         ? { argv: [...rest], ...(args.value("cwd") === undefined ? {} : { cwd: args.value("cwd") }) }
         : resumeAgent === undefined
-          ? scheduleLaunchOptions(chosen, { argv: rest, role: args.value("role"), permissions: args.value("permissions"), codexHome: args.value("codex-home"), exitWhenIdle: args.value("exit-when-idle"), node: args.value("node") })
+          ? scheduleLaunchOptions(chosen, { argv: rest, role: args.value("role"), permissions: args.value("permissions"), codexHome: args.value("codex-home"), exitWhenIdle: args.value("exit-when-idle"), node: args.value("node"), environment: environmentFlags(args, process.cwd()) })
           : null;
       const ep = endpoint();
       const task = await resolveTask(deps, io, ep, taskRef);
@@ -328,7 +335,7 @@ export async function scheduleCommand(verb: string | undefined, argv: string[], 
       if (args.positionals.length !== 1 || args.rest.length) throw new UsageError("schedule retime takes one <ID>");
       const id = args.positionals[0]!;
       if (!UUID.test(id)) throw new UsageError("schedule retime takes the id from `kairos schedule list` (a lowercase UUID)");
-      for (const flag of ["every", "provider", "resume-agent", "latest-at", "grace-minutes", ...ADD_FLAGS, "command"]) {
+      for (const flag of ["every", "provider", "resume-agent", "latest-at", "grace-minutes", ...ADD_FLAGS, ...ADD_SWITCHES, "command"]) {
         if (args.has(flag)) throw new UsageError(`schedule retime takes only --in or --at, not --${flag}`);
       }
       let at;

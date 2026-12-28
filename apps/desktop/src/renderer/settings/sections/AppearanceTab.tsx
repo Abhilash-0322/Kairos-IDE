@@ -19,6 +19,7 @@ import { terminalColorVars, useTerminalTheme } from "../../mobile/terminal-theme
 import type { SettingsContext } from "../model.js";
 import { BackgroundPicker } from "./BackgroundPicker.js";
 import { HighlightPicker } from "./HighlightPicker.js";
+import { StylePicker } from "./StylePicker.js";
 import type { ViewStyle } from "../../shell/view-prefs.js";
 import { AppearanceEditing, useAppearanceChoice, useAppearanceEditor, useCardsChoice } from "../appearance-editor.js"; // KAI-306
 import { OnlyThere } from "../device/OnlyThere.js";
@@ -36,7 +37,7 @@ const ACCENT_SEGMENTS = ACCENT_STYLES.map((value) => ({ value, label: ACCENT_LAB
 
 const LAYOUT_SEGMENTS: readonly { value: CardMode; label: string; title: string }[] = [
   { value: "maximal", label: "Maximal", title: "The full card: summary, View Context, agents and the details row" },
-  { value: "minimal", label: "Minimal", title: "Smaller type, a ▸ Summary disclosure, View Context in the badge row, one-line agents" },
+  { value: "minimal", label: "Minimal", title: "Minimal cards with View Context, ▸ Summary, and one-line agents; click a task or agent to expand details" },
 ];
 const VIEW_SEGMENTS: readonly { value: CardMode; label: string; title: string }[] = [
   { value: "maximal", label: "Maximal", title: "Cards open expanded" },
@@ -44,7 +45,7 @@ const VIEW_SEGMENTS: readonly { value: CardMode; label: string; title: string }[
 ];
 
 const STYLE_SEGMENTS: readonly { value: ViewStyle; label: string; title: string }[] = [
-  { value: "minimal", label: "Minimal", title: "Compressed cards, name-and-state Supervise panes, no capacity panel" },
+  { value: "minimal", label: "Minimal", title: "Condensed cards, name-and-state Supervise panes, no capacity panel" },
   { value: "custom", label: "Custom", title: "Your own mix of the settings below" },
   { value: "maximal", label: "Maximal", title: "Full cards, full Supervise panes, and the capacity panel" },
 ];
@@ -113,6 +114,7 @@ export function AppearanceCards(props: { detail?: string | undefined; agentView?
         detail={props.detail ?? "System follows your OS appearance. Background sets the window, card, and gray text colors. Highlight color sets buttons, selection, links, and focus rings. Accent colors change status, priority, attention, sync, and progress colors."}>
         <Segmented<ThemeChoice> label="Appearance" value={prefs.theme} choices={THEME_SEGMENTS} onChange={(theme) => update({ theme })} />
         <BackgroundPicker />
+        <StylePicker />
         <HighlightPicker />
         <Segmented<AccentStyle> label="Accent colors" value={prefs.accent} choices={ACCENT_SEGMENTS} onChange={(accent) => update({ accent })} />
         <ul className="appearance-swatches" aria-label="Accent color preview">
@@ -134,7 +136,7 @@ export function AppearanceCards(props: { detail?: string | undefined; agentView?
         <SettingRow label="Style" detail="Minimal and Maximal set everything below at once. Changing one setting makes the style Custom.">
           <Segmented<ViewStyle> label="Style" value={cards.viewStyle} choices={STYLE_SEGMENTS} onChange={actions.style} />
         </SettingRow>
-        <SettingRow label="Task layout" detail="Minimal: smaller type, the summary behind ▸ Summary, View Context beside the badges, one-line agents.">
+        <SettingRow label="Task layout" detail="Minimal: ultra-minimal cards with View Context, ▸ Summary, and one-line agents; click a task or agent to expand details.">
           <Segmented<CardMode> label="Task layout" value={cards.taskLayout} choices={LAYOUT_SEGMENTS} onChange={(layout) => actions.customize({ layout })} />
         </SettingRow>
         <SettingRow label="Task view" detail="Minimal: cards open compressed to their title row.">

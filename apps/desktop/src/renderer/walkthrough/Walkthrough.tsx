@@ -110,7 +110,7 @@ export function Walkthrough(props: { bridge: KairosBridge; state: ListState; sto
         <div className="tour-card" key={step}>
           {/* KAI-240: only this part scrolls. Next takes the focus, which would scroll a tall card to its end. */}
           <div className="tour-scroll">
-            {step === "welcome" ? <div className="tour-logo" aria-hidden="true">K</div> : <div className="tour-kicker">{spec.kicker}</div>}
+            {step === "welcome" ? <div className="tour-logo" aria-hidden="true" /> : <div className="tour-kicker">{spec.kicker}</div>}
             <h2 id="tour-title" className={step === "welcome" ? "tour-title big" : "tour-title"}>{spec.title}</h2>
             <p className="tour-message">{spec.message}</p>
             {step === "welcome" ? <WelcomeContent storage={props.storage} /> : null}
@@ -188,7 +188,7 @@ function LaunchCompare() {
       </div>
       <div>
         <dt>New Agent on a task card</dt>
-        <dd>One more agent on this task. No placement step: it starts right away in its own worktree, branch, and terminal.</dd>
+        <dd>One more agent on this task. No placement step: it starts right away in its own terminal, with its own worktree and branch when the project has a Git repository.</dd>
       </div>
     </dl>
   );
@@ -490,5 +490,8 @@ const PROFILE_NOTES: Record<LaunchProfile, string> = {
   copilot: "GitHub Copilot CLI. Sign-in and model access are verified by Copilot when you launch.",
   gemini: "Google Gemini CLI, with a Code Assist license, Vertex AI or a Gemini API key; Google checks access when you launch.",
   antigravity: "Google Antigravity CLI (agy), with your Google account; free, AI Pro and Ultra accounts work.",
+  openrouter: "OpenRouter's Ori CLI, with your OpenRouter credits. It never asks before it runs a command.",
+  grok: "xAI's Grok Build CLI, with your xAI account. API-key route verified; signed-in daemon route QA (L1–L4) pending.",
+  opencode: "OpenCode CLI, with OpenRouter or available free models.",
   shell: "Your login shell in the agent's worktree, for any command or script.",
 };

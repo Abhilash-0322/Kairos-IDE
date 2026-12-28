@@ -64,6 +64,7 @@ function targetOf(type: string, body: Record<string, unknown>): Ref | null | "no
     case "terminal.resize":
     case "lease.acquire":
       return str(body["session_id"]) === null ? null : { kind: "session", id: body["session_id"] as string };
+    case "project.repositories": // KAI-327: New Task's worktree field reads one project's checkouts.
     case "task.create":
       // KAI-094 round 2: a device creates tasks only in a project it may see.
       return str(body["project_id"]) === null ? null : { kind: "project", id: body["project_id"] as string };

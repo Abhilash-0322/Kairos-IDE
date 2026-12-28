@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "approvals.schema.json",
-  "$comment": "Permission prompts across live agents (ECX-030; the maintainer, 2026-12-15). kairosd reads each live agent's screen and recognises the provider's own permission dialog (packages/domain/src/approval-dialog.ts), so a provider version with no hooks is covered too. Only this Mac's agents. Role cli only: the desktop answers in the terminal, and neither row is reachable remotely.",
+  "$comment": "Permission prompts across live agents (ECX-030; the maintainer, 2026-12-15). kairosd reads each live agent's screen and recognises the provider's own permission dialog (packages/domain/src/approval-dialog.ts), so a provider version with no hooks is covered too. Connected peer Macs are queried and answered through owner.approval_list and owner.approval_answer (KAI-191), and their rows carry `host`. Role cli only on the local endpoint: phones cannot reach either row.",
   "$defs": {
     "ApprovalPrompt": {
       "type": "object",
@@ -77,6 +77,9 @@
         },
         "truncated": {
           "type": "boolean"
+        },
+        "host": {
+          "$ref": "owner.schema.json#/$defs/HostTag"
         }
       },
       "required": [
@@ -193,6 +196,9 @@
         },
         "asks_again": {
           "type": "boolean"
+        },
+        "host": {
+          "$ref": "owner.schema.json#/$defs/HostTag"
         }
       },
       "required": [
@@ -227,6 +233,9 @@
         "reason": {
           "type": "string",
           "maxLength": 400
+        },
+        "host": {
+          "$ref": "owner.schema.json#/$defs/HostTag"
         }
       },
       "required": [

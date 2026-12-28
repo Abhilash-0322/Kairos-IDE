@@ -36,6 +36,17 @@ pub const ORIGIN: &str = "preview://localhost";
 /// file names it and grants nothing.
 pub const WEBVIEW_LABEL: &str = "preview";
 
+/// The preview webview of the workbench window `workbench` (KAI-330: labels are unique in the
+/// app, so each window has its own): `preview` in `workbench`, `preview-2` in `workbench-2`.
+pub fn label_for(workbench: &str) -> String {
+    format!("{WEBVIEW_LABEL}{}", workbench.strip_prefix(crate::security::WORKBENCH).unwrap_or_default())
+}
+
+/// Whether `label` is one `label_for` makes for a workbench window.
+pub fn is_preview(label: &str) -> bool {
+    label.strip_prefix(WEBVIEW_LABEL).is_some_and(|rest| crate::security::is_workbench(&format!("{}{rest}", crate::security::WORKBENCH)))
+}
+
 /// Path of the M13-C16 probe page.
 pub const PROBE_PATH: &str = "/probe.html";
 
@@ -375,7 +386,7 @@ mod tests {
         let capability: serde_json::Value = serde_json::from_str(PREVIEW_CAPABILITY).unwrap();
         assert_eq!(capability["permissions"], serde_json::json!([]));
         assert!(capability.get("remote").is_none(), "no remote origin may call commands");
-        assert_eq!(capability["webviews"], serde_json::json!([WEBVIEW_LABEL]));
+        assert_eq!(capability["webviews"], serde_json::json!([WEBVIEW_LABEL, "preview-*"]));
         assert!(capability.get("windows").is_none());
     }
 
@@ -402,11 +413,23 @@ mod tests {
                 "{} grants permissions to a surface other than the workbench or the queue",
                 path.display()
             );
-            assert_eq!(capability["webviews"], serde_json::json!([identifier]), "{} names other webviews", path.display());
+            // KAI-330: the workbench capability also names the windows File › New Window opens.
+            let own = if identifier == crate::security::WORKBENCH { serde_json::json!([identifier, "workbench-*"]) } else { serde_json::json!([identifier]) };
+            assert_eq!(capability["webviews"], own, "{} names other webviews", path.display());
             assert!(capability.get("windows").is_none(), "{} grants by window, which covers the preview child", path.display());
             saw_workbench |= identifier == crate::security::WORKBENCH;
         }
         assert!(saw_workbench, "the workbench capability is bundled");
+    }
+
+    #[test]
+    fn each_workbench_window_has_its_own_preview_label() {
+        assert_eq!(label_for("workbench"), "preview");
+        assert_eq!(label_for("workbench-2"), "preview-2");
+        assert!(is_preview("preview") && is_preview("preview-2"));
+        for label in ["workbench", "workbench-2", "queue", "preview-", "preview-1", "preview-x", "preview2"] {
+            assert!(!is_preview(label), "{label}");
+        }
     }
 
     #[test]
