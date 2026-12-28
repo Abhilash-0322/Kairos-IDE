@@ -191,7 +191,7 @@ export function openEvidence(item: EvidenceItem, deps: OpenEvidenceDeps): void {
   }
 }
 
-/** `taskLabel` (KAI-179): the task's key for the empty-context messages, when the list knows it. */
+/** `taskLabel` (KAI-179): the task's key for the empty-context and empty-outputs messages, when the list knows it. */
 export function EvidencePanel(props: { taskId: string; visible: boolean; taskLabel?: string }) {
   const bridge = useBridge();
   const intents = useWorkbenchIntents();
@@ -253,7 +253,7 @@ export function EvidencePanel(props: { taskId: string; visible: boolean; taskLab
       <DataFullNotice bridge={bridge} root={{ kind: "task", task_id: props.taskId }} visible={props.visible} refresh={refreshes} />{/* KAI-240 */}
       <div className="viewer-doc-scroll">
         {/* KAI-156 lane D: the task's deliverables lead, and keep themselves current while visible. */}
-        <OutputsSection taskId={props.taskId} visible={props.visible} refresh={refreshes} />
+        <OutputsSection taskId={props.taskId} visible={props.visible} refresh={refreshes} {...(props.taskLabel !== undefined ? { taskLabel: props.taskLabel } : {})} />
         {state.phase === "loading" ? <div className="pane-empty">Loading evidence…</div> : null}
         {state.phase === "error" ? (
           <div className="pane-empty"><div><p>Could not list the task folder</p><p className="muted">{state.message}</p><button type="button" onClick={load}>Retry</button></div></div>

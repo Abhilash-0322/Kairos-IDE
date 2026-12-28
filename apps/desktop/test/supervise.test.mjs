@@ -18,7 +18,7 @@ import { viewPrefs } from "../dist/renderer/shell/view-prefs.js";
 import { WorkbenchController } from "../dist/renderer/workbench/controller.js";
 import { WorkbenchServicesContext } from "../dist/renderer/workbench/services.js";
 import { BridgeContext } from "../dist/renderer/bridge.js";
-import { FakeBridge, agentView, statusView, taskView } from "./fake-bridge.mjs";
+import { FakeBridge, PROJECT, agentView, statusView, taskView } from "./fake-bridge.mjs";
 import { FakeTimers, MemoryStore } from "./workbench-fakes.mjs";
 import { THIS_HOST } from "@kairos/domain/host";
 
@@ -189,13 +189,13 @@ test("resolved agents leave Supervise once ended; archived tasks leave with thei
   assert.deepEqual(superviseScreen({ taskId: "t1", page: 0, reveal: null }, [task]).tiles.map((t) => t.key), ["e1", "r2"]);
 });
 
-function render(list, nav = SUPERVISE_HOME, component = SupervisePanel, layouts = null, query = "", zoom = null) {
+function render(list, nav = SUPERVISE_HOME, component = SupervisePanel, layouts = null, query = "", zoom = null, over = {}) {
   const bridge = new FakeBridge();
   const storage = new MemoryStore({ [superviseStorageKey("main")]: serializeSuperviseNav(nav), ...(layouts === null ? {} : { "kairos.supervise.layout:main": layouts }) });
   const controller = new WorkbenchController({ windowId: "main", storage, taskForAgent: () => null, timers: new FakeTimers() });
   controller.superviseQuery(query);
   if (zoom !== null) controller.superviseZoom(zoom);
-  const state = { phase: "ready", loadId: "l", generation: 1, subscriptionActive: true, projects: [], selectedProjectId: null, tasks: list, closedTasks: null, hostRecords: [], stale: false, error: null, closedError: null, syncedAt: null };
+  const state = { phase: "ready", loadId: "l", generation: 1, subscriptionActive: true, projects: [], selectedProjectId: null, tasks: list, closedTasks: null, hostRecords: [], stale: false, error: null, closedError: null, syncedAt: null, ...over };
   const model = { current: state, subscribe: (fn) => { fn(state); return () => {}; } };
   const services = { model, controller, onTerminalHandle: () => {} };
   return renderToStaticMarkup(createElement(BridgeContext.Provider, { value: bridge },
@@ -308,7 +308,25 @@ test("KAI-231: the minimal pane is the name, agent count, and state; its icon si
 });
 
 test("the panel explains an empty multiplexer", () => {
-  assert.match(render([]), /No task has agents yet/);
+  // KAI-354: "No agents" with a Launch agent button; it needs a project to launch in.
+  const out = render([], SUPERVISE_HOME, SupervisePanel, null, "", null, { projects: [PROJECT], selectedProjectId: "p1" });
+  assert.match(out, /class="sv-empty sv-empty-centered"><p>No agents<\/p>/);
+  assert.match(out, /<button type="button" class="primary sv-empty-launch" title="Start an agent on a new task in Kairos"><svg.*?<\/svg> Launch agent<\/button>/);
+  assert.match(render([]), /class="primary sv-empty-launch" disabled=""/, "no project selected: nothing to launch in");
+  for (const phase of ["idle", "loading"]) {
+    const loading = render([], SUPERVISE_HOME, SupervisePanel, null, "", null, { phase });
+    assert.match(loading, /Loading tasks…/);
+    assert.doesNotMatch(loading, /No agents|sv-empty-launch/);
+  }
+  assert.doesNotMatch(render(tasks(1)), /No agents|sv-empty-launch/);
+});
+
+test("KAI-354: with no agents anywhere, the panel names the opened task", () => {
+  const bare = taskView({ task_id: "t1", title: "Bare task", agents: [] });
+  const nav = { taskId: "t1", page: 0, reveal: null };
+  assert.match(render([bare], nav), /<p>No agents on Bare task<\/p>/);
+  assert.match(render([bare], SUPERVISE_HOME), /<p>No agents<\/p>/, "no task opened");
+  assert.match(render([{ ...bare, archived: true }], nav), /<p>No agents<\/p>/, "an archived task takes no agent");
 });
 
 test("KAI-125: a saved arrangement places the panes; headers are drag handles", () => {
@@ -442,7 +460,7 @@ test("search is available on a single page; filtered renders show agent counts a
   assert.match(render(list, SUPERVISE_HOME, SuperviseSummary, null, "needle"), /role="status">1 matching agent</);
   const empty = render(list, SUPERVISE_HOME, SupervisePanel, null, "no-match");
   assert.match(empty, /No agents match your search/);
-  assert.doesNotMatch(empty, /No task has agents yet/);
+  assert.doesNotMatch(empty, /sv-empty-launch/, "an unmatched search is not an empty multiplexer");
 });
 
 test("search paging and query changes preserve saved navigation, focus, and the normal pane layout", () => {
@@ -560,4 +578,51 @@ test("KAI-300: a Maximal pane shows the device beside its status; a Minimal pane
   assert.match(minimal, /<button type="button" class="fq-menu-button sv-state[^"]*"[^>]*title="Runs on Mac Studio\n/);
   assert.match(minimal, /<span class="fq-device fq-device-self sv-device sv-foot-device" title="Runs on Mac Studio.">Mac Studio<\/span><span class="role-badge-slot">/, "the device, then the orchestrator's icon, bottom right");
   assert.match(minimal, /<button type="button" class="fq-menu-button sv-state[^"]*"[^>]*title="Runs on MacBook\n/);
+});
+
+// Last in the file: it puts a DOM on globalThis, which the static renders above do without.
+test("KAI-354: Launch agent opens New Agent for the opened task, else New Task; the sheet outlives the empty state", async (t) => {
+  const { click, installFakeDom } = await import("./fake-dom.mjs");
+  const document = installFakeDom();
+  Object.assign(globalThis.window, { setInterval, clearInterval, setTimeout, clearTimeout, innerWidth: 1200, innerHeight: 800 });
+  const { createRoot } = await import("react-dom/client");
+  const until = async (what, read) => {
+    for (let i = 0; i < 400; i++) { const value = read(); if (value) return value; await new Promise((resolve) => setTimeout(resolve, 5)); }
+    assert.fail(`never: ${what}`);
+  };
+  const byClass = (node, name) => node.all((n) => (n.getAttribute("class") ?? "").split(" ").includes(name))[0];
+  const dialog = () => document.body.all((n) => n.getAttribute("role") === "dialog")[0];
+  const bare = taskView({ task_id: "t1", title: "Bare task", agents: [] });
+  const cases = [
+    { nav: { taskId: "t1", page: 0, reveal: null }, text: "No agents on Bare task", sheet: "New agent on Bare task" },
+    { nav: SUPERVISE_HOME, text: "No agents", sheet: /^New task/i },
+  ];
+  for (const { nav, text, sheet } of cases) {
+    const storage = new MemoryStore({ [superviseStorageKey("main")]: serializeSuperviseNav(nav) });
+    const controller = new WorkbenchController({ windowId: "main", storage, taskForAgent: () => null, timers: new FakeTimers() });
+    let state = { phase: "ready", loadId: "l", generation: 1, subscriptionActive: true, projects: [PROJECT], selectedProjectId: "p1", tasks: [bare], closedTasks: null, hostRecords: [], hostSlots: null, stale: false, error: null, closedError: null, syncedAt: null };
+    const listeners = new Set();
+    const model = { get current() { return state; }, subscribe: (fn) => { listeners.add(fn); fn(state); return () => listeners.delete(fn); } };
+    const container = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(container);
+    t.after(() => root.unmount());
+    root.render(createElement(BridgeContext.Provider, { value: new FakeBridge() },
+      createElement(WorkbenchServicesContext.Provider, { value: { model, controller, onTerminalHandle: () => {} } }, createElement(SupervisePanel))));
+    const button = await until("the launch button", () => byClass(container, "sv-empty-launch"));
+    await new Promise((resolve) => setTimeout(resolve, 20)); // effects: settling must not drop the opened task
+    assert.equal(controller.current.supervise.taskId, nav.taskId);
+    assert.equal(byClass(container, "sv-empty").all((n) => n.nodeName === "P")[0].textContent, text);
+    assert.equal(dialog(), undefined, "closed until clicked");
+    click(container, button);
+    const open = await until("the sheet", dialog);
+    if (typeof sheet === "string") assert.equal(open.getAttribute("aria-label"), sheet);
+    else assert.match(open.getAttribute("aria-label"), sheet);
+    // An agent appears elsewhere (ended, so its pane has no terminal): the grid returns, the open sheet stays.
+    state = { ...state, tasks: [bare, taskView({ task_id: "t2", title: "Other", agents: [idle("a2", "t2")] })] };
+    for (const fn of listeners) fn(state);
+    await until("the grid", () => byClass(container, "sv-grid"));
+    assert.equal(dialog(), open, "the sheet stays open");
+    root.unmount();
+    await until("the sheet gone", () => dialog() === undefined);
+  }
 });

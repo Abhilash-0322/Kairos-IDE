@@ -27,10 +27,19 @@ const OPEN_PATH = "M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5v4H2.5V4h4";
 
 const CLICK_HINT = { document: "Open rendered in Kairos", open: "Open in its default app", reveal: "Reveal in Finder" } as const;
 
+/** KAI-354: the empty list's headline. It names the task (its key), so switching Review to a task with no files is unmistakable. */
+export function emptyOutputsMessage(exists: boolean, taskLabel?: string): string {
+  const label = taskLabel !== undefined && taskLabel !== "" ? taskLabel : null;
+  if (exists) return `No outputs in ${label ?? "this task's"} ${OUTPUTS_DIR}/ folder.`;
+  return label === null ? "No outputs yet." : `No outputs for ${label} yet.`;
+}
+
 /** Pure list, also used by tests and the static preview. `now` fixes the time labels. */
 export function OutputsList(props: {
   listing: OutputsListing | null;
   now?: number;
+  /** KAI-354: the task's key, for the empty message. */
+  taskLabel?: string;
   onOpen: (entry: OutputEntry) => void;
   onReveal: (path: string) => void;
 }) {
@@ -48,7 +57,7 @@ export function OutputsList(props: {
       </h3>
       {listing === null ? <div className="viewer-out-empty muted">Loading outputs…</div> : rows.length === 0 ? (
         <div className="viewer-out-empty muted">
-          {listing.exists ? "The outputs folder is empty." : "No outputs yet."} Files an agent writes to the task's {OUTPUTS_DIR}/ folder show here, newest first.
+          <strong>{emptyOutputsMessage(listing.exists, props.taskLabel)}</strong> Files an agent writes to the task's {OUTPUTS_DIR}/ folder show here, newest first.
         </div>
       ) : (
         <ul className="viewer-ev-rows viewer-out-rows">
@@ -111,7 +120,7 @@ export function openOutputEntry(entry: OutputEntry, deps: OpenOutputDeps): Promi
 type State = { taskId: string | null; listing: OutputsListing | null; error: unknown };
 
 /** `refresh` changes when the Evidence tab's Refresh button is pressed: list now. */
-export function OutputsSection(props: { taskId: string; visible: boolean; refresh?: number }) {
+export function OutputsSection(props: { taskId: string; visible: boolean; refresh?: number; taskLabel?: string }) {
   const bridge = useBridge();
   const intents = useWorkbenchIntents();
   const [stored, setState] = useState<State>({ taskId: null, listing: null, error: null });
@@ -150,7 +159,7 @@ export function OutputsSection(props: { taskId: string; visible: boolean; refres
   }
   return (
     <>
-      <OutputsList listing={state.listing} onOpen={(entry) => void openOutputEntry(entry, deps)} onReveal={(path) => void runOutputAction(deps, path, "reveal")} />
+      <OutputsList listing={state.listing} {...(props.taskLabel !== undefined ? { taskLabel: props.taskLabel } : {})} onOpen={(entry) => void openOutputEntry(entry, deps)} onReveal={(path) => void runOutputAction(deps, path, "reveal")} />
       {state.listing !== null && state.error !== null ? <div className="viewer-doc-notice muted">Could not refresh the outputs list: {errorMessage(state.error)}</div> : null}
       {notice !== null ? <div className="viewer-doc-notice viewer-ev-notice" role="status">{notice}</div> : null}
     </>
