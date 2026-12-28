@@ -1,8 +1,6 @@
-// KAI-352: Settings › Appearance › Pane glow (theme/glow-prefs.ts).
-// Lets the user tune the directional under-light glow that replaces flat 1px highlight borders:
-// color (match Highlight color, preset swatch, or custom hex + optional dual-tone second stop),
-// intensity slider with presets, light style (Underlight, Halo, Horizon, Spotlight), and companion
-// visual cues (subtle pane lift, inner light wash, Orchestrator breathing pulse, dim inactive panes).
+// KAI-352: Settings › Appearance › Pane highlight & glow (theme/glow-prefs.ts).
+// Order: Default, Halo, Horizon, Underlight, Spotlight, then simple outer borders (Dotted, Dashed, Corners, Double).
+// Every highlight sits strictly around (outside) the pane/card — never bleeding into the center.
 import { useEffect, useSyncExternalStore, type CSSProperties } from "react";
 import { tokensFor } from "../../theme/background-theme.js";
 import {
@@ -21,7 +19,7 @@ function useGlowPrefs(): [GlowPrefs, (patch: Partial<GlowPrefs>) => void] {
   return [current, (patch) => glowPrefs.update(patch)];
 }
 
-/** Miniature live stage demonstrating unfocused, focused, and Orchestrator panes plus a selected card. */
+/** Miniature live stage demonstrating unfocused, focused, and Orchestrator panes with strictly outer highlights. */
 export function GlowPreview(props: { prefs: GlowPrefs }) {
   const [background] = useBackgroundChoice();
   const [highlight] = useHighlightChoice();
@@ -40,8 +38,8 @@ export function GlowPreview(props: { prefs: GlowPrefs }) {
     <div
       className="glow-preview"
       style={style}
+      data-preview-style={props.prefs.style}
       data-preview-lift={props.prefs.paneLift && props.prefs.intensity > 0 ? "on" : undefined}
-      data-preview-wash={props.prefs.innerWash && props.prefs.intensity > 0 ? "on" : undefined}
       data-preview-dim={props.prefs.dimInactive && props.prefs.intensity > 0 ? "on" : undefined}
       data-preview-pulse={props.prefs.orchestratorPulse && props.prefs.intensity > 0 ? "on" : undefined}
       aria-hidden="true"
@@ -86,13 +84,13 @@ export function GlowPicker() {
     <div className="glow-picker">
       <div className="glow-picker-head">
         <div className="bg-picker-heading">
-          <span>Pane glow &amp; highlights</span>
+          <span>Pane highlight &amp; glow</span>
           <SettingCaption>
-            Replaces flat borders with a subtle light underneath focused panes, selected task cards, active tabs, and the Orchestrator.
+            Highlight styles stay strictly around panes, cards, and rows — never bleeding inside. Default is the classic 1px ring.
           </SettingCaption>
         </div>
         {!isDefault ? (
-          <button type="button" className="appearance-link" onClick={() => glowPrefs.reset()}>Reset glow</button>
+          <button type="button" className="appearance-link" onClick={() => glowPrefs.reset()}>Reset highlight</button>
         ) : null}
       </div>
 
@@ -100,7 +98,7 @@ export function GlowPicker() {
 
       <div className="glow-control-group">
         <div className="glow-row-label">
-          <span>Light style</span>
+          <span>Highlight style</span>
         </div>
         <div className="glow-styles" role="radiogroup" aria-label="Glow style">
           {GLOW_STYLES.map((opt) => {
@@ -125,7 +123,7 @@ export function GlowPicker() {
 
       <div className="glow-control-group">
         <div className="glow-row-label">
-          <span>Glow intensity</span>
+          <span>Intensity</span>
           <output aria-live="polite">{prefs.intensity}%</output>
         </div>
         <div className="glow-intensity-row">
@@ -155,7 +153,7 @@ export function GlowPicker() {
 
       <div className="glow-control-group">
         <div className="glow-row-label">
-          <span>Glow color</span>
+          <span>Highlight color</span>
           <span className="hl-name">
             {!isCustom ? "Matching Highlight color" : (prefs.customColor ?? "")}
           </span>
@@ -215,7 +213,7 @@ export function GlowPicker() {
           {prefs.secondaryColor !== null ? (
             <button type="button" className="appearance-link" onClick={() => update({ secondaryColor: null })}>Use auto gradient</button>
           ) : (
-            <SettingCaption>Blends automatically into a soft secondary hue.</SettingCaption>
+            <SettingCaption>Blends automatically into a soft secondary hue on outer glow styles.</SettingCaption>
           )}
         </div>
       </div>
@@ -224,19 +222,13 @@ export function GlowPicker() {
         <SettingToggle
           label="Subtle pane lift"
           checked={prefs.paneLift}
-          detail="Slightly enlarges and elevates the focused pane and selected task card so they sit just above neighbors."
+          detail="Slightly enlarges and elevates the focused pane and selected task card above neighbors."
           onChange={(paneLift) => update({ paneLift })}
-        />
-        <SettingToggle
-          label="Ambient light wash"
-          checked={prefs.innerWash}
-          detail="Adds a faint radial gradient sheen inside selected cards, agent rows, and the bottom edge of focused panes."
-          onChange={(innerWash) => update({ innerWash })}
         />
         <SettingToggle
           label="Orchestrator breathing glow"
           checked={prefs.orchestratorPulse}
-          detail="Gently pulses the under-light beneath the pane the Orchestrator is watching (respects Reduce Motion)."
+          detail="Gently pulses the highlight around the pane the Orchestrator is watching (respects Reduce Motion)."
           onChange={(orchestratorPulse) => update({ orchestratorPulse })}
         />
         <SettingToggle

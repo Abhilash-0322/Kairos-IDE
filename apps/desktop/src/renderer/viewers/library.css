@@ -8,7 +8,7 @@
   background: transparent; border-radius: var(--fq-radius-sm); padding: 5px 8px; color: var(--fq-text);
 }
 .lib-row:hover { background: var(--fq-surface-hover); }
-.lib-row.selected { background: var(--fq-surface-hover); background-image: var(--fq-glow-gradient); outline: none; box-shadow: var(--fq-glow-shadow-soft); }
+.lib-row.selected { background: var(--fq-surface-hover); outline: none; box-shadow: var(--fq-glow-shadow-soft); }
 .lib-row.flagged { border-left: 3px solid var(--fq-danger); }
 .lib-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-meta { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
