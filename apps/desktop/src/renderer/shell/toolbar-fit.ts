@@ -6,10 +6,10 @@ import { useLayoutEffect, type RefObject } from "react";
 
 /**
  * In order: the Experimental tag, Reset layout, the mode's name (the mode switcher shows it too),
- * Process, the walkthrough, Supervise's counts, the mode switcher as one menu button, the pills as dots,
+ * the walkthrough, Supervise's counts, the mode switcher as one menu button, the pills as dots,
  * and last (beside an open inspector in a small window) the task's title, with tighter spacing.
  */
-export const FIT_STEPS = ["tag", "reset", "title", "process", "help", "counts", "modes", "pills", "compact"] as const;
+export const FIT_STEPS = ["tag", "reset", "title", "help", "counts", "modes", "pills", "compact"] as const;
 export type FitStep = (typeof FIT_STEPS)[number];
 
 /**

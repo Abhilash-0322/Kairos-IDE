@@ -8,7 +8,9 @@ import { ControlConnection } from "../../../src/renderer/bridge/control.js";
 import { CALLABLE_TYPES } from "../../../src/renderer/bridge/create.js";
 import { TerminalViews } from "../../../src/renderer/bridge/terminal.js";
 import { viewPrefs } from "../../../src/renderer/shell/view-prefs.js";
+import { orderedPreview } from "../../../src/renderer/bridge/ordered-preview.js";
 import { createDemoBridge, DEMO_MARKER } from "./demo-bridge.mjs";
+import { withDemoCanvas } from "./demo-canvas.mjs";
 
 /** The demo stand-in for tauri-entry's currentSurface (KAI-119): `?surface=queue` renders the compact queue window. */
 export function currentSurface(): "workbench" | "queue" {
@@ -71,8 +73,11 @@ export function installTauriBridge(): boolean {
   // KAI-128 lane 3: `?schedule=1` mounts the Schedule page over the workbench (lane 4 owns the
   // real mount in App.tsx).
   if (query.get("schedule") === "1") void import("./demo-schedule.js").then((m) => m.mountScheduleDemo());
+  // KAI-353: `?canvas=1` opens one canvas on a stand-in for the native preview surface.
+  const canvas = query.get("canvas") === "1" ? withDemoCanvas(demo.bridge, demo.daemon.ids.tasks.workbench) : null;
+  if (canvas !== null) Object.assign(demo.bridge, { preview: orderedPreview(canvas.preview) });
   (globalThis as { __kairosDemo?: unknown }).__kairosDemo = {
-    marker: DEMO_MARKER, ids: demo.daemon.ids, daemon: demo.daemon, bridge: demo.bridge, warnings, opened,
+    marker: DEMO_MARKER, ids: demo.daemon.ids, daemon: demo.daemon, bridge: demo.bridge, warnings, opened, previewCalls: canvas?.calls ?? [],
   };
   installHostBridge(query.get("nodes") === "1" ? Object.assign(demo.bridge, { shell: { openExternal: async (target: string) => { opened.push(target); } } }) : demo.bridge);
   addEventListener("pagehide", () => demo.dispose());
