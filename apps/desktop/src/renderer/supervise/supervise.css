@@ -141,9 +141,10 @@ button.sv-status:hover:not(:disabled), button.sv-state:hover:not(:disabled) { te
   gap: 10px; max-width: 460px; margin: 0 auto; padding: 32px 24px; text-align: center;
 }
 .sv-empty-centered p { margin: 0; }
+.sv-empty-centered .fq-draft-entry { display: inline-flex; justify-content: center; margin-top: 6px; }
 .sv-empty-launch {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  margin-top: 6px; padding: 7px 16px; border-radius: var(--fq-radius-sm);
+  padding: 7px 16px; border-radius: var(--fq-radius-sm);
   background: var(--fq-accent); border: none; color: var(--fq-on-accent);
   font-size: 13px; font-weight: 600; cursor: pointer;
   box-shadow: var(--fq-glow-shadow-soft);
