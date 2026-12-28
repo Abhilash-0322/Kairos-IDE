@@ -831,7 +831,7 @@ mod tests {
         let png = b"\x89PNG\r\n\x1a\nhello";
         let first = save_clipboard_image_to(&dir, png, Some("image/jpeg")).unwrap();
         let second = save_clipboard_image_to(&dir, png, None).unwrap();
-        assert!(first.name.ends_with(".png"), "magic bytes win over claimed mime: {}", first.name);
+        assert_eq!(Path::new(&first.name).extension(), Some("png".as_ref()), "magic bytes win over claimed mime: {}", first.name);
         assert!(!first.name.contains(' '), "generated names need no shell quoting");
         assert_ne!(first.path, second.path, "consecutive saves never collide");
         assert_eq!(first.kind, "file");
