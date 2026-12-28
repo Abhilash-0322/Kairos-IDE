@@ -414,6 +414,7 @@ pub fn run() {
             drops::dropped_file_stat,
             drops::dropped_file_read,
             drops::dropped_file_write,
+            drops::clipboard_image_save,
             #[cfg(feature = "probe")]
             lifecycle::probe::probe_report,
             #[cfg(feature = "preview")]
@@ -471,6 +472,7 @@ mod tests {
                 "allow-dropped-file-stat",
                 "allow-dropped-file-read",
                 "allow-dropped-file-write",
+                "allow-clipboard-image-save",
                 "allow-window-glass",
             ]
         );

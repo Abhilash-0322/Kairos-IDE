@@ -22,10 +22,11 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::UNIX_EPOCH;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use tauri::ipc::{Channel, Response};
+use tauri::ipc::{Channel, InvokeBody, Request, Response};
 use tauri::{DragDropEvent, Manager, PhysicalPosition, Runtime, Webview, Window};
 
 use crate::security::{IpcError, is_workbench};
@@ -47,6 +48,13 @@ pub const DROP_FILES_MAX: usize = 64;
 pub const READ_MAX: u64 = 4 * 1024 * 1024;
 /// The largest text `dropped_file_write` saves.
 pub const WRITE_MAX: usize = 16 * 1024 * 1024;
+/// The largest pasted clipboard image `clipboard_image_save` stores (matches ImageView / files-api 25 MiB cap).
+pub const CLIPBOARD_IMAGE_MAX: usize = 25 * 1024 * 1024;
+/// Pasted clipboard images older than this are pruned on the next save.
+pub const CLIPBOARD_IMAGE_MAX_AGE: Duration = Duration::from_hours(7 * 24);
+/// Header carrying the clipboard MIME type hint on `clipboard_image_save` (raw body holds image bytes).
+pub const IMAGE_TYPE_HEADER: &str = "kairos-image-type";
+static NEXT_CLIPBOARD_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// One dropped file. `kind` is "file", "dir" or "other" (missing, or a socket and the like).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -353,7 +361,7 @@ pub fn write(path: &Path, text: &[u8], expected: Option<Expected>) -> Result<Dro
     // A symlink keeps pointing at the file it names.
     let target = std::fs::canonicalize(path).map_err(failed)?;
     let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let nonce = std::time::SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let copy = target.with_file_name(format!(".{name}.kairos-{}-{nonce}", std::process::id()));
     let staged = (|| {
         std::fs::copy(&target, &copy)?;
@@ -406,6 +414,106 @@ pub async fn dropped_file_write(
 ) -> Result<DroppedStat, IpcError> {
     crate::lifecycle::check_caller(&webview)?;
     write(&drops.granted(&path)?, text.as_bytes(), expected)
+}
+
+/// The directory storing pasted clipboard images: user-scoped temp dir with no spaces in its name.
+pub fn clipboard_dir() -> PathBuf {
+    std::env::temp_dir().join("kairos-clipboard")
+}
+
+/// Raster image extension determined strictly from magic bytes (never from caller claims or filenames).
+#[must_use]
+pub fn clipboard_image_ext(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("png")
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("jpg")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("gif")
+    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("webp")
+    } else if bytes.starts_with(&[0x49, 0x49, 0x2a, 0x00]) || bytes.starts_with(&[0x4d, 0x4d, 0x00, 0x2a]) {
+        Some("tif")
+    } else if bytes.len() >= 14 && bytes.starts_with(b"BM") {
+        Some("bmp")
+    } else {
+        None
+    }
+}
+
+/// Removes pasted images older than `max_age` in `dir`; failures are ignored so a save still succeeds.
+pub fn prune_clipboard_dir(dir: &Path, now: SystemTime, max_age: Duration) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = entry.metadata() else { continue };
+        if !meta.is_file() {
+            continue;
+        }
+        let Ok(modified) = meta.modified() else { continue };
+        if now.duration_since(modified).is_ok_and(|age| age > max_age) {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+/// Writes validated clipboard image bytes to `dir` (owner-only modes on Unix) and returns its file record.
+pub fn save_clipboard_image_to(dir: &Path, bytes: &[u8], claimed_type: Option<&str>) -> Result<DroppedFile, IpcError> {
+    if bytes.is_empty() {
+        return Err(IpcError { code: E_INVALID, message: "clipboard image is empty".into() });
+    }
+    if bytes.len() > CLIPBOARD_IMAGE_MAX {
+        return Err(IpcError { code: E_INVALID, message: format!("clipboard image exceeds {CLIPBOARD_IMAGE_MAX} bytes") });
+    }
+    let Some(ext) = clipboard_image_ext(bytes) else {
+        let hint = claimed_type.filter(|t| !t.is_empty()).map_or_else(String::new, |t| format!(" ({t})"));
+        return Err(IpcError { code: E_INVALID, message: format!("clipboard data is not a supported image format{hint}") });
+    };
+    let io = |e: std::io::Error| IpcError { code: E_IO, message: format!("could not save clipboard image: {e}") };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).map_err(io)?;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(io)?;
+    }
+    #[cfg(not(unix))]
+    std::fs::create_dir_all(dir).map_err(io)?;
+
+    let now = SystemTime::now();
+    prune_clipboard_dir(dir, now, CLIPBOARD_IMAGE_MAX_AGE);
+
+    let millis = now.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let seq = NEXT_CLIPBOARD_SEQ.fetch_add(1, Ordering::Relaxed);
+    let name = format!("pasted-{millis}-{}-{seq}.{ext}", std::process::id());
+    let path = dir.join(&name);
+
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&path).map_err(io)?;
+    if let Err(error) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+        let _ = std::fs::remove_file(&path);
+        return Err(io(error));
+    }
+    Ok(DroppedFile { path: path.to_str().unwrap_or_default().to_string(), name, kind: "file", size: Some(bytes.len() as u64) })
+}
+
+/// Saves a pasted clipboard image as a private temp file and grants it in `Drops` so it can be
+/// read or previewed like a dragged file.
+#[tauri::command]
+pub fn clipboard_image_save(webview: Webview, drops: tauri::State<'_, Drops>, request: Request<'_>) -> Result<DroppedFile, IpcError> {
+    crate::lifecycle::check_caller(&webview)?;
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(IpcError { code: E_INVALID, message: "clipboard_image_save takes raw image bytes".into() });
+    };
+    let claimed = request.headers().get(IMAGE_TYPE_HEADER).and_then(|v| v.to_str().ok());
+    let saved = save_clipboard_image_to(&clipboard_dir(), bytes.as_slice(), claimed)?;
+    drops.grant([Path::new(&saved.path)]);
+    Ok(saved)
 }
 
 /// Probe builds only (cargo feature `probe`): scripted drags for the live sanity run (the KAI-091
@@ -695,5 +803,60 @@ mod tests {
         assert_eq!(std::fs::read(&file).unwrap(), b"short");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn clipboard_image_ext_matches_magic_bytes_only() {
+        assert_eq!(clipboard_image_ext(b"\x89PNG\r\n\x1a\npayload"), Some("png"));
+        assert_eq!(clipboard_image_ext(&[0xff, 0xd8, 0xff, 0xe0, 0x00]), Some("jpg"));
+        assert_eq!(clipboard_image_ext(b"GIF89a\x01\x00"), Some("gif"));
+        assert_eq!(clipboard_image_ext(b"GIF87a\x01\x00"), Some("gif"));
+        assert_eq!(clipboard_image_ext(b"RIFF\x10\x00\x00\x00WEBPvp8 "), Some("webp"));
+        assert_eq!(clipboard_image_ext(&[0x49, 0x49, 0x2a, 0x00, 0x08]), Some("tif"));
+        assert_eq!(clipboard_image_ext(&[0x4d, 0x4d, 0x00, 0x2a, 0x00]), Some("tif"));
+        assert_eq!(clipboard_image_ext(b"BM\x36\x00\x00\x00\x00\x00\x00\x00\x36\x00\x00\x00"), Some("bmp"));
+        assert_eq!(clipboard_image_ext(b"BM"), None);
+        assert_eq!(clipboard_image_ext(b"<svg xmlns='http://www.w3.org/2000/svg'/>"), None);
+        assert_eq!(clipboard_image_ext(b"plain text"), None);
+        assert_eq!(clipboard_image_ext(b""), None);
+    }
+
+    #[test]
+    fn save_clipboard_image_validates_saves_uniquely_and_prunes_old_files() {
+        let dir = scratch("clipboard");
+        assert_eq!(save_clipboard_image_to(&dir, b"", Some("image/png")).unwrap_err().code, E_INVALID);
+        assert_eq!(save_clipboard_image_to(&dir, b"<svg/>", Some("image/svg+xml")).unwrap_err().code, E_INVALID);
+        assert_eq!(save_clipboard_image_to(&dir, &vec![0; CLIPBOARD_IMAGE_MAX + 1], Some("image/png")).unwrap_err().code, E_INVALID);
+
+        let png = b"\x89PNG\r\n\x1a\nhello";
+        let first = save_clipboard_image_to(&dir, png, Some("image/jpeg")).unwrap();
+        let second = save_clipboard_image_to(&dir, png, None).unwrap();
+        assert!(first.name.ends_with(".png"), "magic bytes win over claimed mime: {}", first.name);
+        assert!(!first.name.contains(' '), "generated names need no shell quoting");
+        assert_ne!(first.path, second.path, "consecutive saves never collide");
+        assert_eq!(first.kind, "file");
+        assert_eq!(first.size, Some(png.len() as u64));
+        assert_eq!(std::fs::read(&first.path).unwrap(), png);
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
+            assert_eq!(std::fs::metadata(&first.path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+
+        // Pruning removes only files older than max_age.
+        let future = SystemTime::now() + Duration::from_secs(10);
+        prune_clipboard_dir(&dir, future, Duration::from_secs(5));
+        assert!(!Path::new(&first.path).exists());
+        assert!(!Path::new(&second.path).exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn clipboard_image_save_command_is_wired_to_workbench() {
+        let lib = include_str!("lib.rs");
+        assert!(lib.contains("drops::clipboard_image_save"));
+        assert!(lib.contains("\"allow-clipboard-image-save\""));
     }
 }

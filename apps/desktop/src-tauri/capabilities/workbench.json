@@ -25,6 +25,7 @@
     "allow-dropped-file-stat",
     "allow-dropped-file-read",
     "allow-dropped-file-write",
+    "allow-clipboard-image-save",
     "allow-window-glass"
   ]
 }

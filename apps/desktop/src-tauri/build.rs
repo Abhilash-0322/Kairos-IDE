@@ -29,6 +29,8 @@ const COMMANDS: &[&str] = &[
     "dropped_file_stat",
     "dropped_file_read",
     "dropped_file_write",
+    // KAI-348: pasted clipboard images saved to a private temp file and granted like dropped files.
+    "clipboard_image_save",
     // KAI-223: Settings › Appearance › Liquid Glass, for the workbench and the compact queue.
     "window_glass",
 ];

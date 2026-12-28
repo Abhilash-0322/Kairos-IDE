@@ -128,6 +128,11 @@ export interface FileDropHost {
    * changed since rejects with E_REVISION_CONFLICT. Null saves a file that no longer exists.
    */
   write(path: string, text: string, expected: { size: number; mtime_ms: number } | null): Promise<DroppedStat>;
+  /**
+   * KAI-348: saves pasted clipboard image bytes to a private temp file, grants it in `Drops`, and
+   * returns its file record so prompts, chats, and terminals can insert its path like a drop.
+   */
+  saveClipboardImage?(bytes: Uint8Array, mediaType?: string): Promise<DroppedFile>;
 }
 
 /** KAI-116 (M19): where the canvas sits in the workbench, in CSS pixels, and the zoom that fits its viewport. */

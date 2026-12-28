@@ -42,6 +42,7 @@ import {
 } from "./model.js";
 import { orchestratorCss } from "./orchestrator-theme.js";
 import { insertIntoField, useFileDropZone } from "../file-drop/useFileDrop.js"; // KAI-174
+import { insertIntoLiveField, useClipboardImagePaste } from "../file-drop/paste.js"; // KAI-348
 import { promptDropText } from "../file-drop/text.js";
 import type { QChatSide } from "../shell/view-prefs.js";
 
@@ -452,6 +453,7 @@ export function QChatPanelView(props: QChatPanelViewProps) {
   shown.current = conversation;
 
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [pasteError, setPasteError] = useState<string | null>(null);
   const transcript = useRef<HTMLDivElement | null>(null);
   const composer = useRef<HTMLTextAreaElement | null>(null);
   // KAI-174: a file dropped anywhere on the chat goes into the composer as its path.
@@ -460,6 +462,16 @@ export function QChatPanelView(props: QChatPanelViewProps) {
     label: "Add to the message",
     accepts: () => state !== null,
     onDrop: (files) => insertIntoField(composer.current, draft, editDraft, promptDropText(files)),
+  });
+  // KAI-348: pasting a clipboard image saves it and inserts its path into the composer.
+  const onComposerPaste = useClipboardImagePaste({
+    enabled: () => state !== null,
+    onFiles: (files) => {
+      setPasteError(null);
+      if (shown.current !== conversation) return;
+      insertIntoLiveField(composer.current, draft, editDraft, promptDropText(files));
+    },
+    onError: setPasteError,
   });
   const lastId = view.messages.at(-1)?.message_id ?? null;
   // A new message or a starting reply scrolls to the bottom; Show earlier's older page does not.
@@ -558,10 +570,13 @@ export function QChatPanelView(props: QChatPanelViewProps) {
       {view.error !== null ? (
         <div className="fq-card-message qchat-error" role="alert">{view.error} <button type="button" className="fq-link" onClick={() => actions.dismissError()}>Dismiss</button></div>
       ) : null}
+      {pasteError !== null ? (
+        <div className="fq-card-message qchat-error" role="alert">{pasteError} <button type="button" className="fq-link" onClick={() => setPasteError(null)}>Dismiss</button></div>
+      ) : null}
       <form className="qchat-composer" onSubmit={onSubmit}>
         <textarea ref={composer} rows={1} value={draft} placeholder={placeholder}
           aria-label={central ? (orchestrator ? "Message the Orchestrator" : "Message QChat") : "Message the task chat"} disabled={state === null} spellCheck
-          maxLength={QCHAT_LIMITS.messageChars} onChange={(e) => editDraft(e.target.value)} onKeyDown={onKeyDown} />
+          maxLength={QCHAT_LIMITS.messageChars} onChange={(e) => { setPasteError(null); editDraft(e.target.value); }} onPaste={onComposerPaste} onKeyDown={onKeyDown} />
         {responding ? (
           <button type="button" className="qchat-send stop" aria-label="Stop" title="Stop the running reply" disabled={view.pending === "stop"}
             onClick={() => { void actions.stop(); }}><IconStopSquare /></button>
