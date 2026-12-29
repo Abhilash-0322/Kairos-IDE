@@ -82,6 +82,7 @@ export class AppearanceStore {
   readonly #listeners = new Set<() => void>();
   readonly #storage: Storage | null;
   readonly #root: Root | null;
+  #forced: "dark" | null = null;
   constructor(storage: Storage | null, root: Root | null) {
     this.#storage = storage;
     this.#root = root;
@@ -93,7 +94,15 @@ export class AppearanceStore {
     return () => { this.#listeners.delete(listener); };
   }
   /** Puts the current choice on <html>. */
-  apply(): void { applyAppearancePrefs(this.#current, this.#root); }
+  apply(): void {
+    applyAppearancePrefs(this.#forced === null ? this.#current : { ...this.#current, theme: this.#forced }, this.#root);
+  }
+  /** KAI-352: a style that is dark in both appearances draws dark; the saved choice stays as it was. */
+  force(theme: "dark" | null): void {
+    if (this.#forced === theme) return;
+    this.#forced = theme;
+    this.apply();
+  }
   update(patch: Partial<AppearancePrefs>): void {
     const next: AppearancePrefs = {
       theme: parseTheme(patch.theme ?? this.#current.theme),

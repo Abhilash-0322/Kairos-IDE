@@ -3,17 +3,21 @@
 // then Custom: any color for dark and any color for light. Choices apply to the whole app at
 // once and are saved per device, like the rest of the Appearance card. The color fields stay
 // folded away until a card is picked (the maintainer 2026-12-04), so the tab opens on the grid alone.
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   BACKGROUND_PRESETS, GLASS_OPACITY_MIN, GLASS_OPACITY_STEP, SAGE_TOKENS, backgroundPrefs, glassOpacityOf, glassTokens, tokensFor,
   type BackgroundChoice, type Mode, type NeutralTokens,
 } from "../../theme/background-theme.js";
 import { useAppearanceChoice, useAppearanceEditor, useBackgroundChoice } from "../appearance-editor.js"; // KAI-306
+import { surfaceStylePrefs } from "../../theme/surface-style.js";
 import { SettingCaption } from "../primitives.js";
 
-/** The appearance on screen: the forced one, or the OS's under System. */
+/** The appearance on screen: dark under Dark Water (KAI-352), else the forced one, or the OS's under System. */
 export function useShownMode(): Mode {
   const [{ theme }] = useAppearanceChoice();
+  const here = useAppearanceEditor() === null;
+  const readWater = () => surfaceStylePrefs.current === "dark-water";
+  const water = useSyncExternalStore((listener) => surfaceStylePrefs.subscribe(listener), readWater, readWater);
   const [osDark, setOsDark] = useState(() => {
     try { return globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true; } catch { return true; }
   });
@@ -25,6 +29,7 @@ export function useShownMode(): Mode {
     media.addEventListener("change", listener);
     return () => media?.removeEventListener("change", listener);
   }, []);
+  if (water && here) return "dark";
   return theme === "system" ? (osDark ? "dark" : "light") : theme;
 }
 

@@ -417,7 +417,7 @@ export function watchAppTheme(listener: () => void): { dispose(): void } {
     }
     if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
       const observer = new MutationObserver(listener);
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-background", "data-style", "data-glass-opacity", "data-opaque", "data-highlight", "class", "style"] });
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-background", "data-style", "data-water-theme", "data-water", "data-glass-opacity", "data-opaque", "data-highlight", "class", "style"] });
       disposers.push(() => observer.disconnect());
     }
   } catch { /* no document: nothing to watch */ }

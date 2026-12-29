@@ -164,7 +164,7 @@ test("the picker opens on the preset cards and Custom alone; Style picker expose
   const styleHtml = renderToStaticMarkup(createElement(StylePicker));
   for (const s of SURFACE_STYLES) assert.ok(styleHtml.includes(`>${s.label}<`), s.label);
   assert.equal((styleHtml.match(/class="bg-preview glass"/g) ?? []).length, 1, "only Liquid Glass draws as glass");
-  assert.equal((styleHtml.match(/class="bg-preview blank"/g) ?? []).length, 2, "Liquid Metal and Dark Water are blank placeholders");
+  assert.equal((styleHtml.match(/class="bg-preview blank"/g) ?? []).length, 1, "only Liquid Metal is a blank placeholder");
   const tabHtml = renderToStaticMarkup(createElement(AppearanceTab, { ctx: {} }));
   assert.ok(tabHtml.includes('class="bg-picker"'));
   assert.ok(tabHtml.includes('style-picker'));

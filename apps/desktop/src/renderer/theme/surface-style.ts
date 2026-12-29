@@ -1,6 +1,7 @@
 // Settings › Appearance › Style: surface treatment layered over the chosen Background color.
 // Keeps Liquid Glass independent from the color picker and leaves clean placeholder slots for
-// Liquid Metal, Dark Water, and future styles so they can plug in without changing picker wiring.
+// Liquid Metal and future styles so they can plug in without changing picker wiring. Dark Water's
+// own choices are in water-prefs.ts (KAI-352).
 import { browserStorage, documentRoot, type Root, type Storage } from "./background-theme.js";
 
 export type SurfaceStyleId = "standard" | "glass" | "liquid-metal" | "dark-water";
@@ -22,7 +23,7 @@ export const SURFACE_STYLES: readonly SurfaceStylePreset[] = [
   { id: "standard", label: "Standard", detail: "Solid surface in your chosen background color" },
   { id: "glass", label: "Liquid Glass", detail: "See-through tinted glass over the apps behind", glass: true },
   { id: "liquid-metal", label: "Liquid Metal", detail: "Placeholder style (coming soon)", placeholder: true },
-  { id: "dark-water", label: "Dark Water", detail: "Placeholder style (coming soon)", placeholder: true },
+  { id: "dark-water", label: "Dark Water", detail: "Flat dark panes over still water that splashes when you click" },
 ];
 
 export const surfaceStyleById = (id: string): SurfaceStylePreset | undefined =>

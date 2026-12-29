@@ -249,3 +249,13 @@
 @media (prefers-reduced-motion: reduce) {
   .glow-preview[data-preview-pulse="on"] .glow-preview-pane.orchestrator { animation: none; }
 }
+
+/* KAI-352: Dark Water's three themes and their controls, under the Style grid. */
+.water-details { display: flex; flex-direction: column; gap: 10px; }
+.water-details .bg-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.water-preview { border-radius: var(--fq-radius-sm); overflow: hidden; background: var(--water-swatch); }
+.water-preview .bg-preview { background: transparent; }
+.water-preview .bg-preview-side i:first-child { background: var(--water-light); }
+.water-fish { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.water-fish-custom { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fq-text-muted); }
+.water-fish-custom.on { color: var(--fq-text); }

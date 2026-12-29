@@ -1,0 +1,48 @@
+/* KAI-352: Settings › Appearance › Style › Dark Water. water-layer.ts mounts .kw-water under #root
+   and sets data-water="on"; water-prefs.ts writes the colors. Base containers are clear, so the
+   water shows between flat, solid cards and panes. Like glass.css: no backdrop-filter, filter,
+   text-shadow, or gradient, and what floats over text is solid. */
+
+:root[data-water="on"] { background: var(--fq-water-color); }
+:root[data-water="on"] body { background: transparent; }
+
+.kw-water, .kw-over { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.kw-water { z-index: -1; background: var(--fq-water-color); }
+.kw-over { z-index: 2147483000; }
+.kw-light, .kw-motes, .kw-shoal { position: absolute; inset: 0; }
+.kw-light { background-size: 900px 900px; opacity: calc(var(--kw-pattern, 0.1) * var(--fq-water-fx, 1)); }
+.kw-motes { background-size: 700px 700px; opacity: var(--fq-water-fx, 1); }
+.kw-water[data-theme="abyss"]::after { content: ""; position: absolute; left: 0; right: 0; top: 38px; height: 1px; background: var(--fq-water-line); opacity: var(--fq-water-fx, 1); }
+.kw-fish { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; opacity: 0.75; will-change: transform; }
+.kw-splash { position: absolute; }
+
+/* Base containers let the water through. */
+:root[data-water="on"] :is(
+  .shell, .shell-sidebar, .shell-content, .queue-rail, .compact-queue, .review-changes, .files-tree-panel, .dev-full, .sv,
+  .settings-page, .analytics-page, .schedule-page, .taskmap-page, .remote-sheet
+) {
+  background: transparent;
+}
+:root[data-water="on"] :is(.shell-toolbar, .shell-statusbar) { background: var(--fq-water-chrome); }
+:root[data-water="on"] .dockview-theme-kairos {
+  --dv-group-view-background-color: transparent;
+  --dv-background-color: transparent;
+}
+
+/* Pages over the workbench are clear too, so what they cover is not drawn. */
+:root[data-water="on"] .shell-content:has(
+  > :is(.settings-page, .analytics-page, .schedule-page, .taskmap-page, .remote-sheet)
+) > :not(.settings-page, .analytics-page, .schedule-page, .taskmap-page, .remote-sheet) {
+  visibility: hidden;
+}
+
+/* Glass panes: a terminal paints no background of its own then, so its pane carries the tint. */
+:root[data-water="on"][data-water-theme*="glass"] .terminal-wrap[data-themed] { background: var(--fq-water-pane) !important; }
+
+/* Floating panels and sticky bars cover text, so they are solid. */
+:root[data-water="on"] :is(
+  .fq-menu, .fq-sheet, .cmd-palette, .usage-details, .tour-card, .tour-callout, .tour-arrow, .analytics-tooltip, .sch-popover,
+  .rail-footer, .sch-ruler-row
+) {
+  background: var(--fq-water-float);
+}
