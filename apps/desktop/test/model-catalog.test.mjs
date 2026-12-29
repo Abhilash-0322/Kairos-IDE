@@ -31,6 +31,18 @@ test("a model only the CLI knows is offered, labelled, and launched with its own
   assert.match(html, /<option value="gpt-7-nova">GPT-7 Nova<\/option>/);
 });
 
+test("OpenCode uses the CLI catalog for new models and retains its built-in fallback", async () => {
+  assert.equal(modelChoices("opencode"), MODEL_CHOICES.opencode);
+  const bridge = new FakeBridge();
+  bridge.handlers.set("models.list", () => ({
+    providers: [row("opencode", ["example/new-model", "New Model"], ["openrouter/openai/new-model", "Router Model"])],
+  }));
+  await refreshModelCatalog(bridge);
+  assert.deepEqual(modelChoices("opencode").map((c) => c.model), ["example/new-model", "openrouter/openai/new-model"]);
+  assert.deepEqual(profilePlan("opencode", { model: "example/new-model", includePrompt: false }, "").options.argv, ["--model", "example/new-model"]);
+  assert.deepEqual(effortChoices("opencode", "example/new-model"), [], "OpenCode does not expose qualified effort flags");
+});
+
 test("a picked or start model the CLI no longer lists becomes one it does", () => {
   setLiveModels(parseModelCatalog(BODY));
   assert.equal(validChoices("codex", { model: "gpt-5.6-sol" }).model, "gpt-6.1-terra");

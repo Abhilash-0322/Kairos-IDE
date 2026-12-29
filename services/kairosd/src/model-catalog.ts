@@ -12,6 +12,7 @@
 //   Antigravity  `agy models` (1.5.30), one line per model and effort, only while `agy login --status`
 //                says signed in: signed out, agy may open a Google sign-in (KAI-203).
 //   Kimi         the [models."…"] tables Kimi Code keeps in $KIMI_CODE_HOME/config.toml (2.10.1).
+//   OpenCode     `opencode models`, one provider/model ID per line.
 //   Gemini       none: Gemini CLI prints no list. The app's built-in list stays.
 // A CLI is asked again when its resolved binary changes (path, size, or modification time: an update),
 // or when its reading is older than the caller's max_age_ms. An old reading of an unchanged binary is
@@ -29,7 +30,7 @@ import { antigravitySignIn } from "./launch/antigravity-sign-in.js";
 import { providerPath } from "./launch/copilot.js";
 import { resolveBinary } from "./launch/resolve-binary.js";
 
-export type CatalogProvider = "claude" | "codex" | "kimi" | "copilot" | "antigravity";
+export type CatalogProvider = "claude" | "codex" | "kimi" | "copilot" | "antigravity" | "opencode";
 export interface ProviderModel { model: string; label: string; efforts: string[] }
 export interface ProviderModels { provider: CatalogProvider; models: ProviderModel[]; observed_at: string; stale: boolean }
 
@@ -37,6 +38,7 @@ const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{0,127}$/;
 /** Also what keeps an effort safe inside Codex's `-c model_reasoning_effort="…"`. */
 const EFFORT = /^[a-z][a-z_-]{0,31}$/;
 const MAX_MODELS = 100;
+const MAX_OPENCODE_MODELS = 500;
 
 type Json = Record<string, unknown>;
 const object = (value: unknown): Json | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? value as Json : null);
@@ -45,10 +47,10 @@ const text = (value: unknown): string => (typeof value === "string" ? value.trim
 const parse = (raw: string): Json | null => { try { return object(JSON.parse(raw)); } catch { return null; } };
 
 /** Drops rows a launch could not use, and repeats; a missing label falls back to the model id. */
-function clean(rows: { model: string; label: string; efforts: unknown[] }[]): ProviderModel[] {
+function clean(rows: { model: string; label: string; efforts: unknown[] }[], limit = MAX_MODELS): ProviderModel[] {
   const out = new Map<string, ProviderModel>();
   for (const { model, label, efforts } of rows) {
-    if (!MODEL.test(model) || out.has(model) || out.size >= MAX_MODELS) continue;
+    if (!MODEL.test(model) || out.has(model) || out.size >= limit) continue;
     const offered = efforts.filter((e): e is string => typeof e === "string" && EFFORT.test(e));
     out.set(model, { model, label: (label === "" ? model : label).slice(0, 80), efforts: [...new Set(offered)].slice(0, 16) });
   }
@@ -87,6 +89,17 @@ export function parseCopilotModels(models: unknown): ProviderModel[] {
   return clean(list(models).map(object).filter((m): m is Json => m !== null && object(m["policy"])?.["state"] !== "disabled").map((m) => ({
     model: text(m["id"]), label: text(m["name"]), efforts: list(m["supportedReasoningEfforts"]),
   })));
+}
+
+/** OpenCode prints provider/model IDs, including nested OpenRouter IDs and :free suffixes.
+ * Its root TUI does not qualify effort variants. Keep native models first so a large
+ * OpenRouter catalog cannot crowd them out of the bounded wire response.
+ */
+export function parseOpencodeModels(raw: string): ProviderModel[] {
+  const ids = raw.split(/\r?\n/).map((line) => line.trim()).filter((id) =>
+    MODEL.test(id) && /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9]/.test(id));
+  const ordered = [...ids.filter((id) => id.startsWith("opencode/")), ...ids.filter((id) => !id.startsWith("opencode/"))];
+  return clean(ordered.map((model) => ({ model, label: model, efforts: [] })), MAX_OPENCODE_MODELS);
 }
 
 const EFFORT_ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -251,6 +264,8 @@ export function catalogSources(options: SourceOptions = {}): CatalogSource[] {
     },
     { provider: "kimi", identity: () => fileIdentity(kimiConfig), read: async () => parseKimiModels(await readFile(kimiConfig, "utf8")) },
     copilot,
+    cli("opencode", "opencode", (path, env) => ask(path, ["models"],
+      { ...env, OPENCODE_DISABLE_AUTOUPDATE: "true" }, null, whole(parseOpencodeModels))),
     cli("antigravity", "agy", async (path, env) => {
       const { GEMINI_API_KEY: _key, AGY_ADC_AUTH: _adc, ...rest } = env;
       const agy = { ...rest, ...antigravitySignIn(raw), AGY_CLI_DISABLE_AUTO_UPDATE: "true" };

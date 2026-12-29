@@ -127,9 +127,9 @@ export type ProviderLimits = { "provider": "claude" | "codex" | "kimi" | "copilo
 export type UsageLimitsRequest = { "max_age_ms"?: number };
 export type UsageLimitsResponse = { "providers": Array<ProviderLimits> };
 export type ProviderModel = { "model": string; "label": string; "efforts": Array<string> };
-export type ProviderModels = { "provider": "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity"; "models": Array<ProviderModel>; "observed_at": Timestamp; "stale": boolean };
+export type ProviderModels = { "provider": "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity" | "opencode"; "models": Array<ProviderModel>; "observed_at": Timestamp; "stale": boolean };
 export type ModelsListRequest = { "max_age_ms"?: number };
-export type ModelsListResponse = { "providers": Array<ProviderModels>; "unread": Array<"claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity"> };
+export type ModelsListResponse = { "providers": Array<ProviderModels>; "unread": Array<"claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity" | "opencode"> };
 export type CapacityGetRequest = { "max_age_ms"?: number; "node"?: NodeName };
 export type CapacityGetResponse = { "sampled_at": Timestamp; "cpu_used_fraction": Fraction; "cpu_core_count": number; "memory_used_fraction": Fraction; "memory_used_bytes": ByteCount; "memory_total_bytes": ByteCount; "swap_used_bytes": ByteCount; "live_agent_count": number; "trend": CapacityTrend; "session_slots"?: SessionSlots };
 

@@ -75,10 +75,10 @@
     },
     "ProviderModels": {
       "type": "object",
-      "$comment": "KAI-242: one installed CLI's own model catalog, in its order. Codex: codex debug models (else its models_cache.json). Claude: the SDK handshake's model list. Kimi: the models in its config.toml. Copilot: its SDK server's models.list. Antigravity: agy models, while signed in. Gemini CLI has no such list.",
+      "$comment": "KAI-242: one installed CLI's own model catalog, in its order. Codex: codex debug models (else its models_cache.json). Claude: the SDK handshake's model list. Kimi: the models in its config.toml. Copilot: its SDK server's models.list. Antigravity: agy models, while signed in. OpenCode: opencode models. Gemini CLI has no such list.",
       "properties": {
-        "provider": { "enum": ["claude", "codex", "kimi", "copilot", "gemini", "antigravity"] },
-        "models": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "#/$defs/ProviderModel" } },
+        "provider": { "enum": ["claude", "codex", "kimi", "copilot", "gemini", "antigravity", "opencode"] },
+        "models": { "type": "array", "minItems": 1, "maxItems": 500, "items": { "$ref": "#/$defs/ProviderModel" } },
         "observed_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
         "stale": { "type": "boolean", "$comment": "The latest read failed, or the CLI was updated since; models is the newest list at hand." }
       },
@@ -95,7 +95,7 @@
       "type": "object",
       "properties": {
         "providers": { "type": "array", "items": { "$ref": "#/$defs/ProviderModels" }, "maxItems": 8, "$comment": "CLIs whose catalog was read at least once." },
-        "unread": { "type": "array", "items": { "enum": ["claude", "codex", "kimi", "copilot", "gemini", "antigravity"] }, "maxItems": 8, "$comment": "Installed CLIs with no list yet: signed out, failing, or still being read. A client keeps the list it had." }
+        "unread": { "type": "array", "items": { "enum": ["claude", "codex", "kimi", "copilot", "gemini", "antigravity", "opencode"] }, "maxItems": 8, "$comment": "Installed CLIs with no list yet: signed out, failing, or still being read. A client keeps the list it had." }
       },
       "required": ["providers", "unread"]
     },

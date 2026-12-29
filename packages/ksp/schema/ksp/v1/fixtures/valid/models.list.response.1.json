@@ -34,6 +34,18 @@
         ],
         "observed_at": "2026-12-16T23:13:57.000Z",
         "stale": true
+      },
+      {
+        "provider": "opencode",
+        "models": [
+          {
+            "model": "opencode/deepseek-v4.1-flash-free",
+            "label": "deepseek v4.1 flash free",
+            "efforts": []
+          }
+        ],
+        "observed_at": "2026-12-16T23:13:57.000Z",
+        "stale": false
       }
     ],
     "unread": [

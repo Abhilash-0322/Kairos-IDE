@@ -65,7 +65,7 @@ function fakeHome(t, scripts) {
   mkdirSync(bin, { recursive: true });
   const write = (name, source) => { writeFileSync(join(bin, name), `#!${process.execPath}\n${source}`); chmodSync(join(bin, name), 0o755); };
   for (const [name, source] of Object.entries(scripts)) write(name, source);
-  return { home, write, env: { HOME: home, PATH: "/usr/bin:/bin", CLAUDECODE: "1", CLAUDE_CODE_ENTRYPOINT: "cli" } };
+  return { home, write, env: { HOME: home, PATH: bin, CLAUDECODE: "1", CLAUDE_CODE_ENTRYPOINT: "cli" } };
 }
 const listed = ({ providers }, provider) => providers.find((r) => r.provider === provider);
 const NONE = { systemDirs: [] };
