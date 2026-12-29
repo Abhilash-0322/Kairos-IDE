@@ -119,9 +119,9 @@ export function WaterDetails() {
       ) : null}
       {water.fish ? (
         <SettingToggle label="Pixel fish" checked={water.pixelFish}
-          detail="Swim in pixels, and paint your own." onChange={(pixelFish) => waterPrefs.update({ pixelFish })} />
+          detail="Switch the canvas and swimming fish between smooth and higher-def pixel art." onChange={(pixelFish) => waterPrefs.update({ pixelFish })} />
       ) : null}
-      {water.fish && water.pixelFish ? <FishStudio color={water.fishColor} /> : null}
+      {water.fish ? <FishStudio color={water.fishColor} mode={water.pixelFish ? "pixel" : "smooth"} /> : null}
     </div>
   );
 }

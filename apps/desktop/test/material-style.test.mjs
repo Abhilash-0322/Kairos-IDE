@@ -90,10 +90,28 @@ test("stored fish are checked: size, colors, names, and duplicates", () => {
   for (const raw of [null, "{", "{}", "[null]"]) assert.deepEqual(parsePatterns(raw), []);
 });
 
-test("the template is a whole fish, and its runs cover every painted cell once", () => {
+test("the template is a whole symmetric top-down fish (36x23), and its runs cover every painted cell once", () => {
   const cells = templateCells("#ff7a3c");
+  assert.equal(FISH_W, 36);
+  assert.equal(FISH_H, 23);
   assert.equal(cells.length, FISH_W * FISH_H);
   assert.equal(fishRuns(cells).reduce((n, [, , w]) => n + w, 0), cells.filter((c) => c !== null).length);
+  for (let y = 0; y < Math.floor(FISH_H / 2); y += 1) {
+    for (let x = 0; x < FISH_W; x += 1) {
+      assert.equal(cells[y * FISH_W + x], cells[(FISH_H - 1 - y) * FISH_W + x], `top-down symmetry at (${x},${y})`);
+    }
+  }
+});
+
+test("smooth painted fish are validated and stored alongside pixel fish", () => {
+  const tinyPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  const storage = new MemoryStore(), store = new FishStore(storage);
+  assert.equal(store.save({ id: "s1", name: "Koi", mode: "smooth", cells: [], image: tinyPng }), true);
+  assert.equal(store.save({ id: "s2", name: "Bad", mode: "smooth", cells: [], image: "https://evil.example/x.png" }), false);
+  assert.equal(store.save({ id: "s3", name: "Svg", mode: "smooth", cells: [], image: "data:image/svg+xml;base64,PHN2Zz4=" }), false);
+  assert.equal(store.save(pattern("p1", "Pixel")), true);
+  const reread = new FishStore(storage).current;
+  assert.deepEqual(reread.map((p) => [p.id, p.mode ?? "pixel"]), [["s1", "smooth"], ["p1", "pixel"]]);
 });
 
 test("the Liquid Metal highlight is cut out of the pane, has no CSS animation, and follows intensity", () => {
@@ -106,9 +124,11 @@ test("the Liquid Metal highlight is cut out of the pane, has no CSS animation, a
   assert.equal(light(100, "halo"), 0);
 });
 
-test("the settings offer a main color, and a fish to paint", () => {
+test("the settings offer a main color, and a unified fish canvas for pixel and smooth fish", () => {
   const jade = renderToStaticMarkup(createElement(MaterialDetails, { id: "jade" }));
   for (const text of ["Main color", 'aria-label="Jade"', "stay green"]) assert.ok(jade.includes(text), text);
-  const studio = renderToStaticMarkup(createElement(FishStudio, { color: "#ff7a3c" }));
-  for (const text of ["Name this fish", "Save fish", "Eraser", "Template"]) assert.ok(studio.includes(text), text);
+  const pixelStudio = renderToStaticMarkup(createElement(FishStudio, { color: "#ff7a3c", mode: "pixel" }));
+  for (const text of ["Name this fish", "Save fish", "Eraser", "Brush", "Mirror", "Template", "Clear", "36 × 23"]) assert.ok(pixelStudio.includes(text), text);
+  const smoothStudio = renderToStaticMarkup(createElement(FishStudio, { color: "#ff7a3c", mode: "smooth" }));
+  for (const text of ["fish-canvas-smooth", "Name this fish", "Save fish", "Eraser", "Brush", "Mirror", "Template", "Clear", "smooth canvas"]) assert.ok(smoothStudio.includes(text), text);
 });

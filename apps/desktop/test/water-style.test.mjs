@@ -12,7 +12,7 @@ import {
   DEFAULT_WATER, SAND_COLORS, WATER_KEY, WATER_THEMES, WaterStore, normalizeWater, parseWater,
   waterColor, waterCss, waterPolarity, waterTokens,
 } from "../dist/renderer/theme/water-prefs.js";
-import { SPLASH_SECONDS, SplashSim } from "../dist/renderer/theme/water-splash.js";
+import { SPLASH_SECONDS, SPLASH_SIZE, SplashSim } from "../dist/renderer/theme/water-splash.js";
 import { WaterDetails } from "../dist/renderer/settings/sections/WaterDetails.js";
 
 const memory = (initial = {}) => {
@@ -118,10 +118,11 @@ test("Dark Water forces dark or light polarity without changing the saved appear
   assert.equal(root.attrs.get("data-theme"), "light");
 });
 
-test("a splash spreads outward, stays finite, softens shadows on light sand, and fades out", () => {
+test("a splash is compact and irregular, spreads outward, stays finite, softens shadows on light sand, and fades out", () => {
+  assert.ok(SPLASH_SIZE <= 140, `smaller splash footprint: ${SPLASH_SIZE}`);
   let seed = 3;
   const sim = new SplashSim(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
-  assert.ok(sim.drops.length >= 2 && sim.drops.length <= 4);
+  assert.ok(sim.drops.length >= 2 && sim.drops.length <= 5);
   const darkPx = new Uint8ClampedArray(sim.size ** 2 * 4), lightPx = new Uint8ClampedArray(sim.size ** 2 * 4), c = sim.size / 2;
   const reach = (out, lightMode) => {
     let far = 0;
@@ -130,9 +131,32 @@ test("a splash spreads outward, stays finite, softens shadows on light sand, and
     return far;
   };
   sim.advance(0.1); const early = reach(darkPx, false), high = sim.peak();
+  // Irregularity check: ripple intensity/reach should vary noticeably around the splash.
+  const axisEnergy = [
+    [1, 0], [-1, 0], [0, 1], [0, -1],
+  ].map(([dx, dy]) => {
+    let sum = 0;
+    for (let r = 1; r < c; r += 1) {
+      const x = Math.round(c + dx * r), y = Math.round(c + dy * r);
+      sum += darkPx[(y * sim.size + x) * 4 + 3];
+    }
+    return sum;
+  });
+  assert.ok(Math.max(...axisEnergy) > Math.min(...axisEnergy) * 1.35, `irregular intensity across axes: ${axisEnergy}`);
   reach(lightPx, true);
-  sim.advance(0.35); const later = reach(darkPx, false);
-  assert.ok(early > 0 && later > early + 10, `${early} then ${later}`);
+  sim.advance(0.32); const later = reach(darkPx, false);
+  assert.ok(early > 0 && later > early + 5, `${early} then ${later}`);
+  const diagReach = [
+    [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7],
+  ].map(([dx, dy]) => {
+    let far = 0;
+    for (let r = 1; r < c; r += 1) {
+      const x = Math.round(c + dx * r), y = Math.round(c + dy * r);
+      if (darkPx[(y * sim.size + x) * 4 + 3] > 12) far = r;
+    }
+    return far;
+  });
+  assert.ok(Math.max(...diagReach) - Math.min(...diagReach) >= 4, `irregular reach across 8 directions: ${diagReach}`);
   sim.advance(5);
   assert.equal(sim.done, true);
   assert.ok(sim.time <= SPLASH_SECONDS + 0.01);

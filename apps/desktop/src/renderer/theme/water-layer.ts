@@ -3,7 +3,11 @@
 // second, over everything and deaf to the pointer, holds the splashes. In the lagoon, algae light
 // up behind the cursor (water-wake.ts). Nothing else runs between clicks unless fish are on. Reduce Motion stops both; Opaque backgrounds hides the layer.
 import { appearancePrefs } from "./appearance-prefs.js";
-import { FISH_H, FISH_TAIL, FISH_W, fishPatterns, fishRuns, templateCells, type Cells } from "./fish-patterns.js";
+import {
+  FISH_H, FISH_TAIL, FISH_W, SMOOTH_BODY_PATH, SMOOTH_FINS_PATH, SMOOTH_H, SMOOTH_HINGE_X,
+  SMOOTH_ORIGIN_X, SMOOTH_ORIGIN_Y, SMOOTH_TAIL_PATH, SMOOTH_W,
+  fishPatterns, fishRuns, patternMode, templateCells, type Cells,
+} from "./fish-patterns.js";
 import { playSplash } from "./water-splash.js";
 import { DEFAULT_SAND_COLOR, WATER_THEMES, waterPrefs, waterShadowColor, waterThemeById, type WaterThemeId } from "./water-prefs.js";
 import { Wake } from "./water-wake.js";
@@ -46,15 +50,18 @@ export function waterMotes(size = 700, count = 34): string {
 
 const SVG = "http://www.w3.org/2000/svg";
 const FISH_SIZES = [1.05, 0.8, 0.9, 0.66, 0.74, 0.58];
-const TAIL = "M0 0C-8-3-14-10-23-9-17-3-17 3-23 9-14 10-8 3 0 0Z";
-const BODY: readonly [string, string][] = [
-  ["M13-6C9-14 1-18-4-16 0-12 3-9 5-7ZM13 6C9 14 1 18-4 16 0 12 3 9 5 7Z", ".55"],
-  ["M31 0C24-9 5-10-11-3.6L-17 0-11 3.6C5 10 24 9 31 0Z", "1"],
-];
+const TAIL_HINGE_LOCAL = SMOOTH_HINGE_X - SMOOTH_ORIGIN_X;
+const PIXEL_HINGE_LOCAL = FISH_TAIL - FISH_W / 2;
 /** Containers with no fill of their own: where water shows, and so where fish head. */
 const OPEN_WATER = ".shell, .shell-sidebar, .shell-content, .shell-toolbar, .queue-rail, .fq-list, .sv, .sv-grid, .settings-page, .settings-scroll, .compact-queue, body, html";
 
+type FishSpec =
+  | { kind: "classic"; size: number }
+  | { kind: "pixel"; cells: Cells }
+  | { kind: "smooth"; image: string };
 type Fish = { el: SVGSVGElement; tail: SVGElement; pixel: boolean; z: number; x: number; y: number; a: number; tx: number; ty: number; beat: number; rush: number };
+
+let fishClipSeq = 0;
 
 function path(d: string, opacity: string): SVGPathElement {
   const el = document.createElementNS(SVG, "path");
@@ -62,7 +69,7 @@ function path(d: string, opacity: string): SVGPathElement {
   return el;
 }
 
-/** A painted fish, seen from the side: its body, and a tail that wags one pixel. */
+/** A painted top-down pixel fish: its body and pectoral fins, plus a tail that wags around its hinge. */
 function drawPixels(el: SVGSVGElement, cells: Cells): SVGGElement {
   const group = (from: number, to: number) => {
     const g = document.createElementNS(SVG, "g");
@@ -79,6 +86,44 @@ function drawPixels(el: SVGSVGElement, cells: Cells): SVGGElement {
   return tail;
 }
 
+/** A painted smooth top-down fish: PNG clipped to tail and body+fins so the tail wags smoothly. */
+function drawSmoothPainted(el: SVGSVGElement, image: string): SVGGElement {
+  const seq = (fishClipSeq += 1);
+  const tailId = `kw-ft-${seq}`, bodyId = `kw-fb-${seq}`;
+  const defs = document.createElementNS(SVG, "defs");
+  const makeClip = (id: string, paths: readonly string[]) => {
+    const cp = document.createElementNS(SVG, "clipPath");
+    cp.setAttribute("id", id);
+    for (const d of paths) {
+      const p = document.createElementNS(SVG, "path");
+      p.setAttribute("d", d);
+      p.setAttribute("transform", `translate(${-SMOOTH_ORIGIN_X} ${-SMOOTH_ORIGIN_Y})`);
+      cp.append(p);
+    }
+    return cp;
+  };
+  defs.append(makeClip(tailId, [SMOOTH_TAIL_PATH]), makeClip(bodyId, [SMOOTH_FINS_PATH, SMOOTH_BODY_PATH]));
+  const makeImg = () => {
+    const img = document.createElementNS(SVG, "image");
+    img.setAttribute("href", image);
+    img.setAttribute("x", String(-SMOOTH_ORIGIN_X));
+    img.setAttribute("y", String(-SMOOTH_ORIGIN_Y));
+    img.setAttribute("width", String(SMOOTH_W));
+    img.setAttribute("height", String(SMOOTH_H));
+    return img;
+  };
+  const tail = document.createElementNS(SVG, "g");
+  const tailClip = document.createElementNS(SVG, "g");
+  tailClip.setAttribute("clip-path", `url(#${tailId})`);
+  tailClip.append(makeImg());
+  tail.append(tailClip);
+  const body = document.createElementNS(SVG, "g");
+  body.setAttribute("clip-path", `url(#${bodyId})`);
+  body.append(makeImg());
+  el.append(defs, tail, body);
+  return tail;
+}
+
 class Shoal {
   #kind = "";
   #fish: Fish[] = [];
@@ -88,18 +133,28 @@ class Shoal {
   readonly #still: () => boolean;
   constructor(host: HTMLElement, still: () => boolean) { this.#host = host; this.#still = still; }
 
-  /** `painted`: null for smooth fish, else one pixel fish per entry. */
-  set(on: boolean, painted: readonly Cells[] | null = null): void {
-    const kind = on ? JSON.stringify(painted) : "";
+  set(on: boolean, specs: readonly FishSpec[]): void {
+    const kind = on ? JSON.stringify(specs) : "";
     if (kind !== this.#kind) { cancelAnimationFrame(this.#frame); this.#frame = 0; this.#host.replaceChildren(); this.#fish = []; this.#kind = kind; }
     if (!on) return;
     if (this.#fish.length === 0) {
-      this.#fish = (painted ?? FISH_SIZES).map((spec, i) => {
-        const el = document.createElementNS(SVG, "svg"), pixel = typeof spec !== "number", z = pixel ? 3 - (i % 3) * 0.5 : spec;
+      this.#fish = specs.map((spec, i) => {
+        const el = document.createElementNS(SVG, "svg");
+        const pixel = spec.kind === "pixel";
+        const z = spec.kind === "classic" ? spec.size : pixel ? 1.48 - (i % 3) * 0.18 : 1 - (i % 3) * 0.14;
         el.setAttribute("class", pixel ? "kw-fish kw-pixel" : "kw-fish");
         let tail: SVGElement;
-        if (pixel) tail = drawPixels(el, spec);
-        else { tail = path(TAIL, ".62"); el.append(tail, ...BODY.map(([d, o]) => path(d, o))); }
+        if (spec.kind === "pixel") tail = drawPixels(el, spec.cells);
+        else if (spec.kind === "smooth") tail = drawSmoothPainted(el, spec.image);
+        else {
+          const tx = `translate(${-SMOOTH_ORIGIN_X} ${-SMOOTH_ORIGIN_Y})`;
+          const tPath = path(SMOOTH_TAIL_PATH, ".62"); tPath.setAttribute("transform", tx);
+          const fPath = path(SMOOTH_FINS_PATH, ".55"); fPath.setAttribute("transform", tx);
+          const bPath = path(SMOOTH_BODY_PATH, "1"); bPath.setAttribute("transform", tx);
+          tail = document.createElementNS(SVG, "g");
+          tail.append(tPath);
+          el.append(tail, fPath, bPath);
+        }
         this.#host.append(el);
         const fish: Fish = { el, tail, pixel, z, x: 0, y: 0, a: Math.random() * 6.28, tx: 0, ty: 0, beat: Math.random() * 6, rush: 0 };
         this.#aim(fish); fish.x = fish.tx; fish.y = fish.ty; this.#aim(fish); this.#place(fish);
@@ -121,15 +176,14 @@ class Shoal {
     }
   }
   #place(f: Fish): void {
+    // Top-down view for both pixel and smooth fish: full 360° swim rotation + side-to-side tail wag.
+    f.el.style.transform = `translate(${f.x.toFixed(1)}px, ${f.y.toFixed(1)}px) rotate(${f.a.toFixed(3)}rad) scale(${f.z})`;
     if (f.pixel) {
-      // Side view: it turns by mirroring, and never swims belly up.
-      const back = Math.cos(f.a) < 0, tilt = Math.max(-0.35, Math.min(0.35, Math.asin(Math.sin(f.a)) * 0.5));
-      f.el.style.transform = `translate(${Math.round(f.x)}px, ${Math.round(f.y)}px) scaleX(${back ? -1 : 1}) rotate(${tilt.toFixed(2)}rad) scale(${f.z})`;
-      f.tail.setAttribute("transform", `translate(0 ${Math.sin(f.beat) > 0.35 ? 1 : Math.sin(f.beat) < -0.35 ? -1 : 0})`);
+      const deg = Math.round(Math.sin(f.beat) * 3) * 6;
+      f.tail.setAttribute("transform", `rotate(${deg} ${PIXEL_HINGE_LOCAL} 0)`);
       return;
     }
-    f.el.style.transform = `translate(${f.x.toFixed(1)}px, ${f.y.toFixed(1)}px) rotate(${f.a.toFixed(3)}rad) scale(${f.z})`;
-    f.tail.setAttribute("transform", `translate(-14 0) rotate(${(Math.sin(f.beat) * 20).toFixed(1)})`);
+    f.tail.setAttribute("transform", `rotate(${(Math.sin(f.beat) * 20).toFixed(1)} ${TAIL_HINGE_LOCAL} 0)`);
   }
   readonly #swim = (t: number): void => {
     if (this.#still()) { this.#frame = 0; return; }
@@ -144,7 +198,8 @@ class Shoal {
       const want = Math.atan2(f.ty - f.y, f.tx - f.x) - f.a, turn = Math.atan2(Math.sin(want), Math.cos(want));
       const most = (f.rush > 0 ? 7 : 1.7) * dt;
       f.a += Math.max(-most, Math.min(most, turn));
-      const speed = 30 * (1.3 - (f.pixel ? f.z / 3 : f.z) * 0.35) * (1 + f.rush * 4) * (Math.abs(turn) > 1 ? 0.6 : 1);
+      const sizeNorm = f.pixel ? f.z / 1.48 : f.z;
+      const speed = 30 * (1.3 - sizeNorm * 0.35) * (1 + f.rush * 4) * (Math.abs(turn) > 1 ? 0.6 : 1);
       f.x += Math.cos(f.a) * speed * dt; f.y += Math.sin(f.a) * speed * dt; f.beat += dt * (4 + speed * 0.09);
       this.#place(f);
     }
@@ -169,7 +224,7 @@ export function startWaterLayer(): () => void {
 
   const sync = () => {
     const p = waterPrefs.current, on = waterPrefs.active && !appearancePrefs.current.opaque;
-    if (!on) { shoal.set(false); wake.clear(); layer.remove(); over.remove(); root.removeAttribute(WATER_ATTRIBUTE); return; }
+    if (!on) { shoal.set(false, []); wake.clear(); layer.remove(); over.remove(); root.removeAttribute(WATER_ATTRIBUTE); return; }
     const theme = waterThemeById(p.theme) ?? WATER_THEMES[0]!;
     const paintKey = `${p.theme}:${p.theme === "sand" ? p.sandColor : ""}`;
     if (painted !== paintKey) {
@@ -185,8 +240,15 @@ export function startWaterLayer(): () => void {
     if (!layer.isConnected) { document.body.prepend(layer); document.body.append(over); }
     root.setAttribute(WATER_ATTRIBUTE, "on");
     if (p.theme !== "lagoon" || !p.wake || still()) wake.clear();
-    const mine = fishPatterns.current.map((f) => f.cells);
-    shoal.set(p.fish, !p.pixelFish ? null : mine.length > 0 ? mine : Array.from({ length: 4 }, () => templateCells(p.fishColor)));
+    const saved = fishPatterns.current;
+    const specs: FishSpec[] = p.pixelFish
+      ? (saved.filter((f) => patternMode(f) === "pixel").length > 0
+        ? saved.filter((f) => patternMode(f) === "pixel").map((f) => ({ kind: "pixel" as const, cells: f.cells }))
+        : Array.from({ length: 4 }, () => ({ kind: "pixel" as const, cells: templateCells(p.fishColor) })))
+      : (saved.filter((f) => patternMode(f) === "smooth" && f.image !== undefined).length > 0
+        ? saved.filter((f) => patternMode(f) === "smooth" && f.image !== undefined).map((f) => ({ kind: "smooth" as const, image: f.image! }))
+        : FISH_SIZES.map((size) => ({ kind: "classic" as const, size })));
+    shoal.set(p.fish, specs);
   };
   const splash = (event: PointerEvent) => {
     const p = waterPrefs.current;
@@ -218,6 +280,6 @@ export function startWaterLayer(): () => void {
     document.removeEventListener("pointermove", stir, { capture: true });
     wake.clear();
     media?.removeEventListener("change", sync);
-    shoal.set(false); layer.remove(); over.remove(); root.removeAttribute(WATER_ATTRIBUTE);
+    shoal.set(false, []); layer.remove(); over.remove(); root.removeAttribute(WATER_ATTRIBUTE);
   };
 }
