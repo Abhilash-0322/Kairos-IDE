@@ -13,13 +13,13 @@ import { isMaterial, materialPrefs, startMaterialLayer } from "./material-prefs.
 import { startMetalDrift } from "./metal-drift.js";
 import { surfaceStylePrefs } from "./surface-style.js";
 import { startWaterLayer } from "./water-layer.js";
-import { waterPrefs } from "./water-prefs.js";
+import { waterPrefs, waterPolarity } from "./water-prefs.js";
 
-// KAI-352: Dark Water is dark in both appearances and brings its own colors.
+// KAI-352: Dark Water brings its own colors (dark for hadal/abyss/lagoon, light for sand).
 const applyWater = () => {
   const on = surfaceStylePrefs.current === "dark-water";
   waterPrefs.setActive(on);
-  appearancePrefs.force(on ? "dark" : null);
+  appearancePrefs.force(on ? waterPolarity(waterPrefs.current) : null);
 };
 
 // Letterpress and jade bring their own background, fitted to one main color.
@@ -41,6 +41,7 @@ startWaterLayer();
 startMaterialLayer(appearancePrefs);
 startMetalDrift();
 surfaceStylePrefs.subscribe(applyWater);
+waterPrefs.subscribe(applyWater);
 surfaceStylePrefs.subscribe(applyMaterial);
 materialPrefs.subscribe(applyMaterial);
 surfaceStylePrefs.subscribe(() => backgroundPrefs.setGlassStyle(surfaceStylePrefs.current === "glass"));

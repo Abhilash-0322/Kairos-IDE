@@ -19,7 +19,7 @@ export const DEFAULT_SURFACE_STYLE: SurfaceStyleId = "standard";
 export const SURFACE_STYLES: readonly SurfaceStylePreset[] = [
   { id: "standard", label: "Standard", detail: "Solid surface in your chosen background color" },
   { id: "glass", label: "Liquid Glass", detail: "See-through tinted glass over the apps behind", glass: true },
-  { id: "dark-water", label: "Dark Water", detail: "Flat dark panes over still water that splashes when you click" },
+  { id: "dark-water", label: "Dark Water", detail: "Calm dark or sunlit sand water with ripples, splashes, and optional fish" },
   { id: "letterpress", label: "Cotton Letterpress", detail: "Panes pressed into thick rag paper, in a color you choose" },
   { id: "jade", label: "Smoked Jade", detail: "Polished stone lit from behind, with green veins" },
 ];

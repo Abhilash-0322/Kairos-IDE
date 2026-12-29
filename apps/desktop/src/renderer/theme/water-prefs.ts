@@ -1,23 +1,30 @@
-// KAI-352: Settings › Appearance › Style › Dark Water. Three waters under flat gray panes:
+// KAI-352: Settings › Appearance › Style › Dark Water. Four waters under flat panes:
 //   hadal   black water, white and gray highlight (the default)
 //   abyss   deep navy with one thin line of light
 //   lagoon  dark teal with a few points of light
+//   sand    light warm sand with subtle sunlit water shadows (adjustable sand color)
 // Kept per device, like surface-style.ts. While Dark Water is the style, this module writes one
-// stylesheet with its tokens; water-layer.ts draws the water behind the shell. The water is dark
-// in both appearances, so appearance-boot.ts forces the dark theme for as long as it is on.
+// stylesheet with its tokens; water-layer.ts draws the water behind the shell. appearance-boot.ts
+// forces dark for hadal/abyss/lagoon and light for sand while the style is on.
 import {
-  browserStorage, documentRoot, documentSink, isHex, neutralTokens, rgba, type NeutralTokens, type Root, type Storage, type StyleSink,
+  browserStorage, documentRoot, documentSink, hexToOklch, isHex, neutralTokens, oklchToHex, rgba,
+  type Mode, type NeutralTokens, type Root, type Storage, type StyleSink,
 } from "./background-theme.js";
-import { highlightTokens } from "./highlight-color.js";
+import { contrast, highlightTokens } from "./highlight-color.js";
 
-export type WaterThemeId = "hadal" | "abyss" | "lagoon";
+export type WaterThemeId = "hadal" | "abyss" | "lagoon" | "sand";
+export type WaterMotion = "still" | "calm" | "alive";
+export const WATER_MOTIONS: readonly WaterMotion[] = ["still", "calm", "alive"];
+export const WATER_MOTION_LABELS: Readonly<Record<WaterMotion, string>> = { still: "Still", calm: "Calm", alive: "Alive" };
+
 export type WaterTheme = {
   id: WaterThemeId; label: string; detail: string;
-  /** The gray that panes, cards, and terminals step up from. */
+  polarity: Mode;
+  /** The base surface that panes, cards, and terminals step from. */
   pane: string;
-  /** The water itself, and the light in it. */
+  /** The water itself, and the light/shadow tint in it. */
   water: string; light: string;
-  /** Strength of the light pattern, 0 to 1. */
+  /** Strength of the light/shadow pattern, 0 to 1. */
   pattern: number;
   /** The highlight used while "Match highlight to the water" is on. */
   highlight: string;
@@ -25,18 +32,31 @@ export type WaterTheme = {
   splash: string;
 };
 
+export const DEFAULT_SAND_COLOR = "#ebe1ce";
+export const SAND_COLORS: readonly { label: string; color: string }[] = [
+  { label: "Warm sand", color: "#ebe1ce" },
+  { label: "Chalk white", color: "#f3f1ec" },
+  { label: "Sea salt", color: "#e6efec" },
+  { label: "Shell blush", color: "#efe6e9" },
+];
+
 export const WATER_THEMES: readonly WaterTheme[] = [
-  { id: "hadal", label: "Hadal Black", detail: "Black water with a white and gray highlight", pane: "#101011", water: "#030304", light: "#8b9095", pattern: 0.15, highlight: "#d4d6d9", splash: "#e4e7ea" },
-  { id: "abyss", label: "Abyssal Trench", detail: "Deep navy with one thin line of light", pane: "#0f1012", water: "#0a1120", light: "#2b8f98", pattern: 0.16, highlight: "#6c9cff", splash: "#b9d3ff" },
-  { id: "lagoon", label: "Bioluminescent Lagoon", detail: "Dark teal with a few points of light", pane: "#0f1111", water: "#04262f", light: "#24cdbd", pattern: 0.2, highlight: "#35dcc6", splash: "#b4fff2" },
+  { id: "hadal", label: "Hadal Black", detail: "Black water with a white and gray highlight", polarity: "dark", pane: "#101011", water: "#030304", light: "#8b9095", pattern: 0.15, highlight: "#d4d6d9", splash: "#e4e7ea" },
+  { id: "abyss", label: "Abyssal Trench", detail: "Deep navy with one thin line of light", polarity: "dark", pane: "#0f1012", water: "#0a1120", light: "#2b8f98", pattern: 0.16, highlight: "#6c9cff", splash: "#b9d3ff" },
+  { id: "lagoon", label: "Bioluminescent Lagoon", detail: "Dark teal with a few points of light", polarity: "dark", pane: "#0f1111", water: "#04262f", light: "#24cdbd", pattern: 0.2, highlight: "#35dcc6", splash: "#b4fff2" },
+  { id: "sand", label: "Warm Sand", detail: "Light warm sand with very subtle water shadows", polarity: "light", pane: "#f5efe2", water: DEFAULT_SAND_COLOR, light: "#9a8668", pattern: 0.11, highlight: "#6d5538", splash: "#ffffff" },
 ];
 export const waterThemeById = (id: unknown): WaterTheme | undefined => WATER_THEMES.find((t) => t.id === id);
 
 export type WaterPrefs = {
   theme: WaterThemeId;
-  /** "Darker, less water", 0 to 100: darkens the panes and the water, and fades the light in it. */
+  /** "Darker, less water" (0 to 100) on dark waters; subtle shadow strength on Warm Sand. */
   depth: number;
-  /** Panes let the water show through, at `paneOpacity` (10 to 100). */
+  /** Ambient drift of the water caustics/motes (stopped by Reduce Motion). */
+  motion: WaterMotion;
+  /** Adjustable water color used by Warm Sand. */
+  sandColor: string;
+  /** Panes and terminals let the water show through, at `paneOpacity` (10 to 100). */
   glass: boolean;
   paneOpacity: number;
   splash: boolean;
@@ -52,7 +72,9 @@ export type WaterPrefs = {
 
 export const WATER_KEY = "kairos.appearance.water";
 export const DEFAULT_WATER: WaterPrefs = {
-  theme: "hadal", depth: 0, glass: false, paneOpacity: 80, splash: true, matchHighlight: true, wake: true, fish: false, fishColor: "#ff7a3c", pixelFish: false,
+  theme: "hadal", depth: 0, motion: "calm", sandColor: DEFAULT_SAND_COLOR,
+  glass: false, paneOpacity: 65, splash: true, matchHighlight: true, wake: true,
+  fish: false, fishColor: "#ff7a3c", pixelFish: false,
 };
 export const FISH_COLORS: readonly { label: string; color: string }[] = [
   { label: "Koi orange", color: "#ff7a3c" }, { label: "Pearl", color: "#e6eaee" }, { label: "Gold", color: "#efb63a" },
@@ -66,9 +88,14 @@ export function normalizeWater(raw: unknown): WaterPrefs {
   const num = (value: unknown, fallback: number, min: number, max: number) =>
     typeof value === "number" && Number.isFinite(value) ? Math.round(Math.min(max, Math.max(min, value))) : fallback;
   const flag = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
+  const motion = typeof r["motion"] === "string" && (WATER_MOTIONS as readonly string[]).includes(r["motion"])
+    ? r["motion"] as WaterMotion
+    : d.motion;
   return {
     theme: waterThemeById(r["theme"])?.id ?? d.theme,
     depth: num(r["depth"], d.depth, 0, 100),
+    motion,
+    sandColor: isHex(r["sandColor"]) ? (r["sandColor"] as string).toLowerCase() : d.sandColor,
     glass: flag(r["glass"], d.glass),
     paneOpacity: num(r["paneOpacity"], d.paneOpacity, 10, 100),
     splash: flag(r["splash"], d.splash),
@@ -88,34 +115,73 @@ const same = (a: WaterPrefs, b: WaterPrefs) => (Object.keys(DEFAULT_WATER) as (k
 const darken = (hex: string, by: number) =>
   `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - by)).toString(16).padStart(2, "0")).join("")}`;
 
-/** The opaque neutral tokens. The darkest setting keeps a trace of gray, so panes never vanish into the water. */
+/** Polarity of the active water theme: light for Warm Sand, dark for the other three. */
+export const waterPolarity = (prefs: WaterPrefs): Mode => (waterThemeById(prefs.theme) ?? WATER_THEMES[0]!).polarity;
+
+/** Keeps a custom sand color in a soft light range so dark ink stays crisp and legible. */
+function sandPaneBase(sandHex: string): string {
+  const { L, C, h } = hexToOklch(sandHex);
+  return oklchToHex({ L: Math.min(0.97, Math.max(0.88, L + 0.035)), C: Math.min(0.035, C * 0.65), h });
+}
+
+/** Derives a subtle darker shadow hue from the sand color for light-mode water caustics. */
+export function waterShadowColor(sandHex: string): string {
+  const { L, C, h } = hexToOklch(sandHex);
+  return oklchToHex({ L: Math.max(0.45, L - 0.30), C: Math.min(0.06, C * 1.15 + 0.008), h });
+}
+
+/** The opaque neutral tokens. Dark waters step up from charcoal; Warm Sand steps gently on light sand with guaranteed contrast. */
 export function waterTokens(prefs: WaterPrefs): NeutralTokens {
   const theme = waterThemeById(prefs.theme) ?? WATER_THEMES[0]!;
+  if (theme.polarity === "light") {
+    const base = neutralTokens(sandPaneBase(prefs.sandColor));
+    const water = waterColor(prefs);
+    const grounds = [base.bg, base.surface, base["surface-2"], water];
+    const lch = hexToOklch(base["text-muted"]);
+    let muted = base["text-muted"];
+    let L = lch.L;
+    while (grounds.some((g) => contrast(muted, g) < 4.65) && L > 0.1) {
+      L = Math.max(0.1, L - 0.015);
+      muted = oklchToHex({ ...lch, L });
+    }
+    return { ...base, "text-muted": muted, "agent-idle": muted, "priority-low": muted };
+  }
   return neutralTokens(darken(theme.pane, (prefs.depth / 100) * 0.6));
 }
 
-/** The water's color after "Darker, less water". */
-export const waterColor = (prefs: WaterPrefs) => darken((waterThemeById(prefs.theme) ?? WATER_THEMES[0]!).water, prefs.depth / 100);
+/** The water's background color after depth/shadow adjustment. */
+export const waterColor = (prefs: WaterPrefs): string => {
+  const theme = waterThemeById(prefs.theme) ?? WATER_THEMES[0]!;
+  if (theme.polarity === "light") {
+    const { L, C, h } = hexToOklch(prefs.sandColor);
+    return oklchToHex({ L: Math.max(0.80, Math.min(0.96, L - (prefs.depth / 100) * 0.04)), C: Math.min(0.06, C), h });
+  }
+  return darken(theme.water, prefs.depth / 100);
+};
 
 const SEE_THROUGH = ["sidebar-bg", "surface", "surface-2", "surface-hover", "surface-sunken"] as const;
 
 export function waterCss(prefs: WaterPrefs): string {
   const theme = waterThemeById(prefs.theme) ?? WATER_THEMES[0]!;
+  const polarity = theme.polarity;
   const t = waterTokens(prefs);
   const { "chrome-solid": solidChrome, ...tokens } = t;
+  const fx = polarity === "light"
+    ? Math.round((0.55 + (prefs.depth / 100) * 0.75) * 100) / 100
+    : Math.round((1 - prefs.depth / 100) * 100) / 100;
   const vars: Record<string, string> = {
     ...tokens,
-    ...(prefs.matchHighlight ? highlightTokens(theme.highlight, "dark", { bg: t.bg, surface: t["surface-2"] }) : {}),
+    ...(prefs.matchHighlight ? highlightTokens(theme.highlight, polarity, { bg: t.bg, surface: t["surface-2"] }) : {}),
     "water-color": waterColor(prefs),
-    "water-fx": String(Math.round((1 - prefs.depth / 100) * 100) / 100),
-    "water-line": rgba(theme.splash, 0.1),
+    "water-fx": String(fx),
+    "water-line": rgba(polarity === "light" ? waterShadowColor(prefs.sandColor) : theme.splash, polarity === "light" ? 0.14 : 0.1),
     "water-chrome": rgba(solidChrome, 0.55),
     "water-float": t.surface,
     "water-pane": rgba(t.bg, prefs.paneOpacity / 100),
   };
   const text = (values: Record<string, string>) => Object.entries(values).map(([k, v]) => `--fq-${k}: ${v};`).join(" ");
   // Four :roots outrank the background's and the highlight's sheets in either appearance.
-  const rules = [`:root:root:root:root[data-style="dark-water"] { color-scheme: dark; ${text(vars)} }`];
+  const rules = [`:root:root:root:root[data-style="dark-water"] { color-scheme: ${polarity}; ${text(vars)} }`];
   if (prefs.glass) {
     const alpha = prefs.paneOpacity / 100;
     const clear = Object.fromEntries(SEE_THROUGH.map((k) => [k, rgba(t[k], alpha)]));
@@ -175,8 +241,12 @@ export class WaterStore {
     const p = this.#current;
     try { this.#sink?.(this.#active ? waterCss(p) : ""); } catch { /* No document. */ }
     try {
-      if (this.#active) this.#root?.setAttribute("data-water-theme", `${p.theme} ${p.depth} ${p.glass ? `glass-${p.paneOpacity}` : "solid"} ${p.matchHighlight ? "matched" : "own"}`);
-      else this.#root?.removeAttribute("data-water-theme");
+      if (this.#active) {
+        this.#root?.setAttribute(
+          "data-water-theme",
+          `${p.theme} ${p.depth} ${p.motion} ${p.theme === "sand" ? p.sandColor : "dark"} ${p.glass ? `glass-${p.paneOpacity}` : "solid"} ${p.matchHighlight ? "matched" : "own"}`,
+        );
+      } else this.#root?.removeAttribute("data-water-theme");
     } catch { /* No document. */ }
     for (const listener of this.#listeners) listener();
   }

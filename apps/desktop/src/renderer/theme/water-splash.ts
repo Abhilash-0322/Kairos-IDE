@@ -69,19 +69,23 @@ export class SplashSim {
       }
     }
   }
-  /** Fills RGBA pixels (size x size): `light` where the surface faces the light, black where it turns away. */
-  shade(out: Uint8ClampedArray, light: readonly [number, number, number]): void {
+  /** Fills RGBA pixels (size x size): `light` where the surface faces the light, soft shadow where it turns away. */
+  shade(out: Uint8ClampedArray, light: readonly [number, number, number], lightMode = false): void {
     const now = this.#now, c = N / 2;
     const fade = Math.min(1, Math.max(0, (SPLASH_SECONDS - this.time) / 0.6));
+    const shadowRgb: readonly [number, number, number] = lightMode ? [92, 78, 60] : [0, 0, 0];
+    const shadowGain = lightMode ? 0.24 : 0.6;
     for (let y = 1; y < N - 1; y += 1) {
       for (let x = 1; x < N - 1; x += 1) {
         const i = y * N + x, o = i * 4;
         const slope = (now[i - 1]! - now[i + 1]!) * 0.55 + (now[i - N]! - now[i + N]!) * 0.84;
         const edge = Math.max(0, 1 - Math.hypot(x - c, y - c) / (c - 2)), rim = Math.min(1, edge * 3.2) * fade;
         // A soft sheen that never clips, plus a tight glint on the steepest faces.
-        const lit = slope > 0 ? 0.56 * (1 - Math.exp(-slope * 6)) + 0.4 * (1 - Math.exp(-((slope * 2.4) ** 3))) : 0.6 * (1 - Math.exp(slope * 4));
+        const lit = slope > 0
+          ? 0.56 * (1 - Math.exp(-slope * 6)) + 0.4 * (1 - Math.exp(-((slope * 2.4) ** 3)))
+          : shadowGain * (1 - Math.exp(slope * 4));
         const on = slope > 0;
-        out[o] = on ? light[0] : 0; out[o + 1] = on ? light[1] : 0; out[o + 2] = on ? light[2] : 0;
+        out[o] = on ? light[0] : shadowRgb[0]; out[o + 1] = on ? light[1] : shadowRgb[1]; out[o + 2] = on ? light[2] : shadowRgb[2];
         out[o + 3] = lit * rim * 255;
       }
     }
@@ -89,7 +93,7 @@ export class SplashSim {
 }
 
 /** Plays one splash at a point of the window, inside `host`; resolves the canvas away when it settles. */
-export function playSplash(host: HTMLElement, x: number, y: number, light: readonly [number, number, number]): void {
+export function playSplash(host: HTMLElement, x: number, y: number, light: readonly [number, number, number], lightMode = false): void {
   const scale = Math.min(2, globalThis.devicePixelRatio || 1);
   const canvas = document.createElement("canvas");
   canvas.className = "kw-splash";
@@ -109,7 +113,7 @@ export function playSplash(host: HTMLElement, x: number, y: number, light: reado
     sim.advance(Math.min(0.05, Math.max(0, (t - last) / 1000)));
     last = t;
     if (sim.done || !canvas.isConnected) { canvas.remove(); return; }
-    sim.shade(pixels.data, light);
+    sim.shade(pixels.data, light, lightMode);
     small.putImageData(pixels, 0, 0);
     paint.setTransform(1, 0, 0, 1, 0, 0);
     paint.clearRect(0, 0, canvas.width, canvas.height);

@@ -82,7 +82,7 @@ export class AppearanceStore {
   readonly #listeners = new Set<() => void>();
   readonly #storage: Storage | null;
   readonly #root: Root | null;
-  #forced: "dark" | null = null;
+  #forced: "dark" | "light" | null = null;
   constructor(storage: Storage | null, root: Root | null) {
     this.#storage = storage;
     this.#root = root;
@@ -97,8 +97,8 @@ export class AppearanceStore {
   apply(): void {
     applyAppearancePrefs(this.#forced === null ? this.#current : { ...this.#current, theme: this.#forced }, this.#root);
   }
-  /** KAI-352: a style that is dark in both appearances draws dark; the saved choice stays as it was. */
-  force(theme: "dark" | null): void {
+  /** KAI-352: a style with a fixed polarity draws dark or light; the saved choice stays as it was. */
+  force(theme: "dark" | "light" | null): void {
     if (this.#forced === theme) return;
     this.#forced = theme;
     this.apply();

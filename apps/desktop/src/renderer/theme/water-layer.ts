@@ -5,7 +5,7 @@
 import { appearancePrefs } from "./appearance-prefs.js";
 import { FISH_H, FISH_TAIL, FISH_W, fishPatterns, fishRuns, templateCells, type Cells } from "./fish-patterns.js";
 import { playSplash } from "./water-splash.js";
-import { WATER_THEMES, waterPrefs, waterThemeById, type WaterThemeId } from "./water-prefs.js";
+import { DEFAULT_SAND_COLOR, WATER_THEMES, waterPrefs, waterShadowColor, waterThemeById, type WaterThemeId } from "./water-prefs.js";
 import { Wake } from "./water-wake.js";
 
 export const WATER_ATTRIBUTE = "data-water";
@@ -19,12 +19,14 @@ const PATTERNS: Readonly<Record<WaterThemeId, { frequency: number; contrast: num
   hadal: { frequency: 0.007, contrast: 5, gamma: 3, seed: 12 },
   abyss: { frequency: 0.0075, contrast: 5.2, gamma: 3.2, seed: 4 },
   lagoon: { frequency: 0.0095, contrast: 4.4, gamma: 2.7, seed: 8 },
+  sand: { frequency: 0.0068, contrast: 4.2, gamma: 2.6, seed: 19 },
 };
 
-/** Light seen through water: thin bright folds of turbulence, tiled. A data URL, as the CSP allows. */
-export function waterPattern(id: WaterThemeId, size = 900): string {
+/** Light (or subtle shadow on Warm Sand) seen through water: folds of turbulence, tiled as a CSP-safe data URL. */
+export function waterPattern(id: WaterThemeId, size = 900, sandColor: string = DEFAULT_SAND_COLOR): string {
   const p = PATTERNS[id];
-  const [r, g, b] = channels((waterThemeById(id) ?? WATER_THEMES[0]!).light).map((v) => (v / 255).toFixed(3));
+  const color = id === "sand" ? waterShadowColor(sandColor) : (waterThemeById(id) ?? WATER_THEMES[0]!).light;
+  const [r, g, b] = channels(color).map((v) => (v / 255).toFixed(3));
   return dataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><filter id="f" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="turbulence" baseFrequency="${p.frequency}" numOctaves="2" seed="${p.seed}" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} 0 0 0 ${-p.contrast} 1.12"/><feComponentTransfer><feFuncA type="gamma" exponent="${p.gamma}" amplitude="1"/></feComponentTransfer></filter><rect width="100%" height="100%" filter="url(#f)"/></svg>`);
 }
 
@@ -162,20 +164,23 @@ export function startWaterLayer(): () => void {
   layer.setAttribute("aria-hidden", "true"); over.setAttribute("aria-hidden", "true");
   layer.append(light, motes, shoalHost);
   const shoal = new Shoal(shoalHost, still);
-  let painted: WaterThemeId | null = null;
+  let painted = "";
   const wake = new Wake(over, [[77, 255, 216], [120, 255, 180], [70, 200, 255]]);
 
   const sync = () => {
     const p = waterPrefs.current, on = waterPrefs.active && !appearancePrefs.current.opaque;
     if (!on) { shoal.set(false); wake.clear(); layer.remove(); over.remove(); root.removeAttribute(WATER_ATTRIBUTE); return; }
-    if (painted !== p.theme) {
-      painted = p.theme;
-      const theme = waterThemeById(p.theme) ?? WATER_THEMES[0]!;
+    const theme = waterThemeById(p.theme) ?? WATER_THEMES[0]!;
+    const paintKey = `${p.theme}:${p.theme === "sand" ? p.sandColor : ""}`;
+    if (painted !== paintKey) {
+      painted = paintKey;
       layer.dataset["theme"] = p.theme;
-      light.style.backgroundImage = waterPattern(p.theme);
+      layer.dataset["polarity"] = theme.polarity;
+      light.style.backgroundImage = waterPattern(p.theme, 900, p.sandColor);
       light.style.setProperty("--kw-pattern", String(theme.pattern));
       motes.style.backgroundImage = p.theme === "lagoon" ? waterMotes() : "none";
     }
+    layer.dataset["motion"] = p.motion;
     shoalHost.style.color = p.fishColor;
     if (!layer.isConnected) { document.body.prepend(layer); document.body.append(over); }
     root.setAttribute(WATER_ATTRIBUTE, "on");
@@ -186,7 +191,8 @@ export function startWaterLayer(): () => void {
   const splash = (event: PointerEvent) => {
     const p = waterPrefs.current;
     if (!over.isConnected || !p.splash || event.button !== 0 || still() || over.querySelectorAll(".kw-splash").length >= MAX_SPLASHES) return;
-    playSplash(over, event.clientX, event.clientY, channels((waterThemeById(p.theme) ?? WATER_THEMES[0]!).splash));
+    const theme = waterThemeById(p.theme) ?? WATER_THEMES[0]!;
+    playSplash(over, event.clientX, event.clientY, channels(theme.splash), theme.polarity === "light");
     shoal.scare(event.clientX, event.clientY);
   };
   const stir = (event: PointerEvent) => {

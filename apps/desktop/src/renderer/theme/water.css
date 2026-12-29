@@ -13,6 +13,22 @@
 .kw-light, .kw-motes, .kw-shoal { position: absolute; inset: 0; }
 .kw-light { background-size: 900px 900px; opacity: calc(var(--kw-pattern, 0.1) * var(--fq-water-fx, 1)); }
 .kw-motes { background-size: 700px 700px; opacity: var(--fq-water-fx, 1); }
+@keyframes kw-drift-light {
+  from { background-position: 0 0; }
+  to { background-position: 900px 450px; }
+}
+@keyframes kw-drift-motes {
+  from { background-position: 0 0; }
+  to { background-position: -350px 700px; }
+}
+.kw-water[data-motion="calm"] .kw-light { animation: kw-drift-light 38s linear infinite; }
+.kw-water[data-motion="calm"] .kw-motes { animation: kw-drift-motes 46s linear infinite; }
+.kw-water[data-motion="alive"] .kw-light { animation: kw-drift-light 16s linear infinite; }
+.kw-water[data-motion="alive"] .kw-motes { animation: kw-drift-motes 22s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .kw-water[data-motion] .kw-light,
+  .kw-water[data-motion] .kw-motes { animation: none; }
+}
 .kw-water[data-theme="abyss"]::after { content: ""; position: absolute; left: 0; right: 0; top: 38px; height: 1px; background: var(--fq-water-line); opacity: var(--fq-water-fx, 1); }
 .kw-fish { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; opacity: 0.75; will-change: transform; }
 .kw-pixel { opacity: 0.88; }
@@ -39,7 +55,9 @@
   visibility: hidden;
 }
 
-/* Glass panes: a terminal paints no background of its own then, so its pane carries the tint. */
+/* Glass panes: clear the tile behind the terminal so translucency never double-stacks,
+   and keep terminals visibly see-through at the chosen pane opacity. */
+:root[data-water="on"][data-water-theme*="glass"] :is(.sv-tile, .sv-tile-body, .pane) { background: transparent; }
 :root[data-water="on"][data-water-theme*="glass"] .terminal-wrap[data-themed] { background: var(--fq-water-pane) !important; }
 
 /* Floating panels and sticky bars cover text, so they are solid. */
