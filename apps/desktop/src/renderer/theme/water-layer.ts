@@ -190,9 +190,15 @@ export function startWaterLayer(): () => void {
   };
   const splash = (event: PointerEvent) => {
     const p = waterPrefs.current;
-    if (!over.isConnected || !p.splash || event.button !== 0 || still() || over.querySelectorAll(".kw-splash").length >= MAX_SPLASHES) return;
+    if (!over.isConnected || !p.splash || event.button !== 0 || still()) return;
+    if (!p.splashOverPanes) {
+      const target = event.target;
+      if (!(target instanceof Element) || !target.matches(OPEN_WATER)) return;
+    }
+    const host = p.splashOverPanes ? over : layer;
+    if (host.querySelectorAll(".kw-splash").length >= MAX_SPLASHES) return;
     const theme = waterThemeById(p.theme) ?? WATER_THEMES[0]!;
-    playSplash(over, event.clientX, event.clientY, channels(theme.splash), theme.polarity === "light");
+    playSplash(host, event.clientX, event.clientY, channels(theme.splash), theme.polarity === "light");
     shoal.scare(event.clientX, event.clientY);
   };
   const stir = (event: PointerEvent) => {

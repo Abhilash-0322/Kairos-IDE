@@ -37,6 +37,8 @@ test("stored water choices are checked field by field; anything malformed reads 
   for (const raw of [null, "", "{", "null", "[]", '{"theme":"reef"}']) assert.deepEqual(parseWater(raw), DEFAULT_WATER, String(raw));
   assert.deepEqual(normalizeWater({ theme: "lagoon", depth: 900, motion: "turbo", sandColor: "url(bad)", paneOpacity: -4, glass: "yes", fish: true, fishColor: "url(x)" }),
     { ...DEFAULT_WATER, theme: "lagoon", depth: 100, paneOpacity: 10, fish: true });
+  assert.equal(normalizeWater({ splashOverPanes: false }).splashOverPanes, false);
+  assert.equal(normalizeWater({ splashOverPanes: "nope" }).splashOverPanes, true);
   assert.equal(normalizeWater({ motion: "alive", sandColor: "#F3F1EC" }).motion, "alive");
   assert.equal(normalizeWater({ motion: "still", sandColor: "#F3F1EC" }).sandColor, "#f3f1ec");
 });
@@ -150,7 +152,7 @@ test("textures are data URLs, as the content security policy allows; water.css s
 
 test("the settings list the four themes, water animation, darkness slider, and switches", () => {
   const html = renderToStaticMarkup(createElement(WaterDetails));
-  for (const text of [...WATER_THEMES.map((t) => t.label), "Darker, less water", "Water animation", "Still", "Calm", "Alive", "Match highlight to the water", "Glass panes", "Splash on click", "Fish"]) {
+  for (const text of [...WATER_THEMES.map((t) => t.label), "Darker, less water", "Water animation", "Still", "Calm", "Alive", "Match highlight to the water", "Glass panes", "Splash on click", "Splash over panes", "Fish"]) {
     assert.ok(html.includes(`>${text}<`), text);
   }
   for (const text of ["Pane opacity", "Custom fish color", "Custom sand color"]) assert.ok(!html.includes(text), `${text} opens with its switch`);

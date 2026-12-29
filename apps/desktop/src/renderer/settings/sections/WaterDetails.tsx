@@ -93,6 +93,11 @@ export function WaterDetails() {
         : null}
       <SettingToggle label="Splash on click" checked={water.splash}
         detail="Off while Reduce Motion is on." onChange={(splash) => waterPrefs.update({ splash })} />
+      {water.splash ? (
+        <SettingToggle label="Splash over panes" checked={water.splashOverPanes}
+          detail="Off restricts click splashes to open water around panes and cards."
+          onChange={(splashOverPanes) => waterPrefs.update({ splashOverPanes })} />
+      ) : null}
       {water.theme === "lagoon"
         ? <SettingToggle label="Algae light up around the cursor" checked={water.wake}
             detail="Off while Reduce Motion is on." onChange={(wake) => waterPrefs.update({ wake })} />

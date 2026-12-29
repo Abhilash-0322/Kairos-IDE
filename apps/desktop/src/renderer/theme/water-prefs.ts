@@ -60,6 +60,8 @@ export type WaterPrefs = {
   glass: boolean;
   paneOpacity: number;
   splash: boolean;
+  /** Allow splashes when clicking over panes/cards/terminals; false restricts splashes to open water. */
+  splashOverPanes: boolean;
   /** Use the water's own highlight instead of Settings › Highlight color. */
   matchHighlight: boolean;
   /** Bioluminescent Lagoon: algae light up where the cursor moves. */
@@ -73,7 +75,7 @@ export type WaterPrefs = {
 export const WATER_KEY = "kairos.appearance.water";
 export const DEFAULT_WATER: WaterPrefs = {
   theme: "hadal", depth: 0, motion: "calm", sandColor: DEFAULT_SAND_COLOR,
-  glass: false, paneOpacity: 65, splash: true, matchHighlight: true, wake: true,
+  glass: false, paneOpacity: 65, splash: true, splashOverPanes: true, matchHighlight: true, wake: true,
   fish: false, fishColor: "#ff7a3c", pixelFish: false,
 };
 export const FISH_COLORS: readonly { label: string; color: string }[] = [
@@ -99,6 +101,7 @@ export function normalizeWater(raw: unknown): WaterPrefs {
     glass: flag(r["glass"], d.glass),
     paneOpacity: num(r["paneOpacity"], d.paneOpacity, 10, 100),
     splash: flag(r["splash"], d.splash),
+    splashOverPanes: flag(r["splashOverPanes"], d.splashOverPanes),
     matchHighlight: flag(r["matchHighlight"], d.matchHighlight),
     wake: flag(r["wake"], d.wake),
     fish: flag(r["fish"], d.fish),
