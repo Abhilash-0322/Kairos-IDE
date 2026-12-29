@@ -136,7 +136,10 @@
       "type": "object",
       "properties": {
         "path": {
-          "$ref": "#/$defs/AbsolutePath"
+          "anyOf": [
+            { "$ref": "#/$defs/AbsolutePath" },
+            { "type": "string", "pattern": "^~($|/|\\\\)", "maxLength": 4096 }
+          ]
         }
       },
       "required": [
@@ -190,7 +193,10 @@
       "type": "object",
       "properties": {
         "directory": {
-          "$ref": "#/$defs/AbsolutePath"
+          "anyOf": [
+            { "$ref": "#/$defs/AbsolutePath" },
+            { "type": "string", "pattern": "^~($|/|\\\\)", "maxLength": 4096 }
+          ]
         },
         "repository": {
           "type": "string",

@@ -13,7 +13,7 @@ import {
   canContinue, checkGitHub, checkMessage, checksRepository, choosePath, discoverFolder, documentationSummary, documentCandidates,
   githubCheckInput, githubRepositoryName, githubSignInCommand, GITHUB_IDLE, hasValidTaskPrefix, nameOrPrefixInUse, newProjectDraft,
   normalizedRemote, PREFIX_IN_USE, resetDiscovery, reviewRows, sameInput, setUpProjectFromDraft, STEP_TITLES,
-  stepNumber, validateDraft, withCreateRepository, withProjectName, withRepositoryName, wizardSteps, workingFolder,
+  isProjectPathInput, stepNumber, validateDraft, withCreateRepository, withProjectName, withRepositoryName, wizardSteps, workingFolder,
   type Discovery, type GitHubState, type ProjectDraft, type WizardStep,
 } from "../api/projects.js";
 
@@ -227,7 +227,7 @@ export function ProjectWizard(props: ProjectWizardProps) {
       <Toggle checked={creating} onChange={(on) => setDraft((d) => withCreateRepository(d, on))}>Create new GitHub repository (private)</Toggle>
       {creating ? null : <Toggle checked={newFolder} onChange={(on) => update({ folder_mode: on ? "new" : "existing" })}>Create new folder</Toggle>}
       <div className="pw-row">
-        <Required missing={!draft.folder_path.startsWith("/")}>
+        <Required missing={!isProjectPathInput(draft.folder_path)}>
           <input className="mono" value={draft.folder_path} onChange={(e) => update({ folder_path: e.target.value })} spellCheck={false}
             placeholder={newFolder ? "Parent folder for the new project" : "Existing project folder"}
             aria-label={newFolder ? "Parent folder for the new project" : "Existing project folder"} />

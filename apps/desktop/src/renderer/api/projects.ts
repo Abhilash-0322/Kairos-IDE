@@ -93,7 +93,7 @@ export function workingFolder(draft: ProjectDraft): string {
 export type GitHubCheckInput = { directory: string; repository: string; create: boolean; refresh: number };
 export function githubCheckInput(step: WizardStep, draft: ProjectDraft, refresh: number): GitHubCheckInput | null {
   if (step === "folder" && draft.create_repository) {
-    return draft.folder_path.startsWith("/") ? { directory: draft.folder_path, repository: draft.repository_name, create: true, refresh } : null;
+    return isProjectPathInput(draft.folder_path) ? { directory: draft.folder_path, repository: draft.repository_name, create: true, refresh } : null;
   }
   if (step !== "repository") return null;
   return { directory: draft.folder_path, repository: draft.create_repository ? draft.repository_name : draft.remote, create: draft.create_repository, refresh };
@@ -105,11 +105,14 @@ export const sameInput = (a: GitHubCheckInput | null, b: GitHubCheckInput | null
 export type GitHubState = { account: string | null; check: GitHubCheck | null; error: string | null; checking: boolean; checked: GitHubCheckInput | null };
 export const GITHUB_IDLE: GitHubState = { account: null, check: null, error: null, checking: false, checked: null };
 
+/** Paths may be absolute or use the current user's home shorthand. The daemon expands it. */
+export const isProjectPathInput = (path: string): boolean => /^(?:\/|[A-Za-z]:[\\/]|\\\\|~(?:[\\/]|$))/.test(path);
+
 /** Focus Queue's `canContinue`, per step. */
 export function canContinue(step: WizardStep, draft: ProjectDraft, github: GitHubState, input: GitHubCheckInput | null): boolean {
   switch (step) {
     case "folder": {
-      const filled = draft.name.trim() !== "" && hasValidTaskPrefix(draft) && draft.folder_path.startsWith("/");
+      const filled = draft.name.trim() !== "" && hasValidTaskPrefix(draft) && isProjectPathInput(draft.folder_path);
       if (draft.create_repository) {
         return filled && draft.folder_mode === "new" && draft.new_folder_name !== ""
           && github.check?.is_available === true && sameInput(github.checked, input);

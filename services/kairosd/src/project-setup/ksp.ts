@@ -17,6 +17,7 @@ import { kspError } from "@kairos/ksp/ksp";
 import { failWith, KspFailure } from "../ksp/handlers.js";
 import type { StorageCodeMap } from "../ksp/identity.js";
 import { receipted, type ReceiptedStorage } from "../ksp/receipted.js";
+import { expandProjectHome } from "./home-path.js";
 import { projectFolder, realRepositories, type ProjectRepositories } from "../launch/project-workspace.js";
 import type { DevelopmentStore } from "./development-stand-in.js";
 import { DRAFT_DEFAULTS, projectDirectory, ProjectSetupError, ProjectSetupService, type ExistingProject, type ProjectSetupDraft } from "./service.js";
@@ -71,10 +72,10 @@ export function draftOf(raw: unknown): ProjectSetupDraft {
   return {
     project_id: d["project_id"] as string,
     name: text("name", 200), task_prefix: text("task_prefix", 16), folder_mode: mode,
-    folder_path: text("folder_path", 4096), new_folder_name: text("new_folder_name", 255), repository_path: text("repository_path", 4096),
+    folder_path: expandProjectHome(text("folder_path", 4096)), new_folder_name: text("new_folder_name", 255), repository_path: expandProjectHome(text("repository_path", 4096)),
     remote: text("remote", 2048), create_repository: flag("create_repository"), repository_name: text("repository_name", 2048),
     purpose: text("purpose", 20_000), audience: text("audience", 20_000), success_criteria: text("success_criteria", 20_000),
-    documents: documents as string[], create_prd: flag("create_prd"),
+    documents: (documents as string[]).map((path) => expandProjectHome(path)), create_prd: flag("create_prd"),
     enable_development_process: flag("enable_development_process"), planning_guidelines: flag("planning_guidelines"),
   };
 }
@@ -189,7 +190,7 @@ export function createProjectSetupKsp(options: ProjectSetupKspOptions): ProjectS
 
   return {
     async discover(body) {
-      const path = str(body, "path", 4096);
+      const path = expandProjectHome(str(body, "path", 4096));
       try { return await service.discover(path); } catch (error) { return refusal(error); }
     },
 
@@ -204,7 +205,7 @@ export function createProjectSetupKsp(options: ProjectSetupKspOptions): ProjectS
     },
 
     async githubCheck(body) {
-      const directory = str(body, "directory", 4096);
+      const directory = expandProjectHome(str(body, "directory", 4096));
       const repository = str(body, "repository", 2048);
       if (typeof body["create"] !== "boolean") return invalid("create must be a boolean", { field: "create" });
       if (!isAbsolute(directory)) return invalid("directory must be absolute", { field: "directory" });

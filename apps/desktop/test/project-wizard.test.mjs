@@ -10,7 +10,7 @@ import { ListModel } from "../dist/renderer/load.js";
 import { ProjectWizard, DEVELOPMENT_HELP, GUIDELINES_HELP } from "../dist/renderer/queue/ProjectWizard.js";
 import { NewProjectSheet } from "../dist/renderer/queue/Sheets.js";
 import {
-  canContinue, checkMessage, checksRepository, documentationSummary, githubCheckInput, githubRepositoryName, githubSignInCommand, GITHUB_IDLE,
+  canContinue, checkMessage, checksRepository, isProjectPathInput, documentationSummary, githubCheckInput, githubRepositoryName, githubSignInCommand, GITHUB_IDLE,
   nameOrPrefixInUse, newProjectDraft, normalizedRemote, repositoryNameFrom, resetDiscovery, reviewRows, setUpProjectFromDraft, validateDraft,
   withCreateRepository, withProjectName, withRepositoryName, wizardSteps, workingFolder, WIZARD_STEPS,
 } from "../dist/renderer/api/projects.js";
@@ -264,4 +264,12 @@ test("project.validate gates step 1 and Review with Focus Queue's message", asyn
   assert.equal(await validateDraft(bridge, ready(), "folder"), "A folder or file named garden already exists here. Choose another name or uncheck Create new folder.");
   assert.equal(await validateDraft(bridge, ready(), "all"), null);
   assert.deepEqual(bridge.callsOf("project.validate").map((c) => c.body.scope), ["folder", "all"]);
+});
+
+test("project folder paths accept home shorthand and absolute paths", () => {
+  for (const path of ["~", "~/projects", "~\\projects", "/Users/alex/projects", "C:\\Users\\Alex", "\\\\server\\share"]) {
+    assert.equal(isProjectPathInput(path), true, path);
+  }
+  for (const path of ["", "~other/projects", "relative/path"]) assert.equal(isProjectPathInput(path), false, path);
+  assert.equal(canContinue("folder", ready({ folder_path: "~/projects" }), GITHUB_IDLE, null), true);
 });
