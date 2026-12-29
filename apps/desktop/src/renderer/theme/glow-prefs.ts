@@ -21,7 +21,8 @@ export type GlowStyleId =
   | "dotted"
   | "dashed"
   | "corners"
-  | "double";
+  | "double"
+  | "liquid-metal";
 
 export type GlowColorMode = "match" | "custom";
 
@@ -76,6 +77,7 @@ export const GLOW_STYLES: readonly GlowStyleOption[] = [
   { id: "dashed", label: "Dashed", detail: "Clean blueprint-style dashed outline around the edge" },
   { id: "corners", label: "Corners", detail: "Subtle corner brackets framing the four outer corners" },
   { id: "double", label: "Double", detail: "Refined double hairline outer frame with an air gap" },
+  { id: "liquid-metal", label: "Liquid Metal", detail: "Soft silver light from under the pane, with a trace of rainbow, drifting very slowly" },
 ];
 
 export interface GlowIntensityPreset {
@@ -274,6 +276,16 @@ export function glowTokensFor(prefs: GlowPrefs, mode: Mode): Record<string, stri
         orchShadow = `0 0 0 1.5px ${orchRim}, 0 0 ${blurNear}px 0px ${orchNear}, ${liftShadow}`;
         orchShadowDim = `0 0 0 1px ${orchDim}, ${liftShadow}`;
         break;
+      case "liquid-metal": {
+        // The light itself is a masked ring in liquid-metal.css; this is only its quiet edge.
+        const edge = (a: number) => `rgba(${dark ? "214, 218, 224" : "92, 98, 108"}, ${Math.round(Math.min(0.8, a * scale) * 100) / 100})`;
+        shadow = `0 0 0 1px ${edge(0.3)}, ${liftShadow}`;
+        shadowSoft = `0 0 0 1px ${edge(0.34)}`;
+        shadowCard = shadow;
+        orchShadow = `0 0 0 1.5px ${orchRim}, 0 0 ${blurNear}px 0px ${orchNear}, ${liftShadow}`;
+        orchShadowDim = `0 0 0 1px ${orchDim}, ${liftShadow}`;
+        break;
+      }
       case "corners":
         // Drawn cleanly outside via ::before corner brackets in CSS; shadow holds lift only.
         shadow = liftShadow;
@@ -294,6 +306,8 @@ export function glowTokensFor(prefs: GlowPrefs, mode: Mode): Record<string, stri
   }
 
   return {
+    "--fq-metal-light": prefs.style === "liquid-metal" ? String(Math.round(Math.min(1, 0.72 * scale) * 100) / 100) : "0",
+    "--fq-metal-bright": dark ? "1" : "1.65",
     "--fq-glow-color": baseExpr,
     "--fq-glow-secondary": secondaryExpr,
     "--fq-glow-scale": String(Math.round(scale * 100) / 100),

@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppearanceStore } from "../dist/renderer/theme/appearance-prefs.js";
 import { contrast } from "../dist/renderer/theme/highlight-color.js";
-import { SURFACE_STYLES } from "../dist/renderer/theme/surface-style.js";
+import { SURFACE_STYLES, parseSurfaceStyle } from "../dist/renderer/theme/surface-style.js";
 import { waterMotes, waterPattern } from "../dist/renderer/theme/water-layer.js";
 import { DEFAULT_WATER, WATER_KEY, WATER_THEMES, WaterStore, normalizeWater, parseWater, waterColor, waterCss, waterTokens } from "../dist/renderer/theme/water-prefs.js";
 import { SPLASH_SECONDS, SplashSim } from "../dist/renderer/theme/water-splash.js";
@@ -22,10 +22,10 @@ const fakeRoot = () => {
 };
 const settings = WATER_THEMES.flatMap((t) => [0, 50, 100].map((depth) => ({ ...DEFAULT_WATER, theme: t.id, depth })));
 
-test("Dark Water ships with three themes and Liquid Metal stays a placeholder", () => {
+test("Dark Water has three themes; Liquid Metal is no longer a style, and a stored one reads as Standard", () => {
   assert.deepEqual(WATER_THEMES.map((t) => t.label), ["Hadal Black", "Abyssal Trench", "Bioluminescent Lagoon"]);
-  assert.equal(SURFACE_STYLES.find((s) => s.id === "dark-water").placeholder, undefined);
-  assert.equal(SURFACE_STYLES.find((s) => s.id === "liquid-metal").placeholder, true);
+  assert.deepEqual(SURFACE_STYLES.map((s) => s.id), ["standard", "glass", "dark-water", "letterpress", "jade"]);
+  assert.equal(parseSurfaceStyle("liquid-metal"), "standard");
 });
 
 test("stored water choices are checked field by field; anything malformed reads as the default", () => {
@@ -101,7 +101,7 @@ test("Dark Water draws dark in light mode without changing the saved appearance"
 test("a splash spreads outward, stays finite, and fades out", () => {
   let seed = 3;
   const sim = new SplashSim(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
-  assert.ok(sim.drops.length >= 7 && sim.drops.length <= 10);
+  assert.ok(sim.drops.length >= 2 && sim.drops.length <= 4);
   const pixels = new Uint8ClampedArray(sim.size ** 2 * 4), c = sim.size / 2;
   const reach = () => {
     let far = 0;
@@ -110,7 +110,7 @@ test("a splash spreads outward, stays finite, and fades out", () => {
     return far;
   };
   sim.advance(0.1); const early = reach(), high = sim.peak();
-  sim.advance(0.5); const later = reach();
+  sim.advance(0.35); const later = reach();
   assert.ok(early > 0 && later > early + 10, `${early} then ${later}`);
   sim.advance(5);
   assert.equal(sim.done, true);

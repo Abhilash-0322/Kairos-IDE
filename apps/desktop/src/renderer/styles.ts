@@ -38,4 +38,6 @@ import "./vault/vault.css"; // KAI-298: the Project Vault tab and Vault Manager
 import "./chat/chat.css"; // KAI-299: the Chat view of an agent (Settings › Appearance › Agent view)
 import "./theme/glass.css"; // KAI-223: Liquid Glass, last so it overrides the containers it clears
 import "./theme/water.css"; // KAI-352: Dark Water, after the containers it clears
+import "./theme/material.css"; // KAI-352: Cotton Letterpress and Smoked Jade
 import "./theme/no-outlines.css"; // KAI-325 staging preview: remove outlines, borders, and dividers
+import "./theme/liquid-metal.css"; // KAI-352: the Liquid Metal pane highlight

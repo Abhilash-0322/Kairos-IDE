@@ -42,13 +42,17 @@ export type WaterPrefs = {
   splash: boolean;
   /** Use the water's own highlight instead of Settings › Highlight color. */
   matchHighlight: boolean;
+  /** Bioluminescent Lagoon: algae light up where the cursor moves. */
+  wake: boolean;
   fish: boolean;
   fishColor: string;
+  /** Pixel fish: the painted ones (fish-patterns.ts), or templates in `fishColor`. */
+  pixelFish: boolean;
 };
 
 export const WATER_KEY = "kairos.appearance.water";
 export const DEFAULT_WATER: WaterPrefs = {
-  theme: "hadal", depth: 0, glass: false, paneOpacity: 80, splash: true, matchHighlight: true, fish: false, fishColor: "#ff7a3c",
+  theme: "hadal", depth: 0, glass: false, paneOpacity: 80, splash: true, matchHighlight: true, wake: true, fish: false, fishColor: "#ff7a3c", pixelFish: false,
 };
 export const FISH_COLORS: readonly { label: string; color: string }[] = [
   { label: "Koi orange", color: "#ff7a3c" }, { label: "Pearl", color: "#e6eaee" }, { label: "Gold", color: "#efb63a" },
@@ -69,7 +73,9 @@ export function normalizeWater(raw: unknown): WaterPrefs {
     paneOpacity: num(r["paneOpacity"], d.paneOpacity, 10, 100),
     splash: flag(r["splash"], d.splash),
     matchHighlight: flag(r["matchHighlight"], d.matchHighlight),
+    wake: flag(r["wake"], d.wake),
     fish: flag(r["fish"], d.fish),
+    pixelFish: flag(r["pixelFish"], d.pixelFish),
     fishColor: isHex(r["fishColor"]) ? (r["fishColor"] as string).toLowerCase() : d.fishColor,
   };
 }

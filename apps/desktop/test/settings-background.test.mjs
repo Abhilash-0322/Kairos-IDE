@@ -149,7 +149,7 @@ test("refresh follows another window; a storage error never throws", () => {
   assert.equal(fragile.current.preset, "slate");
 });
 
-test("the picker opens on the preset cards and Custom alone; Style picker exposes Liquid Glass and blank placeholders", () => {
+test("the picker opens on the preset cards and Custom alone; Style picker draws every style, with Liquid Glass alone as glass", () => {
   const html = renderToStaticMarkup(createElement(BackgroundPicker));
   for (const p of BACKGROUND_PRESETS) assert.ok(html.includes(`>${p.label}<`), p.label);
   for (const text of ["Custom", "KAI-131", "Working", 'aria-label="Background"']) assert.ok(html.includes(text), text);
@@ -164,7 +164,7 @@ test("the picker opens on the preset cards and Custom alone; Style picker expose
   const styleHtml = renderToStaticMarkup(createElement(StylePicker));
   for (const s of SURFACE_STYLES) assert.ok(styleHtml.includes(`>${s.label}<`), s.label);
   assert.equal((styleHtml.match(/class="bg-preview glass"/g) ?? []).length, 1, "only Liquid Glass draws as glass");
-  assert.equal((styleHtml.match(/class="bg-preview blank"/g) ?? []).length, 1, "only Liquid Metal is a blank placeholder");
+  assert.ok(!styleHtml.includes("blank"), "every style draws its preview");
   const tabHtml = renderToStaticMarkup(createElement(AppearanceTab, { ctx: {} }));
   assert.ok(tabHtml.includes('class="bg-picker"'));
   assert.ok(tabHtml.includes('style-picker'));

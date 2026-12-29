@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore, type CSSProperties } from "react";
 import { FISH_COLORS, WATER_THEMES, waterColor, waterPrefs, waterTokens, type WaterPrefs } from "../../theme/water-prefs.js";
 import { SettingCaption, SettingToggle } from "../primitives.js";
 import { BackgroundPreview } from "./BackgroundPicker.js";
+import { FishStudio } from "./FishStudio.js";
 
 function useWater(): WaterPrefs {
   const read = () => waterPrefs.current;
@@ -55,6 +56,10 @@ export function WaterDetails() {
         : null}
       <SettingToggle label="Splash on click" checked={water.splash}
         detail="Off while Reduce Motion is on." onChange={(splash) => waterPrefs.update({ splash })} />
+      {water.theme === "lagoon"
+        ? <SettingToggle label="Algae light up around the cursor" checked={water.wake}
+            detail="Off while Reduce Motion is on." onChange={(wake) => waterPrefs.update({ wake })} />
+        : null}
       <SettingToggle label="Fish" checked={water.fish}
         detail="A few fish swim under the panes." onChange={(fish) => waterPrefs.update({ fish })} />
       {water.fish ? (
@@ -70,6 +75,11 @@ export function WaterDetails() {
           </label>
         </div>
       ) : null}
+      {water.fish ? (
+        <SettingToggle label="Pixel fish" checked={water.pixelFish}
+          detail="Swim in pixels, and paint your own." onChange={(pixelFish) => waterPrefs.update({ pixelFish })} />
+      ) : null}
+      {water.fish && water.pixelFish ? <FishStudio color={water.fishColor} /> : null}
     </div>
   );
 }

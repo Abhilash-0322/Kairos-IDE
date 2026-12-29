@@ -370,6 +370,7 @@ export function mergeBackground(current: BackgroundChoice, patch: BackgroundPatc
 export class BackgroundStore {
   #current: BackgroundChoice;
   #glassStyle = false;
+  #override: BackgroundChoice | null = null;
   readonly #listeners = new Set<() => void>();
   readonly #storage: Storage | null;
   readonly #root: Root | null;
@@ -381,10 +382,19 @@ export class BackgroundStore {
     this.#current = readBackground(storage);
   }
   get current(): BackgroundChoice { return this.#current; }
+  /** What is on screen: a style's own background (KAI-352), else the choice. */
+  get effective(): BackgroundChoice { return this.#override ?? this.#current; }
   get glassStyle(): boolean { return this.#glassStyle; }
   subscribe(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => { this.#listeners.delete(listener); };
+  }
+  /** KAI-352: a style that brings its own background puts it here; the saved choice stays as it was. */
+  setOverride(choice: BackgroundChoice | null): void {
+    if (choice === null ? this.#override === null : this.#override !== null && sameBackground(choice, this.#override)) return;
+    this.#override = choice;
+    this.apply();
+    this.#notify();
   }
   /** Enables or disables the translucent Liquid Glass layer from the Style picker. */
   setGlassStyle(on: boolean): void {
@@ -395,12 +405,12 @@ export class BackgroundStore {
   }
   /** Writes the stylesheet, then the attribute, so the terminal's observer reads the new colors. */
   apply(): void {
-    try { this.#sink?.(backgroundCss(this.#current, this.#glassStyle)); } catch { /* No document. */ }
+    try { this.#sink?.(backgroundCss(this.effective, this.#glassStyle)); } catch { /* No document. */ }
     try {
-      const attribute = backgroundAttribute(this.#current);
+      const attribute = backgroundAttribute(this.effective);
       if (attribute === null) this.#root?.removeAttribute("data-background");
       else this.#root?.setAttribute("data-background", attribute);
-      const opacity = this.#glassStyle ? String(Math.round(glassOpacityOf(this.#current) * 100)) : glassOpacityAttribute(this.#current);
+      const opacity = this.#glassStyle ? String(Math.round(glassOpacityOf(this.#current) * 100)) : glassOpacityAttribute(this.effective);
       if (opacity === null) this.#root?.removeAttribute("data-glass-opacity");
       else this.#root?.setAttribute("data-glass-opacity", opacity);
     } catch { /* No document. */ }

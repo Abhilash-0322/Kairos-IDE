@@ -1,17 +1,14 @@
 // Settings › Appearance › Style: surface treatment layered over the chosen Background color.
-// Keeps Liquid Glass independent from the color picker and leaves clean placeholder slots for
-// Liquid Metal and future styles so they can plug in without changing picker wiring. Dark Water's
-// own choices are in water-prefs.ts (KAI-352).
+// Keeps Liquid Glass independent from the color picker. KAI-352: Dark Water's own choices are in
+// water-prefs.ts; Cotton Letterpress and Smoked Jade's main colors are in material-prefs.ts.
 import { browserStorage, documentRoot, type Root, type Storage } from "./background-theme.js";
 
-export type SurfaceStyleId = "standard" | "glass" | "liquid-metal" | "dark-water";
+export type SurfaceStyleId = "standard" | "glass" | "dark-water" | "letterpress" | "jade";
 export type SurfaceStylePreset = {
   id: SurfaceStyleId;
   label: string;
   detail: string;
   glass?: true;
-  /** True for styles whose visual treatment and preview art will be added separately. */
-  placeholder?: true;
 };
 
 export const STYLE_KEY = "kairos.appearance.style";
@@ -22,8 +19,9 @@ export const DEFAULT_SURFACE_STYLE: SurfaceStyleId = "standard";
 export const SURFACE_STYLES: readonly SurfaceStylePreset[] = [
   { id: "standard", label: "Standard", detail: "Solid surface in your chosen background color" },
   { id: "glass", label: "Liquid Glass", detail: "See-through tinted glass over the apps behind", glass: true },
-  { id: "liquid-metal", label: "Liquid Metal", detail: "Placeholder style (coming soon)", placeholder: true },
   { id: "dark-water", label: "Dark Water", detail: "Flat dark panes over still water that splashes when you click" },
+  { id: "letterpress", label: "Cotton Letterpress", detail: "Panes pressed into thick rag paper, in a color you choose" },
+  { id: "jade", label: "Smoked Jade", detail: "Polished stone lit from behind, with green veins" },
 ];
 
 export const surfaceStyleById = (id: string): SurfaceStylePreset | undefined =>

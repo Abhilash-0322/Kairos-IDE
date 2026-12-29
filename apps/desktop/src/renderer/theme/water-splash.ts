@@ -2,8 +2,8 @@
 // wave equation, so rings spread, cross, and fade as on real water. A click pushes the surface
 // down, the center rebounds, and thrown drops land around it and start rings of their own. The
 // surface is lit by its slope, bright toward the light and dark away from it.
-export const SPLASH_SIZE = 380;
-export const SPLASH_SECONDS = 1.9;
+export const SPLASH_SIZE = 200;
+export const SPLASH_SECONDS = 1.3;
 const CELL = 2;
 const N = SPLASH_SIZE / CELL;
 const STEPS_PER_SECOND = 150;
@@ -22,18 +22,18 @@ export class SplashSim {
   constructor(random: () => number = Math.random) {
     const c = N / 2;
     this.#pushes = [
-      { at: 0, x: c, y: c, radius: 4.2, force: -1.7 },
+      { at: 0, x: c, y: c, radius: 2.5, force: -1.25 },
       // An uneven rim: no real splash is a perfect circle.
-      ...Array.from({ length: 5 }, (): Push => { const a = random() * Math.PI * 2; return { at: 0.02, x: c + Math.cos(a) * 5, y: c + Math.sin(a) * 5, radius: 1.9, force: 0.18 + random() * 0.22 }; }),
-      { at: 0.2, x: c, y: c, radius: 2.9, force: 1.25 },
-      { at: 0.42, x: c, y: c, radius: 2.4, force: -0.8 },
+      ...Array.from({ length: 3 }, (): Push => { const a = random() * Math.PI * 2; return { at: 0.02, x: c + Math.cos(a) * 3, y: c + Math.sin(a) * 3, radius: 1.5, force: 0.08 + random() * 0.14 }; }),
+      { at: 0.14, x: c, y: c, radius: 1.9, force: 0.75 },
+      { at: 0.29, x: c, y: c, radius: 1.7, force: -0.4 },
     ];
-    const count = 7 + Math.floor(random() * 4);
+    const count = 2 + Math.floor(random() * 3); // A pebble throws only a few drops.
     for (let i = 0; i < count; i += 1) {
-      const a = (i / count) * Math.PI * 2 + random() * 0.9, reach = 14 + random() * 38, size = 0.45 + random() * 0.95;
+      const a = (i / count) * Math.PI * 2 + random() * 0.9, reach = 8 + random() * 14, size = 0.35 + random() * 0.45;
       const land = 0.2 + reach * 0.007 + random() * 0.12, x = c + Math.cos(a) * reach, y = c + Math.sin(a) * reach;
-      this.drops.push({ x, y, launch: 0.03, land, size, height: 7 + random() * 12 });
-      this.#pushes.push({ at: land, x, y, radius: 1 + size * 0.4, force: -0.25 - size * 0.28 });
+      this.drops.push({ x, y, launch: 0.03, land, size, height: 4 + random() * 6 });
+      this.#pushes.push({ at: land, x, y, radius: 1 + size * 0.4, force: -0.14 - size * 0.25 });
     }
   }
   get done(): boolean { return this.time >= SPLASH_SECONDS - 1e-3; } // Steps add up with rounding.
@@ -72,7 +72,7 @@ export class SplashSim {
   /** Fills RGBA pixels (size x size): `light` where the surface faces the light, black where it turns away. */
   shade(out: Uint8ClampedArray, light: readonly [number, number, number]): void {
     const now = this.#now, c = N / 2;
-    const fade = Math.min(1, Math.max(0, (SPLASH_SECONDS - this.time) / 0.8));
+    const fade = Math.min(1, Math.max(0, (SPLASH_SECONDS - this.time) / 0.6));
     for (let y = 1; y < N - 1; y += 1) {
       for (let x = 1; x < N - 1; x += 1) {
         const i = y * N + x, o = i * 4;

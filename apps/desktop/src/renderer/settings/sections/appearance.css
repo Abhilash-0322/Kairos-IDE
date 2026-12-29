@@ -54,11 +54,6 @@
   border: 1px solid rgba(127, 127, 127, 0.22); color: var(--fq-text);
   box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.14);
 }
-.bg-preview.blank {
-  background: var(--fq-surface-sunken);
-  align-items: center;
-  justify-content: center;
-}
 /* KAI-223: Liquid Glass's card, its translucent window over a stand-in desktop. */
 .bg-preview.glass {
   background:
@@ -259,3 +254,18 @@
 .water-fish { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .water-fish-custom { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fq-text-muted); }
 .water-fish-custom.on { color: var(--fq-text); }
+.material-label { font-size: 13px; }
+
+/* KAI-352: the pixel fish painter. */
+.fish-studio { display: flex; flex-direction: column; gap: 10px; padding-left: 26px; }
+.fish-pixels { display: block; width: 54px; height: 33px; }
+.fish-saved { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fish-saved li { display: grid; grid-template-columns: auto auto; justify-content: center; justify-items: center; gap: 2px 10px; padding: 8px 10px; border-radius: 10px; background: var(--fq-surface-2); font-size: 12px; }
+.fish-saved li > svg, .fish-saved li > span { grid-column: 1 / 3; }
+.fish-saved li > span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.fish-saved li.on { background: var(--fq-surface-hover); }
+.fish-editor { display: flex; flex-direction: column; gap: 10px; max-width: 420px; }
+.fish-canvas { display: block; width: 100%; height: auto; aspect-ratio: 18 / 11; border-radius: var(--fq-radius-sm); cursor: crosshair; touch-action: none; }
+.fish-canvas:focus-visible { outline: none; box-shadow: var(--fq-focus-ring); }
+.fish-name { display: flex; align-items: center; gap: 8px; }
+.fish-name input { flex: 1; min-width: 0; height: 26px; padding: 2px 8px; font: inherit; font-size: 13px; color: var(--fq-text); background: var(--fq-surface-sunken); border: 1px solid var(--fq-border); border-radius: var(--fq-radius-sm); }

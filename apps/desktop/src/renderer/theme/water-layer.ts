@@ -1,10 +1,12 @@
 // KAI-352: the water behind the app while Style is Dark Water (water-prefs.ts, water.css). One
 // fixed layer under #root holds a still light pattern, painted once, and the optional fish; a
-// second, over everything and deaf to the pointer, holds the splashes. Nothing runs between
-// clicks unless fish are on. Reduce Motion stops both; Opaque backgrounds hides the layer.
+// second, over everything and deaf to the pointer, holds the splashes. In the lagoon, algae light
+// up behind the cursor (water-wake.ts). Nothing else runs between clicks unless fish are on. Reduce Motion stops both; Opaque backgrounds hides the layer.
 import { appearancePrefs } from "./appearance-prefs.js";
+import { FISH_H, FISH_TAIL, FISH_W, fishPatterns, fishRuns, templateCells, type Cells } from "./fish-patterns.js";
 import { playSplash } from "./water-splash.js";
 import { WATER_THEMES, waterPrefs, waterThemeById, type WaterThemeId } from "./water-prefs.js";
+import { Wake } from "./water-wake.js";
 
 export const WATER_ATTRIBUTE = "data-water";
 const MAX_SPLASHES = 3;
@@ -50,7 +52,7 @@ const BODY: readonly [string, string][] = [
 /** Containers with no fill of their own: where water shows, and so where fish head. */
 const OPEN_WATER = ".shell, .shell-sidebar, .shell-content, .shell-toolbar, .queue-rail, .fq-list, .sv, .sv-grid, .settings-page, .settings-scroll, .compact-queue, body, html";
 
-type Fish = { el: SVGSVGElement; tail: SVGPathElement; z: number; x: number; y: number; a: number; tx: number; ty: number; beat: number; rush: number };
+type Fish = { el: SVGSVGElement; tail: SVGElement; pixel: boolean; z: number; x: number; y: number; a: number; tx: number; ty: number; beat: number; rush: number };
 
 function path(d: string, opacity: string): SVGPathElement {
   const el = document.createElementNS(SVG, "path");
@@ -58,7 +60,25 @@ function path(d: string, opacity: string): SVGPathElement {
   return el;
 }
 
+/** A painted fish, seen from the side: its body, and a tail that wags one pixel. */
+function drawPixels(el: SVGSVGElement, cells: Cells): SVGGElement {
+  const group = (from: number, to: number) => {
+    const g = document.createElementNS(SVG, "g");
+    for (const [x, y, w, color] of fishRuns(cells, from, to)) {
+      const r = document.createElementNS(SVG, "rect");
+      for (const [k, v] of [["x", x - FISH_W / 2], ["y", y - FISH_H / 2], ["width", w], ["height", 1], ["fill", color]] as const) r.setAttribute(k, String(v));
+      g.append(r);
+    }
+    return g;
+  };
+  const tail = group(0, FISH_TAIL);
+  el.setAttribute("shape-rendering", "crispEdges");
+  el.append(tail, group(FISH_TAIL, FISH_W));
+  return tail;
+}
+
 class Shoal {
+  #kind = "";
   #fish: Fish[] = [];
   #frame = 0;
   #last = 0;
@@ -66,15 +86,20 @@ class Shoal {
   readonly #still: () => boolean;
   constructor(host: HTMLElement, still: () => boolean) { this.#host = host; this.#still = still; }
 
-  set(on: boolean): void {
-    if (!on) { cancelAnimationFrame(this.#frame); this.#frame = 0; this.#host.replaceChildren(); this.#fish = []; return; }
+  /** `painted`: null for smooth fish, else one pixel fish per entry. */
+  set(on: boolean, painted: readonly Cells[] | null = null): void {
+    const kind = on ? JSON.stringify(painted) : "";
+    if (kind !== this.#kind) { cancelAnimationFrame(this.#frame); this.#frame = 0; this.#host.replaceChildren(); this.#fish = []; this.#kind = kind; }
+    if (!on) return;
     if (this.#fish.length === 0) {
-      this.#fish = FISH_SIZES.map((z) => {
-        const el = document.createElementNS(SVG, "svg"), tail = path(TAIL, ".62");
-        el.setAttribute("class", "kw-fish");
-        el.append(tail, ...BODY.map(([d, o]) => path(d, o)));
+      this.#fish = (painted ?? FISH_SIZES).map((spec, i) => {
+        const el = document.createElementNS(SVG, "svg"), pixel = typeof spec !== "number", z = pixel ? 3 - (i % 3) * 0.5 : spec;
+        el.setAttribute("class", pixel ? "kw-fish kw-pixel" : "kw-fish");
+        let tail: SVGElement;
+        if (pixel) tail = drawPixels(el, spec);
+        else { tail = path(TAIL, ".62"); el.append(tail, ...BODY.map(([d, o]) => path(d, o))); }
         this.#host.append(el);
-        const fish: Fish = { el, tail, z, x: 0, y: 0, a: Math.random() * 6.28, tx: 0, ty: 0, beat: Math.random() * 6, rush: 0 };
+        const fish: Fish = { el, tail, pixel, z, x: 0, y: 0, a: Math.random() * 6.28, tx: 0, ty: 0, beat: Math.random() * 6, rush: 0 };
         this.#aim(fish); fish.x = fish.tx; fish.y = fish.ty; this.#aim(fish); this.#place(fish);
         return fish;
       });
@@ -94,6 +119,13 @@ class Shoal {
     }
   }
   #place(f: Fish): void {
+    if (f.pixel) {
+      // Side view: it turns by mirroring, and never swims belly up.
+      const back = Math.cos(f.a) < 0, tilt = Math.max(-0.35, Math.min(0.35, Math.asin(Math.sin(f.a)) * 0.5));
+      f.el.style.transform = `translate(${Math.round(f.x)}px, ${Math.round(f.y)}px) scaleX(${back ? -1 : 1}) rotate(${tilt.toFixed(2)}rad) scale(${f.z})`;
+      f.tail.setAttribute("transform", `translate(0 ${Math.sin(f.beat) > 0.35 ? 1 : Math.sin(f.beat) < -0.35 ? -1 : 0})`);
+      return;
+    }
     f.el.style.transform = `translate(${f.x.toFixed(1)}px, ${f.y.toFixed(1)}px) rotate(${f.a.toFixed(3)}rad) scale(${f.z})`;
     f.tail.setAttribute("transform", `translate(-14 0) rotate(${(Math.sin(f.beat) * 20).toFixed(1)})`);
   }
@@ -110,7 +142,7 @@ class Shoal {
       const want = Math.atan2(f.ty - f.y, f.tx - f.x) - f.a, turn = Math.atan2(Math.sin(want), Math.cos(want));
       const most = (f.rush > 0 ? 7 : 1.7) * dt;
       f.a += Math.max(-most, Math.min(most, turn));
-      const speed = 30 * (1.3 - f.z * 0.35) * (1 + f.rush * 4) * (Math.abs(turn) > 1 ? 0.6 : 1);
+      const speed = 30 * (1.3 - (f.pixel ? f.z / 3 : f.z) * 0.35) * (1 + f.rush * 4) * (Math.abs(turn) > 1 ? 0.6 : 1);
       f.x += Math.cos(f.a) * speed * dt; f.y += Math.sin(f.a) * speed * dt; f.beat += dt * (4 + speed * 0.09);
       this.#place(f);
     }
@@ -131,10 +163,11 @@ export function startWaterLayer(): () => void {
   layer.append(light, motes, shoalHost);
   const shoal = new Shoal(shoalHost, still);
   let painted: WaterThemeId | null = null;
+  const wake = new Wake(over, [[77, 255, 216], [120, 255, 180], [70, 200, 255]]);
 
   const sync = () => {
     const p = waterPrefs.current, on = waterPrefs.active && !appearancePrefs.current.opaque;
-    if (!on) { shoal.set(false); layer.remove(); over.remove(); root.removeAttribute(WATER_ATTRIBUTE); return; }
+    if (!on) { shoal.set(false); wake.clear(); layer.remove(); over.remove(); root.removeAttribute(WATER_ATTRIBUTE); return; }
     if (painted !== p.theme) {
       painted = p.theme;
       const theme = waterThemeById(p.theme) ?? WATER_THEMES[0]!;
@@ -146,22 +179,32 @@ export function startWaterLayer(): () => void {
     shoalHost.style.color = p.fishColor;
     if (!layer.isConnected) { document.body.prepend(layer); document.body.append(over); }
     root.setAttribute(WATER_ATTRIBUTE, "on");
-    shoal.set(p.fish);
+    if (p.theme !== "lagoon" || !p.wake || still()) wake.clear();
+    const mine = fishPatterns.current.map((f) => f.cells);
+    shoal.set(p.fish, !p.pixelFish ? null : mine.length > 0 ? mine : Array.from({ length: 4 }, () => templateCells(p.fishColor)));
   };
   const splash = (event: PointerEvent) => {
     const p = waterPrefs.current;
-    if (!over.isConnected || !p.splash || event.button !== 0 || still() || over.childElementCount >= MAX_SPLASHES) return;
+    if (!over.isConnected || !p.splash || event.button !== 0 || still() || over.querySelectorAll(".kw-splash").length >= MAX_SPLASHES) return;
     playSplash(over, event.clientX, event.clientY, channels((waterThemeById(p.theme) ?? WATER_THEMES[0]!).splash));
     shoal.scare(event.clientX, event.clientY);
   };
+  const stir = (event: PointerEvent) => {
+    const p = waterPrefs.current;
+    if (!over.isConnected || p.theme !== "lagoon" || !p.wake || event.pointerType === "touch" || still()) return;
+    wake.move(event.clientX, event.clientY, 1 - (p.depth / 100) * 0.8);
+  };
+  document.addEventListener("pointermove", stir, { capture: true, passive: true });
   // Capture: panes that stop the event still splash.
   document.addEventListener("pointerdown", splash, { capture: true, passive: true });
   media?.addEventListener("change", sync);
-  const stops = [waterPrefs.subscribe(sync), appearancePrefs.subscribe(sync)];
+  const stops = [waterPrefs.subscribe(sync), appearancePrefs.subscribe(sync), fishPatterns.subscribe(sync)];
   sync();
   return () => {
     for (const stop of stops) stop();
     document.removeEventListener("pointerdown", splash, { capture: true });
+    document.removeEventListener("pointermove", stir, { capture: true });
+    wake.clear();
     media?.removeEventListener("change", sync);
     shoal.set(false); layer.remove(); over.remove(); root.removeAttribute(WATER_ATTRIBUTE);
   };

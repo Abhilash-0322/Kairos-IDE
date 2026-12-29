@@ -216,4 +216,4 @@ export class HighlightStore {
 }
 
 /** The window's one store, reading the window's background. */
-export const highlightPrefs = new HighlightStore(browserStorage(), documentRoot(), documentSink("kairos-highlight-color"), () => backgroundPrefs.current);
+export const highlightPrefs = new HighlightStore(browserStorage(), documentRoot(), documentSink("kairos-highlight-color"), () => backgroundPrefs.effective);

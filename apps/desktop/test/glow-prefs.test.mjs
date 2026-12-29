@@ -27,7 +27,7 @@ test("GLOW_STYLES starts with default, halo, horizon, underlight, spotlight and 
   );
   assert.deepEqual(
     GLOW_STYLES.slice(5).map((s) => s.id),
-    ["dotted", "dashed", "corners", "double"],
+    ["dotted", "dashed", "corners", "double", "liquid-metal"],
   );
   assert.equal(DEFAULT_GLOW_PREFS.style, "default");
   assert.equal(DEFAULT_GLOW_PREFS.paneLift, false);
