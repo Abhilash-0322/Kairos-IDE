@@ -503,6 +503,10 @@
         },
         "expires_at": {
           "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "sender_session_id": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "$comment": "since 1.0: KAI-240. The KAIROS_SESSION_ID of the agent shell that sends this. kairosd tells that agent when the prompt does not arrive, or may not have; absent, the app shows it. It comes from the caller's own shell, so it only addresses that line and is never a permission or proof of who asked; kairosd ignores it from a paired device."
         }
       },
       "required": [

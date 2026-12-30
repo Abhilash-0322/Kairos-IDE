@@ -202,8 +202,12 @@ export function channelConfigured(settings: NotifySettings, channel: NotifyChann
   }
 }
 
+/** KAI-240: a notice raised on this observation channel shows in the app and never as a banner, email, or iMessage. */
+export const QUIET_NOTICE_CHANNEL = "kairosd:quiet";
+
 /** The channels a record fires on: master switch, class toggle, and configuration all agree. */
-export function channelsFor(record: Pick<NotifyRecord, "kind" | "reason">, settings: NotifySettings): NotifyChannel[] {
+export function channelsFor(record: Pick<NotifyRecord, "kind" | "reason" | "channel">, settings: NotifySettings): NotifyChannel[] {
+  if (record.channel === QUIET_NOTICE_CHANNEL) return [];
   return channelsForClass(notifyClassOf(record), settings);
 }
 

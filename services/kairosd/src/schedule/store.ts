@@ -13,6 +13,7 @@
 //                       effect, each with its run row recorded `interrupted` until it finishes.
 // - schedule.finish     apply: records a fire's outcome on its schedule and its run.
 // - schedule.command_exit apply (KAI-156): records a command run's exit once its session ended.
+// - schedule.undelivered_told, schedule.undelivered_notice  apply: undelivered-store.ts (KAI-240).
 // - schedule.prune      apply: drops terminal schedules and runs past retention (2 days, 300 each).
 // Reader queries: schedule.receipt, schedule.list, schedule.get, schedule.target, schedule.next_due,
 // schedule.running_commands.
@@ -22,7 +23,6 @@ import {
   SCHEDULE_MAX_TERMINAL,
   SCHEDULE_RETENTION_MS,
   SCHEDULE_TEXT,
-  SCHEDULE_LIVE_SESSION_STATES,
   capDetail,
   isClosedTaskStatus,
   lateDecision,
@@ -40,6 +40,8 @@ import {
 
 /** Pass this in `openStorage`'s `handlerModules`. */
 import type { BuildOwners, BuildOwnersQuery } from "./builds.js";
+import { liveSession } from "./live-session.js";
+import { SENDING_MS, senderOf, undeliveredHandlers, undeliveredQueries } from "./undelivered-store.js";
 
 export const SCHEDULE_HANDLER_MODULE = new URL("./store.js", import.meta.url).href;
 export const SCHEDULE_UPDATED_EVENT = "schedule.updated";
@@ -74,6 +76,9 @@ export interface ScheduleRow {
   /** KAI-156 (migration 0021): a launch window's length, and what a late fire does. */
   window_ms: number | null;
   on_late: ScheduleOnLate | null;
+  /** KAI-240 (migration 0035): who hears that a resume did not arrive, and when they did. */
+  sender_agent_id: string | null;
+  sender_told_at: number | null;
 }
 /** A schedule row with its task's key, title, project, and the agent's title (resume). */
 export interface ScheduleView extends ScheduleRow {
@@ -120,6 +125,8 @@ export interface AddArgs {
   /** KAI-156: launch only; both null or both set. */
   window_ms?: number | null;
   on_late?: ScheduleOnLate | null;
+  /** KAI-240: resume only; the sending agent's session. It only addresses the line about an undelivered message. */
+  sender_session_id?: string | null;
   now: number;
   /** SCHEDULE_REFUSE_CLOSED_TASKS, passed so the rule stays one constant. */
   refuse_closed: boolean;
@@ -281,17 +288,6 @@ function emit(tx: DomainTx, row: { id: string; task_id: string; action: string; 
   tx.appendEvent(SCHEDULE_UPDATED_EVENT, { type: "schedule", id: row.id }, { schedule_id: row.id, task_id: row.task_id, action: row.action, state: row.state, revision: row.revision, ...extra });
 }
 
-/** The agent's current live session (M8 section 6.1), with its workspace path; null when none is live. */
-function liveSession(db: DomainQueryDb, agentId: string): { id: string; epoch: number; runtime_id: string; state: string; workspace_path: string | null } | null {
-  const live = SCHEDULE_LIVE_SESSION_STATES.map(() => "?").join(", ");
-  return (db.get(
-    `SELECT s.id, s.epoch, s.runtime_id, s.state, w.immutable_path AS workspace_path FROM sessions s LEFT JOIN workspaces w ON w.id = s.workspace_id
-     WHERE s.agent_id = ? AND s.state IN (${live}) AND s.terminating = 0 AND s.ended IS NULL AND s.exit_json IS NULL
-     ORDER BY s.updated_at DESC, s.id DESC LIMIT 1`,
-    agentId, ...SCHEDULE_LIVE_SESSION_STATES,
-  ) as { id: string; epoch: number; runtime_id: string; state: string; workspace_path: string | null } | undefined) ?? null;
-}
-
 function add(tx: DomainTx, raw: unknown): { schedule: Record<string, unknown> } {
   const a = raw as AddArgs;
   const task = tx.get("SELECT id, key, status FROM tasks WHERE id = ?", a.task_id) as { id: string; key: string; status: string } | undefined;
@@ -322,12 +318,13 @@ function add(tx: DomainTx, raw: unknown): { schedule: Record<string, unknown> } 
   const id = tx.newId();
   tx.run(
     `INSERT INTO schedules (id, action, task_id, title, prompt, provider, provider_options_json, fire_at, repeat_every_ms, expires_at,
-       agent_id, session_id, runtime_epoch, runtime_id, provider_session_id, workspace_path, state, created_at, updated_at, window_ms, on_late)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
+       agent_id, session_id, runtime_epoch, runtime_id, provider_session_id, workspace_path, state, created_at, updated_at, window_ms, on_late, sender_agent_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`,
     id, a.action, task.id, a.title, a.prompt, provider, a.action === "launch" ? a.provider_options_json : null, a.fire_at,
     a.action === "launch" ? a.repeat_every_ms : null, a.action === "resume" ? a.expires_at : null,
     target?.agent_id ?? null, target?.session_id ?? null, target?.runtime_epoch ?? null, target?.runtime_id ?? null, target?.provider_session_id ?? null, target?.workspace_path ?? null,
     a.now, a.now, a.action === "launch" ? (a.window_ms ?? null) : null, a.action === "launch" ? (a.on_late ?? null) : null,
+    a.action === "resume" ? senderOf(tx, a.sender_session_id) : null,
   );
   const view = viewOf(tx, id) as ScheduleView;
   emit(tx, view);
@@ -399,9 +396,6 @@ function late(tx: DomainTx, row: ScheduleRow, now: number, zone: string): { fire
   insertRun(tx, row, row.fire_at, now, "skipped", detail, null);
   return { fire: d.due ? (tx.get("SELECT * FROM schedules WHERE id = ?", row.id) as ScheduleRow) : null, handled: true };
 }
-
-/** Longer than one delivery takes. A claimed resume older than this ended unclear: it stays claimed and is never sent again. */
-const SENDING_MS = 60_000;
 
 /** A resume that was tried and put back, because its agent was not ready or a person's text was in the way. */
 const WAITING_SQL = `state = 'pending' AND action = 'resume' AND outcome_detail IN ('${SCHEDULE_TEXT.waitingReady.replaceAll("'", "''")}', '${SCHEDULE_TEXT.waitingDraft.replaceAll("'", "''")}')`;
@@ -611,6 +605,7 @@ export const handlers: Record<string, (tx: DomainTx, args: unknown) => unknown> 
   "schedule.recover": recover,
   "schedule.command_exit": commandExit,
   "schedule.prune": prune,
+  ...undeliveredHandlers,
   "schedule.builds_changed": (tx: DomainTx): null => {
     tx.appendEvent(SCHEDULE_UPDATED_EVENT, { type: "build_queue", id: BUILD_QUEUE_ID }, { builds: true });
     return null;
@@ -687,6 +682,7 @@ function buildOwners(db: DomainQueryDb, raw: unknown): BuildOwners {
 }
 
 export const queries = {
+  ...undeliveredQueries,
   "schedule.build_owners": buildOwners,
   "schedule.receipt": (db: DomainQueryDb, raw: unknown): unknown => db.get("SELECT * FROM command_receipts WHERE command_id = ?", (raw as { command_id: string }).command_id) ?? null,
   "schedule.list": list,

@@ -291,6 +291,8 @@ export type DaemonOptions = {
   testIdleExit?: import("./launch/idle-exit.js").IdleExitOptions;
   /** KAI-236 test seam: the role notices' sweep and quiet times. */
   testRoleNotices?: { sweepMs?: number; quietMs?: number };
+  /** KAI-240: the sender notice's clock (schedule/undelivered.ts). */
+  testUndelivered?: { sweepMs?: number; gapMs?: number };
   /** KAI-128 lane 5 test seam: receives kairosd's scheduled-prompt writer (deliverPrompt). */
   testDeliverPrompt?: ((deliver: DeliverPrompt) => void) | undefined;
   /** KAI-130 test seam: QChat's process runner and binary lookup (a fake provider), and its timers off. */
@@ -585,6 +587,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   /** KAI-156 lane E: ends sessions launched with provider_options.idle_exit_minutes once idle. */
   let idleExit: import("./launch/idle-exit.js").IdleExitWatcher | null = null;
   let roleNotices: import("./launch/role-notices.js").RoleNoticeTeller | null = null; // KAI-236
+  let undelivered: import("./schedule/undelivered.js").UndeliveredTeller | null = null; // KAI-240
   let restartEngine: import("./launch/restart-engine.js").RestartEngine | null = null; // KAI-159 lane 2
   // KAI-193 L1: the sync engine, built at step 4 with storage; null when it cannot be built. It dials
   // nobody itself: L2 hands it peer links only while sync.enabled is on.
@@ -2396,6 +2399,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     void notifier?.stop(); // KAI-118: sends what the flood gates hold
     idleExit?.stop(); // KAI-156 lane E
     roleNotices?.stop(); // KAI-236
+    undelivered?.stop(); // KAI-240
     restartEngine?.stop(); // KAI-159 lane 2
     const syncEngineClosing = (syncEngine?.stop() ?? Promise.resolve()).catch(() => {}); // KAI-193 L1: awaited below, so no catch-up logs after stop
     const reportsClosing = reports?.close().catch(() => {}) ?? Promise.resolve(); // KAI-117
@@ -3507,6 +3511,28 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       void recordEarlierRoles(store).catch((error: unknown) => trace("role.backfill_failed", { message: String((error as Error)?.message ?? error).slice(0, 300) }));
     } catch (error) {
       trace("role_notice.unavailable", { message: String((error as Error)?.message ?? error).slice(0, 300) });
+    }
+    // KAI-240: an agent hears that a message it sent did not arrive.
+    try {
+      const { UndeliveredTeller } = await import("./schedule/undelivered.js");
+      const store = opened;
+      undelivered = new UndeliveredTeller({
+        owed: () => store.query("schedule.undelivered", { now: Date.now() }),
+        unseen: async (agentId) => (await agentHooksOff(agentId))?.messages === "none",
+        live: (agentId) => store.query("schedule.live_session", { agent_id: agentId }),
+        type: (s, text, authorize, starting) => {
+          const key = { session_id: s.session_id, runtime_epoch: s.runtime_epoch };
+          return deliverPrompt(key, text, { scheduleId: `undelivered-${s.agent_id}`, ready: deliveryReady(key, s.provider, "resume"), authorize, starting, readyTimeoutMs: 0 });
+        },
+        told: async (ids, at, undo) => { await store.apply("schedule.undelivered_told", { ids, at, undo }); },
+        notice: async (taskId, ids, title, lines, at) => { await store.apply("schedule.undelivered_notice", { task_id: taskId, ids, title, lines, at }); eventHub?.notify(); },
+        now: Date.now,
+        timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+        trace,
+      }, options.testUndelivered ?? {});
+      undelivered.start();
+    } catch (error) {
+      trace("undelivered.unavailable", { message: String((error as Error)?.message ?? error).slice(0, 300) });
     }
     // KAI-159 lane 2 (D1, D4, D5): sessions a restart, logout, or host loss ended resume on their own,
     // and session.suspend_for_restart closes every agent safely before a restart.

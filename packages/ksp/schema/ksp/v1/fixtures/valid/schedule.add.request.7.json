@@ -1,0 +1,17 @@
+{
+  "type": "schedule.add",
+  "direction": "request",
+  "body": {
+    "command_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708101",
+    "schedule": {
+      "action": "resume",
+      "task_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708111",
+      "agent_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708114",
+      "title": "Morning follow-up",
+      "prompt": "Continue with the review fixes.",
+      "fire_at": "2026-12-04T07:00:00.000Z",
+      "expires_at": "2026-12-04T07:30:00.000Z",
+      "sender_session_id": "0193a6f0-7c1e-7d2a-9b3c-4d5e6f708115"
+    }
+  }
+}

@@ -45,7 +45,7 @@ import { LIBRARY_USAGE, LIBRARY_TEXT_TYPES, type LibraryDeps, libraryCommand, li
 import { CANVAS_USAGE, canvasCommand, type CanvasDeps } from "./canvas.js";
 import { NOTIFY_USAGE, notifyCommand } from "./notify.js"; // KAI-156
 // KAI-128 lane 2: kairos schedule (Focus Queue's scheduled launches and resumes, M8 section 3.7).
-import { SCHEDULE_USAGE, scheduleCommand, scheduleLines, type ScheduleDeps } from "./schedule.js";
+import { SCHEDULE_USAGE, scheduleCommand, scheduleLines, senderField, type ScheduleDeps } from "./schedule.js";
 // KAI-298: kairos vault (the per-project Vault; no command prints a value).
 import { VAULT_USAGE, vaultCommand, type VaultDeps } from "./vault.js";
 
@@ -758,7 +758,7 @@ async function agentMessage(argv: string[], ctx: RunContext, env: NodeJS.Process
   const now = ctx.now?.() ?? Date.now();
   const schedule = {
     action: "resume", task_id: agent["task_id"], agent_id: agentId, title: "Message from QChat", prompt: text,
-    fire_at: new Date(now).toISOString(), expires_at: new Date(now + grace * 60_000).toISOString(),
+    fire_at: new Date(now).toISOString(), expires_at: new Date(now + grace * 60_000).toISOString(), ...senderField(env),
   };
   // KAI-193 L6: another Mac's agent: kairosd sends the message to that Mac, which delivers it.
   const host = hostOf(agent);

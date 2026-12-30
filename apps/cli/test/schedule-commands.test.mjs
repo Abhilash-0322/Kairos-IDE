@@ -89,14 +89,14 @@ function fail(code, message) {
   throw new KspFailure(ksp.kspError(code, message));
 }
 
-async function command(fake, args, { now = NOW } = {}) {
+async function command(fake, args, { now = NOW, env = {} } = {}) {
   let out = "", err = "";
   // --support goes before any "--": after it, it would be a provider argument and the CLI would reach the default kairosd.
   const dash = args.indexOf("--");
   const argv = dash === -1 ? [...args, "--support", fake.support] : [...args.slice(0, dash), "--support", fake.support, ...args.slice(dash)];
   const code = await run(argv, {
     io: { out: (s) => { out += s; }, err: (s) => { err += s; } },
-    env: { PATH: process.env.PATH, HOME: process.env.HOME },
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env },
     now: () => now, timeZone: "America/New_York", sleep: () => Promise.resolve(),
   });
   return { code, out, err, json: () => JSON.parse(out) };
@@ -528,4 +528,20 @@ test("KAI-246: list names the Mac's heavy builds, who runs them, why, and rough 
   assert.match(out, /Running +≈ .* – .* +KAI-236 iPhone app build {2}\(Claude: Lane A\)/);
   assert.doesNotMatch(out, /Orchestrator controls/, "the task title is not a reason");
   assert.match(out, /Next +Starts ≈ .*, length unknown +Drain {2}\(Kairos \(Drain now\)\)\n +why +Installs merged changes/);
+});
+
+// KAI-240: kairosd tells the sending agent when its message does not arrive, so the CLI names the agent's session.
+test("agent message and a scheduled resume name the sending agent's session; a person's shell names none", { timeout: 30_000 }, async (t) => {
+  const fake = await startSchedules(t);
+  fake.server.options.handlers.register("agent.get", () => ({ agent: { agent_id: AGENT, task_id: TASK.task_id, provider: "claude", provider_session_id: "p-1", runtime: null } }));
+  const session = uuidv7(91);
+  const message = ["agent", "message", AGENT, "hello"];
+  const resume = ["schedule", "add", "KAI-128", "Later", "p", "--in", "5", "--resume-agent", AGENT, "--grace-minutes", "5"];
+  const launch = ["schedule", "add", "KAI-128", "Later", "p", "--in", "5"];
+  for (const args of [message, resume, launch]) {
+    const r = await command(fake, args, { env: { KAIROS_SESSION_ID: session } });
+    assert.equal(r.code, EXIT.ok, `${args.join(" ")}: ${r.err}`);
+  }
+  for (const env of [{}, { KAIROS_SESSION_ID: "not-an-id" }]) assert.equal((await command(fake, message, { env })).code, EXIT.ok);
+  assert.deepEqual(sent(fake, "schedule.add").map((r) => r.body.schedule.sender_session_id), [session, session, undefined, undefined, undefined]);
 });

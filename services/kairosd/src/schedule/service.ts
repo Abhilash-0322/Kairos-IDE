@@ -289,7 +289,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     });
   }
 
-  function parseAdd(raw: Record<string, unknown>): Record<string, unknown> {
+  function parseAdd(raw: Record<string, unknown>, role: Role): Record<string, unknown> {
     const s = raw["schedule"];
     if (typeof s !== "object" || s === null || Array.isArray(s)) return invalid("schedule must be an object", { field: "schedule" });
     const input = s as Record<string, unknown>;
@@ -342,7 +342,9 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     if (expiresAt < fireAt) invalid(SCHEDULE_TEXT.expiresBeforeFire, { field: "schedule.expires_at" });
     if (o.deliver == null) failWith(kspError("E_RESUME_NOT_AVAILABLE", SCHEDULE_TEXT.resumeUnavailable));
     if (prompt.includes("\0")) invalid(SCHEDULE_TEXT.promptHasNul, { field: "schedule.prompt" });
-    return { ...common, provider: null, provider_options_json: null, repeat_every_ms: null, expires_at: expiresAt, agent_id: agentId };
+    // KAI-240: who hears if it does not arrive. Only an agent's own CLI names it, never a paired device; never a permission.
+    const sender = input["sender_session_id"] !== undefined && (role === "cli" || (role as string) === "peer") ? uuid(input["sender_session_id"], "schedule.sender_session_id") : null;
+    return { ...common, provider: null, provider_options_json: null, repeat_every_ms: null, expires_at: expiresAt, agent_id: agentId, sender_session_id: sender };
   }
 
   /** KAI-156: a launch's window as stored (length and on_late), checked now. */
@@ -741,7 +743,7 @@ export function createScheduleService(o: ScheduleServiceOptions): ScheduleServic
     },
     async add(raw, role) {
       const added = await receipted("schedule.add", raw, ["schedule"], role, async () => {
-        const args = parseAdd(raw);
+        const args = parseAdd(raw, role);
         // KAI-240: say now that the prompt cannot arrive, instead of letting it wait until it expires.
         const off = args["action"] === "resume" ? await o.hooksOff?.(args["agent_id"] as string) : null;
         if (off?.messages === "none") return failWith(kspError("E_RESUME_NOT_AVAILABLE", off.text, { agent_id: args["agent_id"], hooks_off: off }));

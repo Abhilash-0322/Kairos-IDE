@@ -187,6 +187,15 @@ function buildLines(builds: TimelineBuildInput[], now: number, zone = processTim
   ])];
 }
 
+/**
+ * KAI-240: in an agent's shell, the session that sends a prompt, so kairosd can tell that agent when it
+ * does not arrive. It only addresses that line: anything in the shell can set it, so it proves nothing.
+ */
+export function senderField(env: NodeJS.ProcessEnv): { sender_session_id?: string } {
+  const session = env["KAIROS_SESSION_ID"];
+  return session !== undefined && UUID_V7.test(session) ? { sender_session_id: session } : {};
+}
+
 /** A task by key or task_id; null when there is none, so the command can say so in Focus Queue's words. */
 async function resolveTask(deps: ScheduleDeps, io: Io, endpoint: ReturnType<WorkspaceDeps["endpointOf"]>, ref: string): Promise<Record<string, unknown> | null | ExitCode> {
   const lookup = async (c: Connection): Promise<Record<string, unknown> | null> => {
@@ -300,7 +309,7 @@ export async function scheduleCommand(verb: string | undefined, argv: string[], 
       const common = { task_id: task["task_id"], title, ...(command ? {} : { prompt }), fire_at: new Date(times.fire_at_ms).toISOString() };
       const schedule = resumeAgent === undefined
         ? { action: "launch", ...common, ...(times.repeat_every_ms === null ? {} : { repeat_every_ms: times.repeat_every_ms }), ...window, provider: chosen, provider_options: providerOptions }
-        : { action: "resume", ...common, agent_id: resumeAgent.trim(), expires_at: new Date(times.expires_at_ms!).toISOString() };
+        : { action: "resume", ...common, agent_id: resumeAgent.trim(), expires_at: new Date(times.expires_at_ms!).toISOString(), ...senderField(deps.env) };
       return printResult(io, await runMutation("schedule.add", { schedule }, deps.runOptions(args, ep)), json, (b) => scheduleLines("schedule.add", b, deps.timeZone));
     }
     case "list": {
