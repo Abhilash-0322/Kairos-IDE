@@ -378,9 +378,14 @@ Lists sessions with id, epoch, size, and live status (plus remediation when a la
 | Flag | Effect |
 |---|---|
 | `--task <task_id\|key>` | Only this task's sessions. Takes the task_id or its key in any case (`kai-7` finds `KAI-7`), as `kairos schedule` does; an unknown key exits 1. |
-| `--state <state>` | Filter; repeatable. States: `starting`, `running`, `terminating`, `exited`, `failed`, `orphaned`, `unmanaged`. |
+| `--state <state>` | Filter; repeatable. States: `starting`, `running`, `terminating`, `exited`, `failed`, `orphaned`, `unmanaged`. These are the terminal process's states, not the agent's status: an agent status such as `waiting_approval` is a usage error (exit 2). |
 | `--host <host_id\|label\|this>` | Only the sessions one of your Macs runs (M21); `this` is this Mac. Another Mac's rows show `on <Mac>: <its last report>`; see Across your Macs. |
 | `--limit`, `--cursor`, `--all` | Paging, as in `project list`. |
+
+`state` in `--json` is also the process's state, so an agent that waits for approval reads
+`running` there. For the agent's status, use `session list` without `--json`,
+`kairos agent get <agent_id> --json` (`agent.status.state`), or `kairos agent approvals`
+(open approval prompts).
 
 ### `kairos session attach <session_id> [--epoch N] [--read-only] [--takeover] [--view-id ID]`
 
@@ -852,7 +857,7 @@ enforces only the limits below.
   the Mac banner opens it too. A relative, missing, non-`.md`, or non-UTF-8 path is a usage
   error (exit 2) and nothing is sent.
 - From an agent's tool shell (`KAIROS_REPORT_TOKEN` set) the notice names that agent and must
-  be on the agent's own task (another task answers `E_ROLE_FORBIDDEN`, exit 3); `--task`
+  be on the agent's own task (another task's id answers `E_ROLE_FORBIDDEN`, exit 3; another task's key is a usage error, exit 2, that names the token's limit); `--task`
   defaults to that task (KAI-155). Anywhere else `--task` is required and the notice belongs to
   the task alone.
 - Secrets stay home (KAI-155): email and iMessage carry the title and body off the Mac, so the

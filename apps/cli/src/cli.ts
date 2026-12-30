@@ -7,6 +7,8 @@ import { randomUUID } from "node:crypto";
 import { accessSync, constants, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { UUID_V7, uuidv7 } from "@kairos/storage";
+import { RUNTIME_STATES } from "@kairos/domain";
+import type { SessionState } from "@kairos/ksp/ksp";
 import { type Parsed, UsageError, intFlag, parseArgs } from "./args.js";
 import { attach, type Key } from "./attach.js";
 import { createBody, environmentFlags, providerCreateBody } from "./bodies.js";
@@ -121,6 +123,8 @@ ${ORCHESTRATOR_USAGE}
                         [--env NAME[=VALUE]]... [--resume-arg <arg>]... -- <command> [args...]
   kairos session list [--task <task_id|key>] [--state <state>]... [--host <host_id|label|this>]
                      [--limit N] [--cursor C] [--all]
+                        (--state, and state in --json, are the terminal process's state; for the agent's status
+                        use session list without --json, agent get --json, or agent approvals)
   kairos session create --task <id> --provider generic [--agent <id>]
                         [--repository <id>] [--base <ref>] [--cols N] [--rows N] -- <command> [args...]
   kairos session create --task <id> --provider codex --binary <absolute-path>
@@ -1127,12 +1131,20 @@ export function endCauseLine(cause: unknown): string {
   return `\n    ended: idle exit, ${idle}, idle since ${String(c.idle_since)}`;
 }
 
+/** What `session list --state` takes: the terminal process's state, not the agent's status. */
+const PROCESS_STATES = ["starting", "running", "terminating", "exited", "failed", "orphaned", "unmanaged"] as const satisfies readonly SessionState[];
+
 async function sessionList(argv: string[], ctx: RunContext, env: NodeJS.ProcessEnv): Promise<ExitCode> {
   const args = parseArgs(argv, spec({ value: ["task", "limit", "cursor", "host"], boolean: ["all"], repeat: ["state"] }));
   if (args.positionals.length > 0) throw new UsageError(`unexpected ${args.positionals[0]}`);
   if (args.has("host") && !args.value("host")?.trim()) throw new UsageError(`--host takes a host_id, a ${THIS_HOST}'s label, or this`);
   const endpoint = endpointOf(args, env);
   const filter: Record<string, unknown> = {};
+  const agentStatus = args.values("state").find((state) => !(PROCESS_STATES as readonly string[]).includes(state) && (RUNTIME_STATES as readonly string[]).includes(state));
+  if (agentStatus !== undefined) {
+    const see = agentStatus === "waiting_approval" ? "kairos agent approvals lists the agents waiting for approval" : "kairos agent get <agent_id> shows an agent's status";
+    throw new UsageError(`--state filters by the terminal process's state (${PROCESS_STATES.join(", ")}), and ${agentStatus} is an agent status; ${see}`);
+  }
   if (args.values("state").length > 0) filter["states"] = args.values("state");
   if (args.has("limit")) filter["limit"] = intFlag(args, "limit", 100, 1, 500);
   const outcome = await query(endpoint, ctx.io, async (c) => {
@@ -1354,11 +1366,20 @@ async function retry(argv: string[], ctx: RunContext, env: NodeJS.ProcessEnv): P
 
 const TASK_STATES = ["backlog", "in-progress", "qa", "resolved", "cancelled"];
 
+/**
+ * KAI-224: kairosd answers a report token's lookup of another task as not found, so a token learns
+ * nothing about other tasks. Here the CLI names that limit, since the key itself may be right.
+ */
+function noTaskWithKey(connection: Connection, key: string): UsageError {
+  if (connection.role !== "hook") return new UsageError(`no task with key ${JSON.stringify(key)}`);
+  return new UsageError(`cannot use task ${JSON.stringify(key)} here: an agent's report token (KAIROS_REPORT_TOKEN) reaches only the agent's own task, whether or not another task has that key; leave --task out to use the agent's own task`);
+}
+
 /** A task by UUIDv7 task_id, or by key: kairosd's task.resolve (current or former key, KAI-156), else task.list (keys are unique). */
 async function findTask(connection: Connection, value: string): Promise<Record<string, unknown>> {
   if (UUID_V7.test(value)) return (await connection.call("task.get", { task_id: value }))["task"] as Record<string, unknown>;
   const resolved = await resolveKey(connection, value);
-  if (resolved === "unknown") throw new UsageError(`no task with key ${JSON.stringify(value)}`);
+  if (resolved === "unknown") throw noTaskWithKey(connection, value);
   if (resolved !== null) return (await connection.call("task.get", { task_id: resolved }))["task"] as Record<string, unknown>;
   let cursor: string | null = null;
   do {
@@ -1367,7 +1388,7 @@ async function findTask(connection: Connection, value: string): Promise<Record<s
     if (found !== undefined) return found;
     cursor = page["next_cursor"] as string | null;
   } while (cursor !== null);
-  throw new UsageError(`no task with key ${JSON.stringify(value)}`);
+  throw noTaskWithKey(connection, value);
 }
 
 /** Any canonical lowercase UUID (KSP's Uuid): session.list filters older non-v7 task ids too. */
