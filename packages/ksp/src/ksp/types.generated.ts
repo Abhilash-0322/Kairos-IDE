@@ -39,25 +39,25 @@ export type InstantInput = (number | string);
 export type ComponentDetail = (null | { [key: string]: (number | boolean | null | string) });
 export type UsageEventInput = { "id": AnalyticsId; "revision"?: (number | null); "ts": InstantInput; "source": string; "component": string; "provider"?: (string | null); "model"?: (string | null); "task_id"?: (AnalyticsId | null); "run_id"?: (AnalyticsId | null); "scope"?: (string | null); "characters": Count; "estimate_method"?: "chars/4"; "actual_input_tokens"?: (Count | null); "actual_output_tokens"?: (Count | null); "actual_total_tokens"?: (Count | null); "cached_input_tokens"?: (Count | null); "component_detail"?: ComponentDetail };
 export type UsageQueryInput = { "group_by": Array<"task" | "project" | "provider" | "model" | "day" | "source" | "component">; "from": InstantInput; "to": InstantInput; "filter"?: ({ "task_id"?: string; "project_id"?: string; "provider"?: string; "model"?: string; "source"?: string; "component"?: string } | null) };
-export type UsageSessionsInput = { "from": InstantInput; "to": InstantInput; "time_zone"?: (string | null) };
+export type UsageSessionsInput = { "from": InstantInput; "to": InstantInput; "time_zone"?: (string | null); "cursor"?: (string | null); "limit"?: number };
 export type StatusMarkInput = { "agent_id": AnalyticsId; "verdict": "wrong" | "right"; "correct"?: "created" | "starting" | "running" | "waiting_input" | "waiting_approval" | "blocked" | "completed" | "failed" | "cancelled" | "sleeping" | "not_sure" | null; "note"?: (string | null); "surface": "header" | "sidebar" | "cli"; "shown": StatusView };
 export type UsageAggregate = { "key": { [key: string]: string }; "estimated_input_tokens": number; "reported_input_tokens": (number | null); "reported_output_tokens": (number | null); "reported_total_tokens": (number | null); "cached_input_tokens": (number | null); "runs": number; "estimated_only_runs": number; "estimate_method": "chars/4" };
 export type TranscriptTokens = { "uncached_input": Count; "cache_read": Count; "cache_write": Count; "output": Count };
 export type TranscriptDayUsage = { "turns": Count; "uncached_input": Count; "cache_read": Count; "cache_write": Count; "output": Count };
-export type UsageSessionRow = { "agent_id": string; "task_id": (string | null); "task_key": (string | null); "title": (string | null); "provider": "claude" | "codex" | "copilot" | "gemini" | "antigravity"; "provider_session_id": string; "turns": Count; "first_context_tokens": Count; "peak_context_tokens": Count; "context_window": Count; "totals": TranscriptTokens; "days": { [key: string]: TranscriptDayUsage } };
+export type UsageSessionRow = { "agent_id": string; "task_id"?: (string | null); "task_key": (string | null); "title": (string | null); "provider": "claude" | "codex" | "copilot" | "gemini" | "antigravity"; "provider_session_id": string; "turns": Count; "first_context_tokens": Count; "peak_context_tokens": Count; "context_window": Count; "totals"?: TranscriptTokens; "days": { [key: string]: TranscriptDayUsage } };
 export type UsageRecordRequest = Record<string, unknown>;
 export type UsageRecordResponse = Record<string, unknown>;
 export type UsageQueryRequest = Record<string, unknown>;
-export type UsageQueryResponse = { "rows": Array<UsageAggregate>; "data_quality": Array<string> };
+export type UsageQueryResponse = { "rows": Array<UsageAggregate>; "data_quality": Array<string>; "next_cursor"?: (string | null) };
 export type UsageSessionsRequest = Record<string, unknown>;
-export type UsageSessionsResponse = { "sessions": Array<UsageSessionRow>; "files_read": Count; "files_skipped": Count; "bytes_read": Count; "data_quality": Array<string> };
+export type UsageSessionsResponse = { "sessions": Array<UsageSessionRow>; "files_read": Count; "files_skipped": Count; "bytes_read": Count; "data_quality": Array<string>; "next_cursor"?: (string | null) };
 export type StatusFeedbackRequest = Record<string, unknown>;
 export type StatusFeedbackResponse = Record<string, unknown>;
 
 // approvals.schema.json
-export type ApprovalPrompt = { "dialog_id": string; "agent_id": Uuid; "agent_title": (string | null); "provider": "claude" | "codex" | "copilot" | "gemini" | "antigravity" | "kimi"; "task_id": Uuid; "task_key": string; "session_id": Uuid; "runtime_epoch": number; "detail": string; "options": Array<string>; "can_always": boolean; "risk": (string | null); "truncated": boolean };
-export type ApprovalResult = { "dialog_id": string; "agent_id": Uuid; "agent_title": (string | null); "provider": "claude" | "codex" | "copilot" | "gemini" | "antigravity" | "kimi"; "task_id": Uuid; "task_key": string; "session_id": Uuid; "runtime_epoch": number; "detail": string; "options": Array<string>; "can_always": boolean; "risk": (string | null); "truncated": boolean; "outcome": "approved" | "held" | "not_offered" | "changed" | "unconfirmed" | "failed"; "note": (string | null); "asks_again": boolean };
-export type ApprovalUnreadable = { "agent_id": Uuid; "task_key": string; "reason": string };
+export type ApprovalPrompt = { "dialog_id": string; "agent_id": Uuid; "agent_title": (string | null); "provider": "claude" | "codex" | "copilot" | "gemini" | "antigravity" | "kimi"; "task_id": Uuid; "task_key": string; "session_id": Uuid; "runtime_epoch": number; "detail": string; "options": Array<string>; "can_always": boolean; "risk": (string | null); "truncated": boolean; "host"?: HostTag };
+export type ApprovalResult = { "dialog_id": string; "agent_id": Uuid; "agent_title": (string | null); "provider": "claude" | "codex" | "copilot" | "gemini" | "antigravity" | "kimi"; "task_id": Uuid; "task_key": string; "session_id": Uuid; "runtime_epoch": number; "detail": string; "options": Array<string>; "can_always": boolean; "risk": (string | null); "truncated": boolean; "outcome": "approved" | "held" | "not_offered" | "changed" | "unconfirmed" | "failed"; "note": (string | null); "asks_again": boolean; "host"?: HostTag };
+export type ApprovalUnreadable = { "agent_id": Uuid; "task_key": string; "reason": string; "host"?: HostTag };
 export type ApprovalListRequest = { "agent_ids"?: Array<Uuid>; "task_id"?: Uuid; "project_id"?: Uuid };
 export type ApprovalListResponse = { "prompts": Array<ApprovalPrompt>; "scanned": number; "unreadable": Array<ApprovalUnreadable> };
 export type ApprovalAnswerRequest = { "command_id": CommandId; "agent_ids"?: Array<Uuid>; "task_id"?: Uuid; "project_id"?: Uuid; "all"?: boolean; "choice": "once" | "always"; "risky"?: boolean };
@@ -121,7 +121,7 @@ export type CanvasBrowserResponse = { "url": string; "opened"?: boolean; "receip
 export type CapacityTrend = "rising" | "steady" | "easing";
 export type Fraction = number;
 export type ByteCount = number;
-export type SessionSlots = { "used": number; "max": number };
+export type SessionSlots = { "used": number; "max": number; "auto"?: number; "host_max"?: number };
 export type LimitWindow = { "window": "five_hour" | "daily" | "weekly" | "monthly"; "used_percent": number; "resets_at": (Timestamp | null) };
 export type ProviderLimits = { "provider": "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity"; "windows": Array<LimitWindow>; "observed_at": (Timestamp | null); "stale": boolean; "note": (string | null) };
 export type UsageLimitsRequest = { "max_age_ms"?: number };
@@ -130,7 +130,7 @@ export type ProviderModel = { "model": string; "label": string; "efforts": Array
 export type ProviderModels = { "provider": "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity"; "models": Array<ProviderModel>; "observed_at": Timestamp; "stale": boolean };
 export type ModelsListRequest = { "max_age_ms"?: number };
 export type ModelsListResponse = { "providers": Array<ProviderModels>; "unread": Array<"claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity"> };
-export type CapacityGetRequest = { "max_age_ms"?: number };
+export type CapacityGetRequest = { "max_age_ms"?: number; "node"?: NodeName };
 export type CapacityGetResponse = { "sampled_at": Timestamp; "cpu_used_fraction": Fraction; "cpu_core_count": number; "memory_used_fraction": Fraction; "memory_used_bytes": ByteCount; "memory_total_bytes": ByteCount; "swap_used_bytes": ByteCount; "live_agent_count": number; "trend": CapacityTrend; "session_slots"?: SessionSlots };
 
 // cleanup.schema.json
@@ -155,13 +155,35 @@ export type DataEnsureRequest = { "command_id": CommandId };
 export type DataEnsureResponse = { "created": Array<string>; "existing": Array<string>; "receipt": Receipt };
 export type ContextReadRequest = { "scope": string; "target_id": string; "kind": "facts" };
 export type ContextReadResponse = { "path": string; "lines": Array<string>; "sha256": string; "bytes": number; "limit_bytes": number; "full"?: { "refused": number; "since": (Timestamp | null); "last_at": (Timestamp | null); "text": string } };
-export type CoreSettings = { "capture.enabled": boolean; "capture.store_user_prompts": boolean; "placement.enabled": boolean; "activity.enabled": boolean; "development.steward"?: boolean; "output.structured"?: boolean; "placement.provider": "claude" | "codex" | "copilot"; "placement.model": string | null; "placement.effort": string | null; "placement.strategy"?: "off" | "strict" | "balanced" | "feature" | "modules"; "placement.match_confidence"?: number; "models.provider_order"?: Array<"claude" | "codex" | "copilot">; "extraction.provider": "claude" | "codex" | "copilot" | null; "extraction.model": string | null; "extraction.effort": string | null; "permissions.claude"?: "ask" | "auto" | "bypass" | "acceptEdits" | "plan" | "dontAsk"; "permissions.codex"?: "ask" | "auto" | "bypass"; "permissions.kimi"?: "ask" | "auto" | "bypass"; "permissions.copilot"?: "ask" | "bypass"; "permissions.gemini"?: "ask" | "acceptEdits" | "plan" | "bypass"; "permissions.antigravity"?: "ask" | "acceptEdits" | "plan" | "auto" | "bypass"; "qchat.provider"?: "claude" | "codex" | "copilot"; "qchat.model"?: string | null; "qchat.effort"?: string | null; "qchat.auto_clear_minutes"?: number | null; "qchat.orchestrator.provider"?: "claude" | "codex" | "copilot"; "qchat.orchestrator.model"?: string | null; "qchat.orchestrator.effort"?: string | null; "qchat.orchestrator.watch"?: boolean; "qchat.orchestrator.quiet"?: boolean; "qchat.orchestrator.color"?: string | null; "qchat.orchestrator.permission"?: "ask" | "auto" | "bypass" | "acceptEdits" | "plan" | "dontAsk" | null; "sessions.resume_after_restart"?: boolean; "sessions.idle_suspend_minutes"?: number | null; "notify.enabled"?: boolean; "notify.auto_clear.enabled"?: boolean; "notify.auto_clear.minutes"?: number; "notify.auto_clear.require_viewed"?: boolean; "notify.completed.os"?: boolean; "notify.completed.email"?: boolean; "notify.completed.imessage"?: boolean; "notify.blocked.os"?: boolean; "notify.blocked.email"?: boolean; "notify.blocked.imessage"?: boolean; "notify.idle.os"?: boolean; "notify.idle.email"?: boolean; "notify.idle.imessage"?: boolean; "notify.requested.os"?: boolean; "notify.requested.email"?: boolean; "notify.requested.imessage"?: boolean; "notify.orchestrator.os"?: boolean; "notify.orchestrator.email"?: boolean; "notify.orchestrator.imessage"?: boolean; "notify.email.to"?: string | null; "notify.email.from"?: string | null; "notify.email.host"?: string | null; "notify.email.port"?: number | null; "notify.email.security"?: "tls" | "starttls"; "notify.email.user"?: string | null; "notify.imessage.to"?: string | null };
+export type AppearanceBackground = { "preset": "sage" | "neutral" | "glass" | "graphite" | "slate" | "zinc" | "steel" | "midnight" | "mauve" | "stone" | "sand" | "black" | "custom"; "custom": { "dark": (string | null); "light": (string | null) }; "glassOpacity"?: number };
+export type AppearanceHighlight = { "preset": "blue" | "indigo" | "purple" | "pink" | "red" | "orange" | "yellow" | "green" | "teal" | "graphite" | "custom"; "custom": (string | null) };
+export type AppearanceTerminal = { "theme": "kairos" | "midnight" | "paper" | "contrast" | "dracula" | "nord" | "solarized-dark" | "solarized-light" | "gruvbox-dark" | "one-dark" | "tokyo-night"; "fontFamily": string; "fontSize": number; "lineHeight": number; "cursorStyle": "block" | "bar" | "underline"; "cursorBlink": boolean; "clickMovesCursor": boolean; "colors": { "background": (string | null); "foreground": (string | null); "cursor": (string | null); "selection": (string | null) } };
+export type CoreSettings = { "capture.enabled": boolean; "capture.store_user_prompts": boolean; "placement.enabled": boolean; "activity.enabled": boolean; "development.steward"?: boolean; "output.structured"?: boolean; "backups.enabled"?: boolean; "scopes.enabled"?: boolean; "scopes.max_depth"?: 1 | 2 | 3; "scopes.auto_structure"?: "off" | "propose" | "auto"; "placement.provider": "claude" | "codex" | "copilot"; "placement.model": string | null; "placement.effort": string | null; "placement.strategy"?: "off" | "strict" | "balanced" | "feature" | "modules"; "placement.match_confidence"?: number; "models.provider_order"?: Array<"claude" | "codex" | "copilot" | "antigravity" | "kimi">; "extraction.provider": "claude" | "codex" | "copilot" | null; "extraction.model": string | null; "extraction.effort": string | null; "cleaner.provider"?: "claude" | "codex" | "copilot"; "cleaner.model"?: string | null; "cleaner.effort"?: string | null; "permissions.claude"?: "ask" | "auto" | "bypass" | "acceptEdits" | "plan" | "dontAsk"; "permissions.codex"?: "ask" | "auto" | "bypass"; "permissions.kimi"?: "ask" | "auto" | "bypass"; "permissions.copilot"?: "ask" | "bypass"; "permissions.gemini"?: "ask" | "acceptEdits" | "plan" | "bypass"; "permissions.antigravity"?: "ask" | "acceptEdits" | "plan" | "auto" | "bypass"; "permissions.openrouter"?: "bypass"; "permissions.grok"?: "ask" | "acceptEdits" | "plan" | "auto" | "bypass"; "permissions.opencode"?: "ask" | "plan" | "auto"; "qchat.provider"?: "claude" | "codex" | "copilot" | "antigravity" | "kimi"; "qchat.model"?: string | null; "qchat.effort"?: string | null; "qchat.auto_clear_minutes"?: number | null; "qchat.orchestrator.provider"?: "claude" | "codex" | "copilot" | "antigravity" | "kimi"; "qchat.orchestrator.model"?: string | null; "qchat.orchestrator.effort"?: string | null; "qchat.orchestrator.watch"?: boolean; "qchat.orchestrator.quiet"?: boolean; "qchat.orchestrator.color"?: string | null; "qchat.orchestrator.permission"?: "ask" | "auto" | "bypass" | "acceptEdits" | "plan" | "dontAsk" | null; "sessions.resume_after_restart"?: boolean; "sessions.idle_suspend_minutes"?: number | null; "sessions.max_agents"?: number | null; "appearance.theme"?: "system" | "light" | "dark"; "appearance.accent"?: "muted" | "pastel" | "monochrome" | "vibrant"; "appearance.opaque"?: boolean; "appearance.background"?: (AppearanceBackground | null); "appearance.highlight"?: (AppearanceHighlight | null); "appearance.terminal"?: (AppearanceTerminal | null); "appearance.view_style"?: "minimal" | "custom" | "maximal"; "appearance.task_layout"?: "maximal" | "minimal"; "appearance.task_view"?: "maximal" | "minimal"; "appearance.supervise_panes"?: "maximal" | "minimal"; "appearance.task_notices"?: boolean; "appearance.capacity_panel"?: boolean; "notify.enabled"?: boolean; "notify.auto_clear.enabled"?: boolean; "notify.auto_clear.minutes"?: number; "notify.auto_clear.require_viewed"?: boolean; "notify.completed.os"?: boolean; "notify.completed.email"?: boolean; "notify.completed.imessage"?: boolean; "notify.blocked.os"?: boolean; "notify.blocked.email"?: boolean; "notify.blocked.imessage"?: boolean; "notify.idle.os"?: boolean; "notify.idle.email"?: boolean; "notify.idle.imessage"?: boolean; "notify.requested.os"?: boolean; "notify.requested.email"?: boolean; "notify.requested.imessage"?: boolean; "notify.orchestrator.os"?: boolean; "notify.orchestrator.email"?: boolean; "notify.orchestrator.imessage"?: boolean; "notify.email.to"?: string | null; "notify.email.from"?: string | null; "notify.email.host"?: string | null; "notify.email.port"?: number | null; "notify.email.security"?: "tls" | "starttls"; "notify.email.user"?: string | null; "notify.imessage.to"?: string | null };
 export type SettingsGetRequest = { "scope"?: "core" };
 export type SettingsGetResponse = { "settings": CoreSettings; "malformed": boolean };
-export type SettingsUpdateRequest = { "command_id": CommandId; "changes": { "capture.enabled"?: boolean; "capture.store_user_prompts"?: boolean; "placement.enabled"?: boolean; "activity.enabled"?: boolean; "development.steward"?: boolean; "output.structured"?: boolean; "placement.provider"?: "claude" | "codex" | "copilot"; "placement.model"?: string | null; "placement.effort"?: string | null; "placement.strategy"?: "off" | "strict" | "balanced" | "feature" | "modules"; "placement.match_confidence"?: number | null; "models.provider_order"?: Array<"claude" | "codex" | "copilot"> | null; "extraction.provider"?: "claude" | "codex" | "copilot" | null; "extraction.model"?: string | null; "extraction.effort"?: string | null; "permissions.claude"?: "ask" | "auto" | "bypass" | "acceptEdits" | "plan" | "dontAsk" | null; "permissions.codex"?: "ask" | "auto" | "bypass" | null; "permissions.kimi"?: "ask" | "auto" | "bypass" | null; "permissions.copilot"?: "ask" | "bypass" | null; "permissions.gemini"?: "ask" | "acceptEdits" | "plan" | "bypass" | null; "permissions.antigravity"?: "ask" | "acceptEdits" | "plan" | "auto" | "bypass" | null; "qchat.provider"?: "claude" | "codex" | "copilot"; "qchat.model"?: string | null; "qchat.effort"?: string | null; "qchat.auto_clear_minutes"?: number | null; "qchat.orchestrator.provider"?: "claude" | "codex" | "copilot"; "qchat.orchestrator.model"?: string | null; "qchat.orchestrator.effort"?: string | null; "qchat.orchestrator.watch"?: boolean; "qchat.orchestrator.quiet"?: boolean; "qchat.orchestrator.color"?: string | null; "qchat.orchestrator.permission"?: "ask" | "auto" | "bypass" | "acceptEdits" | "plan" | "dontAsk" | null; "sessions.resume_after_restart"?: boolean; "sessions.idle_suspend_minutes"?: number | null; "notify.enabled"?: boolean; "notify.auto_clear.enabled"?: boolean; "notify.auto_clear.minutes"?: number; "notify.auto_clear.require_viewed"?: boolean; "notify.completed.os"?: boolean; "notify.completed.email"?: boolean; "notify.completed.imessage"?: boolean; "notify.blocked.os"?: boolean; "notify.blocked.email"?: boolean; "notify.blocked.imessage"?: boolean; "notify.idle.os"?: boolean; "notify.idle.email"?: boolean; "notify.idle.imessage"?: boolean; "notify.requested.os"?: boolean; "notify.requested.email"?: boolean; "notify.requested.imessage"?: boolean; "notify.orchestrator.os"?: boolean; "notify.orchestrator.email"?: boolean; "notify.orchestrator.imessage"?: boolean; "notify.email.to"?: string | null; "notify.email.from"?: string | null; "notify.email.host"?: string | null; "notify.email.port"?: number | null; "notify.email.security"?: "tls" | "starttls"; "notify.email.user"?: string | null; "notify.imessage.to"?: string | null } };
+export type SettingsUpdateRequest = { "command_id": CommandId; "changes": { "capture.enabled"?: boolean; "capture.store_user_prompts"?: boolean; "placement.enabled"?: boolean; "activity.enabled"?: boolean; "development.steward"?: boolean; "output.structured"?: boolean; "backups.enabled"?: boolean; "scopes.enabled"?: boolean; "scopes.max_depth"?: 1 | 2 | 3 | null; "scopes.auto_structure"?: "off" | "propose" | "auto" | null; "placement.provider"?: "claude" | "codex" | "copilot"; "placement.model"?: string | null; "placement.effort"?: string | null; "placement.strategy"?: "off" | "strict" | "balanced" | "feature" | "modules"; "placement.match_confidence"?: number | null; "models.provider_order"?: Array<"claude" | "codex" | "copilot" | "antigravity" | "kimi"> | null; "extraction.provider"?: "claude" | "codex" | "copilot" | null; "extraction.model"?: string | null; "extraction.effort"?: string | null; "cleaner.provider"?: "claude" | "codex" | "copilot" | null; "cleaner.model"?: string | null; "cleaner.effort"?: string | null; "permissions.claude"?: "ask" | "auto" | "bypass" | "acceptEdits" | "plan" | "dontAsk" | null; "permissions.codex"?: "ask" | "auto" | "bypass" | null; "permissions.kimi"?: "ask" | "auto" | "bypass" | null; "permissions.copilot"?: "ask" | "bypass" | null; "permissions.gemini"?: "ask" | "acceptEdits" | "plan" | "bypass" | null; "permissions.antigravity"?: "ask" | "acceptEdits" | "plan" | "auto" | "bypass" | null; "permissions.openrouter"?: "bypass" | null; "permissions.grok"?: "ask" | "acceptEdits" | "plan" | "auto" | "bypass" | null; "permissions.opencode"?: "ask" | "plan" | "auto" | null; "qchat.provider"?: "claude" | "codex" | "copilot" | "antigravity" | "kimi"; "qchat.model"?: string | null; "qchat.effort"?: string | null; "qchat.auto_clear_minutes"?: number | null; "qchat.orchestrator.provider"?: "claude" | "codex" | "copilot" | "antigravity" | "kimi"; "qchat.orchestrator.model"?: string | null; "qchat.orchestrator.effort"?: string | null; "qchat.orchestrator.watch"?: boolean; "qchat.orchestrator.quiet"?: boolean; "qchat.orchestrator.color"?: string | null; "qchat.orchestrator.permission"?: "ask" | "auto" | "bypass" | "acceptEdits" | "plan" | "dontAsk" | null; "sessions.resume_after_restart"?: boolean; "sessions.idle_suspend_minutes"?: number | null; "sessions.max_agents"?: number | null; "appearance.theme"?: "system" | "light" | "dark" | null; "appearance.accent"?: "muted" | "pastel" | "monochrome" | "vibrant" | null; "appearance.opaque"?: boolean | null; "appearance.background"?: (AppearanceBackground | null); "appearance.highlight"?: (AppearanceHighlight | null); "appearance.terminal"?: (AppearanceTerminal | null); "appearance.view_style"?: "minimal" | "custom" | "maximal" | null; "appearance.task_layout"?: "maximal" | "minimal" | null; "appearance.task_view"?: "maximal" | "minimal" | null; "appearance.supervise_panes"?: "maximal" | "minimal" | null; "appearance.task_notices"?: boolean | null; "appearance.capacity_panel"?: boolean | null; "notify.enabled"?: boolean; "notify.auto_clear.enabled"?: boolean; "notify.auto_clear.minutes"?: number; "notify.auto_clear.require_viewed"?: boolean; "notify.completed.os"?: boolean; "notify.completed.email"?: boolean; "notify.completed.imessage"?: boolean; "notify.blocked.os"?: boolean; "notify.blocked.email"?: boolean; "notify.blocked.imessage"?: boolean; "notify.idle.os"?: boolean; "notify.idle.email"?: boolean; "notify.idle.imessage"?: boolean; "notify.requested.os"?: boolean; "notify.requested.email"?: boolean; "notify.requested.imessage"?: boolean; "notify.orchestrator.os"?: boolean; "notify.orchestrator.email"?: boolean; "notify.orchestrator.imessage"?: boolean; "notify.email.to"?: string | null; "notify.email.from"?: string | null; "notify.email.host"?: string | null; "notify.email.port"?: number | null; "notify.email.security"?: "tls" | "starttls"; "notify.email.user"?: string | null; "notify.imessage.to"?: string | null } };
 export type SettingsUpdateResponse = { "settings": CoreSettings; "malformed": boolean };
+export type SettingsChangedEvent = { "settings": CoreSettings; "malformed": boolean };
 export type PromptRecordRequest = { "command_id": CommandId; "task_id": Uuid; "agent_id": (Uuid | null); "prompt": string; "task_created"?: boolean; "proactive_extraction"?: boolean; "agent_activity"?: boolean; "name_task"?: Array<"title" | "summary" | "priority">; "name_agent"?: Array<"title" | "description"> };
 export type PromptRecordResponse = { "task_id": Uuid; "agent_id": (Uuid | null); "proactive_extraction": boolean; "agent_activity": boolean; "prompt_saved": boolean; "naming": boolean; "replayed": boolean };
+export type CleanerItem = { "task_id": Uuid; "key": string; "title": string; "project_name": string; "outcome": "archived" | "ask"; "reason": string };
+export type CleanerReport = { "running": boolean; "started_at": (Timestamp | null); "finished_at": (Timestamp | null); "model": string | null; "checked": number; "held_back": number; "error": string | null; "items": Array<CleanerItem> };
+export type CleanerRunRequest = { "command_id": CommandId };
+export type CleanerRunResponse = CleanerReport;
+export type CleanerReportRequest = Record<string, unknown>;
+export type CleanerReportResponse = CleanerReport;
+export type CleanerDecideRequest = { "command_id": CommandId; "task_ids": Array<Uuid>; "archive": boolean };
+export type CleanerDecideResponse = CleanerReport;
+export type DeviceSettingKey = "terminal.line_breaks" | "terminal.text_size" | "terminal.gpu" | "appearance.separate" | "appearance.theme" | "appearance.accent" | "appearance.opaque" | "appearance.background" | "appearance.highlight" | "appearance.terminal" | "appearance.view_style" | "appearance.task_layout" | "appearance.task_view" | "appearance.supervise_panes" | "appearance.task_notices" | "appearance.capacity_panel";
+export type DeviceSettings = { "terminal.line_breaks"?: "wrap" | "mac"; "terminal.text_size"?: number; "terminal.gpu"?: boolean; "appearance.separate"?: boolean; "appearance.theme"?: "system" | "light" | "dark" | null; "appearance.accent"?: "muted" | "pastel" | "monochrome" | "vibrant" | null; "appearance.opaque"?: boolean | null; "appearance.background"?: (AppearanceBackground | null); "appearance.highlight"?: (AppearanceHighlight | null); "appearance.terminal"?: (AppearanceTerminal | null); "appearance.view_style"?: "minimal" | "custom" | "maximal" | null; "appearance.task_layout"?: "maximal" | "minimal" | null; "appearance.task_view"?: "maximal" | "minimal" | null; "appearance.supervise_panes"?: "maximal" | "minimal" | null; "appearance.task_notices"?: boolean | null; "appearance.capacity_panel"?: boolean | null };
+export type DeviceSettingsRecord = { "device_id": Uuid; "connected": boolean; "reported_at": (Timestamp | null); "values": DeviceSettings; "pending": Array<{ "key": DeviceSettingKey; "value": unknown; "set_at": Timestamp }>; "revision": number };
+export type SettingsDeviceGetRequest = { "device_id": Uuid };
+export type SettingsDeviceGetResponse = DeviceSettingsRecord;
+export type SettingsDeviceUpdateRequest = { "command_id": CommandId; "device_id": Uuid; "changes": DeviceSettings };
+export type SettingsDeviceUpdateResponse = { "device_id": Uuid; "connected": boolean; "reported_at": (Timestamp | null); "values": DeviceSettings; "pending": Array<{ "key": DeviceSettingKey; "value": unknown; "set_at": Timestamp }>; "revision": number; "receipt": Receipt };
+export type SettingsDeviceReportRequest = { "command_id": CommandId; "values": DeviceSettings; "changed": Array<{ "key": DeviceSettingKey; "age_ms": number }>; "applied_revision"?: number };
+export type SettingsDeviceReportResponse = { "revision": number; "changes": DeviceSettings };
+export type SettingsDeviceChangedEvent = { "device_id": Uuid; "cause": "update" | "report" };
 
 // development-fq.schema.json
 export type FqProject = { "fq_project_id": string; "name": string; "task_prefix": string; "repository_path": string; "phase": DevelopmentPhase; "links": number; "modules": number };
@@ -262,13 +284,21 @@ export type FileDiffResponse = (FileDiffList | FileDiffFile);
 export type RepoCommit = { "oid": string; "subject": string; "author": string; "committed_at_ms": number };
 export type FileRepoStatusRequest = { "project_id": Uuid; "fetch"?: boolean };
 export type FileRepoStatusResponse = { "path": string; "main_branch": string; "checked_out": (string | null); "main_oid": (string | null); "head_oid": (string | null); "upstream": (string | null); "ahead": (number | null); "behind": (number | null); "fetched_at_ms": (number | null); "fetch_error": (string | null); "incoming": Array<RepoCommit>; "outgoing": Array<RepoCommit>; "recent": Array<RepoCommit>; "files": Array<DiffEntry>; "files_truncated": boolean };
+export type FileResolveContext = { "agent_id"?: Uuid; "task_id"?: Uuid; "project_id"?: Uuid };
+export type FileResolveRequest = { "path": string; "context"?: FileResolveContext };
+export type FileResolveResponse = { "status": "root" | "root_dir" | "outside" | "outside_dir" | "missing"; "root"?: FileRoot; "path"?: RelativePath; "abs_path"?: string; "name"?: string; "openable"?: boolean; "reason"?: "not_found" | "git" | "symlink" | "invalid" };
+export type FileOpenRequest = ({ "command_id": CommandId; "root": FileRoot; "path": FilePath; "action": OutputsOpenAction; "app"?: string } | { "command_id": CommandId; "abs_path": string; "action": OutputsOpenAction; "app"?: string });
+export type OpenWithApp = { "name": string; "path": string; "is_default": boolean };
+export type FileOpenWithAppsRequest = ({ "root": FileRoot; "path": FilePath } | { "abs_path": string });
+export type FileOpenWithAppsResponse = { "path": string; "default_app": (string | null); "apps": Array<OpenWithApp> };
+export type FileOpenResponse = { "path": string; "action": OutputsOpenAction; "receipt": Receipt };
 
 // identity.schema.json
 export type HelloRequest = { "protocol": Protocol; "token": string; "role": string; "capabilities": Array<Capability>; "client": { "name": string; "version": string } };
-export type HelloResponse = { "protocol": Protocol; "daemon_epoch": number; "daemon_state": DaemonState; "capabilities": Array<Capability>; "limits": KspLimits; "host_link": HostLink };
+export type HelloResponse = { "protocol": Protocol; "daemon_epoch": number; "daemon_state": DaemonState; "capabilities": Array<Capability>; "limits": KspLimits; "host_link": HostLink; "host_os"?: "macos" | "windows" | "linux" | "other" };
 export type ProjectView = { "project_id": Uuid; "name": string; "task_prefix"?: (string | null) };
 export type TaskView = { "task_id": Uuid; "project_id": Uuid; "title": string; "status": string; "order_key": string; "revision": number; "agents"?: Array<AgentView>; "attention"?: Array<AttentionRecord>; "key"?: SetupTaskKey; "summary"?: SetupTaskSummary; "priority"?: SetupTaskPriority; "pinned"?: boolean; "archived"?: boolean; "created_at"?: Timestamp; "updated_at"?: Timestamp };
-export type AgentView = { "agent_id": Uuid; "task_id": Uuid; "provider": string; "provider_session_id": string | null; "runtime": (Key | null); "status"?: (StatusView | null); "attention"?: Array<AttentionRecord>; "latest_completion"?: (CompletionView | null); "status_runtime"?: ((Key) & ({ "runtime_id": Uuid }) | null); "title"?: AgentTitle; "description"?: AgentDescription; "revision"?: number; "cli"?: string | null; "model"?: string | null; "effort"?: string | null; "activity"?: AgentActivity; "activity_at"?: (Timestamp | null); "resolution"?: AgentResolution; "resolved_at"?: (Timestamp | null); "role"?: "engineering" | "orchestrator" | null; "role_source"?: "appointed" | "explicit" | "placement" | "prompt" | "default" | null; "role_notice"?: "appointed" | "stepped_down" | "follow" | null; "end_cause"?: SessionEndCause; "hooks_off"?: { "messages": "none" | "after_turn"; "text": string; "command": string | null }; "messages_waiting"?: { "count": number; "text": string }; "host"?: HostTag };
+export type AgentView = { "agent_id": Uuid; "task_id": Uuid; "provider": string; "provider_session_id": string | null; "runtime": (Key | null); "status"?: (StatusView | null); "attention"?: Array<AttentionRecord>; "latest_completion"?: (CompletionView | null); "status_runtime"?: ((Key) & ({ "runtime_id": Uuid }) | null); "title"?: AgentTitle; "description"?: AgentDescription; "revision"?: number; "cli"?: string | null; "model"?: string | null; "effort"?: string | null; "activity"?: AgentActivity; "activity_at"?: (Timestamp | null); "resolution"?: AgentResolution; "resolved_at"?: (Timestamp | null); "role"?: "engineering" | "orchestrator" | null; "role_source"?: "appointed" | "explicit" | "placement" | "prompt" | "default" | null; "role_notice"?: "appointed" | "stepped_down" | "follow" | null; "node"?: string | null; "end_cause"?: SessionEndCause; "hooks_off"?: { "messages": "none" | "after_turn"; "text": string; "command": string | null }; "messages_waiting"?: { "count": number; "text": string }; "host"?: HostTag };
 export type AgentTitle = string | null;
 export type AgentDescription = string | null;
 export type AgentActivity = string | null;
@@ -360,20 +390,24 @@ export type AttentionNoticeViewResponse = { "updated_count": number; "attention_
 
 // owner.schema.json
 export type HostTag = { "host_id": Uuid; "label": string; "online": boolean; "last_seen": (Timestamp | null); "state": (string | null); "state_at": (Timestamp | null); "disabled_reason": (string | null) };
-export type OwnerRequestRequest = { "command_id": CommandId; "host_id": Uuid; "type": "session.create" | "task.update" | "prompt.record" | "task.get" | "agent.get"; "body": Record<string, unknown> };
+export type OwnerRequestRequest = { "command_id": CommandId; "host_id": Uuid; "type": "session.create" | "task.update" | "prompt.record" | "task.get" | "agent.get" | "settings.get" | "settings.update"; "body": Record<string, unknown> };
 export type OwnerRequestResponse = Record<string, unknown>;
 export type OwnerAgentUpdateRequest = AgentUpdateRequest;
 export type OwnerAgentUpdateResponse = AgentUpdateResponse;
+export type OwnerApprovalListRequest = ApprovalListRequest;
+export type OwnerApprovalListResponse = ApprovalListResponse;
+export type OwnerApprovalAnswerRequest = ApprovalAnswerRequest;
+export type OwnerApprovalAnswerResponse = ApprovalAnswerResponse;
 
 // peer.schema.json
 export type GithubAccount = { "state": "signed_in" | "signed_out" | "missing" | "failed"; "login": string | null; "user_id": number | null; "guidance": string | null };
-export type SyncSwitch = { "enabled": boolean; "available": boolean; "note": string | null; "host_id": string | null; "label": string; "peer_set_id": string | null; "remote_phase": "off" | "starting" | "on" | "degraded" | "stopping"; "keep_all_evidence": boolean };
+export type SyncSwitch = { "enabled": boolean; "available": boolean; "note": string | null; "host_id": string | null; "label": string; "peer_set_id": string | null; "remote_phase": "off" | "starting" | "on" | "degraded" | "stopping"; "keep_all_evidence": boolean; "auto_update_peers"?: boolean };
 export type PeerMember = { "host_id": string; "label": string; "github_user_id": number; "self": boolean; "approved_by": string; "approved_at": string; "revoked_at": string | null; "online": boolean | null; "connected": boolean; "dns_name": string | null };
 export type PeerCandidate = { "host_id": string; "label": string; "dns_name": string; "github_user_id": number | null; "same_account": boolean; "peer_set_id": string | null; "member": boolean; "sync_protocol": number };
 export type PeerJoin = { "join_id": Uuid; "direction": "in" | "out"; "host_id": string; "label": string; "member_host_id": string; "member_label": string; "code": string; "state": "pending" | "approved" | "denied" | "expired"; "attention_id": string | null; "created_at": string; "expires_at": string; "decided_at": string | null };
 export type PeerListRequest = { "refresh"?: boolean };
 export type PeerListResponse = { "sync": SyncSwitch; "github": GithubAccount; "members": Array<PeerMember>; "candidates": Array<PeerCandidate>; "joins": Array<PeerJoin>; "observed_at": string; "my_join": (PeerJoin | null); "pending_joins": Array<PeerJoin> };
-export type PeerConfigureRequest = { "command_id": CommandId; "enabled"?: boolean; "keep_all_evidence"?: boolean } & (Record<string, unknown> | Record<string, unknown>);
+export type PeerConfigureRequest = { "command_id": CommandId; "enabled"?: boolean; "keep_all_evidence"?: boolean; "auto_update_peers"?: boolean } & (Record<string, unknown> | Record<string, unknown> | Record<string, unknown>);
 export type PeerConfigureResponse = { "sync": SyncSwitch; "receipt": Receipt };
 export type PeerGithubRequest = Record<string, unknown>;
 export type PeerGithubResponse = { "github": GithubAccount };
@@ -386,6 +420,8 @@ export type PeerJoinDenyResponse = { "join": PeerJoin; "receipt": Receipt };
 export type PeerRevokeRequest = { "command_id": CommandId; "host_id": string };
 export type PeerRevokeResponse = { "member": PeerMember; "receipt": Receipt };
 export type PeerStateEvent = { "enabled": boolean; "member": boolean; "peer_set_id": (string | null); "sync": SyncSwitch; "my_join": (PeerJoin | null); "pending_joins": number; "connected": Array<string>; "observed_at": string };
+export type PeerLinkSetupRequest = { "command_id": CommandId; "password": string; "github": { "login": string; "id": number }; "from": string };
+export type PeerLinkSetupResponse = { "host_id": string; "peer_socket": string; "far_socket": string };
 
 // placement.schema.json
 export type PlacementInput = { "cwd"?: string; "project_id"?: Uuid; "prompt"?: string; "task_id"?: (string | null); "provider_session_id"?: (string | null); "match"?: boolean } & (Record<string, unknown> | Record<string, unknown>);
@@ -393,6 +429,20 @@ export type PlacementRecord = { "schema_version": 1; "placement_id": Uuid; "gene
 export type PlacementResolveRequest = (PlacementInput) & ({ "command_id": CommandId; "create"?: boolean });
 export type PlacementResolveResponse = { "placement": PlacementRecord; "receipt": Receipt };
 export type PlacementMatch = { "task_id": Uuid; "task_key": string; "title": string; "confidence": number; "join": boolean };
+
+// project-lifecycle.schema.json
+export type ProjectLifecycleAction = "archive" | "delete";
+export type ProjectDeleteScope = "local" | "everywhere";
+export type ProjectLifecyclePreviewRequest = { "project_id": Uuid; "action": ProjectLifecycleAction };
+export type ProjectLifecyclePreviewResponse = { "project_id": Uuid; "name": string; "state": string; "task_prefix"?: string | null; "action": ProjectLifecycleAction; "running_agents": Array<Record<string, unknown>>; "pending_schedules": Array<Record<string, unknown>>; "counts": Record<string, unknown>; "bytes": Record<string, unknown>; "vault": Record<string, unknown>; "preserved": Record<string, unknown>; "sync": Record<string, unknown>; "backups_enabled": boolean };
+export type ProjectArchiveListRequest = Record<string, unknown>;
+export type ProjectArchiveListResponse = { "archived": Array<{ "project_id": Uuid; "name": string; "archived_at"?: number | null; "archive_path"?: string | null; "archive_bytes"?: number | null; "archive_sha256"?: string | null; "summary"?: Record<string, unknown> | null }> };
+export type ProjectArchiveRequest = { "command_id": CommandId; "project_id": Uuid };
+export type ProjectArchiveResponse = { "project_id": Uuid; "name": string; "archived_at": number; "archive_path": string; "archive_bytes": number; "archive_sha256": string; "stopped_agents": number; "cancelled_schedules": number; "preserved_workspace_path": string | null; "receipt": Receipt };
+export type ProjectRestoreRequest = { "command_id": CommandId; "project_id": Uuid; "task_prefix"?: string | null };
+export type ProjectRestoreResponse = { "project_id": Uuid; "name": string; "task_prefix": string | null; "restored": Record<string, unknown>; "receipt": Receipt };
+export type ProjectDeleteRequest = { "command_id": CommandId; "project_id": Uuid; "scope": ProjectDeleteScope; "confirm_name": string };
+export type ProjectDeleteResponse = { "project_id": Uuid; "name": string; "scope": ProjectDeleteScope; "stopped_agents": number; "cancelled_schedules": number; "removed": Record<string, unknown>; "vault_deleted": boolean; "preserved_workspace_path": string | null; "receipt": Receipt };
 
 // project-setup.schema.json
 export type AbsolutePath = string;
@@ -413,12 +463,14 @@ export type ProjectRekey = { "task_id": Uuid; "from": string; "to": string; "rev
 export type ProjectFolderMove = { "from": string; "to": string; "outcome": "moved" | "already" | "linked" | "none" | "conflict" | "failed"; "detail"?: string };
 export type ProjectUpdateRequest = { "command_id": CommandId; "project_id": Uuid; "task_prefix": string; "rekey"?: boolean };
 export type ProjectUpdateResponse = { "project_id": Uuid; "name": string; "task_prefix": string; "previous_prefix": (string | null); "retired_prefixes": Array<string>; "revision": number; "rekeyed": Array<ProjectRekey>; "folders": Array<ProjectFolderMove>; "next_key": string; "receipt": Receipt };
+export type ProjectRepositoriesRequest = { "project_id": Uuid };
+export type ProjectRepositoriesResponse = { "project_id": Uuid; "repositories": Array<{ "repository_id": Uuid; "path": string }>; "folder": string };
 
 // qchat.schema.json
 export type QChatConversationKey = string;
 export type QChatShownProject = string | null;
 export type QChatTabId = string;
-export type QChatProvider = "claude" | "codex" | "copilot";
+export type QChatProvider = "claude" | "codex" | "copilot" | "antigravity" | "kimi";
 export type QChatMode = "orchestrator" | "assistant";
 export type QChatEscalationReason = "question" | "decision" | "failure" | "design" | "approval" | "other";
 export type QChatEscalationLine = { "task_key": string | null; "agent_id": string | null; "reason": QChatEscalationReason; "text": string };
@@ -427,7 +479,7 @@ export type QChatModeModel = { "provider": QChatProvider; "model": string | null
 export type QChatLiveLine = { "kind": "command" | "output" | "tool" | "text" | "thinking" | "error"; "text": string };
 export type QChatMessage = { "message_id": string; "role": "user" | "agent" | "watch"; "text": string; "at": Timestamp; "failed"?: boolean; "needs_you"?: Array<QChatEscalationLine>; "from"?: { "project_id": string | null; "name": string } };
 export type QChatTabView = { "tab_id": QChatTabId; "title": string; "title_is_automatic": boolean; "mode"?: QChatMode; "responding": boolean; "has_user_message": boolean; "last_activity_at": string | null };
-export type QChatConversationView = { "conversation": QChatConversationKey; "mode"?: QChatMode; "responding": boolean; "turn_provider": "claude" | "codex" | "copilot" | null; "turn_started_at": string | null; "turn_kind"?: "user" | "watch" | null; "analyzing"?: Array<{ "task_key": string; "agent_id": string; "label": string; "reason": string }>; "live"?: { "headline": string | null; "lines": Array<QChatLiveLine> } | null; "total": number; "first_index": number; "messages": Array<QChatMessage> };
+export type QChatConversationView = { "conversation": QChatConversationKey; "mode"?: QChatMode; "responding": boolean; "turn_provider": "claude" | "codex" | "copilot" | "antigravity" | "kimi" | null; "turn_started_at": string | null; "turn_kind"?: "user" | "watch" | null; "analyzing"?: Array<{ "task_key": string; "agent_id": string; "label": string; "reason": string }>; "live"?: { "headline": string | null; "lines": Array<QChatLiveLine> } | null; "total": number; "first_index": number; "messages": Array<QChatMessage> };
 export type QChatState = { "revision": number; "mode"?: QChatMode; "provider": QChatProvider; "model": string | null; "effort": string | null; "auto_clear_minutes": number | null; "modes"?: { "orchestrator": QChatModeModel; "assistant": QChatModeModel }; "tabs": Array<QChatTabView>; "active_tab_id": QChatTabId; "orchestrator"?: { "watch": boolean; "quiet": boolean; "color": string; "escalations": Array<QChatEscalation>; "escalation_count": number; "watching": number | null; "pending": number; "paused": string | null; "last_watch_at": string | null; "projects"?: Array<{ "project_id": string; "responding": boolean; "escalation_count": number; "last_activity_at": string | null }>; "looking"?: { "ids": Array<string>; "keys": Array<string> } | null }; "conversation": QChatConversationView };
 export type QchatGetRequest = { "conversation"?: QChatConversationKey; "before"?: number; "revision"?: number; "wait_ms"?: number; "sender"?: "user" | "all_orchestrator"; "summary"?: boolean; "project_id"?: QChatShownProject };
 export type QchatGetResponse = QChatState;
@@ -451,7 +503,7 @@ export type RemoteCheckId = "tailscale_installed" | "daemon_running" | "logged_i
 export type RemoteFix = { "kind": "open_url" | "copy_command" | "open_app" | "action"; "label": string; "value": string };
 export type RemoteCheck = { "id": RemoteCheckId; "state": "ok" | "fail" | "pending" | "skipped"; "summary": string; "fix": (RemoteFix | null) };
 export type RemoteStatus = { "enabled": boolean; "phase": "off" | "starting" | "on" | "degraded" | "stopping"; "url": (string | null); "https_port": number; "owner_only": boolean; "keep_awake": boolean; "ack_ct_notice": boolean; "owner_login": (string | null); "checks": Array<RemoteCheck>; "active_connections": number; "checked_at": Timestamp };
-export type Device = { "device_id": Uuid; "label": string; "access": RemoteAccess; "project_scope": ProjectScope; "tailscale_login": (string | null); "created_at": Timestamp; "last_seen_at": (Timestamp | null); "revoked_at": (Timestamp | null); "connected": boolean };
+export type Device = { "device_id": Uuid; "label": string; "access": RemoteAccess; "project_scope": ProjectScope; "tailscale_login": (string | null); "created_at": Timestamp; "last_seen_at": (Timestamp | null); "revoked_at": (Timestamp | null); "connected": boolean; "platform"?: ("iphone" | "ipad" | "android" | "browser" | null) };
 export type PairingOfferView = { "offer_id": Uuid; "access": RemoteAccess; "project_scope": ProjectScope; "expires_at": Timestamp; "state": "open" | "consumed" | "cancelled" | "expired" | "burned" };
 export type PairingCode = string;
 export type TailscaleUnavailableDetails = { "check": RemoteCheckId };
@@ -472,9 +524,23 @@ export type DeviceRevokeResponse = (Device) & ({ "receipt": Receipt });
 export type RemoteWhoamiRequest = Record<string, unknown>;
 export type RemoteWhoamiResponse = { "device_id": Uuid; "label": string; "access": RemoteAccess; "project_scope": ProjectScope };
 export type RemoteStateEvent = RemoteStatus;
-export type LaunchDevice = { "device_id": string; "name": string; "dns_name": (string | null); "os": string; "online": boolean; "self": boolean; "last_seen": (Timestamp | null); "launchable": boolean; "reason": (string | null); "host_id"?: (Uuid | null) };
+export type NodeName = string;
+export type ClusterNode = { "node": NodeName; "gateway": boolean; "host": string; "launchable": boolean; "reason": (string | null); "link"?: NodeLink };
+export type NodeJob = { "name": string; "state": "waiting" | "running" | "finished"; "exit_code": (number | null); "started_at": (Timestamp | null); "ended_at": (Timestamp | null) };
+export type NodeScreen = { "label": string; "kind": "node" | "vm"; "port": number; "available": boolean; "note": (string | null) };
+export type NodeAccount = { "provider": "codex" | "claude" | "kimi" | "copilot" | "antigravity"; "state": "signed_in" | "signed_out" | "setup_unfinished" | "not_installed" | "unknown"; "reason": (string | null); "version": (string | null) };
+export type LaunchDevice = { "device_id": string; "name": string; "dns_name": (string | null); "os": string; "online": boolean; "self": boolean; "last_seen": (Timestamp | null); "launchable": boolean; "reason": (string | null); "host_id"?: (Uuid | null); "nodes"?: Array<ClusterNode> };
 export type LaunchDevicesRequest = { "max_age_ms"?: number; "project_id"?: Uuid };
 export type LaunchDevicesResponse = { "tailscale": { "state": "running" | "stopped" | "logged_out" | "needs_approval" | "not_installed" | "unavailable"; "note": (string | null) }; "devices": Array<LaunchDevice>; "observed_at": Timestamp };
+export type NodeStatusRequest = { "node": NodeName };
+export type NodeStatusResponse = { "node": NodeName; "reachable": boolean; "note": (string | null); "model": (string | null); "os": (string | null); "arch": (string | null); "disk_free_bytes": (number | null); "jobs": Array<NodeJob>; "screens": Array<NodeScreen>; "observed_at": Timestamp };
+export type NodeAccountsRequest = { "node": NodeName; "provider"?: "codex" | "claude" | "kimi" | "copilot" | "antigravity" };
+export type NodeAccountsResponse = { "node": NodeName; "reachable": boolean; "note": (string | null); "accounts": Array<NodeAccount>; "observed_at": Timestamp };
+export type NodeScreenOpenRequest = { "command_id": Uuid; "node": NodeName; "port": number };
+export type NodeScreenOpenResponse = { "url": string; "local_port": number; "reused": boolean };
+export type NodeLink = { "state": "off" | "connecting" | "waiting_for_approval" | "connected" | "failed"; "note": (string | null); "host_id": (string | null); "launch_reason"?: (string | null) };
+export type NodeLinkRequest = { "command_id": Uuid; "node": NodeName; "enabled"?: boolean };
+export type NodeLinkResponse = { "node": NodeName; "link": NodeLink };
 
 // reports.schema.json
 export type ReportKind = "token_usage" | "performance" | "user" | "latency";
@@ -616,7 +682,7 @@ export type SyncPushRequest = { "command_id": CommandId; "host_id": string; "cha
 export type SyncPushResponse = { "applied": number; "gap": boolean; "vector": Vector };
 export type SyncSnapshotRequest = { "projects"?: Array<string>; "catalog"?: boolean; "after"?: SnapshotCursor };
 export type SyncSnapshotResponse = { "rows": Array<SnapshotRow>; "vector": Vector; "next": SnapshotCursor; "missing_projects": Array<string> };
-export type PeerStatus = { "host_id": string; "label": string; "online": boolean; "app_version"?: (string | null); "schema_version"?: (number | null); "protocol_version"?: (string | null); "last_sync_at"?: (number | null); "hello_at"?: (number | null); "behind_by": number; "missing_here": number; "clock_skew_ms"?: (number | null); "clock_warning": boolean; "needs_update": (string | null); "last_error"?: (string | null) };
+export type PeerStatus = { "host_id": string; "label": string; "online": boolean; "app_version"?: (string | null); "schema_version"?: (number | null); "protocol_version"?: (string | null); "last_sync_at"?: (number | null); "hello_at"?: (number | null); "behind_by": number; "missing_here": number; "clock_skew_ms"?: (number | null); "clock_warning": boolean; "needs_update": (string | null); "protocol_mismatch"?: boolean; "schema_skew"?: boolean; "last_error"?: (string | null) };
 export type SyncStatusRequest = { "host_id"?: string };
 export type SyncStatusResponse = { "host": { "host_id": string; "label": string; "schema_version": number; "protocol_version": string; "app_version": string; "log_entries"?: number; "pending"?: unknown[]; "subscriptions": Array<string>; "needs_snapshot"?: Array<string>; "conflicts"?: Record<string, unknown> }; "peers": Array<PeerStatus>; "host_id": string; "pending_changes": number; "hosts": Array<StatusHost>; "projects": Array<{ "project_id": string; "cells": Array<StatusCell> }> };
 export type CatalogHost = { "host_id": string; "label": string; "online"?: boolean; "subscribed": boolean; "repositories": Array<{ "origin_url": string; "present": boolean; "path"?: (string | null); "main_head"?: (string | null); "ahead"?: (number | null); "behind"?: (number | null) }>; "unmatched_repositories"?: number; "conflicts"?: (number | null); "installed"?: boolean; "running_agents"?: number };
@@ -639,10 +705,47 @@ export type LeaseAcquireRequest = (Key) & ({ "view_id": ViewId; "takeover": bool
 export type LeaseAcquireResponse = { "lease_gen": LeaseGen };
 export type TerminalAckEvent = (Key) & ({ "view_id": ViewId; "through_seq": Seq });
 
+// vault.schema.json
+export type VaultKey = string;
+export type VaultEntryKind = "secret" | "env";
+export type VaultProtectionMode = "standard" | "passphrase" | "system_password";
+export type VaultAuditAction = "exec" | "exec_denied" | "reveal" | "set" | "delete" | "import" | "unlock" | "lock" | "configure" | "request" | "dismiss_request";
+export type VaultEntryMeta = { "key": VaultKey; "kind": VaultEntryKind; "description": string; "has_value": boolean; "value_length": number; "created_at": Timestamp; "updated_at": Timestamp; "last_used_at": (Timestamp | null); "use_count": number };
+export type VaultSecretRequest = { "request_id": Uuid; "key": VaultKey; "kind": VaultEntryKind; "reason": string; "agent_id": (Uuid | null); "task_key": (string | null); "requested_at": Timestamp };
+export type VaultStatus = { "project_id": Uuid; "protection": VaultProtectionMode; "locked": boolean; "unlocked_until": (Timestamp | null); "auto_lock_minutes": number; "entry_count": number; "secret_count": number; "env_count": number; "system_password_supported": boolean; "pending_requests": Array<VaultSecretRequest> };
+export type VaultAuditEntry = { "id": Uuid; "at": Timestamp; "action": VaultAuditAction; "actor_role": string; "agent_id": (Uuid | null); "task_key": (string | null); "keys": Array<VaultKey>; "command": (string | null); "exit_code": (number | null); "redactions": number; "denied_reason": (string | null) };
+export type VaultImportItem = { "key": VaultKey; "value": string; "kind"?: VaultEntryKind; "description"?: string };
+export type VaultStatusRequest = { "project_id"?: Uuid };
+export type VaultStatusResponse = { "status": VaultStatus };
+export type VaultListRequest = { "project_id"?: Uuid; "kind"?: VaultEntryKind };
+export type VaultListResponse = { "status": VaultStatus; "entries": Array<VaultEntryMeta> };
+export type VaultSetRequest = { "command_id": CommandId; "project_id": Uuid; "key": VaultKey; "value"?: string; "kind"?: VaultEntryKind; "description"?: string };
+export type VaultSetResponse = { "status": VaultStatus; "entry": VaultEntryMeta };
+export type VaultDeleteRequest = { "command_id": CommandId; "project_id": Uuid; "key": VaultKey };
+export type VaultDeleteResponse = { "status": VaultStatus; "deleted": boolean };
+export type VaultRevealRequest = { "project_id": Uuid; "key": VaultKey };
+export type VaultRevealResponse = { "key": VaultKey; "kind": VaultEntryKind; "value": string; "reveal_seconds": number };
+export type VaultImportEnvRequest = { "command_id": CommandId; "project_id": Uuid; "entries": Array<VaultImportItem>; "overwrite"?: boolean };
+export type VaultImportEnvResponse = { "status": VaultStatus; "imported": number; "skipped": number; "entries": Array<VaultEntryMeta> };
+export type VaultConfigureRequest = { "command_id": CommandId; "project_id": Uuid; "protection": VaultProtectionMode; "password"?: string; "current_password"?: string; "auto_lock_minutes"?: number };
+export type VaultConfigureResponse = { "status": VaultStatus };
+export type VaultUnlockRequest = { "command_id": CommandId; "project_id": Uuid; "password": string };
+export type VaultUnlockResponse = { "status": VaultStatus };
+export type VaultLockRequest = { "command_id": CommandId; "project_id": Uuid };
+export type VaultLockResponse = { "status": VaultStatus };
+export type VaultExecRequest = { "project_id"?: Uuid; "keys"?: Array<VaultKey>; "all"?: boolean; "argv"?: Array<string>; "shell_command"?: string; "cwd"?: string; "timeout_ms"?: number };
+export type VaultExecResponse = { "exit_code": (number | null); "signal": (string | null); "timed_out": boolean; "stdout": string; "stderr": string; "truncated": boolean; "keys_used": Array<VaultKey>; "redactions": number };
+export type VaultRequestRequest = { "command_id": CommandId; "project_id"?: Uuid; "key": VaultKey; "kind"?: VaultEntryKind; "reason": string };
+export type VaultRequestResponse = { "request": VaultSecretRequest; "notified": boolean };
+export type VaultDismissRequestRequest = { "command_id": CommandId; "project_id": Uuid; "request_id": Uuid };
+export type VaultDismissRequestResponse = { "status": VaultStatus };
+export type VaultAuditRequest = { "project_id": Uuid; "limit"?: number };
+export type VaultAuditResponse = { "entries": Array<VaultAuditEntry> };
+
 // workspaces.schema.json
 export type ProjectAddRepositoryRequest = { "command_id": CommandId } & (ProjectAddRepositorySetupRequest);
 export type ProjectAddRepositoryResponse = ProjectAddRepositorySetupResponse;
-export type WorkspaceView = { "workspace_id": Uuid; "repository_id": Uuid; "task_id": (Uuid | null); "agent_id": (Uuid | null); "kind": "primary" | "linked"; "path": string; "trash_path": (string | null); "branch": (string | null); "base_oid": (string | null); "head_oid": (string | null); "state": "provisioning" | "ready" | "missing" | "trashed" | "purged" | "failed"; "ownership": ({ "ok": true } | { "ok": false; "failed": Array<"O1" | "O2" | "O3" | "O4" | "O5" | "O6"> }); "dirty": ({ "staged": number; "unstaged": number; "untracked": number; "conflicted": number } | null); "ahead": (number | null); "behind": (number | null); "merged": (boolean | null); "open_operation": ({ "id": Uuid; "kind": string; "phase": string } | null); "checked_at": Timestamp };
+export type WorkspaceView = { "workspace_id": Uuid; "repository_id": (Uuid | null); "task_id": (Uuid | null); "agent_id": (Uuid | null); "kind": "primary" | "linked" | "folder"; "path": string; "trash_path": (string | null); "branch": (string | null); "base_oid": (string | null); "head_oid": (string | null); "state": "provisioning" | "ready" | "missing" | "trashed" | "purged" | "failed"; "ownership": ({ "ok": true } | { "ok": false; "failed": Array<"O1" | "O2" | "O3" | "O4" | "O5" | "O6"> }); "dirty": ({ "staged": number; "unstaged": number; "untracked": number; "conflicted": number } | null); "ahead": (number | null); "behind": (number | null); "merged": (boolean | null); "open_operation": ({ "id": Uuid; "kind": string; "phase": string } | null); "checked_at": Timestamp };
 export type WorkspaceInspectRequest = { "workspace_id"?: Uuid; "agent_id"?: Uuid } & (Record<string, unknown> | Record<string, unknown>);
 export type WorkspaceInspectResponse = { "workspace": WorkspaceView };
 export type RemoteName = string;
@@ -671,6 +774,7 @@ export interface KspRequests {
   "task.list": TaskListRequest;
   "task.resolve": TaskResolveRequest;
   "project.add_repository": ProjectAddRepositoryRequest;
+  "project.repositories": ProjectRepositoriesRequest;
   "project.discover": ProjectDiscoverRequest;
   "project.github_check": ProjectGithubCheckRequest;
   "project.setup": ProjectSetupRequest;
@@ -704,6 +808,12 @@ export interface KspRequests {
   "context.read": ContextReadRequest;
   "settings.get": SettingsGetRequest;
   "settings.update": SettingsUpdateRequest;
+  "cleaner.run": CleanerRunRequest;
+  "cleaner.report": CleanerReportRequest;
+  "cleaner.decide": CleanerDecideRequest;
+  "settings.device.get": SettingsDeviceGetRequest;
+  "settings.device.update": SettingsDeviceUpdateRequest;
+  "settings.device.report": SettingsDeviceReportRequest;
   "prompt.record": PromptRecordRequest;
   "workspace.inspect": WorkspaceInspectRequest;
   "cleanup.preview": CleanupPreviewRequest;
@@ -723,6 +833,10 @@ export interface KspRequests {
   "event.subscribe": EventSubscribeRequest;
   "remote.status": RemoteStatusRequest;
   "launch.devices": LaunchDevicesRequest;
+  "node.status": NodeStatusRequest;
+  "node.accounts": NodeAccountsRequest;
+  "node.screen.open": NodeScreenOpenRequest;
+  "node.link": NodeLinkRequest;
   "remote.configure": RemoteConfigureRequest;
   "device.pair_begin": DevicePairBeginRequest;
   "device.pair_cancel": DevicePairCancelRequest;
@@ -741,6 +855,9 @@ export interface KspRequests {
   "file.outputs.list": FileOutputsListRequest;
   "file.outputs.read": FileOutputsReadRequest;
   "file.outputs.open": FileOutputsOpenRequest;
+  "file.resolve": FileResolveRequest;
+  "file.open": FileOpenRequest;
+  "file.open_with_apps": FileOpenWithAppsRequest;
   "development.get": DevelopmentGetRequest;
   "development.mutate": DevelopmentMutateRequest;
   "development.fq_projects": DevelopmentFqProjectsRequest;
@@ -820,12 +937,33 @@ export interface KspRequests {
   "peer.join_approve": PeerJoinApproveRequest;
   "peer.join_deny": PeerJoinDenyRequest;
   "peer.revoke": PeerRevokeRequest;
+  "peer.link_setup": PeerLinkSetupRequest;
   "sync.files.status": SyncFilesStatusRequest;
   "sync.files.conflicts": SyncFilesConflictsRequest;
   "sync.files.fetch": SyncFilesFetchRequest;
   "sync.blob.get": SyncBlobGetRequest;
   "owner.agent_update": OwnerAgentUpdateRequest;
+  "owner.approval_list": OwnerApprovalListRequest;
+  "owner.approval_answer": OwnerApprovalAnswerRequest;
   "owner.request": OwnerRequestRequest;
+  "vault.status": VaultStatusRequest;
+  "vault.list": VaultListRequest;
+  "vault.set": VaultSetRequest;
+  "vault.delete": VaultDeleteRequest;
+  "vault.reveal": VaultRevealRequest;
+  "vault.import_env": VaultImportEnvRequest;
+  "vault.configure": VaultConfigureRequest;
+  "vault.unlock": VaultUnlockRequest;
+  "vault.lock": VaultLockRequest;
+  "vault.exec": VaultExecRequest;
+  "vault.request": VaultRequestRequest;
+  "vault.dismiss_request": VaultDismissRequestRequest;
+  "vault.audit": VaultAuditRequest;
+  "project.lifecycle.preview": ProjectLifecyclePreviewRequest;
+  "project.archive.list": ProjectArchiveListRequest;
+  "project.archive": ProjectArchiveRequest;
+  "project.restore": ProjectRestoreRequest;
+  "project.delete": ProjectDeleteRequest;
 }
 export interface KspResponses {
   "hello": HelloResponse;
@@ -837,6 +975,7 @@ export interface KspResponses {
   "task.list": TaskListResponse;
   "task.resolve": TaskResolveResponse;
   "project.add_repository": ProjectAddRepositoryResponse;
+  "project.repositories": ProjectRepositoriesResponse;
   "project.discover": ProjectDiscoverResponse;
   "project.github_check": ProjectGithubCheckResponse;
   "project.setup": ProjectSetupResponse;
@@ -870,6 +1009,12 @@ export interface KspResponses {
   "context.read": ContextReadResponse;
   "settings.get": SettingsGetResponse;
   "settings.update": SettingsUpdateResponse;
+  "cleaner.run": CleanerRunResponse;
+  "cleaner.report": CleanerReportResponse;
+  "cleaner.decide": CleanerDecideResponse;
+  "settings.device.get": SettingsDeviceGetResponse;
+  "settings.device.update": SettingsDeviceUpdateResponse;
+  "settings.device.report": SettingsDeviceReportResponse;
   "prompt.record": PromptRecordResponse;
   "workspace.inspect": WorkspaceInspectResponse;
   "cleanup.preview": CleanupPreviewResponse;
@@ -889,6 +1034,10 @@ export interface KspResponses {
   "event.subscribe": EventSubscribeResponse;
   "remote.status": RemoteStatusResponse;
   "launch.devices": LaunchDevicesResponse;
+  "node.status": NodeStatusResponse;
+  "node.accounts": NodeAccountsResponse;
+  "node.screen.open": NodeScreenOpenResponse;
+  "node.link": NodeLinkResponse;
   "remote.configure": RemoteConfigureResponse;
   "device.pair_begin": DevicePairBeginResponse;
   "device.pair_cancel": DevicePairCancelResponse;
@@ -907,6 +1056,9 @@ export interface KspResponses {
   "file.outputs.list": FileOutputsListResponse;
   "file.outputs.read": FileReadResponse;
   "file.outputs.open": FileOutputsOpenResponse;
+  "file.resolve": FileResolveResponse;
+  "file.open": FileOpenResponse;
+  "file.open_with_apps": FileOpenWithAppsResponse;
   "development.get": DevelopmentGetResponse;
   "development.mutate": DevelopmentMutateResponse;
   "development.fq_projects": DevelopmentFqProjectsResponse;
@@ -986,12 +1138,33 @@ export interface KspResponses {
   "peer.join_approve": PeerJoinApproveResponse;
   "peer.join_deny": PeerJoinDenyResponse;
   "peer.revoke": PeerRevokeResponse;
+  "peer.link_setup": PeerLinkSetupResponse;
   "sync.files.status": SyncFilesStatusResponse;
   "sync.files.conflicts": SyncFilesConflictsResponse;
   "sync.files.fetch": SyncFilesFetchResponse;
   "sync.blob.get": SyncBlobGetResponse;
   "owner.agent_update": OwnerAgentUpdateResponse;
+  "owner.approval_list": OwnerApprovalListResponse;
+  "owner.approval_answer": OwnerApprovalAnswerResponse;
   "owner.request": OwnerRequestResponse;
+  "vault.status": VaultStatusResponse;
+  "vault.list": VaultListResponse;
+  "vault.set": VaultSetResponse;
+  "vault.delete": VaultDeleteResponse;
+  "vault.reveal": VaultRevealResponse;
+  "vault.import_env": VaultImportEnvResponse;
+  "vault.configure": VaultConfigureResponse;
+  "vault.unlock": VaultUnlockResponse;
+  "vault.lock": VaultLockResponse;
+  "vault.exec": VaultExecResponse;
+  "vault.request": VaultRequestResponse;
+  "vault.dismiss_request": VaultDismissRequestResponse;
+  "vault.audit": VaultAuditResponse;
+  "project.lifecycle.preview": ProjectLifecyclePreviewResponse;
+  "project.archive.list": ProjectArchiveListResponse;
+  "project.archive": ProjectArchiveResponse;
+  "project.restore": ProjectRestoreResponse;
+  "project.delete": ProjectDeleteResponse;
 }
 export interface KspEvents {
   "terminal.ack": TerminalAckEvent;
@@ -1002,6 +1175,8 @@ export interface KspEvents {
   "terminal.resized": TerminalResizedEvent;
   "terminal.exit": TerminalExitEvent;
   "terminal.resync": TerminalResyncEvent;
+  "settings.changed": SettingsChangedEvent;
+  "settings.device.changed": SettingsDeviceChangedEvent;
   "event": EventEvent;
   "event.overrun": EventOverrunEvent;
   "remote.state": RemoteStateEvent;
@@ -1011,4 +1186,4 @@ export interface KspEvents {
 export type KspRequestType = keyof KspRequests;
 export type KspEventType = keyof KspEvents;
 /** Every registry row type, binary rows included. */
-export const KSP_MESSAGE_TYPES = ["hello","project.list","task.get","agent.get","project.create","task.create","task.list","task.resolve","project.add_repository","project.discover","project.github_check","project.setup","project.choose_path","project.validate","project.update","attention.list","attention.set","notification.claim","notification.report","attention.notify","attention.notice_file","attention.notice_view","task.update","agent.update","agent.activity","agent.report","agent.report","session.create","session.attach","session.list","session.terminate","session.resume","session.suspend_for_restart","session.resume_paused","session.pause","terminal.input","terminal.resize","terminal.snapshot","lease.acquire","terminal.ack","connection.error","daemon.state","session.state","terminal.input_ack","terminal.resized","terminal.exit","terminal.resync","data.place","data.ensure","context.read","settings.get","settings.update","prompt.record","workspace.inspect","cleanup.preview","cleanup.execute","workspace.purge","placement.resolve","workspace.fetch","workspace.push","workspace.pr_create","workspace.pr_view","workspace.remote_delete","repository.configure","usage.record","usage.query","usage.sessions","status.feedback","event.subscribe","event","event.overrun","remote.status","launch.devices","remote.configure","device.pair_begin","device.pair_cancel","device.list","device.update","device.revoke","remote.whoami","remote.state","file.list","file.read","file.read_bytes","file.stat","file.save","file.diff","file.repo_status","file.compile_latex","file.outputs.list","file.outputs.read","file.outputs.open","development.get","development.mutate","development.fq_projects","development.import_fq","development.guideline","development.sync","development.steward_state","development.contracts","development.contract_sign","development.contract_revoke","development.contract_discard_draft","development.contract_generate","development.map","report.generate","report.cancel","report.mark_read","report.list","report.get","report.schedule_set","report.schedule_delete","report.schedules","schedule.list","schedule.add","schedule.cancel","schedule.retime","capacity.get","usage.limits","models.list","approval.list","approval.answer","install.status","install.drain","qchat.get","qchat.send","qchat.stop","qchat.clear","qchat.tab.create","qchat.tab.close","qchat.tab.select","library.commit","library.document","library.list","library.get","library.link","library.unlink","library.delete","library.export","library.validate","canvas.open","canvas.list","canvas.get","canvas.read","canvas.watch","canvas.await","canvas.ack","canvas.reply","canvas.typing","canvas.feedback","canvas.upload","canvas.end","canvas.draft.get","canvas.draft.put","canvas.frame","canvas.browser","sync.hello","sync.pull","sync.push","sync.snapshot","sync.status","sync.catalog","sync.project.add","sync.project.remove","sync.changed","peer.list","peer.github","peer.configure","peer.join_request","peer.join_approve","peer.join_deny","peer.revoke","peer.state","sync.files.status","sync.files.conflicts","sync.files.fetch","sync.blob.get","owner.agent_update","owner.request"] as const;
+export const KSP_MESSAGE_TYPES = ["hello","project.list","task.get","agent.get","project.create","task.create","task.list","task.resolve","project.add_repository","project.repositories","project.discover","project.github_check","project.setup","project.choose_path","project.validate","project.update","attention.list","attention.set","notification.claim","notification.report","attention.notify","attention.notice_file","attention.notice_view","task.update","agent.update","agent.activity","agent.report","agent.report","session.create","session.attach","session.list","session.terminate","session.resume","session.suspend_for_restart","session.resume_paused","session.pause","terminal.input","terminal.resize","terminal.snapshot","lease.acquire","terminal.ack","connection.error","daemon.state","session.state","terminal.input_ack","terminal.resized","terminal.exit","terminal.resync","data.place","data.ensure","context.read","settings.get","settings.update","cleaner.run","cleaner.report","cleaner.decide","settings.changed","settings.device.get","settings.device.update","settings.device.report","settings.device.changed","prompt.record","workspace.inspect","cleanup.preview","cleanup.execute","workspace.purge","placement.resolve","workspace.fetch","workspace.push","workspace.pr_create","workspace.pr_view","workspace.remote_delete","repository.configure","usage.record","usage.query","usage.sessions","status.feedback","event.subscribe","event","event.overrun","remote.status","launch.devices","node.status","node.accounts","node.screen.open","node.link","remote.configure","device.pair_begin","device.pair_cancel","device.list","device.update","device.revoke","remote.whoami","remote.state","file.list","file.read","file.read_bytes","file.stat","file.save","file.diff","file.repo_status","file.compile_latex","file.outputs.list","file.outputs.read","file.outputs.open","file.resolve","file.open","file.open_with_apps","development.get","development.mutate","development.fq_projects","development.import_fq","development.guideline","development.sync","development.steward_state","development.contracts","development.contract_sign","development.contract_revoke","development.contract_discard_draft","development.contract_generate","development.map","report.generate","report.cancel","report.mark_read","report.list","report.get","report.schedule_set","report.schedule_delete","report.schedules","schedule.list","schedule.add","schedule.cancel","schedule.retime","capacity.get","usage.limits","models.list","approval.list","approval.answer","install.status","install.drain","qchat.get","qchat.send","qchat.stop","qchat.clear","qchat.tab.create","qchat.tab.close","qchat.tab.select","library.commit","library.document","library.list","library.get","library.link","library.unlink","library.delete","library.export","library.validate","canvas.open","canvas.list","canvas.get","canvas.read","canvas.watch","canvas.await","canvas.ack","canvas.reply","canvas.typing","canvas.feedback","canvas.upload","canvas.end","canvas.draft.get","canvas.draft.put","canvas.frame","canvas.browser","sync.hello","sync.pull","sync.push","sync.snapshot","sync.status","sync.catalog","sync.project.add","sync.project.remove","sync.changed","peer.list","peer.github","peer.configure","peer.join_request","peer.join_approve","peer.join_deny","peer.revoke","peer.link_setup","peer.state","sync.files.status","sync.files.conflicts","sync.files.fetch","sync.blob.get","owner.agent_update","owner.approval_list","owner.approval_answer","owner.request","vault.status","vault.list","vault.set","vault.delete","vault.reveal","vault.import_env","vault.configure","vault.unlock","vault.lock","vault.exec","vault.request","vault.dismiss_request","vault.audit","project.lifecycle.preview","project.archive.list","project.archive","project.restore","project.delete"] as const;

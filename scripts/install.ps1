@@ -50,13 +50,19 @@ function Update-SessionPath {
     $env:PATH = (($parts -join [IO.Path]::PathSeparator).Split([IO.Path]::PathSeparator) | Where-Object { $_ -and -not $seen[$_] } | ForEach-Object { $seen[$_] = $true; $_ }) -join [IO.Path]::PathSeparator
 }
 
+# One line of a program's output. Stderr arrives as an error record, and an empty one would print as its type's name.
+function Get-OutputLine($Item) {
+    if ($Item -is [Management.Automation.ErrorRecord] -and -not $Item.Exception.Message) { return '' }
+    return "$Item"
+}
+
 # Runs a program and returns its exit code. Its output goes to the screen and the step's log.
 # Windows PowerShell 5.1 turns a program's stderr into errors, so errors must not stop the script here.
 function Invoke-Program([string]$Program, [string[]]$Arguments = @()) {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        & $Program @Arguments 2>&1 | ForEach-Object { "$_" } | Write-Log
+        & $Program @Arguments 2>&1 | ForEach-Object { Get-OutputLine $_ } | Write-Log
         return $LASTEXITCODE
     } finally { $ErrorActionPreference = $previous }
 }
@@ -84,13 +90,15 @@ function Confirm-Step([string]$Question) {
     return $false
 }
 
-# The exact command is shown, then run. Returns 0 when it worked.
+# The exact command is shown, then run. Returns 0 when it worked. As in Invoke-Program, stderr alone is not a failure.
 function Invoke-Agreed([string]$Reason, [string]$Command) {
     "", $Reason, "  $Command" | Write-Log
     if (-not (Confirm-Step 'Run this?')) { return 1 }
     if ($Yes) { $Command = $Command -replace 'winget install', 'winget install --accept-package-agreements --accept-source-agreements' }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     $global:LASTEXITCODE = 0
-    try { Invoke-Expression $Command 2>&1 | ForEach-Object { "$_" } | Write-Log } catch { Write-Log "$_"; return 1 }
+    try { Invoke-Expression $Command 2>&1 | ForEach-Object { Get-OutputLine $_ } | Write-Log } catch { Write-Log "$_"; return 1 } finally { $ErrorActionPreference = $previous }
     return $LASTEXITCODE
 }
 
@@ -157,7 +165,21 @@ function Step-App {
         Write-Log 'SKIPPED: there is no Windows package for the desktop app yet. The command line tool and services are installed.'
         return $SkippedCode
     }
-    Invoke-Program 'node' @($package, '--version', '0.0.0', '--out', (Join-Path $Repo 'apps/desktop/release/local'))
+    $out = Join-Path $Repo 'apps/desktop/release/local'
+    $code = Invoke-Program 'node' @($package, '--version', '0.0.0', '--out', $out)
+    if ($code -ne 0) { return $code }
+    $setup = (Get-Content -Raw -Encoding UTF8 (Join-Path $out 'build-record.json') | ConvertFrom-Json).setup
+    $dir = Join-Path (Join-Path $LocalData 'Programs') 'Kairos'
+    "", "Put the app in $dir, the Start menu and the desktop. If Kairos is open, it is closed first." | Write-Log
+    $code = Install-App $setup $dir
+    if ($code -eq 0) { Write-Log 'Open it from the Start menu: Kairos' }
+    return $code
+}
+
+# The per-user installer, silently: no administrator, and an older Kairos there is replaced.
+# Start-Process waits for it and passes /D= unquoted, as NSIS needs, even when the path has a space.
+function Install-App([string]$Setup, [string]$Dir) {
+    (Start-Process -FilePath $Setup -ArgumentList "/S /D=$Dir" -Wait -PassThru).ExitCode
 }
 
 function Send-Report([string]$Step, [int]$Code, [string]$LogFile) {

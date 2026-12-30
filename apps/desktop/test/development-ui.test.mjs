@@ -82,7 +82,7 @@ function boardCtx(dev, model) {
 
 // ------------------------------------------------- Process in the toolbar
 
-test("the rail shows Focus and Completed (Archived is in their right-click menu); Process is a toolbar button beside the mode switcher", async () => {
+test("the rail shows Focus and Completed (Archived is in their right-click menu); Process is a choice in the toolbar's mode switcher", async () => {
   const { bridge, model } = await loaded();
   const html = renderToStaticMarkup(createElement(QueueRail, { bridge, model, intents: noIntents, selectedAgentId: null }));
   assert.doesNotMatch(html, />Process</);
@@ -93,10 +93,11 @@ test("the rail shows Focus and Completed (Archived is in their right-click menu)
 
   const bar = renderToStaticMarkup(createElement(ModeSwitcher, { mode: "supervise", onMode: () => {}, onReset: () => {}, onProcess: () => {}, processDisabled: false }));
   const segmented = bar.indexOf('role="radiogroup"');
-  assert.ok(bar.indexOf('>Process<span class="wb-experimental">Experimental</span></button>') > segmented, "the Process button follows the mode switcher and says it is experimental");
+  const process = bar.indexOf('>Process<span class="wb-experimental">Experimental</span></button>');
+  assert.ok(process > segmented && process < bar.indexOf('class="wb-mode-menu"'), "Process is inside the mode switcher's control and says it is experimental");
   // Without a selected project the button is disabled, like the process.open command.
   const disabled = renderToStaticMarkup(createElement(ModeSwitcher, { mode: "supervise", onMode: () => {}, onReset: () => {}, onProcess: () => {}, processDisabled: true }));
-  assert.match(disabled, /<button type="button" class="chrome"[^>]*disabled=""[^>]*>Process</);
+  assert.match(disabled, /<button type="button" role="radio" class="wb-mode-process"[^>]*disabled=""[^>]*>Process</);
 });
 
 test("off, the Process view shows Focus Queue's text and Enable; Enable sends set_enabled true", async () => {

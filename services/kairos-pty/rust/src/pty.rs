@@ -8,6 +8,7 @@
 // adds SHELL to the child environment, which M2 section 7.3 rule 1 forbids. The
 // keeper leads the session and runs the command in its own foreground group,
 // so the host decides when the terminal closes (see settle_and_drain).
+use crate::ids::Sid;
 use crate::msg::{Msg, Tx};
 use crate::procs;
 use crate::pty_shared::*;
@@ -62,7 +63,7 @@ fn errno_name(error: &io::Error) -> String {
 fn poll_fd(fd: i32, events: i16, timeout_ms: i32) -> io::Result<i16> {
     let mut pfd = libc::pollfd { fd, events, revents: 0 };
     // SAFETY: one valid pollfd on the stack; the fd stays open while its MasterHold lives.
-    let n = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
+    let n = unsafe { libc::poll(&raw mut pfd, 1, timeout_ms) };
     if n < 0 {
         return Err(io::Error::last_os_error());
     }
@@ -76,7 +77,7 @@ struct PtyWriter {
     shared: Arc<PtyShared>,
 }
 
-impl io::Write for PtyWriter {
+impl Write for PtyWriter {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         loop {
             if self.shared.stop.load(Ordering::Acquire) {
@@ -89,7 +90,7 @@ impl io::Write for PtyWriter {
             }
             let error = io::Error::last_os_error();
             match error.raw_os_error() {
-                Some(libc::EAGAIN) | Some(libc::EINTR) => {
+                Some(libc::EAGAIN | libc::EINTR) => {
                     poll_fd(self.master.fd, libc::POLLOUT, 200)?;
                 }
                 _ => return Err(error),
@@ -103,7 +104,7 @@ impl io::Write for PtyWriter {
 }
 
 impl PtyProc {
-    pub fn spawn(spec: SpawnSpec, tx: &Tx) -> Result<PtyProc, String> {
+    pub fn spawn(spec: SpawnSpec<'_>, tx: &Tx) -> Result<PtyProc, String> {
         use std::os::unix::fs::OpenOptionsExt;
         use std::os::unix::process::{CommandExt, ExitStatusExt};
 
@@ -116,12 +117,7 @@ impl PtyProc {
             let flags = libc::fcntl(fd, libc::F_GETFL);
             libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
         }
-        let slave = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .custom_flags(libc::O_NOCTTY)
-            .open(&tty_path)
-            .map_err(|e| errno_name(&e))?;
+        let slave = std::fs::OpenOptions::new().read(true).write(true).custom_flags(libc::O_NOCTTY).open(&tty_path).map_err(|e| errno_name(&e))?;
         let stdio = |f: &std::fs::File| f.try_clone().map(std::process::Stdio::from).map_err(|e| errno_name(&e));
         let (host_ctl, keeper_ctl) = UnixStream::pair().map_err(|e| errno_name(&e))?;
         let keeper_fd = std::os::fd::AsRawFd::as_raw_fd(&keeper_ctl);
@@ -147,7 +143,7 @@ impl PtyProc {
                     libc::signal(signo, libc::SIG_DFL);
                 }
                 let empty: libc::sigset_t = std::mem::zeroed();
-                libc::sigprocmask(libc::SIG_SETMASK, &empty, std::ptr::null_mut());
+                libc::sigprocmask(libc::SIG_SETMASK, &raw const empty, std::ptr::null_mut());
                 // The keeper leads a new session with the PTY as its controlling terminal.
                 if libc::setsid() == -1 {
                     return Err(io::Error::last_os_error());
@@ -174,7 +170,7 @@ impl PtyProc {
         let keeper_pid = keeper.id() as i32;
         let mut ctl_writer = host_ctl.try_clone().map_err(|e| errno_name(&e))?;
         let exe = std::os::unix::ffi::OsStrExt::as_bytes(spec.exe.as_os_str());
-        let parts: Vec<&[u8]> = std::iter::once(exe).chain(spec.argv.iter().map(|a| a.as_bytes())).collect();
+        let parts: Vec<&[u8]> = std::iter::once(exe).chain(spec.argv.iter().map(String::as_bytes)).collect();
         if ctl_writer.write_all(&crate::keeper::encode_command(&parts)).is_err() {
             let _ = keeper.kill();
             let _ = keeper.wait();
@@ -203,9 +199,14 @@ impl PtyProc {
 
         let writer = PtyWriter { master: master.clone(), shared: shared.clone() };
         let failed_tx = tx.clone();
-        let input = OutQueue::start("kpty-input", writer, || {}, move || {
-            let _ = failed_tx.send(Msg::InputWriteFailed(sid));
-        });
+        let input = OutQueue::start(
+            "kpty-input",
+            writer,
+            || {},
+            move || {
+                let _ = failed_tx.send(Msg::InputWriteFailed(sid));
+            },
+        );
 
         let (rm, rs, rtx) = (master.clone(), shared.clone(), tx.clone());
         spawn_thread("kpty-read", move || read_loop(sid, rm, rs, rtx))?;
@@ -270,7 +271,7 @@ impl PtyProc {
     }
 
     /// Step 1 of M2 section 7.6 (the caller signals), then a watcher runs steps 2 to 4.
-    pub fn watch_terminate(&self, sid: u64, grace: Duration, tx: &Tx) {
+    pub fn watch_terminate(&self, sid: Sid, grace: Duration, tx: &Tx) {
         let asked = Instant::now();
         if let Ok(mut term) = self.shared.term.lock() {
             *term = Some((asked, grace));
@@ -359,7 +360,7 @@ fn spawn_thread<F: FnOnce() + Send + 'static>(name: &str, f: F) -> Result<(), St
     std::thread::Builder::new().name(name.into()).spawn(f).map(|_| ()).map_err(|e| errno_name(&e))
 }
 
-fn read_loop(sid: u64, master: Arc<MasterHold>, shared: Arc<PtyShared>, tx: Tx) {
+fn read_loop(sid: Sid, master: Arc<MasterHold>, shared: Arc<PtyShared>, tx: Tx) {
     let mut buf = vec![0u8; READ_CHUNK];
     loop {
         {
@@ -396,7 +397,7 @@ fn read_loop(sid: u64, master: Arc<MasterHold>, shared: Arc<PtyShared>, tx: Tx) 
         }
         if n < 0 {
             let error = io::Error::last_os_error();
-            if matches!(error.raw_os_error(), Some(libc::EAGAIN) | Some(libc::EINTR)) {
+            if matches!(error.raw_os_error(), Some(libc::EAGAIN | libc::EINTR)) {
                 continue;
             }
         }
@@ -519,7 +520,7 @@ fn walk(pid: i32, tty: Option<u64>, keeper: i32) -> Option<Vec<i32>> {
     procs::process_table().map(|table| procs::session_tree(&table, pid, tty, &[std::process::id() as i32, keeper]))
 }
 
-fn tree(pid: i32, tty: Option<u64>, keeper: i32, sid: u64, tx: &Tx) -> Vec<i32> {
+fn tree(pid: i32, tty: Option<u64>, keeper: i32, sid: Sid, tx: &Tx) -> Vec<i32> {
     walk(pid, tty, keeper).unwrap_or_else(|| {
         let _ = tx.send(Msg::TreeWalkFailed(sid));
         Vec::new()

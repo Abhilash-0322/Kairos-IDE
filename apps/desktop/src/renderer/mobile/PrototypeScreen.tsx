@@ -40,6 +40,7 @@ import type { CanvasSession } from "./draft-sources.js";
 import { SelectionInspector, type CanvasSelection } from "../canvas/SelectionInspector.js";
 import { Empty, Segmented } from "./common.js";
 import { usePreviewNavigation } from "./preview-navigation.js";
+import { remoteHost } from "@kairos/domain/host";
 
 const DESKTOP_WIDTH = 1280;
 /** M19's mobile preset width (393x852); the phone viewport is never wider than this. */
@@ -146,7 +147,7 @@ export function openCanvases<T extends { status: string }>(sessions: readonly T[
 /** One row the screen shows: demo data, or a live session with its mockup. */
 type Shown = { key: string; title: string; label: string; state: string; html: string };
 type EditorState = { edits: Msg[]; canUndo: boolean; canRedo: boolean; status: string; mode: "edit" | "interact"; ready: boolean };
-const EDITOR_IDLE: EditorState = { edits: [], canUndo: false, canRedo: false, status: "", mode: "edit", ready: false };
+const EDITOR_IDLE: EditorState = { edits: [], canUndo: false, canRedo: false, status: "", mode: "interact", ready: false };
 type Selection = CanvasSelection | null;
 
 export function PrototypeScreen(props: { sessions: CanvasSession[]; actionsEnabled: boolean; bridge?: KairosBridge; gatewayOrigin?: string | null }) {
@@ -185,7 +186,7 @@ export function PrototypeScreen(props: { sessions: CanvasSession[]; actionsEnabl
   const restoreOnReady = useRef<Msg[] | null>(null);
   const keptViewport = useRef<string | null>(null);
   const editsRef = useRef<Msg[]>([]);
-  const modeRef = useRef<"edit" | "interact">("edit");
+  const modeRef = useRef<"edit" | "interact">(EDITOR_IDLE.mode);
   const exports = useRef(new Map<string, (value: { html: string; edits: Msg[] }) => void>());
   useEffect(() => { editsRef.current = editor.edits; modeRef.current = editor.mode; }, [editor.edits, editor.mode]);
 
@@ -469,7 +470,7 @@ export function PrototypeScreen(props: { sessions: CanvasSession[]; actionsEnabl
               </div>
             ) : null}
             {editable && !ended ? (
-              <div className="muted m-edit-status">{editor.status !== "" ? editor.status : selection !== null ? `${selection.tag} ${selection.selector}` : editor.ready ? "Pinch to zoom. Swipe unselected space to scroll; drag selected items to move." : "Loading the canvas…"}</div>
+              <div className="muted m-edit-status">{editor.status !== "" ? editor.status : selection !== null ? `${selection.tag} ${selection.selector}` : !editor.ready ? "Loading the canvas…" : editor.mode === "edit" ? "Pinch to zoom. Swipe unselected space to scroll; drag selected items to move." : "Tap to use the page. Pinch to zoom; swipe to scroll."}</div>
             ) : null}
             {editable && !ended ? <SelectionInspector selection={selection} command={command} disabled={!editor.ready || editor.mode !== "edit"} /> : null}
             {editor.edits.length > 0 ? (
@@ -491,7 +492,7 @@ export function PrototypeScreen(props: { sessions: CanvasSession[]; actionsEnabl
                 </div>
                 {busy !== null ? <div className="muted">{busy}…</div> : null}
                 {!props.actionsEnabled ? <div className="muted">Demo data: sending is off.</div>
-                  : !editable ? <div className="muted">View only here: in-page editing needs a phone paired with your Mac.</div> : null}
+                  : !editable ? <div className="muted">View only here: in-page editing needs a phone paired with your {remoteHost()}.</div> : null}
               </div>
             )}
           </div>
@@ -509,8 +510,8 @@ function hostOf(url: string): string {
 export function unavailable(e: unknown): string {
   const code = (e as { code?: unknown }).code;
   const text = e instanceof Error ? e.message : String(e);
-  if (code === "E_ROLE_FORBIDDEN") return "Your Mac's Kairos does not offer canvases to the phone yet. Update Kairos on the Mac, then reopen Prototype.";
-  if (code === "E_ACCESS_LEVEL") return `${text}. Raise this phone's access on the Mac under Remote access.`;
+  if (code === "E_ROLE_FORBIDDEN") return `Your ${remoteHost()}'s Kairos does not offer canvases to the phone yet. Update Kairos on the ${remoteHost()}, then reopen Prototype.`;
+  if (code === "E_ACCESS_LEVEL") return `${text}. Raise this phone's access on the ${remoteHost()} under Remote access.`;
   // A canvas outside this phone's project scope reads as not found (services/kairosd/src/remote/scope.ts).
   if (code === "E_NOT_FOUND") return `${text}. The canvas may have closed, or its project is outside this phone's scope.`;
   return text;

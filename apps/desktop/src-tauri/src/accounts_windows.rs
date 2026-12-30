@@ -49,7 +49,12 @@ fn run(line: &str, timeout: Duration) -> std::io::Result<StatusResult> {
         }
         if start.elapsed() >= timeout {
             // The CLI is cmd.exe's child, so the whole tree goes.
-            let _ = Command::new("taskkill.exe").args(["/T", "/F", "/PID", &child.id().to_string()]).creation_flags(NO_WINDOW).stdout(Stdio::null()).stderr(Stdio::null()).status();
+            let _ = Command::new("taskkill.exe")
+                .args(["/T", "/F", "/PID", &child.id().to_string()])
+                .creation_flags(NO_WINDOW)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
             let _ = child.kill();
             let _ = child.wait();
             break (None, true);
@@ -82,7 +87,9 @@ pub fn status(provider: Provider, timeout: Duration) -> std::io::Result<StatusRe
         Provider::Antigravity if result.exit_code == Some(0) => marker("antigravity", if antigravity_ready() { "login" } else { "setup" }),
         Provider::Antigravity if format!("{}{}", result.stdout, result.stderr).contains("not signed in") => marker("antigravity", "none"),
         // A version says nothing about the account; its text is not needed.
-        Provider::Copilot | Provider::Gemini => StatusResult { stdout: String::new(), stderr: String::new(), ..result },
+        Provider::Copilot | Provider::Gemini | Provider::OpenRouter | Provider::Grok | Provider::OpenCode | Provider::Cursor => {
+            StatusResult { stdout: String::new(), stderr: String::new(), ..result }
+        }
         _ => result,
     })
 }
@@ -111,7 +118,9 @@ pub fn sign_in_script(provider: Provider, reporter: Option<&Reporter>) -> String
     // In a batch file a literal % is written %%.
     let path = |p: &std::path::Path| p.to_string_lossy().replace('%', "%%");
     let report = match reporter {
-        Some(r) if provider != Provider::Github => format!("\"{}\" \"{}\" --stage sign-in-{} --exit-code %rc%\r\n", path(&r.node), path(&r.script), provider.id()),
+        Some(r) if provider != Provider::Github => {
+            format!("\"{}\" \"{}\" --stage sign-in-{} --exit-code %rc%\r\n", path(&r.node), path(&r.script), provider.id())
+        }
         _ => String::new(),
     };
     let setup = if provider == Provider::Antigravity { "call agy\r\n" } else { "" };

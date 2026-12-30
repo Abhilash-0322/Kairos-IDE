@@ -1,0 +1,14 @@
+{
+  "type": "file.open_with_apps",
+  "direction": "response",
+  "body": {
+    "path": "src/app.ts",
+    "default_app": 123,
+    "apps": []
+  },
+  "expect": {
+    "code": "E_SCHEMA",
+    "pointer": "/default_app",
+    "keyword": "type"
+  }
+}

@@ -49,11 +49,11 @@ export const DRAFT_POLL_MS = 1_000;
  *   retain process-only status. A Kimi resume still never
  *   types while kairosd knows the session is at a dialog (readinessCheck).
  */
-export type ReadinessSignal = "waiting_input" | "kimi_input_box" | "copilot_prompt" | "gemini_prompt" | "antigravity_prompt";
+export type ReadinessSignal = "waiting_input" | "kimi_input_box" | "copilot_prompt" | "gemini_prompt" | "antigravity_prompt" | "openrouter_prompt" | "grok_prompt" | "opencode_prompt";
 export type DeliveryMode = "resume" | "launch";
 
 export function readinessFor(provider: string, _mode: DeliveryMode): ReadinessSignal {
-  return provider === "kimi" ? "kimi_input_box" : provider === "copilot" ? "copilot_prompt" : provider === "gemini" ? "gemini_prompt" : provider === "antigravity" ? "antigravity_prompt" : "waiting_input";
+  return provider === "kimi" ? "kimi_input_box" : provider === "copilot" ? "copilot_prompt" : provider === "gemini" ? "gemini_prompt" : provider === "antigravity" ? "antigravity_prompt" : provider === "openrouter" ? "openrouter_prompt" : provider === "grok" ? "grok_prompt" : provider === "opencode" ? "opencode_prompt" : "waiting_input";
 }
 
 /** Durable states in which typing would answer a dialog instead of starting a turn. */
@@ -71,6 +71,12 @@ export interface ReadinessReads {
   geminiInputBox?(): Promise<boolean>;
   /** Current native Antigravity prompt: its question dialog is also \`waiting_input\`. */
   antigravityInputBox?(): Promise<boolean>;
+  /** Current native Ori Code prompt: an open question is also `waiting_input`. */
+  openrouterInputBox?(): Promise<boolean>;
+  /** Current native Grok Build prompt: an empty bordered prompt box after a finished turn. */
+  grokInputBox?(): Promise<boolean>;
+  /** Current native OpenCode root prompt: rejects dialogs (free-limit, approval, login) and drafts. */
+  opencodeInputBox?(): Promise<boolean>;
 }
 
 /**
@@ -87,9 +93,10 @@ export function readinessCheck(signal: ReadinessSignal, mode: DeliveryMode, runt
     if (row === null || row.epoch !== runtimeEpoch) return false;
     if (signal === "waiting_input") return row.state === "waiting_input";
     if (signal === "antigravity_prompt") return row.state === "waiting_input" && row.wait_reason !== "question" && (await reads.antigravityInputBox?.()) === true;
-    if (signal === "copilot_prompt" || signal === "gemini_prompt") {
+    if (signal === "openrouter_prompt") return row.state === "waiting_input" && row.wait_reason !== "question" && (await reads.openrouterInputBox?.()) === true;
+    if (signal === "copilot_prompt" || signal === "gemini_prompt" || signal === "grok_prompt" || signal === "opencode_prompt") {
       if (row.state !== "waiting_input" || row.wait_reason !== "turn_end" || row.status_source !== "transcript" || row.stale === true) return false;
-      return (await (signal === "copilot_prompt" ? reads.copilotInputBox : reads.geminiInputBox)?.()) === true;
+      return (await (signal === "copilot_prompt" ? reads.copilotInputBox : signal === "gemini_prompt" ? reads.geminiInputBox : signal === "grok_prompt" ? reads.grokInputBox : reads.opencodeInputBox)?.()) === true;
     }
     return !DIALOG_STATES.has(row.state) && (await reads.kimiInputBox());
   };
@@ -100,11 +107,13 @@ const ESC = "\u001b";
 /**
  * One message, line breaks kept: ESC[200~ … ESC[201~ (first-prompt.ts bracketedPaste, verbatim).
  * ESC characters are dropped so a pasted ESC[201~ cannot end the paste early; CRLF and CR become
- * LF, which a TUI inside a paste reads as a newline, not Enter.
+ * LF, which a TUI inside a paste reads as a newline, not Enter. A text that ends in an "@name" gets
+ * a space after it: Codex and Antigravity list files for the word at the cursor, even a pasted one,
+ * and the Enter then picks a file instead of sending (KAI-158).
  */
 export function bracketedPaste(text: string): string {
   const body = text.replace(/\r\n?/g, "\n").split(ESC).join("");
-  return `${ESC}[200~${body}${ESC}[201~`;
+  return `${ESC}[200~${body}${/@\S*$/.test(body) ? " " : ""}${ESC}[201~`;
 }
 
 /** Kimi's interactive input box: a bordered row starting "│ >" (first-prompt.ts kimiInputIsReady, verbatim). */
@@ -115,6 +124,8 @@ export function kimiInputIsReady(lines: readonly string[]): boolean {
 /** Copilot 1.0.121's current empty interactive prompt, qualified on a native resumed TUI.
  * The footer must end the screen: history, startup/lock errors, user drafts and modal dialogs
  * cannot establish input readiness. Transcript identity/idle checks remain separately required.
+ * A pane under about 80 columns drops "open sidebar", and a narrower one "/ commands" too
+ * (KAI-158), so a footer of one row that begins with the mode counts as well.
  */
 export function copilotInputIsReady(lines: readonly string[]): boolean {
   const rows = lines.map(line => line.trim()).filter(Boolean);
@@ -123,6 +134,7 @@ export function copilotInputIsReady(lines: readonly string[]): boolean {
   const border = (line: string | undefined) => line !== undefined && /^[─━]{4,}$/.test(line);
   if (!border(rows[prompt - 1]) || !border(rows[prompt + 1])) return false;
   const footer = rows.slice(prompt + 2);
+  if (footer.length === 1 && /^(?:← open sidebar · )?Interactive(?: ·| {2}|$)/.test(footer[0]!)) return true;
   return footer.length <= 2 && /open sidebar/.test(footer.join(" ")) && /Interactive/.test(footer.join(" ")) && /\/ commands/.test(footer.join(" "));
 }
 

@@ -114,14 +114,14 @@ test("shapeUsageSessions: whole-session totals with subagents, days inside the r
   const out = shapeUsageSessions(agents, scans, query);
   assert.deepEqual(out.sessions, [
     {
-      agent_id: "b", task_id: null, task_key: null, title: null, provider: "claude", provider_session_id: CLAUDE_ID,
+      agent_id: "b", task_key: null, title: null, provider: "claude", provider_session_id: CLAUDE_ID,
       turns: 3, first_context_tokens: 20010, peak_context_tokens: 20402, context_window: 200_000,
       totals: { uncached_input: 20, cache_read: 40300, cache_write: 21400, output: 240 },
       // 2026-11-29 (local) is before the range; the range ends 2026-12-01 00:00 local, so 12-01 is out.
       days: { "2026-11-30": { turns: 2, uncached_input: 8, cache_read: 20000, cache_write: 1300, output: 150 } },
     },
     {
-      agent_id: "a", task_id: "task-a", task_key: "KAI-a", title: "Agent a", provider: "codex", provider_session_id: CODEX_ID,
+      agent_id: "a", task_key: "KAI-a", title: "Agent a", provider: "codex", provider_session_id: CODEX_ID,
       turns: 2, first_context_tokens: 12000, peak_context_tokens: 12500, context_window: 258_400,
       totals: { uncached_input: 13500, cache_read: 11000, cache_write: 0, output: 350 },
       days: { "2026-11-30": { turns: 1, uncached_input: 12000, cache_read: 0, cache_write: 0, output: 200 } },

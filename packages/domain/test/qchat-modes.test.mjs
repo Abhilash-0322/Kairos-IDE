@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  escalationNotice, orchestratorHolds, orchestratorHoldSettings, parseEscalations, qchatAgentsOverview, qchatDocsCatalog, qchatLiveHeadline,
+  escalationNotice, orchestratorHolds, orchestratorHoldSettings, keptTasks, parseEscalations, qchatAgentsOverview, qchatDocsCatalog, qchatLiveHeadline,
   qchatLiveLines, qchatLookingAt, lineReferences, mergeLookingAt, qchatModelDefaults, qchatSettingsCatalog, qchatTurnPrompt, qchatWatchEvent, QCHAT_ORCHESTRATOR_COLOR_DEFAULT, QCHAT_ORCHESTRATOR_PERMISSION_DEFAULT, isQChatColor,
   planChecklistDone, qchatOrchestratorsOverview, qchatOutsideTasks, QCHAT_WATCH, usageLimitHint, watchNote, watchReason, watchScreen, watchSettled, watchSettledText,
 } from "../dist/qchat.js";
@@ -219,6 +219,20 @@ test("the watch event and note name each stopped agent, its reason, its history,
   for (const part of ["KAI-7 \"Seven\"", "agent a-1 \"Builder\"", "the text names a usage or rate limit", "earlier orchestrator interventions on this agent", ": 2", "a-2 codex idle", "You've hit your limit"]) {
     assert.ok(event.includes(part), part);
   }
+});
+
+test("KAI-324: a limited list keeps pinned and the newest tasks in the order given; a task's older agents are counted", () => {
+  const rows = ["t-3", "t-1", "t-4", "t-2"].map((task_id) => ({ task_id, pinned: task_id === "t-1" }));
+  assert.deepEqual(keptTasks(rows, 4), rows);
+  assert.deepEqual(keptTasks(rows, 2).map((t) => t.task_id), ["t-1", "t-4"]);
+  assert.deepEqual(keptTasks(rows, 3).map((t) => t.task_id), ["t-3", "t-1", "t-4"]);
+
+  const agent = (id, resolved = false) => ({ agent_id: id, provider: "codex", status: "idle", resolved });
+  const task = (key, agents) => ({ key, task_id: key, title: key, status: "qa", agents });
+  const overview = qchatAgentsOverview([task("KAI-1", Array.from({ length: 8 }, (_, i) => agent(`a-${i}`))), task("KAI-2", [agent("b-0"), agent("b-1", true)]), task("KAI-3", [agent("c-0", true)])]);
+  assert.match(overview, /\n- KAI-2 [^\n]*\n {2}b-0 [^\n]*\n- KAI-1 [^\n]*\n {2}a-2 /);
+  assert.match(overview, /\n {2}\(2 older agents left out; kairos session list --task KAI-1 --all\)\n$/);
+  assert.doesNotMatch(overview, /a-1 |b-1|KAI-3/);
 });
 
 test("the context blocks: supervised agents, settings with values, and documentation links, each bounded", () => {

@@ -126,6 +126,42 @@ export async function openOutput(bridge: KairosBridge, commandId: string, taskId
   return (await bridge.ksp.call("file.outputs.open", { command_id: commandId, task_id: taskId, path, action })) as { path: string; action: OutputsAction };
 }
 
+// KAI-338: resolving chat file links to a Kairos FileRoot and opening/revealing files on this Mac.
+export type FileResolveContext = { agent_id?: string; task_id?: string; project_id?: string };
+export type FileResolveResult =
+  | { status: "root"; root: FileRoot; path: string; name: string; openable: boolean }
+  | { status: "root_dir"; root: FileRoot; path: string; name: string }
+  | { status: "outside"; abs_path: string; name: string; openable: boolean }
+  | { status: "outside_dir"; abs_path: string; name: string }
+  | { status: "missing"; reason: "not_found" | "git" | "symlink" | "invalid" };
+
+export async function resolveFile(bridge: Pick<KairosBridge, "ksp">, path: string, context?: FileResolveContext): Promise<FileResolveResult> {
+  const body: Record<string, unknown> = { path };
+  if (context !== undefined && Object.keys(context).length > 0) body["context"] = context;
+  return (await bridge.ksp.call("file.resolve", body)) as FileResolveResult;
+}
+
+export type FileOpenTarget = { root: FileRoot; path: string } | { abs_path: string };
+export type OpenWithApp = { name: string; path: string; is_default: boolean };
+export type OpenWithAppsResult = { path: string; default_app: string | null; apps: OpenWithApp[] };
+
+/** Queries macOS Launch Services for applications that can open `target` (and the default). */
+export async function listOpenWithApps(bridge: Pick<KairosBridge, "ksp">, target: FileOpenTarget): Promise<OpenWithAppsResult> {
+  const body: Record<string, unknown> = "abs_path" in target
+    ? { abs_path: target.abs_path }
+    : { root: target.root, path: target.path };
+  return (await bridge.ksp.call("file.open_with_apps", body)) as OpenWithAppsResult;
+}
+
+/** Reveal in Finder or open a file in its default (or explicitly chosen `.app`) macOS app (receipted, desktop/cli only). */
+export async function openFile(bridge: Pick<KairosBridge, "ksp">, commandId: string, target: FileOpenTarget, action: OutputsAction, app?: string): Promise<{ path: string; action: OutputsAction }> {
+  const body: Record<string, unknown> = "abs_path" in target
+    ? { command_id: commandId, abs_path: target.abs_path, action }
+    : { command_id: commandId, root: target.root, path: target.path, action };
+  if (app !== undefined) body["app"] = app;
+  return (await bridge.ksp.call("file.open", body)) as { path: string; action: OutputsAction };
+}
+
 export async function statFiles(bridge: KairosBridge, root: FileRoot, paths: string[]): Promise<FileStat[]> {
   if (root.kind === "dropped") return Promise.all(paths.map((path) => statDropped(dropsOf(bridge), path)));
   const res = (await bridge.ksp.call("file.stat", { root, paths })) as { entries: FileStat[] };

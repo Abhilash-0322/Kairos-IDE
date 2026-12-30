@@ -23,7 +23,7 @@ export const SETTINGS_TAB_INFO: Readonly<Record<SettingsTabId, { title: string; 
   agents: { title: "Agent Configs", help: "Sign-in, permissions, and how the agents you launch behave" },
   appearance: { title: "Appearance", help: "Light or dark, accent colors, and the look of agent terminals" },
   general: { title: "General", help: "Updates, projects, Supervise, shortcuts, notifications, reports, and diagnostics" },
-  devices: { title: "Devices", help: "Your Macs and phones: which projects each one holds, and whether it is in sync" },
+  devices: { title: "Devices", help: "Your devices and mobile apps: which projects each one holds, whether it is in sync, and per-device updates" },
   harness: { title: "Harness Configs", help: "Default and core agents, project contracts, and Kairos's built-in prompts" },
 };
 
@@ -76,6 +76,17 @@ export interface SettingsContext {
   updates?: UpdatesStore;
   /** KAI-193: opens M12's Remote access (phone pairing) from Settings › Devices. */
   openRemote?(): void;
+  /**
+   * KAI-306: the other computer whose settings these are, by name; absent for this one. `settings` and
+   * `change` are then that computer's, and what only its own app or files hold is named, not shown.
+   */
+  otherDevice?: string;
+  /** KAI-161: true when rendered inside the phone Settings screen. */
+  mobile?: boolean;
+  /** KAI-161: false when a paired phone lacks Operate access (daemon writes are read-only). */
+  canWrite?: boolean;
+  /** KAI-161: why Mac settings are read-only on this phone, if they are. */
+  readOnlyReason?: string | null;
 }
 
 /**

@@ -2,6 +2,7 @@
 // transport: an OpenConnection for KSP and the Rust core's daemon and
 // security commands. The client-side allowlist is a convenience; the relay's
 // check in Rust is the gate (relay rule 2).
+import { orderedPreview } from "./ordered-preview.js";
 import { BridgeError, type DaemonStatus, type KairosBridge, type LoadMessage } from "../bridge.js";
 import { ControlConnection } from "./control.js";
 import type { OpenConnection } from "./link.js";
@@ -33,8 +34,12 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   "agent.activity",
   // KAI-103: core agent settings and the sheets' launch prompt.
   "settings.get", "settings.update", "prompt.record",
+  // KAI-306: a paired phone's own settings (Settings › the device menu).
+  "settings.device.get", "settings.device.update",
+  // KAI-295: Settings › Task cleaner.
+  "cleaner.run", "cleaner.report", "cleaner.decide",
   // KAI-110 lane 3: the project wizard.
-  "project.discover", "project.github_check", "project.setup", "project.choose_path", "project.validate",
+  "project.discover", "project.github_check", "project.setup", "project.choose_path", "project.validate", "project.repositories",
   // KAI-110 lane 1: the development process (Process view).
   "development.get", "development.mutate",
   // KAI-110 lane 5: Import from Focus Queue.
@@ -62,6 +67,8 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   "models.list",
   // KAI-190: New Task's Device box.
   "launch.devices",
+  // KAI-191: the chosen cluster node's screens, and the tunnel Open screen uses.
+  "node.status", "node.screen.open", "node.link", "node.accounts",
   // KAI-195: Settings › Updates and its title-bar pill.
   "install.status", "install.drain",
   // KAI-193 L4: Settings › Devices and the title-bar sync pill (M21 section 10).
@@ -79,6 +86,13 @@ export const CALLABLE_TYPES: ReadonlySet<string> = new Set([
   "file.compile_latex",
   // KAI-156 lane D: the task outputs view (list, read, reveal or open).
   "file.outputs.list", "file.outputs.read", "file.outputs.open",
+  // KAI-338: chat file links (resolve), macOS Open With listing, and open/reveal.
+  "file.resolve", "file.open", "file.open_with_apps",
+  // KAI-298: the Project Vault (Review's Vault tab and Vault Manager); mirrors policy.rs.
+  "vault.status", "vault.list", "vault.set", "vault.delete", "vault.reveal", "vault.import_env", "vault.configure",
+  "vault.unlock", "vault.lock", "vault.exec", "vault.request", "vault.dismiss_request", "vault.audit",
+  // KAI-340: project archive, restore, preview, list, and permanent deletion; mirrors policy.rs.
+  "project.lifecycle.preview", "project.archive.list", "project.archive", "project.restore", "project.delete",
 ]);
 
 export type BridgeHost = {
@@ -88,6 +102,8 @@ export type BridgeHost = {
   securityReport(): Promise<Record<string, unknown>>;
   /** The Rust `open_external` command (KAI-094 strategy section 6.5). */
   openExternal?(target: string): Promise<void>;
+  /** The local desktop picker returns null when the platform uses the coordinator picker. */
+  chooseProjectPath?(kind: "folder" | "documents", prompt: string): Promise<string[] | null>;
   /** KAI-102 walkthrough sign-in (provider_status, provider_sign_in); absent on hosts without it. */
   accounts?: KairosBridge["accounts"];
   /** KAI-118 native notifications (notification_show, notification_clicks); absent off the desktop shell. */
@@ -117,6 +133,14 @@ export function createBridge(host: BridgeHost): HostedBridge {
         if (type === "attention.set" && (body as { op?: unknown }).op !== "acknowledge") {
           return Promise.reject(new BridgeError("E_IPC_DENIED", "attention.set allows only op acknowledge"));
         }
+        if (type === "project.choose_path" && host.chooseProjectPath !== undefined) {
+          const { kind, prompt } = body as { kind?: unknown; prompt?: unknown };
+          if ((kind !== "folder" && kind !== "documents") || typeof prompt !== "string") {
+            return Promise.reject(new BridgeError("E_INVALID_ARGUMENT", "Invalid path chooser request"));
+          }
+          return host.chooseProjectPath(kind, prompt).then((paths) =>
+            paths === null ? control.call(type, body as Record<string, unknown>) : { paths });
+        }
         return control.call(type, body as Record<string, unknown>);
       },
       beginLoad: () => control.beginLoad(),
@@ -128,7 +152,7 @@ export function createBridge(host: BridgeHost): HostedBridge {
     ...(host.accounts === undefined ? {} : { accounts: host.accounts }),
     ...(host.notifications === undefined ? {} : { notifications: host.notifications }),
     ...(host.windows === undefined ? {} : { windows: host.windows }),
-    ...(host.preview === undefined ? {} : { preview: host.preview }),
+    ...(host.preview === undefined ? {} : { preview: orderedPreview(host.preview) }),
     ...(host.drops === undefined ? {} : { drops: host.drops }),
     dispose: () => { terminals.stop(); control.close(); listeners.clear(); },
   };

@@ -72,8 +72,13 @@ export interface KairosBridge {
     setGlass?(on: boolean): Promise<void>;
   };
   accounts?: {
-    status(provider: "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity" | "github"): Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }>;
-    signIn(provider: "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity" | "github"): Promise<void>;
+    status(provider: "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity" | "openrouter" | "grok" | "opencode" | "cursor" | "github"): Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }>;
+    signIn(provider: "claude" | "codex" | "kimi" | "copilot" | "gemini" | "antigravity" | "openrouter" | "grok" | "opencode" | "cursor" | "github"): Promise<void>;
+    /**
+     * KAI-306: opens a terminal window that signs the CLI in on a cluster node (the bundled
+     * `kairos node sign-in`), and resolves once it opened. Optional: an older shell has no such command.
+     */
+    nodeSignIn?(node: string, provider: "claude" | "codex" | "kimi" | "copilot" | "antigravity"): Promise<void>;
     /**
      * KAI-240: whether a failed install or sign-in is filed as a GitHub issue without asking
      * ("auto"), after asking ("ask", the default), or never ("off"). A mode given is saved.
@@ -123,6 +128,11 @@ export interface FileDropHost {
    * changed since rejects with E_REVISION_CONFLICT. Null saves a file that no longer exists.
    */
   write(path: string, text: string, expected: { size: number; mtime_ms: number } | null): Promise<DroppedStat>;
+  /**
+   * KAI-348: saves pasted clipboard image bytes to a private temp file, grants it in `Drops`, and
+   * returns its file record so prompts, chats, and terminals can insert its path like a drop.
+   */
+  saveClipboardImage?(bytes: Uint8Array, mediaType?: string): Promise<DroppedFile>;
 }
 
 /** KAI-116 (M19): where the canvas sits in the workbench, in CSS pixels, and the zoom that fits its viewport. */

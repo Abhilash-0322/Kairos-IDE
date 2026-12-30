@@ -19,9 +19,9 @@
 // KAI-227 (the maintainer, 2026-12-15): the Orchestrator is the shown project's own chat, and says which
 // project it covers above the transcript and on each reply. All shows the All Orchestrator, with
 // each project's Orchestrator in a strip; a click shows that project's.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import {
-  QCHAT_ESCALATION_REASON_LABELS, QCHAT_LIMITS, QCHAT_MODE_LABELS, QCHAT_ORCHESTRATOR_TAB_ID, QCHAT_PROVIDER_LABELS, QCHAT_WATCH_REASON_LABELS,
+  QCHAT_ESCALATION_REASON_LABELS, QCHAT_LIMITS, QCHAT_MODE_LABELS, QCHAT_ORCHESTRATOR_TAB_ID, QCHAT_PROVIDER_LABELS, QCHAT_PROVIDERS, QCHAT_WATCH_REASON_LABELS,
   qchatModelDefaults, type QChatMode, type QChatProvider, type QChatWatchReason,
 } from "@kairos/domain/qchat";
 import { joinDisplayParts } from "@kairos/domain/format-status";
@@ -32,13 +32,17 @@ import { useLiveModels } from "../model-catalog.js";
 import { MenuButton, type MenuItem } from "../queue/Menu.js";
 import { isAppProject } from "@kairos/domain/project-rules";
 import { IconArrowUp, IconChat, IconCheck, IconChevronDown, IconClose, IconCopy, IconPersonCircle, IconPlus, IconStopSquare, IconTerminal } from "../queue/icons.js";
-import { markdownElements } from "../viewers/MarkdownView.js";
+import { markdownElements, type MarkdownLinkOptions } from "../viewers/MarkdownView.js";
+import { chatFileLinkTitle, parseChatFileLink, splitChatLinks, type ChatFileLink } from "../chat/file-links.js"; // KAI-338
+import { useChatFileLinkOpener } from "../chat/useChatFileLink.js";
+import { useWorkbenchIntents } from "../workbench/intents.js";
 import {
   conversationProject, progressText, qchatFeedFor, qchatSettingKeys, readDraft, saveDraft, targetId,
   type QChatEscalationView, type QChatFeed, type QChatLiveView, type QChatMessageView, type QChatNeedsYou, type QChatState, type QChatTabView, type QChatTarget, type QChatView,
 } from "./model.js";
 import { orchestratorCss } from "./orchestrator-theme.js";
 import { insertIntoField, useFileDropZone } from "../file-drop/useFileDrop.js"; // KAI-174
+import { insertIntoLiveField, useClipboardImagePaste } from "../file-drop/paste.js"; // KAI-348
 import { promptDropText } from "../file-drop/text.js";
 import type { QChatSide } from "../shell/view-prefs.js";
 
@@ -200,7 +204,25 @@ function NeedsYouLines(props: { lines: readonly QChatNeedsYou[]; actions?: Needs
   );
 }
 
-function MessageRow(props: { message: QChatMessageView; agentLabel: string; needsYou?: NeedsYouActions | undefined }) {
+function makeQChatFileLinks(onOpenFileLink: ((link: ChatFileLink) => void) | undefined): MarkdownLinkOptions | undefined {
+  if (onOpenFileLink === undefined) return undefined;
+  return {
+    parseFileLink: (href) => parseChatFileLink(href, { explicit: true }) !== null,
+    onOpenFileLink: (href) => {
+      const link = parseChatFileLink(href, { explicit: true });
+      if (link !== null) onOpenFileLink(link);
+    },
+    linkifyText: (text, keyPrefix) => splitChatLinks(text).map((seg, i) => (
+      seg.kind === "text" ? <Fragment key={`${keyPrefix}${i}`}>{seg.text}</Fragment> : (
+        <button key={`${keyPrefix}${i}`} type="button" className="viewer-md-link chat-file-link" title={chatFileLinkTitle(seg.link)} onClick={() => onOpenFileLink(seg.link)}>
+          {seg.label}
+        </button>
+      )
+    )),
+  };
+}
+
+function MessageRow(props: { message: QChatMessageView; agentLabel: string; needsYou?: NeedsYouActions | undefined; fileLinks?: MarkdownLinkOptions | undefined }) {
   const { message } = props;
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -208,7 +230,7 @@ function MessageRow(props: { message: QChatMessageView; agentLabel: string; need
     const timer = setTimeout(() => setCopied(false), 1_500);
     return () => clearTimeout(timer);
   }, [copied]);
-  const body = useMemo(() => markdownElements(message.text, ""), [message.text]);
+  const body = useMemo(() => markdownElements(message.text, "", undefined, message.role === "user" ? undefined : props.fileLinks), [message.text, message.role, props.fileLinks]);
   const agent = message.role === "agent";
   const watch = message.role === "watch";
   return (
@@ -296,7 +318,7 @@ function SettingsBar(props: { state: QChatState; disabled: boolean; actions: QCh
   const save = (changes: Record<string, unknown>) => { void actions.saveSettings(changes); };
   const efforts = qchatEffortChoices(provider, state.model, mode);
   const effort = qchatEffortFor(provider, state.model, mode, state.effort);
-  const providerItems = (): MenuItem[] => (["claude", "codex", "copilot"] as const).map((p) => ({
+  const providerItems = (): MenuItem[] => QCHAT_PROVIDERS.map((p) => ({
     label: QCHAT_PROVIDER_LABELS[p], checked: p === provider,
     // A model or effort chosen for one provider means nothing to the other; kairosd runs the new provider's concrete defaults.
     onSelect: () => { if (p !== provider) save({ [keys.provider]: p, [keys.model]: null, [keys.effort]: null }); },
@@ -398,6 +420,9 @@ export type QChatPanelViewProps = {
   /** KAI-227: every project (All included), and how to show another; without them the panel has no strip or All link. */
   projects?: readonly QChatProjectName[] | undefined;
   onSelectProject?: ((projectId: string) => void) | undefined;
+  /** KAI-338: clickable file links in agent replies open in Review (or prompt outside Kairos roots). */
+  onOpenFileLink?: ((link: ChatFileLink) => void) | undefined;
+  fileLinkNotice?: ReactNode;
 };
 
 /** The panel for one feed view; split out so tests render it without a feed. */
@@ -428,6 +453,7 @@ export function QChatPanelView(props: QChatPanelViewProps) {
   shown.current = conversation;
 
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [pasteError, setPasteError] = useState<string | null>(null);
   const transcript = useRef<HTMLDivElement | null>(null);
   const composer = useRef<HTMLTextAreaElement | null>(null);
   // KAI-174: a file dropped anywhere on the chat goes into the composer as its path.
@@ -436,6 +462,16 @@ export function QChatPanelView(props: QChatPanelViewProps) {
     label: "Add to the message",
     accepts: () => state !== null,
     onDrop: (files) => insertIntoField(composer.current, draft, editDraft, promptDropText(files)),
+  });
+  // KAI-348: pasting a clipboard image saves it and inserts its path into the composer.
+  const onComposerPaste = useClipboardImagePaste({
+    enabled: () => state !== null,
+    onFiles: (files) => {
+      setPasteError(null);
+      if (shown.current !== conversation) return;
+      insertIntoLiveField(composer.current, draft, editDraft, promptDropText(files));
+    },
+    onError: setPasteError,
   });
   const lastId = view.messages.at(-1)?.message_id ?? null;
   // A new message or a starting reply scrolls to the bottom; Show earlier's older page does not.
@@ -480,6 +516,7 @@ export function QChatPanelView(props: QChatPanelViewProps) {
   const { onSelectProject } = props;
   const provider = state?.provider ?? "claude";
   const live = state?.conversation.live ?? null;
+  const fileLinks = useMemo(() => makeQChatFileLinks(props.onOpenFileLink), [props.onOpenFileLink]);
   const placeholder = !central ? QCHAT_PLACEHOLDER_TASK : orchestrator ? (covered === null ? QCHAT_PLACEHOLDER_ALL : QCHAT_PLACEHOLDER_ORCHESTRATOR) : QCHAT_PLACEHOLDER_CENTRAL;
   const empty = !central ? QCHAT_EMPTY_TASK : orchestrator ? (covered === null ? QCHAT_EMPTY_ALL : QCHAT_EMPTY_ORCHESTRATOR) : QCHAT_EMPTY_CENTRAL;
   return (
@@ -512,7 +549,7 @@ export function QChatPanelView(props: QChatPanelViewProps) {
         {state !== null && view.messages.length === 0 && !responding ? (
           <div className="qchat-empty"><IconChat size={20} /><p>{empty}</p></div>
         ) : null}
-        {view.messages.map((message) => <MessageRow key={message.message_id} message={message} agentLabel={agentLabel} needsYou={needsYou} />)}
+        {view.messages.map((message) => <MessageRow key={message.message_id} message={message} agentLabel={agentLabel} needsYou={needsYou} fileLinks={fileLinks} />)}
         {responding && live !== null && state !== null
           ? <LiveTurn live={live} analyzing={state.conversation.analyzing} provider={state.conversation.turn_provider ?? provider} />
           : responding ? <ProgressRow text={progressText(state?.conversation.turn_provider ?? null, provider)} /> : null}
@@ -529,13 +566,17 @@ export function QChatPanelView(props: QChatPanelViewProps) {
           }}>{confirm.kind === "close" ? "Close Chat" : "Clear Conversation"}</button>
         </div>
       ) : null}
+      {props.fileLinkNotice}
       {view.error !== null ? (
         <div className="fq-card-message qchat-error" role="alert">{view.error} <button type="button" className="fq-link" onClick={() => actions.dismissError()}>Dismiss</button></div>
+      ) : null}
+      {pasteError !== null ? (
+        <div className="fq-card-message qchat-error" role="alert">{pasteError} <button type="button" className="fq-link" onClick={() => setPasteError(null)}>Dismiss</button></div>
       ) : null}
       <form className="qchat-composer" onSubmit={onSubmit}>
         <textarea ref={composer} rows={1} value={draft} placeholder={placeholder}
           aria-label={central ? (orchestrator ? "Message the Orchestrator" : "Message QChat") : "Message the task chat"} disabled={state === null} spellCheck
-          maxLength={QCHAT_LIMITS.messageChars} onChange={(e) => editDraft(e.target.value)} onKeyDown={onKeyDown} />
+          maxLength={QCHAT_LIMITS.messageChars} onChange={(e) => { setPasteError(null); editDraft(e.target.value); }} onPaste={onComposerPaste} onKeyDown={onKeyDown} />
         {responding ? (
           <button type="button" className="qchat-send stop" aria-label="Stop" title="Stop the running reply" disabled={view.pending === "stop"}
             onClick={() => { void actions.stop(); }}><IconStopSquare /></button>
@@ -547,14 +588,52 @@ export function QChatPanelView(props: QChatPanelViewProps) {
   );
 }
 
-/** A QChat panel on the window's shared feed for `target`; it long-polls only while mounted. */
-export function QChatPanel(props: { bridge: KairosBridge; target: QChatTarget; projectName?: string | null; onOpenAgent?: ((agentId: string) => void) | undefined; projects?: readonly QChatProjectName[] | undefined; onSelectProject?: ((projectId: string) => void) | undefined }) {
+/**
+ * KAI-298: the tab that shows `prefer` in the central chat, or null when it already shows (or there is
+ * nothing to pick yet). The App assistant returns to the last assistant tab shown, else the first;
+ * "create" means the chat has no assistant tab, so one is made.
+ */
+export function preferredQChatTab(state: Pick<QChatState, "mode" | "tabs"> | null, prefer: QChatMode, last: string | null = lastAssistantTab): string | "create" | null {
+  if (state === null || state.mode === prefer) return null;
+  if (prefer === "orchestrator") return state.tabs.some((t) => t.tab_id === QCHAT_ORCHESTRATOR_TAB_ID) ? QCHAT_ORCHESTRATOR_TAB_ID : null;
+  const assistants = state.tabs.filter((t) => t.mode === "assistant");
+  if (assistants.length === 0) return "create";
+  return (assistants.find((t) => t.tab_id === last) ?? assistants[0]!).tab_id;
+}
+
+/** KAI-298: the last preferSeq a central chat acted on, window-wide, so a remount in the same entry never re-picks. */
+let preferredSeqDone = 0;
+
+/**
+ * A QChat panel on the window's shared feed for `target`; it long-polls only while mounted. KAI-298:
+ * `preferMode` with a new `preferSeq` (Project Review's entry) shows that mode once its state loads,
+ * one time per seq; the user's own switches afterwards hold.
+ */
+export function QChatPanel(props: { bridge: KairosBridge; target: QChatTarget; projectName?: string | null; onOpenAgent?: ((agentId: string) => void) | undefined; projects?: readonly QChatProjectName[] | undefined; onSelectProject?: ((projectId: string) => void) | undefined;
+  preferMode?: QChatMode | undefined; preferSeq?: number | undefined }) {
   const key = targetId(props.target);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const feed = useMemo(() => qchatFeedFor(props.bridge, props.target), [props.bridge, key]);
   const view = useSyncExternalStore(feed.subscribe, feed.getSnapshot, feed.getSnapshot);
-  return <QChatPanelView view={view} target={props.target} actions={feed} projectId={props.target.kind === "central" ? props.target.projectId ?? null : null} projectName={props.projectName ?? null}
-    onOpenAgent={props.onOpenAgent} projects={props.projects} onSelectProject={props.onSelectProject} />;
+  const { preferMode, preferSeq } = props;
+  const central = props.target.kind === "central";
+  const loaded = view.state !== null;
+  const intents = useWorkbenchIntents();
+  const projectId = props.target.kind === "central" ? props.target.projectId ?? null : null;
+  const coveredProject = conversationProject(view.state?.conversation.conversation ?? null) ?? projectId;
+  const fileLinks = useChatFileLinkOpener(props.bridge, intents, {
+    ...(coveredProject !== null ? { project_id: coveredProject } : {}),
+  });
+  useEffect(() => {
+    if (!central || preferMode === undefined || preferSeq === undefined || preferSeq <= preferredSeqDone || !loaded) return;
+    preferredSeqDone = preferSeq;
+    const pick = preferredQChatTab(feed.getSnapshot().state, preferMode);
+    if (pick === "create") void feed.createTab();
+    else if (pick !== null) void feed.selectTab(pick);
+  }, [central, preferMode, preferSeq, loaded, feed]);
+  return <QChatPanelView view={view} target={props.target} actions={feed} projectId={projectId} projectName={props.projectName ?? null}
+    onOpenAgent={props.onOpenAgent} projects={props.projects} onSelectProject={props.onSelectProject}
+    onOpenFileLink={fileLinks.onOpenFileLink} fileLinkNotice={fileLinks.fileLinkNotice} />;
 }
 
 // ------------------------------------------------------------------ KAI-231: dragging QChat to the other side
@@ -637,8 +716,8 @@ export function QChatGrip(props: { from: QChatSide }) {
   return <span className="qchat-grip" title={`Drag to dock QChat on the ${props.from === "left" ? "right" : "left"}`} aria-hidden="true">⠿</span>;
 }
 
-/** FQ's "Queue chat" side panel: the central chat beside the queue, with its own close button. */
-export function QChatSidePanel(props: { bridge: KairosBridge; projectId: string | null; projectName: string | null; onClose(): void; onOpenAgent?: ((agentId: string) => void) | undefined; projects?: readonly QChatProjectName[] | undefined; onSelectProject?: ((projectId: string) => void) | undefined; dock?: QChatDock | undefined }) {
+/** FQ's "Queue chat" side panel: the central chat on the right, with its own close button. */
+export function QChatSidePanel(props: { bridge: KairosBridge; projectId: string | null; projectName: string | null; onClose(): void; onOpenAgent?: ((agentId: string) => void) | undefined; projects?: readonly QChatProjectName[] | undefined; onSelectProject?: ((projectId: string) => void) | undefined; dock?: QChatDock | undefined; preferMode?: QChatMode | undefined; preferSeq?: number | undefined }) {
   const drag = useQChatDockDrag("right", props.dock);
   return (
     <div className="qchat-side">
@@ -648,7 +727,7 @@ export function QChatSidePanel(props: { bridge: KairosBridge; projectId: string 
         <span className="spacer" />
         <button type="button" className="qchat-side-close" aria-label="Close Queue chat side panel" title="Close Queue chat side panel" onClick={props.onClose}><IconClose /></button>
       </div>
-      <QChatPanel bridge={props.bridge} target={{ kind: "central", projectId: props.projectId }} projectName={props.projectName} onOpenAgent={props.onOpenAgent} projects={props.projects} onSelectProject={props.onSelectProject} />
+      <QChatPanel bridge={props.bridge} target={{ kind: "central", projectId: props.projectId }} projectName={props.projectName} onOpenAgent={props.onOpenAgent} projects={props.projects} onSelectProject={props.onSelectProject} preferMode={props.preferMode} preferSeq={props.preferSeq} />
     </div>
   );
 }

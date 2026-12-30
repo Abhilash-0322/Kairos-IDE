@@ -25,7 +25,7 @@
   var artifactSha = null;
   var frameReady = false;
   var replay = [];
-  var mode = 'edit';
+  var mode = 'interact'; // as in the app: a mockup opens working, and Edit is a choice (KAI-334)
   var editor = { edits: [], canUndo: false, canRedo: false };
   var selection = null;
   var viewport = 'mobile';
@@ -107,7 +107,7 @@
   var statusLine = el('span', { class: 'status', role: 'status', text: 'Loading…' });
   var viewportSelect = el('select', { 'aria-label': 'Viewport' }, ['mobile', 'desktop', 'custom'].map(function (v) { return el('option', { value: v, text: v[0].toUpperCase() + v.slice(1) }); }));
   var sizeInput = el('input', { type: 'text', class: 'size', 'aria-label': 'Custom size (WxH)', placeholder: '1280x800' });
-  var modeButton = el('button', { type: 'button', 'aria-pressed': 'true', text: 'Editing' });
+  var modeButton = el('button', { type: 'button', 'aria-pressed': 'false', text: 'Interacting' });
   var undoButton = el('button', { type: 'button', text: 'Undo' });
   var redoButton = el('button', { type: 'button', text: 'Redo' });
   var removeButton = el('button', { type: 'button', text: 'Remove' });

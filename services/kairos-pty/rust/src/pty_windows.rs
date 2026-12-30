@@ -9,6 +9,7 @@
 // - Closing the console is the hangup: Windows sends every attached program
 //   CTRL_CLOSE_EVENT, which Node reports as SIGHUP. It also is the only way the
 //   output reaches EOF, so every exit closes it.
+use crate::ids::Sid;
 use crate::msg::{Msg, Tx};
 use crate::pty_shared::*;
 use crate::queue::OutQueue;
@@ -60,13 +61,13 @@ fn short(error: impl std::fmt::Display) -> String {
 /// The program and arguments CreateProcess gets. An npm launcher is replaced by the
 /// program it starts, because cmd.exe would read the arguments a second time; any
 /// other batch file gets only arguments cmd.exe passes on unchanged.
-fn command_line(spec: &SpawnSpec) -> Result<Vec<std::ffi::OsString>, String> {
+fn command_line(spec: &SpawnSpec<'_>) -> Result<Vec<std::ffi::OsString>, String> {
     let exe = spec.exe;
     let rest = || spec.argv.iter().skip(1).map(std::ffi::OsString::from);
     if !win_command::is_batch(&exe.to_string_lossy()) {
         return Ok(std::iter::once(exe.into()).chain(rest()).collect());
     }
-    let folder = exe.parent().unwrap_or(Path::new("."));
+    let folder = exe.parent().unwrap_or_else(|| Path::new("."));
     let shim = std::fs::read(exe).ok().and_then(|bytes| win_command::npm_shim(&String::from_utf8_lossy(&bytes)));
     match shim {
         Some(win_command::Shim::Program(program)) => Ok(std::iter::once(folder.join(program).into()).chain(rest()).collect()),
@@ -85,8 +86,11 @@ fn command_line(spec: &SpawnSpec) -> Result<Vec<std::ffi::OsString>, String> {
 pub fn resolve_executable(name: &str, cwd: &str, path: Option<&str>, pathext: Option<&str>) -> Result<PathBuf, String> {
     let base = Path::new(cwd);
     let names = win_command::file_names(name, pathext);
-    let folders: Vec<PathBuf> =
-        if win_command::has_folder(name) { vec![base.to_path_buf()] } else { win_command::path_folders(path.unwrap_or("")).iter().map(|d| base.join(d)).collect() };
+    let folders: Vec<PathBuf> = if win_command::has_folder(name) {
+        vec![base.to_path_buf()]
+    } else {
+        win_command::path_folders(path.unwrap_or("")).iter().map(|d| base.join(d)).collect()
+    };
     let mut error = "ENOENT";
     for candidate in folders.iter().flat_map(|folder| names.iter().map(|n| folder.join(n))) {
         match std::fs::metadata(&candidate) {
@@ -99,7 +103,7 @@ pub fn resolve_executable(name: &str, cwd: &str, path: Option<&str>, pathext: Op
 }
 
 impl PtyProc {
-    pub fn spawn(spec: SpawnSpec, tx: &Tx) -> Result<PtyProc, String> {
+    pub fn spawn(spec: SpawnSpec<'_>, tx: &Tx) -> Result<PtyProc, String> {
         let size = PtySize { rows: spec.dims.rows, cols: spec.dims.cols, pixel_width: 0, pixel_height: 0 };
         let line = command_line(&spec)?;
         let job = Job::new().map_err(short)?;
@@ -110,9 +114,14 @@ impl PtyProc {
         let shared = Arc::new(PtyShared::new());
         let sid = spec.sid;
         let failed_tx = tx.clone();
-        let input = OutQueue::start("kpty-input", writer, || {}, move || {
-            let _ = failed_tx.send(Msg::InputWriteFailed(sid));
-        });
+        let input = OutQueue::start(
+            "kpty-input",
+            writer,
+            || {},
+            move || {
+                let _ = failed_tx.send(Msg::InputWriteFailed(sid));
+            },
+        );
         // The reader runs before the command starts: the console may ask its opening
         // question first and wait for the answer.
         let (rs, rtx, answers, answer) = (shared.clone(), tx.clone(), input.clone(), cursor_answer(spec.dims.rows, spec.history));
@@ -131,7 +140,7 @@ impl PtyProc {
             session.hang_up();
             error
         };
-        let mut child = started.map_err(&refuse)?;
+        let mut child = started.map_err(refuse)?;
         let (Some(pid), Some(handle)) = (child.process_id(), child.as_raw_handle()) else {
             let _ = child.kill();
             return Err(refuse("EPID".into()));
@@ -147,10 +156,10 @@ impl PtyProc {
     }
 
     pub fn resize(&self, dims: Dims) {
-        if let Ok(console) = self.session.console.lock() {
-            if let Some((master, _)) = &*console {
-                let _ = master.resize(PtySize { rows: dims.rows, cols: dims.cols, pixel_width: 0, pixel_height: 0 });
-            }
+        if let Ok(console) = self.session.console.lock()
+            && let Some((master, _)) = &*console
+        {
+            let _ = master.resize(PtySize { rows: dims.rows, cols: dims.cols, pixel_width: 0, pixel_height: 0 });
         }
     }
 
@@ -163,7 +172,7 @@ impl PtyProc {
     }
 
     /// Step 1 of M2 section 7.6 is the hangup; a watcher runs steps 2 to 4.
-    pub fn watch_terminate(&self, sid: u64, grace: Duration, tx: &Tx) {
+    pub fn watch_terminate(&self, sid: Sid, grace: Duration, tx: &Tx) {
         let asked = Instant::now();
         if let Ok(mut term) = self.shared.term.lock() {
             *term = Some((asked, grace));
@@ -207,7 +216,7 @@ fn spawn_thread<F: FnOnce() + Send + 'static>(name: &str, f: F) -> Result<(), St
 }
 
 /// The exit order of M2 section 7.6, from the command's exit to ExitReady.
-fn wait_loop(sid: u64, mut child: Box<dyn Child + Send + Sync>, session: &Session, shared: &PtyShared, tx: &Tx) {
+fn wait_loop(sid: Sid, mut child: Box<dyn Child + Send + Sync>, session: &Session, shared: &PtyShared, tx: &Tx) {
     let (code, signal) = child.wait().map_or((None, None), |status| decode_exit(status.exit_code()));
     shared.exiting.store(true, Ordering::Release);
     let timer = DrainTimer::start(shared);
@@ -245,7 +254,7 @@ fn settle(session: &Session) {
 
 /// Reads to EOF, always: closing a console waits for its output to be read, so a
 /// stopped session's reader throws the rest away but does not leave.
-fn read_loop(sid: u64, mut reader: Box<dyn Read + Send>, shared: Arc<PtyShared>, tx: Tx, answers: OutQueue, answer: Vec<u8>) {
+fn read_loop(sid: Sid, mut reader: Box<dyn Read + Send>, shared: Arc<PtyShared>, tx: Tx, answers: OutQueue, answer: Vec<u8>) {
     let mut buf = vec![0u8; READ_CHUNK];
     let mut query = CursorQuery::default();
     let send = |data: Vec<u8>| {

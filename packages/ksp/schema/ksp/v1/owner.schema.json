@@ -73,7 +73,7 @@
     },
     "owner.request.request": {
       "type": "object",
-      "$comment": "type is one of session.create, task.update, prompt.record, task.get, agent.get; body is that row's request, validated by the owner. The answer is the owner's response, or its refusal with the owner's code.",
+      "$comment": "type is one of session.create, task.update, prompt.record, task.get, agent.get, settings.get, settings.update; body is that row's request, validated by the owner. The answer is the owner's response, or its refusal with the owner's code.",
       "properties": {
         "command_id": {
           "$ref": "common.schema.json#/$defs/CommandId",
@@ -88,7 +88,9 @@
             "task.update",
             "prompt.record",
             "task.get",
-            "agent.get"
+            "agent.get",
+            "settings.get",
+            "settings.update"
           ]
         },
         "body": {
@@ -112,6 +114,20 @@
     },
     "owner.agent_update.response": {
       "$ref": "state.schema.json#/$defs/agent.update.response"
+    },
+    "owner.approval_list.request": {
+      "$ref": "approvals.schema.json#/$defs/approval.list.request",
+      "$comment": "KAI-191: another of the user's paired computers lists open permission prompts on the agents it runs. Phones never reach it."
+    },
+    "owner.approval_list.response": {
+      "$ref": "approvals.schema.json#/$defs/approval.list.response"
+    },
+    "owner.approval_answer.request": {
+      "$ref": "approvals.schema.json#/$defs/approval.answer.request",
+      "$comment": "KAI-191: another of the user's paired computers answers open permission prompts on the agents it runs, with the same risky/agent_ids guard. Phones never reach it."
+    },
+    "owner.approval_answer.response": {
+      "$ref": "approvals.schema.json#/$defs/approval.answer.response"
     }
   }
 }

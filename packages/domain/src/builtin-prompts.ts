@@ -10,6 +10,7 @@ import { guidelinePrompt, guidelineText } from "./development/guidelines.js";
 import { DEVELOPMENT_SYSTEM_PROMPT, stewardMessage } from "./development/steward.js";
 import { defaultDevelopmentProcess } from "./development/process.js";
 import { kairosBriefLines, kairosCliLines, KAIROS_ORCHESTRATOR_RULES_LINES, orchestratorBriefLine, roleMessage, STRUCTURED_OUTPUT_LINES, type RoleMessageAgent } from "./development/agent-rules.js";
+import { CLEANER_SYSTEM_PROMPT, cleanerMessage } from "./task-cleaner.js";
 import { qchatTurnPrompt, qchatWatchEvent, type QChatTurnScope } from "./qchat.js";
 
 export * from "./builtin-agent-instructions.js";
@@ -131,6 +132,13 @@ export const BUILT_IN_PROMPTS: readonly BuiltInPrompt[] = [
     geminiInstructionsCatalog()),
   active("antigravity-instructions", "Antigravity instructions", `Antigravity CLI (agy) agents get the Kairos launch instructions, the scoped facts, and their role's signed contract in ${ANTIGRAVITY_CONTEXT_FILE}, which Kairos writes to its own runtime folder and adds with --add-dir. Antigravity's built-in system prompt stays in place. Kairos does not yet run Antigravity for QChat or tool-free model calls.`,
     antigravityInstructionsCatalog()),
+  active("openrouter-instructions", "OpenRouter (Ori) instructions", "Ori Code agents get the Kairos launch instructions, scoped facts, and their role's signed contract as createSession.instructions when starting a new conversation. Ori cannot replace those instructions on resume, has no approval prompts, and does not run for QChat or tool-free model calls.",
+    "## Agent launches\n\n{{KAIROS_LAUNCH_INSTRUCTIONS}}\n\n{{SCOPED_FACTS}}\n\n{{SIGNED_CONTRACT}}"),
+  active("grok-instructions", "Grok instructions", "Grok Build agents get the Kairos launch instructions, the scoped facts, and their role's signed contract in --rules, which Grok adds to the end of its own system prompt. On a resume Kairos hands Grok its saved system prompt back without the earlier rules, so only the current ones apply. Kairos does not yet run Grok for QChat or tool-free model calls.",
+    "## Agent launches\n\n{{KAIROS_LAUNCH_INSTRUCTIONS}}\n\n{{SCOPED_FACTS}}\n\n{{SIGNED_CONTRACT}}"),
+  active("opencode-instructions", "OpenCode instructions", "OpenCode agents get the Kairos launch instructions, scoped facts, and their role's signed contract in opencode-context.md referenced by per-run OPENCODE_CONFIG_CONTENT instructions, refreshed on resume via <system-update>. Global instructions load from $XDG_CONFIG_HOME/opencode/AGENTS.md (default ~/.config/opencode/AGENTS.md). Kairos does not yet run OpenCode for QChat or tool-free model calls.",
+    "## Agent launches\n\n{{KAIROS_LAUNCH_INSTRUCTIONS}}\n\n{{SCOPED_FACTS}}\n\n{{SIGNED_CONTRACT}}"),
+  absent("cursor-instructions", "Cursor instructions", "Cursor CLI native launches are gated pending coordinator-owned reserved .cursor/rules/kairos-runtime.mdc symlink lifecycle, permission reset verification, and native identity/status. --add-dir does not load external AGENTS.md, and no tested global home instruction file path loaded in request-context capture."),
   active("canvas-feedback", "Canvas feedback prompt", "The kairos canvas await command returns feedback and the next instruction to the waiting agent. Paths and edit counts below are placeholders; Kairos does not make a separate feedback model call.",
     [
       "## Feedback while the canvas is open", canvasNextStep([], false, "{{MOCKUP_PATH}}"),
@@ -145,6 +153,10 @@ export const BUILT_IN_PROMPTS: readonly BuiltInPrompt[] = [
   planning("technical-design-generator", "Technical design generator prompt", "technical-design-guideline.md"),
   planning("module-generator", "Module design generator prompt", "module-guideline.md"),
   planning("devplan-generator", "Development plan generator prompt", "devplan-guideline.md"),
+  active("task-cleaner", "Task cleaner prompt", "One tool-free call per project on the task cleaner's model, only when you press Clean up tasks in Harness Configs. Kairos archives what it names and asks you about the rest.",
+    `## System prompt\n\n${CLEANER_SYSTEM_PROMPT}\n\n## User message\n\n${cleanerMessage({ today: "{{TODAY}}", project: "{{PROJECT_NAME}}",
+      tasks: [{ id: "{{TASK_KEY}}", title: "{{TASK_TITLE}}", summary: "{{TASK_SUMMARY}}", status: "{{STATUS}}", priority: "{{PRIORITY}}", created: "{{DATE}}", changed: "{{DATE}}", agents: 1, running_agents: 0, completed_agents: 0, commits: ["{{COMMIT_SUBJECT}}"], log_end: "{{AGENT_LOG_END}}" }],
+      finished: [{ id: "{{TASK_KEY}}", title: "{{TASK_TITLE}}" }], recent_commits: ["{{COMMIT_SUBJECT}}"] })}`),
   active("live-status", "Live agent status prompt", "A background call on the data placement model writes the agent's current activity after a user prompt. Live agent status in Harness Configs controls it.",
     `## System prompt\n\n${ACTIVITY_SYSTEM_PROMPT}\n\n## User message\n\n${activityMessage({ task: { key: "{{TASK_KEY}}", title: "{{TASK_TITLE}}", summary: "{{TASK_SUMMARY}}" }, agent: { title: "{{AGENT_TITLE}}", description: "{{AGENT_DESCRIPTION}}", activity: "{{PREVIOUS_STATUS}}" }, siblings: [exampleAgent], prompt: "{{USER_PROMPT}}" })}`),
   active("kairos-launch", "Kairos launch instructions", "Every managed launch receives Kairos's task and CLI context. Orchestrators also receive the built-in orchestration rules, and other agents the name of their task's orchestrator. When you move the role, Kairos types the messages below into the task's agents. Signed project contracts are added separately for the agent's role; each contract file shows these CLI lines in its Kairos CLI section, and an edited, signed section replaces them.",

@@ -3,13 +3,12 @@
 import { useRef } from "react";
 import { MenuButton, type MenuItem } from "../queue/Menu.js";
 
-export interface ToolbarMoreActions { onReset: () => void; onProcess: () => void; processDisabled: boolean; onTour: () => void }
+export interface ToolbarMoreActions { onReset: () => void; onTour: () => void }
 
 /** `hidden` is the bar's data-fit; `counts` is the text Supervise's hidden counts hold. */
 export function toolbarMoreItems(hidden: readonly string[], counts: string, actions: ToolbarMoreActions): MenuItem[] {
   return [
     ...(hidden.includes("counts") && counts !== "" ? [{ kind: "note", label: counts } as const] : []),
-    ...(hidden.includes("process") ? [{ label: "Process", hint: "Experimental", disabled: actions.processDisabled, onSelect: actions.onProcess }] : []),
     ...(hidden.includes("reset") ? [{ label: "Reset layout", onSelect: actions.onReset }] : []),
     ...(hidden.includes("help") ? [{ label: "Replay the walkthrough", onSelect: actions.onTour }] : []),
   ];

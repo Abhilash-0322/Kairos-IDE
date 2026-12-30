@@ -24,7 +24,7 @@ The Kairos web app a phone opens over the tailnet. The remote gateway in `kairos
 | `src/bridge.ts`, `src/terminal.ts` | The renderer's `KairosBridge` over the gateway, gated by `remote.whoami` access |
 | `src/model.ts`, `src/ui/` | Home model and screens |
 | `src/terminal-stream.ts` | Copy of the desktop's `TerminalStream` (desktop has no package exports) |
-| `public/` | Manifest, app-shell-only service worker, icons (`scripts/make-icons.mjs`) |
+| `public/` | Manifest, app-shell-only service worker, icons (built by `apps/desktop/scripts/make-icons.py`) |
 | `dev/` | Mock gateway, a minimal RFC 6455 server for it, the headless phone run |
 
 ## Decisions worth knowing

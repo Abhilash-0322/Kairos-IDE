@@ -5,7 +5,7 @@
    positioned siblings in .sv-stage (their boxes come from supervise/layout.ts
    through React's CSSOM styles, which the M13 section 9.1 CSP allows); a drag
    draws .sv-preview over them. */
-.sv { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; background: var(--fq-bg); }
+.sv { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; overflow: visible; background: var(--fq-bg); }
 
 .sv-summary { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
 .sv-task { min-width: 0; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fq-text); font-weight: 600; }
@@ -18,6 +18,7 @@
 .sv-back:hover { background: var(--fq-surface-hover); }
 
 .sv-tab-row {
+  position: relative; z-index: 1;
   display: flex; align-items: stretch; flex: none; height: 30px; min-width: 0; box-sizing: border-box;
   border-bottom: 1px solid var(--fq-border); background: var(--fq-surface);
 }
@@ -42,40 +43,45 @@
   border-radius: 0; padding: 0 14px; font-size: 12px;
 }
 .sv-tabs button:hover { color: var(--fq-text); background: var(--fq-surface-hover); }
-.sv-tabs button[aria-selected="true"] { color: var(--fq-text); background: var(--fq-bg); box-shadow: inset 0 -1px 0 var(--fq-accent); }
+.sv-tabs button[aria-selected="true"] { color: var(--fq-text); background: var(--fq-bg); box-shadow: var(--fq-glow-shadow-tab); }
 /* KAI-127: the page's most urgent attention color (tokens.css, tone-*). */
 .sv-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fq-agent-tone, var(--fq-agent-needs-you)); }
 
-.sv-grid { flex: 1; min-height: 0; padding: 2px; display: flex; }
-.sv-stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.sv-grid { position: relative; z-index: 2; flex: 1; min-height: 0; padding: 8px; display: flex; overflow: visible; }
+.sv-stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: visible; }
 .sv-grid.dragging, .sv-grid.dragging * { cursor: grabbing !important; user-select: none; }
 
 .sv-tile {
-  position: absolute; box-sizing: border-box;
-  display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+  position: absolute; box-sizing: border-box; z-index: 1;
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: visible;
   border-radius: var(--fq-radius-sm); background: var(--fq-surface-sunken);
+  transition: box-shadow 220ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
 }
 .sv-tile.dragging { opacity: 0.35; }
-.sv-tile.focused { outline: 1px solid var(--fq-accent); }
-/* KAI-165: the pane the QChat Orchestrator is looking at, in the Orchestrator's own color (its
-   theme color, set on the tile as --sv-orchestrator). A ring and a soft glow that breathes. */
+.sv-tile.focused { box-shadow: var(--fq-glow-shadow); z-index: 10; }
+/* KAI-165 / KAI-352: the pane the QChat Orchestrator is looking at, in the Orchestrator's own color
+   (--sv-orchestrator), with an outer-only ambient glow sitting above neighboring panes. */
 .sv-tile.orchestrator {
-  box-shadow: 0 0 0 2px var(--sv-orchestrator, var(--fq-accent)), 0 0 14px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 55%, transparent);
-  animation: sv-orchestrator-breathe 1.8s ease-in-out infinite;
+  box-shadow: var(--fq-glow-orchestrator-shadow);
+  z-index: 12;
+  animation: sv-orchestrator-glow 2.8s ease-in-out infinite;
 }
-.sv-tile.orchestrator > .sv-tile-head { background: color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 14%, var(--fq-surface)); }
+.sv-tile.orchestrator > .sv-tile-head {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 18%, var(--fq-surface)), color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 7%, var(--fq-surface)));
+}
 .sv-orchestrator {
   flex: none; padding: 0 6px; border-radius: var(--fq-radius-pill);
   background: var(--sv-orchestrator, var(--fq-accent)); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 16px;
 }
-@keyframes sv-orchestrator-breathe {
-  0%, 100% { box-shadow: 0 0 0 2px var(--sv-orchestrator, var(--fq-accent)), 0 0 14px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 55%, transparent); }
-  50% { box-shadow: 0 0 0 2px var(--sv-orchestrator, var(--fq-accent)), 0 0 4px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 25%, transparent); }
+@keyframes sv-orchestrator-glow {
+  0%, 100% { box-shadow: var(--fq-glow-orchestrator-shadow); }
+  50% { box-shadow: var(--fq-glow-orchestrator-shadow-dim); }
 }
 @media (prefers-reduced-motion: reduce) { .sv-tile.orchestrator { animation: none; } }
 
 .sv-tile-head {
   display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 8px; font-size: 12px;
+  border-radius: var(--fq-radius-sm) var(--fq-radius-sm) 0 0; overflow: hidden;
   background: var(--fq-surface); color: var(--fq-text);
 }
 .sv-tile-head.two-rows { flex-direction: column; align-items: stretch; gap: 3px; padding: 4px 8px; }
@@ -94,6 +100,10 @@
 .sv-tile-agent { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; color: var(--fq-text-muted); }
 .sv-tile-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sv-status { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fq-text-muted); }
+/* KAI-335: the status is a button that opens the pane's menu; it keeps the look of plain text. */
+button.sv-status { padding: 0; border: 0; background: none; font: inherit; text-align: left; }
+button.sv-state { border: 0; font-family: inherit; }
+button.sv-status:hover:not(:disabled), button.sv-state:hover:not(:disabled) { text-decoration: underline dotted; }
 /* KAI-127: the status and the attention bubble take their status color (tokens.css, tone-*). */
 .sv-status[class*="tone-"] { color: var(--fq-agent-tone, var(--fq-text-muted)); }
 .sv-status.tone-stale, .sv-status.tone-unknown { font-style: italic; }
@@ -110,14 +120,40 @@
   background: var(--fq-agent-tone-soft, var(--fq-surface-2)); color: var(--fq-agent-tone, var(--fq-text-muted));
 }
 .sv-tile-head.minimal > .sv-run-error, .sv-tile-head.minimal > .sv-confirm { flex: 1 0 100%; box-sizing: border-box; }
-.sv-tile-foot { flex: none; display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 11px; background: var(--fq-surface); }
+.sv-tile-foot { flex: none; display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 11px; background: var(--fq-surface); border-radius: 0 0 var(--fq-radius-sm) var(--fq-radius-sm); overflow: hidden; }
+/* KAI-300: the device the agent runs on. A Maximal pane shows it before the status; a Minimal pane in the
+   strip's bottom right corner, before the orchestrator's icon. */
+.sv-device { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--fq-text-faint, var(--fq-text-muted)); }
+.sv-device.fq-badge { font-weight: 600; }
+.sv-device.fq-host-badge.offline { color: var(--fq-text-muted); font-style: italic; }
+.sv-tile-meta > .sv-device { margin-left: auto; }
+.sv-tile-meta > .sv-device + .sv-status { margin-left: 0; }
+.sv-tile-foot > .sv-foot-device { margin-left: auto; }
+.sv-tile-foot > .sv-foot-device + .role-badge-slot, .sv-tile-foot > .sv-foot-device + .role-badge { margin-left: 0; }
 
 /* Clipped, so a terminal that has not refitted yet never covers the strip below it (KAI-236). */
-.sv-tile-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.sv-tile-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 0 0 var(--fq-radius-sm) var(--fq-radius-sm); }
 .sv-tile-body > .terminal-wrap { flex: 1; min-height: 0; }
 .sv-tile-body > .pane-empty { flex: 1; }
 
 .sv-empty { max-width: 520px; margin: 48px auto; padding: 0 24px; color: var(--fq-text); }
+/* KAI-354: centered empty state in Supervise with a '+ Launch agent' button. */
+.sv-empty-centered {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; max-width: 460px; margin: 0 auto; padding: 32px 24px; text-align: center;
+}
+.sv-empty-centered p { margin: 0; }
+.sv-empty-centered .fq-draft-entry { display: inline-flex; justify-content: center; margin-top: 6px; }
+.sv-empty-launch {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 7px 16px; border-radius: var(--fq-radius-sm);
+  background: var(--fq-accent); border: none; color: var(--fq-on-accent);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  box-shadow: var(--fq-glow-shadow-soft);
+  transition: transform 140ms ease, filter 140ms ease, box-shadow 180ms ease;
+}
+.sv-empty-launch:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.sv-empty-launch:disabled { opacity: 0.5; cursor: default; transform: none; }
 
 /* KAI-220: the agent's Pause or Play, in the header and in the body of a pane whose agent ended.
    KAI-231: the header's is the provider glyph itself. Glyph and action share one grid cell and swap by
@@ -173,14 +209,14 @@
 .sv-confirm button.danger { background: var(--fq-danger); border-color: var(--fq-danger); color: var(--fq-on-accent); }
 
 /* A failed resolve, over the grid's bottom left (the pane may have left). */
-.sv-failures { position: absolute; z-index: 9; left: 8px; bottom: 8px; max-width: min(560px, 90%); display: flex; flex-direction: column; gap: 4px; }
+.sv-failures { position: absolute; z-index: 25; left: 8px; bottom: 8px; max-width: min(560px, 90%); display: flex; flex-direction: column; gap: 4px; }
 .sv-failure {
   display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; font-size: 12px; color: var(--fq-text);
   border: 1px solid var(--fq-danger); border-radius: var(--fq-radius-sm); background: var(--fq-chrome); box-shadow: var(--fq-shadow);
 }
 
 /* KAI-125 drag preview: boxes slide to the layout a drop would make; the landing box is the dragged pane's. */
-.sv-preview { position: absolute; inset: 0; z-index: 5; background: var(--fq-overlay); pointer-events: none; }
+.sv-preview { position: absolute; inset: 0; z-index: 20; background: var(--fq-overlay); pointer-events: none; }
 .sv-preview-box {
   position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 8px;
   border: 1px solid var(--fq-border-strong); border-radius: var(--fq-radius-sm); background: var(--fq-surface);
@@ -193,13 +229,13 @@
 }
 .sv-preview-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sv-drop-caption {
-  position: absolute; z-index: 7; left: 50%; top: 10px; transform: translateX(-50%); max-width: 80%;
+  position: absolute; z-index: 22; left: 50%; top: 10px; transform: translateX(-50%); max-width: 80%;
   padding: 3px 10px; border-radius: var(--fq-radius-pill); background: var(--fq-chrome); color: var(--fq-text);
   border: 1px solid var(--fq-border); box-shadow: var(--fq-shadow); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
 }
 .sv-drop-caption.at-bottom { top: auto; bottom: 10px; }
 .sv-ghost {
-  position: absolute; z-index: 8; left: 0; top: 0; max-width: 240px; padding: 3px 10px; pointer-events: none;
+  position: absolute; z-index: 23; left: 0; top: 0; max-width: 240px; padding: 3px 10px; pointer-events: none;
   border-radius: var(--fq-radius-sm); background: var(--fq-accent); color: var(--fq-on-accent); box-shadow: var(--fq-shadow);
   font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }

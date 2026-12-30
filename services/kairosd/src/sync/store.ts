@@ -18,6 +18,7 @@
 // sync.repositories_without_origin.
 import { NOTICE_REASON, nextTaskKey, raiseAttention, type DomainTx } from "@kairos/domain";
 import { type CaptureSpec, type QueryDb, type SyncCapture, type Tx, HLC_SKEW_LIMIT_MS, baseHlc, captureRowId, faultPoint, parseHlc } from "@kairos/storage";
+import { THIS_HOST } from "@kairos/domain/host";
 
 /** Pass this in `openStorage`'s `handlerModules`. */
 export const SYNC_HANDLER_MODULE = new URL("./store.js", import.meta.url).href;
@@ -131,7 +132,7 @@ export function wins(hlc: string, value: unknown, heldHlc: string, heldValue: un
 }
 
 function subscribed(tx: { all(sql: string, ...p: unknown[]): unknown[] }): Set<string> {
-  const set = new Set((tx.all("SELECT project_id FROM sync_subscriptions") as { project_id: string }[]).map((r) => r.project_id));
+  const set = new Set((tx.all("SELECT project_id FROM sync_subscriptions WHERE ignored_at IS NULL") as { project_id: string }[]).map((r) => r.project_id));
   set.add(ALL_PROJECT_ID);
   return set;
 }
@@ -384,10 +385,12 @@ function mergeRow(tx: Tx, capture: SyncCapture, spec: CaptureSpec, m: Merge, key
   if (current === undefined) {
     const row: Row = owned ? { host_id: m.origin, id: m.rowId, ...winners } : { ...Object.fromEntries(spec.primaryKey.map((k, i) => [k, pk[i]])), ...winners };
     if (owned && spec.primaryKey.length > 1) {
-      // Composite owned keys (project_repositories): the mirror keeps the key columns it has.
+      // Composite owned keys (project_repositories, usage_events): the mirror's `id` is the whole row
+      // id, never the owner's bare `id` (L7 bug B: every later revision of a usage event collided).
+      // The other key columns are kept when the mirror has them.
       const mirrorCols = new Set((tx.all(`SELECT name FROM pragma_table_info(?)`, target) as { name: string }[]).map((c) => c.name));
       pkValues(spec, m.rowId).forEach((v, i) => {
-        if (mirrorCols.has(spec.primaryKey[i]!)) row[spec.primaryKey[i]!] = v;
+        if (spec.primaryKey[i] !== "id" && mirrorCols.has(spec.primaryKey[i]!)) row[spec.primaryKey[i]!] = v;
       });
     }
     if (keyPlan !== null) {
@@ -613,7 +616,7 @@ function clockAhead(capture: SyncCapture, hlcs: (string | null)[]): string | nul
   const limit = capture.now() + HLC_SKEW_LIMIT_MS;
   for (const hlc of hlcs) {
     const ms = hlc === null ? null : (parseHlc(hlc)?.ms ?? null);
-    if (ms !== null && ms > limit) return `HLC ${hlc} is ${Math.round((ms - capture.now()) / 1000)} s ahead of this Mac's clock; it applies within 5 min of its time`;
+    if (ms !== null && ms > limit) return `HLC ${hlc} is ${Math.round((ms - capture.now()) / 1000)} s ahead of this ${THIS_HOST}'s clock; it applies within 5 min of its time`;
   }
   return null;
 }
@@ -1001,7 +1004,7 @@ function mergeSnapshotRow(tx: Tx, capture: SyncCapture, subs: Set<string>, r: Sn
   return markLocal(tx, out);
 }
 
-const PARKABLE = /constraint|UNIQUE|CHECK|NOT NULL|FOREIGN KEY|immutable|ahead of this Mac's clock/i;
+const PARKABLE = /constraint|UNIQUE|CHECK|NOT NULL|FOREIGN KEY|immutable|ahead of this (?:Mac|PC|computer)'s clock/i;
 
 class ClockAhead extends Error {}
 
@@ -1070,10 +1073,22 @@ function register(tx: Tx, raw: unknown): { tables: string[] } {
   return { tables: specs.map((s) => s.table) };
 }
 
-/** sync_rows for rows from before 0024: creation HLC from created_at, origin this host. Idempotent. */
+/**
+ * sync_rows for rows from before 0024: creation HLC from created_at, origin this host. Idempotent.
+ * A project first recorded here was made here, so this host keeps it, as the capture trigger does
+ * for a new one; a project removed from this host has its row already and stays removed (KAI-193 L7).
+ */
 function baseline(tx: Tx): { rows: number } {
   const capture = captureOf(tx);
   let rows = 0;
+  tx.run(
+    `INSERT OR IGNORE INTO sync_subscriptions (project_id, subscribed_at)
+     SELECT p.id, ? FROM projects p WHERE NOT EXISTS (SELECT 1 FROM sync_rows r WHERE r.table_name = 'projects' AND r.row_id = p.id)`,
+    tx.now(),
+  );
+  // L7 bug B: usage mirrors written before the fix hold the owner's bare id; give them the whole row
+  // id, which the snapshot relay and the next merge look them up by.
+  tx.run("UPDATE OR REPLACE peer_usage_events SET id = json_array(id, coalesce(revision, 1)) WHERE id NOT LIKE '[%'");
   for (const spec of capture.specs) {
     if (spec.class !== "shared") continue;
     const cols = new Set((tx.all("SELECT name FROM pragma_table_info(?)", spec.table) as { name: string }[]).map((c) => c.name));
@@ -1171,7 +1186,7 @@ const PROJECT_TABLES = ["artifacts", "library_links", "tasks"] as const;
 
 /** Stops syncing a project and drops its local copy (never clones). Refuses while local agents used it. */
 /** R1 B3: the answer L4 shows when no other Mac could give the project back. */
-export const NO_FULL_COPY = "No other Mac has a full copy of this project yet; removing it here would delete its only copy.";
+export const NO_FULL_COPY = `No other ${THIS_HOST} has a full copy of this project yet; removing it here would delete its only copy.`;
 
 /**
  * R1 B3: a member Mac that keeps the project, or null. Removing is allowed only while sync is on
@@ -1213,7 +1228,7 @@ function unsubscribe(tx: Tx, raw: unknown): { project_id: string; removed: Recor
   const capture = captureOf(tx);
   if (projectId === ALL_PROJECT_ID) return { refused: "the All project is always kept" };
   const localAgents = tx.get("SELECT count(*) AS n FROM agents a JOIN tasks t ON t.id = a.task_id WHERE t.project_id = ?", projectId) as { n: number };
-  if (localAgents.n > 0) return { refused: `${localAgents.n} agents of this project ran on this Mac; their records stay` };
+  if (localAgents.n > 0) return { refused: `${localAgents.n} agents of this project ran on this ${THIS_HOST}; their records stay` };
   if (keeperOf(tx, capture.hostId, projectId) === null) return { refused: NO_FULL_COPY, code: "E_REFUSED" };
   return capture.suppress(() => {
     const removed: Record<string, number> = {};
@@ -1440,7 +1455,7 @@ function moveLoser(tx: Tx, capture: SyncCapture, table: string, loserId: string,
         keyChanges.push({ task_id: t.id, old_key: t.key, new_key: key });
         tx.appendEvent("task.updated", { type: "task", id: t.id }, { task_id: t.id, changed: { key, renamed_from: base }, cause: "sync.prefix" });
       }
-      const summary = `Project ${project.name} now uses prefix ${next} because another Mac already uses ${String(contested)}. You can rename it in project settings.`;
+      const summary = `Project ${project.name} now uses prefix ${next} because another ${THIS_HOST} already uses ${String(contested)}. You can rename it in project settings.`;
       raiseAttention(tx as unknown as DomainTx, {
         scope: "host",
         agent_id: null,
@@ -1653,8 +1668,24 @@ function hostRow(db: QueryDb): { host_id: string; label: string } {
   return row;
 }
 
+function activePeers(db: QueryDb, hostId: string): string[] {
+  const hasMembers = db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'peer_hosts'") !== undefined;
+  const hasOtherMember = hasMembers && db.get("SELECT 1 FROM peer_hosts WHERE host_id <> ? LIMIT 1", hostId) !== undefined;
+  if (!hasOtherMember) return (db.all("SELECT host_id FROM sync_peers WHERE host_id <> ? ORDER BY host_id", hostId) as { host_id: string }[]).map((r) => r.host_id);
+  return (
+    db.all(
+      `SELECT p.host_id FROM sync_peers p
+        WHERE p.host_id <> ?
+          AND EXISTS (SELECT 1 FROM peer_hosts h WHERE h.host_id = p.host_id AND h.revoked_at IS NULL)
+        ORDER BY p.host_id`,
+      hostId,
+    ) as { host_id: string }[]
+  ).map((r) => r.host_id);
+}
+
 function state(db: QueryDb): Record<string, unknown> {
   const host = hostRow(db);
+  const active = new Set(activePeers(db, host.host_id));
   return {
     host_id: host.host_id,
     label: host.label,
@@ -1672,12 +1703,14 @@ function state(db: QueryDb): Record<string, unknown> {
     floors: Object.fromEntries((db.all("SELECT origin_host_id, origin_seq FROM sync_log_floor") as { origin_host_id: string; origin_seq: number }[]).map((r) => [r.origin_host_id, r.origin_seq])),
     log: db.get("SELECT count(*) AS entries, max(seq) AS last_seq FROM sync_changes"),
     pending: db.all("SELECT reason, count(*) AS n FROM sync_pending GROUP BY reason"),
-    peers: (db.all("SELECT * FROM sync_peers ORDER BY host_id") as Row[]).map((p) => ({
-      ...p,
-      subscriptions: p["subscriptions_json"] === null ? null : JSON.parse(String(p["subscriptions_json"])),
-      conflicts: p["conflicts_json"] === null ? null : JSON.parse(String(p["conflicts_json"])),
-      vector: Object.fromEntries((db.all("SELECT origin_host_id, origin_seq FROM sync_vectors WHERE peer_host_id = ?", p["host_id"]) as { origin_host_id: string; origin_seq: number }[]).map((r) => [r.origin_host_id, r.origin_seq])),
-    })),
+    peers: (db.all("SELECT * FROM sync_peers ORDER BY host_id") as Row[])
+      .filter((p) => active.has(String(p["host_id"])))
+      .map((p) => ({
+        ...p,
+        subscriptions: p["subscriptions_json"] === null ? null : JSON.parse(String(p["subscriptions_json"])),
+        conflicts: p["conflicts_json"] === null ? null : JSON.parse(String(p["conflicts_json"])),
+        vector: Object.fromEntries((db.all("SELECT origin_host_id, origin_seq FROM sync_vectors WHERE peer_host_id = ?", p["host_id"]) as { origin_host_id: string; origin_seq: number }[]).map((r) => [r.origin_host_id, r.origin_seq])),
+      })),
   };
 }
 
@@ -1688,8 +1721,8 @@ function state(db: QueryDb): Record<string, unknown> {
  */
 function cells(db: QueryDb): Record<string, unknown> {
   const pairs = (rows: unknown[]) => Object.fromEntries((rows as { k: string | null; n: number }[]).filter((r) => r.k !== null).map((r) => [r.k, r.n]));
-  const peers = (db.all("SELECT host_id FROM sync_peers") as { host_id: string }[]).map((r) => r.host_id);
   const host = hostRow(db);
+  const peers = activePeers(db, host.host_id);
   return {
     last_change_at: pairs(db.all("SELECT project_id AS k, max(received_at) AS n FROM sync_changes GROUP BY project_id")),
     parked: pairs(db.all("SELECT c.project_id AS k, count(*) AS n FROM sync_pending p JOIN sync_changes c ON c.origin_host_id = p.origin_host_id AND c.origin_seq = p.origin_seq GROUP BY c.project_id")),
@@ -1855,8 +1888,10 @@ function order(table: string): number {
 function catalog(db: QueryDb): Record<string, unknown> {
   const host = hostRow(db);
   const subs = subscribed(db);
-  const peers = db.all("SELECT host_id, label, subscriptions_json, conflicts_json FROM sync_peers ORDER BY host_id") as Row[];
-  const projects = db.all("SELECT id, name, task_prefix, settings_scope FROM projects ORDER BY id") as Row[];
+  const active = new Set(activePeers(db, host.host_id));
+  const peers = (db.all("SELECT host_id, label, subscriptions_json, conflicts_json FROM sync_peers ORDER BY host_id") as Row[])
+    .filter((peer) => active.has(String(peer["host_id"])));
+  const projects = db.all("SELECT id, name, task_prefix, settings_scope, state, archived_at FROM projects WHERE state <> 'deleted' ORDER BY id") as Row[];
   const localRepos = db.all(
     "SELECT pr.project_id, r.id, r.origin_url, r.primary_path FROM project_repositories pr JOIN repositories r ON r.id = pr.repository_id",
   ) as Row[];
@@ -1887,6 +1922,8 @@ function catalog(db: QueryDb): Record<string, unknown> {
         task_prefix: p["task_prefix"],
         prefix: p["task_prefix"],
         settings_scope: p["settings_scope"],
+        state: p["state"] ?? "active",
+        archived_at: p["archived_at"] ?? null,
         origin_urls: [...origins].sort(),
         hosts: [
           hostEntry(host.host_id, host.label, subs.has(id), localRepos, null),
@@ -1928,6 +1965,11 @@ function repositoriesWithoutOrigin(db: QueryDb): { rows: { id: string; primary_p
   return { rows: db.all("SELECT id, primary_path FROM repositories WHERE origin_url IS NULL LIMIT 200") as { id: string; primary_path: string }[] };
 }
 
+/** Repositories registered on this Mac, for the installer (M21 section 9). */
+function localRepositories(db: QueryDb): { rows: { origin_url: string | null; path: string }[] } {
+  return { rows: db.all("SELECT origin_url, primary_path AS path FROM repositories ORDER BY created_at, id") as { origin_url: string | null; path: string }[] };
+}
+
 /** Canonical dump of shared tables (convergence tests, M21-C1): synced fields only, canonical keys. */
 function canonicalDump(db: QueryDb, raw: unknown): Record<string, Row[]> {
   const { specs } = raw as { specs: CaptureSpec[] };
@@ -1956,12 +1998,17 @@ export const queries = {
   "sync.mirror": mirror,
   "sync.cells": cells,
   "sync.repositories_without_origin": repositoriesWithoutOrigin,
+  "sync.local_repositories": localRepositories,
   "sync.canonical_dump": canonicalDump,
-  /** Projects (and the catalog) with changes parked for a missing base row (R1 N7). */
+  /**
+   * Projects (and the catalog) with changes parked for a missing base row (R1 N7), or with a snapshot
+   * row that came without a column it needs (L7 bug B: its sender has since learned to send it).
+   */
   "sync.missing_bases": (db: QueryDb) => {
     const rows = db.all(
       `SELECT DISTINCT c.project_id FROM sync_pending p JOIN sync_changes c ON c.origin_host_id = p.origin_host_id AND c.origin_seq = p.origin_seq
-        WHERE p.detail LIKE 'NOT NULL constraint failed%'`,
+        WHERE p.detail LIKE 'NOT NULL constraint failed%'
+       UNION SELECT json_extract(row_json, '$.project_id') FROM sync_pending_rows WHERE reason <> 'invalid' AND detail LIKE 'NOT NULL constraint failed%'`,
     ) as { project_id: string | null }[];
     return { catalog: rows.some((r) => r.project_id === null), projects: rows.flatMap((r) => (r.project_id === null ? [] : [r.project_id])) };
   },

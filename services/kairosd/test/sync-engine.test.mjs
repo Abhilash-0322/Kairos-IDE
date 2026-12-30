@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ALL, TestHost, linkPair } from "./sync-helpers.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 test("a project and task made on one host reach the other, and edits flow both ways", async () => {
   const a = await TestHost.create({ label: "MacBook" });
@@ -242,7 +243,7 @@ test("removeProject drops only this host's copy; the catalog stays and addProjec
     assert.ok(b.task(task.task_id));
     // R1 B3: B's own task in the project comes back from A after the remove.
     const own = b.createTask(project.project_id, "made on B");
-    const noCopy = /No other Mac has a full copy of this project yet; removing it here would delete its only copy\./;
+    const noCopy = new RegExp(String.raw`No other ${THIS_HOST} has a full copy of this project yet; removing it here would delete its only copy\.`);
     // Sync off on B, or A not an approved member: refused, nothing removed.
     await assert.rejects(b.engine.removeProject(project.project_id), noCopy);
     b.trust(a, { enabled: false });
@@ -503,6 +504,60 @@ test("R1 M5 part 2: a change more than 5 min ahead parks as clock_ahead and appl
     assert.deepEqual(b.db.prepare("SELECT reason FROM sync_pending").all(), []);
     assert.equal(b.task(t.task_id).title, "from the fast Mac", "applied with its original HLC");
     assert.deepEqual(a.dump(), b.dump());
+    link.cut();
+  } finally {
+    await a.close();
+    await b.close();
+  }
+});
+
+test("KAI-343: revoked peers disappear from sync.status and sync.catalog", async () => {
+  const a = await TestHost.create({ label: "MacBook" });
+  const b = await TestHost.create({ label: "NODE2-old" });
+  const c = await TestHost.create({ label: "NODE2" });
+  try {
+    a.trust(b, { revoked: true });
+    a.trust(c, { revoked: false });
+    const project = a.createProject("Alpha");
+    const linkB = linkPair(a, b);
+    const linkC = linkPair(a, c);
+    await linkB.connect();
+    await linkC.connect();
+    linkB.cut();
+    const status = await a.engine.status();
+    assert.deepEqual(status.peers.map((p) => p.host_id), [c.hostId], "revoked peer excluded from status.peers");
+    const catalog = await a.engine.catalog();
+    const alpha = catalog.projects.find((p) => p.project_id === project.project_id);
+    assert.deepEqual(alpha.hosts.map((h) => h.host_id).sort(), [a.hostId, c.hostId].sort(), "revoked peer excluded from catalog");
+    linkC.cut();
+  } finally {
+    await a.close();
+    await b.close();
+    await c.close();
+  }
+});
+
+test("KAI-343: schema-only skew keeps real cell state while protocol major mismatch marks cells needs_update", async () => {
+  const a = await TestHost.create({ label: "MacBook" });
+  const b = await TestHost.create({ label: "NODE2" });
+  try {
+    a.trust(b, { revoked: false });
+    const p = a.createProject("Skew");
+    const link = linkPair(a, b);
+    await link.connect();
+    a.db.prepare("UPDATE sync_peers SET schema_version = 1, protocol_version = '1.0' WHERE host_id = ?").run(b.hostId);
+    const skewStatus = await a.engine.status();
+    const skewPeer = skewStatus.peers.find((x) => x.host_id === b.hostId);
+    assert.equal(skewPeer.schema_skew, true);
+    assert.equal(skewPeer.protocol_mismatch, false);
+    const skewCell = skewStatus.projects.find((x) => x.project_id === p.project_id).cells.find((x) => x.host_id === b.hostId);
+    assert.equal(skewCell.state, "not_here");
+    a.db.prepare("UPDATE sync_peers SET protocol_version = '2.0' WHERE host_id = ?").run(b.hostId);
+    const protoStatus = await a.engine.status();
+    const protoPeer = protoStatus.peers.find((x) => x.host_id === b.hostId);
+    assert.equal(protoPeer.protocol_mismatch, true);
+    const protoCell = protoStatus.projects.find((x) => x.project_id === p.project_id).cells.find((x) => x.host_id === b.hostId);
+    assert.equal(protoCell.state, "needs_update");
     link.cut();
   } finally {
     await a.close();

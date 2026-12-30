@@ -26,6 +26,7 @@ import { FakeBridge, PROJECT, taskView } from "./fake-bridge.mjs";
 import { MemoryStore, settle } from "./workbench-fakes.mjs";
 import { AppShell } from "../dist/renderer/shell/AppShell.js";
 import { parseViewPrefs, viewPrefs, ViewPrefsStore } from "../dist/renderer/shell/view-prefs.js";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const message = (id, role, text, extra = {}) => ({ message_id: id, role, text, at: "2026-12-05T10:00:00.000Z", ...extra });
 const tab = (id, title, extra = {}) => ({ tab_id: id, title, title_is_automatic: true, responding: false, has_user_message: false, last_activity_at: null, ...extra });
@@ -75,7 +76,9 @@ test("a qchat.get body parses; unreadable messages and tabs drop, and a missing 
   assert.deepEqual(state.conversation.messages.map((m) => m.message_id), ["m1", "m2"]);
   assert.equal(state.conversation.messages[1].failed, true);
   assert.equal(state.auto_clear_minutes, null, "0 reads as never");
-  assert.equal(parseQChatState({ ...body, provider: "kimi" }), null);
+  assert.equal(parseQChatState({ ...body, provider: "kimi" }).provider, "kimi");
+  assert.equal(parseQChatState({ ...body, provider: "antigravity" }).provider, "antigravity");
+  assert.equal(parseQChatState({ ...body, provider: "unknown" }), null);
   assert.equal(parseQChatState({ ...body, tabs: [] }), null);
   assert.equal(parseQChatState({ ...body, conversation: { ...body.conversation, messages: null } }), null);
 });
@@ -99,7 +102,7 @@ test("Show earlier pages merge with newer windows of the same conversation; anot
 test("an older kairosd or app stops with a note; a lost connection retries; E_BUSY names Stop", () => {
   assert.deepEqual(qchatNote(coded("E_UNKNOWN_TYPE")), { text: "This kairosd has no QChat. Update Kairos to use QChat.", stop: true });
   assert.equal(qchatNote(coded("E_IPC_DENIED")).stop, true);
-  assert.match(qchatNote(coded("E_ROLE_FORBIDDEN")).text, /only in the Kairos app on the Mac/);
+  assert.match(qchatNote(coded("E_ROLE_FORBIDDEN")).text, new RegExp(String.raw`only in the Kairos app on the ${THIS_HOST}`));
   assert.equal(qchatNote(new Error("socket closed")).stop, false);
   assert.equal(qchatCommandError(coded("E_BUSY")), "QChat is still answering in this conversation. Wait, or press Stop.");
   assert.equal(qchatCommandError(coded("E_NOT_FOUND", "No task KAI-9")), "No task KAI-9");
@@ -586,6 +589,16 @@ test("Settings › Harness › QChat Orchestrator: its model, permissions (bypas
   assert.match(html, /<span>Watch agents<\/span><span class="settings-badge">Experimental<\/span>/);
   assert.match(html, /aria-checked="true" aria-label="Green"/);
   assert.match(html, /Orchestrator needs you/);
+  assert.match(html, /Provider order/);
+  // KAI-301: Antigravity and Kimi are selectable in QChat Orchestrator settings.
+  assert.match(html, />Antigravity</);
+  assert.match(html, />Kimi</);
+  const agy = renderToStaticMarkup(createElement(QChatOrchestratorSection, { ctx: { ...ctx, settings: { "qchat.orchestrator.provider": "antigravity" } } }));
+  assert.match(agy, /<option value="gemini-4-neon" selected="">Gemini 4 Neon<\/option>/);
+  assert.match(agy, /<option value="bypass" selected="">Skip permissions \(default\)<\/option>/);
+  const kimi = renderToStaticMarkup(createElement(QChatOrchestratorSection, { ctx: { ...ctx, settings: { "qchat.orchestrator.provider": "kimi" } } }));
+  assert.match(kimi, /<option value="kimi-code\/k3\.1-pro" selected="">K3\.1 Pro<\/option>/);
+  assert.match(kimi, /Kimi CLI does not accept separate permission flags with --prompt/);
 });
 
 test("the banner notifier polls only while Watch agents and This Mac are on, and announces only new escalations", async () => {

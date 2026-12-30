@@ -1,0 +1,300 @@
+/* KAI-325 / KAI-352: borderless default surfaces with outer-only highlights driven by
+   Settings › Appearance › Pane highlight & glow (theme/glow-prefs.ts).
+   Nothing bleeds into the interior of a pane, card, or row — every glow, ring, dot, dash,
+   corner bracket, or double frame stays strictly around the outside edge, and the active
+   pane + its highlight always stack on top of neighboring panes and chrome bars.
+   Loaded last in styles.ts. Setting data-outlines="on" on <html> restores full legacy outlines. */
+
+:root:not([data-outlines="on"]) {
+  --fq-border: transparent;
+  --fq-border-strong: transparent;
+  --border: transparent;
+  --fq-accent-outline: color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 48%, transparent);
+  --fq-accent-outline-soft: color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 34%, transparent);
+  --fq-focus-ring: var(--fq-glow-focus-ring, var(--fq-glow-shadow-soft));
+}
+
+:root:not([data-outlines="on"]) :is(.tm-tree, .dev-map) {
+  --fq-border: rgba(255, 255, 255, 0.12);
+  --fq-border-strong: rgba(255, 255, 255, 0.22);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-outlines="on"]) {
+    --fq-border: transparent;
+    --fq-border-strong: transparent;
+    --border: transparent;
+    --fq-accent-outline: color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 42%, transparent);
+    --fq-accent-outline-soft: color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 28%, transparent);
+    --fq-focus-ring: var(--fq-glow-focus-ring, var(--fq-glow-shadow-soft));
+  }
+  :root:not([data-theme="dark"]):not([data-outlines="on"]) :is(.tm-tree, .dev-map) {
+    --fq-border: rgba(0, 0, 0, 0.12);
+    --fq-border-strong: rgba(0, 0, 0, 0.22);
+  }
+}
+
+:root[data-theme="light"]:not([data-outlines="on"]) {
+  --fq-border: transparent;
+  --fq-border-strong: transparent;
+  --border: transparent;
+  --fq-accent-outline: color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 42%, transparent);
+  --fq-accent-outline-soft: color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 28%, transparent);
+  --fq-focus-ring: var(--fq-glow-focus-ring, var(--fq-glow-shadow-soft));
+}
+:root[data-theme="light"]:not([data-outlines="on"]) :is(.tm-tree, .dev-map) {
+  --fq-border: rgba(0, 0, 0, 0.12);
+  --fq-border-strong: rgba(0, 0, 0, 0.22);
+}
+
+/* Dockview panel separators, tab dividers, and floating borders. */
+:root:not([data-outlines="on"]) .dockview-theme-kairos {
+  --dv-separator-border: transparent;
+  --dv-tab-divider-color: transparent;
+  --dv-paneview-header-border-color: transparent;
+  --dv-floating-border: none;
+  --dv-paneview-active-outline-color: transparent;
+  --dv-drag-over-border-color: transparent;
+}
+
+/* Remove generic CSS borders and outlines globally, keeping only hollow circular indicators,
+   checkbox circles, and loading spinners that have no background fill to identify them. */
+:root:not([data-outlines="on"]) :is(*, *::before, *::after):not(
+  .qchat-spinner,
+  .tour-spinner,
+  .dev-spinner,
+  .pw-spinner,
+  .reports-spinner,
+  .capacity-spinner,
+  .analytics-spinner,
+  .reports-dot,
+  .dev-marker,
+  .dev-tl-dot,
+  .m-marker,
+  .m-check-mark,
+  .tour-account-mark,
+  .tm-agents-dot,
+  .tm-node,
+  .tm-tree-controls,
+  .glow-style-chip.style-dotted,
+  .glow-style-chip.style-dashed
+) {
+  border-color: transparent !important;
+  outline: none !important;
+}
+
+/* Hide hairline horizontal rules and schedule gridlines. */
+:root:not([data-outlines="on"]) :is(hr, .sch-gridline, .sch-gridline.day) {
+  border-color: transparent !important;
+}
+
+/* Remove heavy/legacy box-shadow rings and animations; outer highlights apply below. */
+:root:not([data-outlines="on"]) :is(
+  .wb-segmented button[aria-pressed="true"],
+  .wb-segmented button[aria-checked="true"],
+  .vault-secret-warn,
+  .qchat-msg.failed,
+  .pw-required.missing > input,
+  .pw-required.missing > textarea,
+  .settings-provider-order li.held,
+  .dev-seg.current::before,
+  .dev-tl.current .dev-tl-dot,
+  .dev-lane.drop,
+  .dev-tray.drop,
+  .dev-outside.drop,
+  .dev-module-card.drop
+) {
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+/* Ensure Supervise panes + their outer highlights/glows are never clipped by Dockview or sibling chrome. */
+.shell-content {
+  position: relative;
+  z-index: 2;
+}
+.wb.mode-supervise,
+.wb.mode-supervise .wb-host,
+.wb.mode-supervise .dv-dockview,
+.wb.mode-supervise .dv-split-view-container,
+.wb.mode-supervise .dv-view-container,
+.wb.mode-supervise .dv-view,
+.wb.mode-supervise .dv-groupview,
+.wb.mode-supervise .dv-content-container {
+  overflow: visible !important;
+  contain: none !important;
+}
+
+/* Crisp bottom indicator on active tabs (strictly edge-aligned, no interior wash). */
+:root:not([data-outlines="on"]) :is(
+  .sv-tabs button[aria-selected="true"],
+  .dockview-theme-kairos .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab
+) {
+  box-shadow: var(--fq-glow-shadow-tab) !important;
+  position: relative;
+  z-index: 3;
+}
+
+/* Outer-only highlight for selected panes, pickers, tasks, graph nodes, and clips. */
+:root:not([data-outlines="on"]) :is(
+  .settings-page button.bg-option.on,
+  .settings-page button.style-option.on,
+  .settings-page button.glow-style-option.on,
+  .tm-node.selected,
+  .tm-card.selected,
+  .fq-sheet button.fq-device.on,
+  .m-grid-tile.current,
+  .sv-tile.focused,
+  .sch-clip.selected,
+  .dev-sheet-option.on,
+  .vault-protection-choice.on,
+  .tour-choice.on
+) {
+  background-image: none !important;
+  box-shadow: var(--fq-glow-shadow) !important;
+  outline: var(--fq-glow-outline, none) !important;
+  outline-offset: var(--fq-glow-outline-offset, 0px) !important;
+  position: relative;
+  z-index: 10;
+}
+
+/* Queue cards stay cleanly within sidebar horizontal padding so outer glow never clips against the rail. */
+:root:not([data-outlines="on"]) .queue-rail .fq-card.selected {
+  background-image: none !important;
+  border-width: 1px;
+  margin: 0;
+  box-shadow: var(--fq-glow-shadow-card, var(--fq-glow-shadow)) !important;
+  outline: var(--fq-glow-outline, none) !important;
+  outline-offset: var(--fq-glow-outline-offset, 0px) !important;
+  position: relative;
+  z-index: 10;
+}
+
+/* Selected agent row inside a task card: crisp outer highlight only, never bleeding into the row. */
+:root:not([data-outlines="on"]) .queue-rail .fq-agent.selected {
+  background-image: none !important;
+  border-width: 1px;
+  margin: 0;
+  box-shadow: var(--fq-glow-shadow-soft) !important;
+  position: relative;
+  z-index: 11;
+}
+
+/* Supervise tiles stay strictly absolute so position: relative above never breaks layout coordinates. */
+:root:not([data-outlines="on"]) .sv-tile.focused {
+  position: absolute !important;
+  z-index: 10 !important;
+}
+:root:not([data-outlines="on"]) .sv-tile.orchestrator {
+  position: absolute !important;
+  box-shadow: var(--fq-glow-orchestrator-shadow) !important;
+  z-index: 12 !important;
+}
+:root[data-glow-pulse="on"]:not([data-outlines="on"]) .sv-tile.orchestrator {
+  animation: sv-orchestrator-glow 2.8s ease-in-out infinite !important;
+}
+:root:not([data-glow-pulse="on"]):not([data-outlines="on"]) .sv-tile.orchestrator {
+  animation: none !important;
+}
+
+/* Corners mode: four architectural brackets positioned strictly outside the box corners. */
+:root[data-glow-style="corners"]:not([data-outlines="on"]) :is(
+  .sv-tile.focused,
+  .queue-rail .fq-card.selected,
+  .tm-node.selected,
+  .tm-card.selected,
+  .m-grid-tile.current,
+  .settings-page button.glow-style-option.on,
+  .settings-page button.bg-option.on,
+  .settings-page button.style-option.on
+)::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  z-index: 15;
+  background:
+    linear-gradient(var(--fq-glow-rim, var(--fq-accent)), var(--fq-glow-rim, var(--fq-accent))) top left / 12px 2px no-repeat,
+    linear-gradient(var(--fq-glow-rim, var(--fq-accent)), var(--fq-glow-rim, var(--fq-accent))) top left / 2px 12px no-repeat,
+    linear-gradient(var(--fq-glow-rim, var(--fq-accent)), var(--fq-glow-rim, var(--fq-accent))) top right / 12px 2px no-repeat,
+    linear-gradient(var(--fq-glow-rim, var(--fq-accent)), var(--fq-glow-rim, var(--fq-accent))) top right / 2px 12px no-repeat,
+    linear-gradient(var(--fq-glow-rim, var(--fq-accent)), var(--fq-glow-rim, var(--fq-accent))) bottom left / 12px 2px no-repeat,
+    linear-gradient(var(--fq-glow-rim, var(--fq-accent)), var(--fq-glow-rim, var(--fq-accent))) bottom left / 2px 12px no-repeat,
+    linear-gradient(var(--fq-glow-rim, var(--fq-accent)), var(--fq-glow-rim, var(--fq-accent))) bottom right / 12px 2px no-repeat,
+    linear-gradient(var(--fq-glow-rim, var(--fq-accent)), var(--fq-glow-rim, var(--fq-accent))) bottom right / 2px 12px no-repeat;
+}
+
+/* Subtle soft highlight for related graph nodes, library selection, and mobile agent selection. */
+:root:not([data-outlines="on"]) :is(
+  .tm-node.upstream,
+  .tm-node.downstream,
+  .lib-row.selected,
+  .m-agent.selected
+) {
+  background-image: none !important;
+  box-shadow: var(--fq-glow-shadow-soft) !important;
+}
+
+/* Subtle scale lift on focused/selected panes and cards when Pane lift is enabled. */
+:root[data-glow-lift="on"]:not([data-outlines="on"]) :is(
+  .queue-rail .fq-card.selected,
+  .tm-node.selected,
+  .tm-card.selected
+) {
+  transform: translateY(-1px) scale(1.006);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, background-color 180ms ease;
+}
+:root[data-glow-lift="on"]:not([data-outlines="on"]) .sv-tile {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, opacity 200ms ease;
+}
+:root[data-glow-lift="on"]:not([data-outlines="on"]) .sv-tile.focused,
+:root[data-glow-lift="on"]:not([data-outlines="on"]) .sv-tile.orchestrator {
+  transform: scale(1.005);
+}
+
+/* Softly dim inactive Supervise panes when focused or Orchestrator is working (opt-in setting). */
+:root[data-glow-dim="on"]:not([data-outlines="on"]) .sv-stage:has(.sv-tile.focused, .sv-tile.orchestrator) .sv-tile:not(.focused):not(.orchestrator) {
+  opacity: 0.84;
+}
+:root[data-glow-dim="on"]:not([data-outlines="on"]) .sv-stage .sv-tile:not(.focused):not(.orchestrator):hover {
+  opacity: 0.96;
+}
+
+/* Subtle left edge indicator on watch notes and notifications. */
+:root:not([data-outlines="on"]) :is(.qchat-msg.watch, .fq-notice) {
+  box-shadow: var(--fq-glow-shadow-edge) !important;
+}
+
+/* Soft outer ring on focused fields and keyboard focus. */
+:root:not([data-outlines="on"]) :is(
+  .qchat-composer:focus-within,
+  .chat-composer:focus-within,
+  .fq-search:focus-within,
+  .scope-search:focus,
+  .hl-preview-field,
+  button.role-badge:hover,
+  button.role-badge[aria-expanded="true"],
+  button.role-badge:focus-visible
+) {
+  box-shadow: var(--fq-glow-shadow-soft) !important;
+}
+
+/* Dockview renders some separators via background-color rather than border-color. */
+:root:not([data-outlines="on"]) .dv-split-view-container > .dv-sash-container > .dv-sash::after,
+:root:not([data-outlines="on"]) .dv-split-view-container.dv-separator-border > .dv-view-container > .dv-view:not(:first-child)::before,
+:root:not([data-outlines="on"]) .dv-tabs-and-actions-container::after {
+  background-color: transparent !important;
+}
+
+/* CodeMirror gutters / merge view hairlines. */
+:root:not([data-outlines="on"]) :is(.cm-gutters, .cm-editor, .cm-mergeView, .cm-panels, .cm-tooltip) {
+  border-color: transparent !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-glow-pulse="on"]:not([data-outlines="on"]) .sv-tile.orchestrator { animation: none !important; }
+  :root[data-glow-lift="on"]:not([data-outlines="on"]) :is(.sv-tile, .queue-rail .fq-card.selected, .tm-node.selected, .tm-card.selected) {
+    transform: none !important;
+    transition: none !important;
+  }
+}

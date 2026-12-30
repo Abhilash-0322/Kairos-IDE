@@ -18,6 +18,7 @@ import { CHECK_ORDER } from "../dist/renderer/remote/types.js";
 import { ListModel } from "../dist/renderer/load.js";
 import { QueueRail } from "../dist/renderer/queue/QueueRail.js";
 import { FakeBridge, PROJECT } from "./fake-bridge.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const URL_ON = "https://mac.example-tailnet.ts.net:8443/";
 const NOW = Date.parse("2026-11-27T15:00:00.000Z");
@@ -130,8 +131,8 @@ test("panel order: the switch, then the certificate notice, then Devices, the ch
   const html = render(store);
   const at = (needle) => { const i = html.indexOf(needle); assert.ok(i >= 0, needle); return i; };
   assert.ok(at('role="switch"') < at('data-notice="ct"'));
-  assert.ok(at('data-notice="ct"') < at("<h3>Devices</h3>"));
-  assert.ok(at("<h3>Devices</h3>") < at("<h3>Setup checklist</h3>"));
+  assert.ok(at('data-notice="ct"') < at("<h3>Mobile devices (iPhone &amp; Android)</h3>"));
+  assert.ok(at("<h3>Mobile devices (iPhone &amp; Android)</h3>") < at("<h3>Setup checklist</h3>"));
   assert.ok(at("<h3>Setup checklist</h3>") < at("<summary>Advanced</summary>"));
 });
 
@@ -191,8 +192,8 @@ test("devices list active devices with login, access, projects, and last seen; r
   const { store } = await loaded({ devices });
   const html = render(store);
   assert.match(html, /Alex&#x27;s iPhone<\/span><span class="connected">● connected/);
-  assert.match(html, /owner@example.com · Respond · All projects · last seen now/);
-  assert.match(html, /Work laptop[\s\S]*owner@example.com · Observe · Kairos · last seen/);
+  assert.match(html, /iPhone · cannot run sessions · owner@example.com · Respond · All projects · last seen now/);
+  assert.match(html, /Work laptop[\s\S]*Mobile device · cannot run sessions · owner@example.com · Observe · Kairos · last seen/);
   assert.doesNotMatch(html, /Old phone/);
   assert.equal(html.match(/>Revoke</g)?.length, 2);
   assert.match(html, />Pair a device</);
@@ -200,7 +201,7 @@ test("devices list active devices with login, access, projects, and last seen; r
 
   const empty = await loaded({ remote: status({ phase: "degraded", checks: checks("https_certs", null) }) });
   const emptyHtml = render(empty.store);
-  assert.match(emptyHtml, /No paired devices yet/);
+  assert.match(emptyHtml, /No paired mobile devices yet/);
   assert.match(emptyHtml, /disabled="" title="Remote access must be on and reachable">Pair a device/);
   assert.match(emptyHtml, /disabled="">Revoke all/);
 });
@@ -213,7 +214,7 @@ test("advanced holds the port, keep-awake, and the other-people warning; change_
   assert.match(html, /id="remote-port"[^>]*value="9443"/);
   assert.match(html, /id="remote-keep-awake" type="checkbox" checked=""/);
   assert.match(html, /id="remote-others" type="checkbox" checked=""/);
-  assert.match(html, /Anyone you share this Mac with on Tailscale could pair if they see a code/);
+  assert.match(html, new RegExp(String.raw`Anyone you share this ${THIS_HOST} with on Tailscale could pair if they see a code`));
 });
 
 test("revoke and revoke all send device.revoke with a command_id, then reread devices", async () => {

@@ -20,7 +20,7 @@
 //   `{ kind: "closed", reason }`. A new control `ksp_open` sends `limit` to
 //   the old control connection.
 // - A rejection carries `{ code, message }` or a "CODE: message" string.
-import { BridgeError, type BannerClick, type DaemonStatus, type DropMessage, type DroppedStat, type KairosBridge, type OsBanner } from "../bridge.js";
+import { BridgeError, type BannerClick, type DaemonStatus, type DropMessage, type DroppedFile, type DroppedStat, type KairosBridge, type OsBanner } from "../bridge.js";
 import type { BridgeHost } from "./create.js";
 import type { KspConnection, KspEvent, KspResponse, LinkBinary, LinkHandlers, OpenConnection, TerminalKey } from "./link.js";
 
@@ -153,6 +153,7 @@ export function tauriHost(core: TauriCore, web: KspWeb): BridgeHost {
     daemonStatus: () => call<DaemonStatus>("daemon_status"),
     daemonEnsureStarted: () => call<DaemonStatus>("daemon_ensure_started"),
     securityReport: () => call<Record<string, unknown>>("security_report"),
+    chooseProjectPath: (kind, prompt) => call<string[] | null>("choose_project_path", { kind, prompt }),
     openExternal: async (target) => {
       try { await core.invoke<void>("open_external", { target }); }
       catch (error) { throw bridgeError(error); }
@@ -161,6 +162,7 @@ export function tauriHost(core: TauriCore, web: KspWeb): BridgeHost {
     accounts: {
       status: (provider) => call("provider_status", { provider }),
       signIn: (provider) => call<void>("provider_sign_in", { provider }),
+      nodeSignIn: (node, provider) => call<void>("node_sign_in", { node, provider }),
       failureReports: (mode) => call("failure_reports", { mode: mode ?? null }),
     },
     // KAI-116 (M19): the workbench-only canvas commands (src-tauri/src/preview_canvas.rs).
@@ -224,6 +226,12 @@ export function tauriDrops(core: TauriCore): NonNullable<KairosBridge["drops"]> 
     },
     write: async (path, text, expected) => {
       try { return await core.invoke<DroppedStat>("dropped_file_write", { path, text, expected }); }
+      catch (error) { throw bridgeError(error); }
+    },
+    saveClipboardImage: async (bytes, mediaType) => {
+      const headers: Record<string, string> = {};
+      if (mediaType !== undefined && mediaType !== "") headers["kairos-image-type"] = mediaType;
+      try { return await core.invoke<DroppedFile>("clipboard_image_save", bytes, { headers }); }
       catch (error) { throw bridgeError(error); }
     },
   };

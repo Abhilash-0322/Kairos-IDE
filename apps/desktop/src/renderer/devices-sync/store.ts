@@ -13,7 +13,9 @@ import { eventMeaning } from "../load.js";
 import { uuidv7 } from "../uuid.js";
 import { systemClock, type Clock } from "../remote/store.js";
 import { parseCatalog, parseConflicts, parseGithub, parsePeers, parsePeerState, parsePhones, parseProposal, parseSyncStatus } from "./parse.js";
-import type { AddProgress, CatalogProject, ConflictFile, GithubState, Peers, PhoneDevice, ProposedRepo, RowState, SyncStatus } from "./types.js";
+import type { AddProgress, CatalogProject, ConflictFile, GithubState, Host, Peers, PhoneDevice, ProposedRepo, RowState, SyncStatus } from "./types.js";
+import type { InstallStatus } from "../updates/store.js";
+import { remoteHost } from "@kairos/domain/host";
 
 export const SYNC_POLL_MS = 5_000;
 /** Codes that mean "this row does not exist here yet". */
@@ -56,7 +58,7 @@ export type SyncResult = { ok: true; body: Record<string, unknown> } | { ok: fal
  * L1's B3 guard (KAI-193 drain 2): `sync.project.remove` refuses while no other Mac holds a full
  * copy, because removing it here would delete the only copy. The screen shows L1's sentence as is.
  */
-export const ONLY_COPY_TEXT = "No other Mac has a full copy of this project yet; removing it here would delete its only copy.";
+export const ONLY_COPY_TEXT = `No other ${remoteHost()} has a full copy of this project yet; removing it here would delete its only copy.`;
 
 /** True when a failed remove is L1's only-copy refusal (matched on its sentence, whatever its code). */
 export function isOnlyCopyRefusal(result: SyncResult | null): boolean {
@@ -203,12 +205,17 @@ export class SyncStore {
     return this.configure({ enabled });
   }
 
-  /** "Keep all evidence on this Mac": a peer.configure patch without `enabled`. */
+  /** "Keep all evidence on this device": a peer.configure patch without `enabled`. */
   async setKeepAllEvidence(keep: boolean): Promise<SyncResult> {
     return this.configure({ keep_all_evidence: keep });
   }
 
-  private async configure(patch: { enabled?: boolean; keep_all_evidence?: boolean }): Promise<SyncResult> {
+  /** "Auto-update connected devices after a drain": a peer.configure patch without `enabled`. */
+  async setAutoUpdatePeers(auto: boolean): Promise<SyncResult> {
+    return this.configure({ auto_update_peers: auto });
+  }
+
+  private async configure(patch: { enabled?: boolean; keep_all_evidence?: boolean; auto_update_peers?: boolean }): Promise<SyncResult> {
     this.patch({ saving: true, error: null });
     const result = await this.mutate("peer.configure", "Saving…", patch);
     if (result.ok) {
@@ -217,7 +224,7 @@ export class SyncStore {
         this.patch({ peers: { ...this.view.peers, ...parsePeerState(result.body, this.view.peers) } });
       }
     } else {
-      this.patch({ error: result.missing ? "Saving this setting is not available yet on this Mac." : result.detail ?? result.message });
+      this.patch({ error: result.missing ? `Saving this setting is not available yet on this ${remoteHost()}.` : result.detail ?? result.message });
     }
     this.patch({ saving: false });
     await this.refresh();
@@ -258,19 +265,27 @@ export class SyncStore {
   async add(projectId: string, choices: ReadonlyArray<{ originUrl: string; path: string }>): Promise<SyncResult> {
     this.setAdd(projectId, { projectId, step: "Starting…", done: 0, total: choices.length, finished: false, error: null });
     const result = await this.mutate("sync.project.add", "Adding…", { project_id: projectId, choices: choices.map((c) => ({ origin_url: c.originUrl, path: c.path })) });
-    if (!result.ok) this.setAdd(projectId, { projectId, step: "Not added", done: 0, total: choices.length, finished: true, error: result.missing ? "Not available yet on this Mac" : result.message });
+    if (!result.ok) this.setAdd(projectId, { projectId, step: "Not added", done: 0, total: choices.length, finished: true, error: result.missing ? `Not available yet on this ${remoteHost()}` : result.message });
     else if (result.body["finished"] === true) this.setAdd(projectId, { projectId, step: "Added", done: choices.length, total: choices.length, finished: true, error: null });
     await this.refresh();
     return result;
   }
 
-  /** Add all: every catalog project not on this Mac, one after another, with the proposed folders. */
+  /**
+   * Add all: every catalog project not on this Mac whose repositories are already cloned here, one
+   * after another. It never clones: that needs a person to confirm the repository and its folder, so a
+   * project with one to clone stays "Not on this device", where Add to this Mac asks.
+   */
   async addAll(projectIds: readonly string[]): Promise<number> {
     let added = 0;
     for (const projectId of projectIds) {
       const proposal = await this.propose(projectId);
       if (!("repos" in proposal)) {
-        this.setAdd(projectId, { projectId, step: "Not added", done: 0, total: 0, finished: true, error: "missing" in proposal ? "Not available yet on this Mac" : proposal.error });
+        this.setAdd(projectId, { projectId, step: "Not added", done: 0, total: 0, finished: true, error: "missing" in proposal ? `Not available yet on this ${remoteHost()}` : proposal.error });
+        continue;
+      }
+      if (proposal.repos.some((repo) => !repo.existing)) {
+        this.setAdd(projectId, { projectId, step: "Not added", done: 0, total: 0, finished: true, error: `Choose its folders with Add to this ${remoteHost()}` });
         continue;
       }
       const result = await this.add(projectId, proposal.repos);
@@ -355,5 +370,32 @@ export class SyncStore {
     const r = await this.read("sync.files.conflicts", { project_id: projectId }, parseConflicts);
     if (r.value !== null) return { files: r.value };
     return r.row === "missing" ? { missing: true } : { error: r.error ?? "No list" };
+  }
+
+  /** KAI-343: reads install/drain status for this device or any connected peer/linked node. */
+  async installStatus(host: Pick<Host, "hostId" | "kind">): Promise<InstallStatus | { error: string }> {
+    try {
+      const body = host.kind === "this"
+        ? await this.bridge.ksp.call("install.status", { max_age_ms: 0 })
+        : await this.bridge.ksp.call("owner.request", { command_id: uuidv7(), host_id: host.hostId, type: "install.status", body: { max_age_ms: 0 } });
+      return body as unknown as InstallStatus;
+    } catch (error) {
+      const e = asCommandError(error);
+      return { error: `${e.code}: ${e.message}` };
+    }
+  }
+
+  /** KAI-343: starts a drain/update on this device or any connected peer/linked node. */
+  async drainHost(host: Pick<Host, "hostId" | "kind">, expected: string): Promise<SyncResult> {
+    if (host.kind === "this") return this.mutate("install.drain", "Starting drain…", { expected });
+    try {
+      const body = await this.bridge.ksp.call("owner.request", {
+        command_id: uuidv7(), host_id: host.hostId, type: "install.drain", body: { command_id: uuidv7(), expected },
+      });
+      return { ok: true, body: body as Record<string, unknown> };
+    } catch (error) {
+      const e = asCommandError(error);
+      return { ok: false, missing: isMissing(e.code), message: `${e.code}: ${e.message}`, code: e.code, detail: e.message };
+    }
   }
 }

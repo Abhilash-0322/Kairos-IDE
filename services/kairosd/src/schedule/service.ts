@@ -19,6 +19,7 @@ import { mkdirSync } from "node:fs";
 import { open, unlink } from "node:fs/promises";
 import { inputHash, kspError, KSP_LIMITS, type Role } from "@kairos/ksp/ksp";
 import { DomainError } from "@kairos/domain";
+import { isNodeName } from "@kairos/remote";
 import { isProviderPermissionMode, permissionModes } from "@kairos/domain/agent-permissions";
 import {
   ARGV_PROMPT_PROVIDERS,
@@ -52,6 +53,7 @@ import type { Build } from "./builds.js";
 /** KAI-159: how soon a resume whose agent was busy checks readiness again (the check itself waits up to 15 s). */
 export const SCHEDULE_READY_RECHECK_MS = 5_000;
 import { idleExitProblem } from "../launch/idle-exit.js";
+import { environmentProblem } from "../launch/project-workspace.js";
 
 export interface ScheduleStorage {
   command(name: string, args: unknown, meta: CommandMeta): Promise<CommandOutcome>;
@@ -126,7 +128,7 @@ export interface ScheduleService {
 export const SCHEDULE_LIST_BYTE_BUDGET = 200_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
-const KNOWN_PROVIDERS = ["claude", "codex", "kimi", "copilot", "gemini", "antigravity", "generic"];
+const KNOWN_PROVIDERS = ["claude", "codex", "kimi", "copilot", "gemini", "antigravity", "openrouter", "grok", "opencode", "generic"];
 const ROLES = ["engineering", "orchestrator"];
 
 const invalid = (message: string, details?: Record<string, unknown>): never => failWith(kspError("E_INVALID_ARGUMENT", message, details));
@@ -176,6 +178,11 @@ function launchOptions(provider: string, raw: unknown): Record<string, unknown> 
   // KAI-156 lane E: the same check session.create makes, so a bad value fails now, not at fire time.
   const idleProblem = idleExitProblem(o["idle_exit_minutes"]);
   if (idleProblem !== null) invalid(`provider_options.${idleProblem}`, { field: "provider_options.idle_exit_minutes" });
+  // KAI-327: where the agent will work; the folder itself is checked when the launch fires.
+  const environment = environmentProblem(o);
+  if (environment !== null) invalid(`provider_options.${environment.message}`, { field: `provider_options.${environment.field}` });
+  // KAI-191: the check session.create makes when the launch fires.
+  if (o["node"] !== undefined && !isNodeName(o["node"])) invalid("provider_options.node must be a Host name from ~/.ssh/config", { field: "provider_options.node" });
   return o;
 }
 

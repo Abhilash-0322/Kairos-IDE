@@ -1,6 +1,7 @@
 // The parts of one session's exit order and read flow that do not depend on the
 // OS: the reader's pause and credit, the drain timer, and rule 4's verdict.
 // pty.rs (Unix PTY) and pty_windows.rs (ConPTY) build on them.
+use crate::ids::Sid;
 use crate::ring::Dims;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Condvar, Mutex};
@@ -19,7 +20,7 @@ pub const EXIT_SETTLE: Duration = Duration::from_millis(100);
 pub const DRAIN_POLL: Duration = Duration::from_millis(10);
 
 pub struct SpawnSpec<'a> {
-    pub sid: u64,
+    pub sid: Sid,
     pub exe: &'a std::path::Path,
     pub argv: &'a [String],
     pub cwd: &'a str,
@@ -108,13 +109,13 @@ impl PtyShared {
 
     #[cfg_attr(windows, allow(dead_code))]
     pub fn eof(&self) -> bool {
-        self.eof.lock().map(|e| *e).unwrap_or(true)
+        self.eof.lock().map_or(true, |e| *e)
     }
 
     /// Reads were never held, by F2 or by the in-flight cap: rule 4 "never paused".
     /// The cap counts too, because it stops reads exactly as a pause does.
     pub fn never_held(&self) -> bool {
-        self.pause.lock().map(|p| p.total.is_zero() && p.since.is_none()).unwrap_or(false)
+        self.pause.lock().is_ok_and(|p| p.total.is_zero() && p.since.is_none())
     }
 }
 

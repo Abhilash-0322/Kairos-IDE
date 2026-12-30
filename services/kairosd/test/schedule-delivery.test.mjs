@@ -304,6 +304,14 @@ test("Copilot current input requires the native empty prompt and footer, excludi
   const prompt = ["old conversation text", "────────────────────", "❯ ", "────────────────────", "← open sidebar · Interactive · Allow All · / commands     Claude Sonnet 5.5"];
   assert.equal(copilotInputIsReady(prompt), true);
   assert.equal(copilotInputIsReady(prompt.map(x=>x.replace('Allow All','Manual'))), true);
+  // KAI-158, real footers of 1.0.121 at 42, 35 and 60 columns: a narrow pane drops the hints.
+  const narrow = (footer) => [...prompt.slice(0, 4), footer];
+  for (const footer of [" Interactive            Claude Sonnet 5.5", " Interactive       Claude Opus 5.5", " Interactive · Allow All  Claude Opus 5.5", " Interactive · Allow All · / commands      Claude Haiku 4.5"]) {
+    assert.equal(copilotInputIsReady(narrow(footer)), true, footer);
+    assert.equal(copilotInputIsReady(narrow(footer).map((x) => (x === "❯ " ? "❯ user draft" : x))), false, "a draft");
+    assert.equal(copilotInputIsReady([...narrow(footer), "Approve this command?"]), false, "something below the footer");
+  }
+  assert.equal(copilotInputIsReady(narrow("Interactive shells need your approval")), false, "a sentence is no footer");
   assert.equal(copilotInputIsReady(["Loading session…"]), false);
   assert.equal(copilotInputIsReady(["SessionInUseError: session is already in use"]), false);
   assert.equal(copilotInputIsReady([...prompt,"Do you trust this folder?", "1. Yes", "2. No"]), false);
@@ -921,7 +929,7 @@ test("add: resumes and Kimi launches are accepted; generic and every earlier ref
   const bare = await boot(t, { deliver: null });
   const other = await seed(bare.store);
   const live = await liveAgent(bare.store, other.task.task_id);
-  await assert.rejects(bare.add(kimiLaunch(other.task.task_id)), refused("A scheduled launch needs provider claude, codex, kimi, copilot, gemini, or antigravity: kairosd cannot deliver a first prompt to Kimi unattended."));
+  await assert.rejects(bare.add(kimiLaunch(other.task.task_id)), refused("A scheduled launch needs provider claude, codex, kimi, copilot, gemini, antigravity, openrouter, or opencode: kairosd cannot deliver a first prompt to Kimi unattended."));
   await assert.rejects(bare.add(resumeInput(other.task.task_id, live.agent_id)), (error) => error.error.code === "E_RESUME_NOT_AVAILABLE");
 });
 

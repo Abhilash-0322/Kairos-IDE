@@ -10,6 +10,7 @@ import { type Parsed, UsageError } from "./args.js";
 import type { Connection } from "./connect.js";
 import type { Endpoint } from "./endpoint.js";
 import { EXIT, type ExitCode } from "./errors.js";
+import { hostOf } from "./hosts.js";
 import { type Io, printResult } from "./render.js";
 import { runMutation, type RunOptions } from "./runner.js";
 
@@ -44,8 +45,12 @@ export function promptLine(row: Row): string {
   const command = /(?:^|\s)\$ (.+)$/.exec(detail)?.[1];
   return clip(command === undefined ? detail : `$ ${command}`, 200) + (row["truncated"] === true ? " (cut short on screen)" : "");
 }
-const line = (row: Row): string => joinDisplayParts([String(row["task_key"]), `${String(row["agent_id"])}${row["agent_title"] ? ` "${clip(String(row["agent_title"]), 40)}"` : ""}`, String(row["provider"]), promptLine(row)]);
-const unreadableLines = (body: Row): string[] => ((body["unreadable"] ?? []) as Row[]).map((u) => `unreadable  ${joinDisplayParts([String(u["task_key"]), String(u["agent_id"]), String(u["reason"])])}`);
+const hostParts = (row: Row): string[] => {
+  const host = hostOf(row);
+  return host === null ? [] : [`on ${host.label}`];
+};
+const line = (row: Row): string => joinDisplayParts([String(row["task_key"]), `${String(row["agent_id"])}${row["agent_title"] ? ` "${clip(String(row["agent_title"]), 40)}"` : ""}`, String(row["provider"]), ...hostParts(row), promptLine(row)]);
+const unreadableLines = (body: Row): string[] => ((body["unreadable"] ?? []) as Row[]).map((u) => `unreadable  ${joinDisplayParts([String(u["task_key"]), String(u["agent_id"]), ...hostParts(u), String(u["reason"])])}`);
 
 export function listLines(body: Row): string[] {
   const prompts = (body["prompts"] ?? []) as Row[];
@@ -84,14 +89,46 @@ async function filterOf(args: Parsed, endpoint: Endpoint, io: Io, deps: Approval
   }));
 }
 
+/**
+ * KAI-191: connected peers are now scanned and answered through kairosd (`owner.approval_*`), so
+ * only offline peer Macs still need an `elsewhere` hint.
+ */
+export async function elsewhereLines(c: Connection, filter: Row): Promise<string[]> {
+  const ids = (filter["agent_ids"] ?? []) as string[];
+  const byHost = new Map<string, { agents: string[]; reason: string | null }>();
+  const add = (label: string, agentId: string, reason: string | null) => {
+    const prev = byHost.get(label);
+    byHost.set(label, { agents: [...(prev?.agents ?? []), agentId], reason: prev?.reason ?? reason });
+  };
+  for (const id of ids) {
+    try {
+      const host = hostOf((await c.call("agent.get", { agent_id: id }))["agent"] as Row);
+      if (host !== null && !host.online) add(host.label, id, host.disabled_reason);
+    } catch { /* an unknown agent is kairosd's to report */ }
+  }
+  if (typeof filter["task_id"] === "string") {
+    try {
+      const agents = (((await c.call("task.get", { task_id: filter["task_id"] }))["task"] as Row)["agents"] ?? []) as Row[];
+      for (const agent of agents) {
+        const host = hostOf(agent);
+        if (host !== null && !host.online && agent["resolution"] == null && !ids.includes(String(agent["agent_id"]))) add(host.label, String(agent["agent_id"]), host.disabled_reason);
+      }
+    } catch { /* the task's own read failed; the scan above still answered */ }
+  }
+  return [...byHost].map(([label, { agents, reason }]) => `elsewhere   ${agents.length === 1 ? `${agents[0]} runs on ${label}` : `${agents.length} agents run on ${label}`} (${reason ?? `${label} offline`}); approvals are skipped until ${label} is back`);
+}
+
 export async function agentApprovals(argv: string[], io: Io, deps: ApprovalsDeps): Promise<ExitCode> {
   const args = deps.parse(argv, { value: ["task", "project"] });
   const endpoint = deps.endpointOf(args);
   const filter = await filterOf(args, endpoint, io, deps);
   if (typeof filter === "number") return filter;
-  const body = await deps.query(endpoint, io, (c) => c.call("approval.list", filter, ANSWER_TIMEOUT_MS));
-  if (typeof body === "number") return body;
-  io.out(args.has("json") ? `${JSON.stringify(body)}\n` : `${listLines(body).join("\n")}\n`);
+  const read = await deps.query(endpoint, io, async (c) => {
+    const body = await c.call("approval.list", filter, ANSWER_TIMEOUT_MS);
+    return { body, elsewhere: args.has("json") ? [] : await elsewhereLines(c, filter) };
+  });
+  if (typeof read === "number") return read;
+  io.out(args.has("json") ? `${JSON.stringify(read.body)}\n` : `${[...listLines(read.body), ...read.elsewhere].join("\n")}\n`);
   return EXIT.ok;
 }
 
@@ -110,6 +147,9 @@ export async function agentApprove(argv: string[], io: Io, deps: ApprovalsDeps):
   const filter = await filterOf(args, endpoint, io, deps);
   if (typeof filter === "number") return filter;
   const options = deps.runOptions(args, endpoint);
+  // KAI-193 L6: named agents another Mac runs are approved on that Mac; say so before the answer.
+  const elsewhere = named ? await deps.query(endpoint, io, (c) => elsewhereLines(c, filter)) : [];
+  if (Array.isArray(elsewhere) && elsewhere.length > 0) io.err(`${elsewhere.map((l) => l.replace("approvals on", "approve on")).join("\n")}\n`);
   const result = await runMutation("approval.answer", { ...filter, ...(scoped ? {} : { all: true }), choice: args.has("always") ? "always" : "once", ...(args.has("risky") ? { risky: true } : {}) },
     { ...options, timeoutMs: options.timeoutMs ?? ANSWER_TIMEOUT_MS });
   return printResult(io, result, args.has("json"), answerLines);

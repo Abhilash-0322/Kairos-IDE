@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { ksp } from "@kairos/ksp";
 import { parseDevices } from "@kairos/remote";
-import { LaunchDevicesMonitor, LOCAL_DEVICE_ID, REMOTE_NOT_READY, devicesView } from "../dist/launch-devices.js";
+import { LaunchDevicesMonitor, LOCAL_DEVICE_ID, LOCAL_OS, REMOTE_FOREIGN, REMOTE_NOT_READY, devicesView } from "../dist/launch-devices.js";
 import { startDaemon } from "../dist/daemon.js";
 import { socketPath } from "./helpers.mjs";
 
@@ -29,10 +29,21 @@ test("devicesView: this Mac first and launchable, desktops only, other devices e
   assert.equal(view.observed_at, NOW.toISOString());
 });
 
+test("devicesView: a Mac shared from another Tailscale account says so instead of pointing at Settings", () => {
+  const status = JSON.parse(STATUS);
+  const mini = status.Peer["nodekey:0000000000000000000000000000000000000000000000000000000000000002"];
+  Object.assign(mini, { UserID: 2000000000000002, Online: false, LastSeen: "2026-12-11T20:44:00Z", LastHandshake: "2026-12-11T21:29:44Z" });
+  const row = (now) => devicesView({ ...running(), tailnet: parseDevices(JSON.stringify(status), now.getTime()) }, "x", now).devices.find((d) => d.device_id === "nExample2CNTRL");
+  const live = row(NOW);
+  assert.deepEqual([live.online, live.launchable, live.reason], [true, false, REMOTE_FOREIGN]);
+  assert.equal(row(new Date("2026-12-11T21:40:00Z")).reason, "Offline");
+});
+
 test("devicesView: without Tailscale the list is this Mac alone, still launchable", () => {
   const view = devicesView({ state: "not_installed", note: "Tailscale is not installed; only this Mac is listed", tailnet: null }, "studio", NOW);
   assert.equal(view.devices.length, 1);
-  assert.deepEqual(view.devices[0], { device_id: LOCAL_DEVICE_ID, name: "studio", dns_name: null, os: "macOS", online: true, self: true, last_seen: null, launchable: true, reason: null });
+  assert.deepEqual(view.devices[0], { device_id: LOCAL_DEVICE_ID, name: "studio", dns_name: null, os: LOCAL_OS, online: true, self: true, last_seen: null, launchable: true, reason: null });
+  assert.equal(LOCAL_OS, { darwin: "macOS", win32: "windows", linux: "linux" }[process.platform] ?? process.platform, "this machine's own OS, not always macOS");
   assert.equal(view.tailscale.state, "not_installed");
 });
 

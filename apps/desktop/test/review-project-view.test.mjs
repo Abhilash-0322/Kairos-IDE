@@ -16,9 +16,11 @@ import { ScopeList } from "../dist/renderer/shell/ScopePicker.js";
 import { ProjectHeader } from "../dist/renderer/queue/ProjectHeader.js";
 import { taskView } from "./fake-bridge.mjs";
 import { FakeSurface, FakeTimers, MemoryStore, settle } from "./workbench-fakes.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const P = "p1";
-const tabs = (p = P) => [`branch:${p}`, `files:repository:${p}`, `docs:${p}`];
+// KAI-298: the Vault tab is the group's fourth.
+const tabs = (p = P) => [`branch:${p}`, `files:repository:${p}`, `docs:${p}`, `vault:${p}`];
 
 function setup(opts = {}) {
   const rail = { project: opts.project === undefined ? P : opts.project };
@@ -183,7 +185,7 @@ test("the headline says whether main matches origin", () => {
   assert.equal(fetchIsStale({ fetched_at_ms: null }, 0), true);
   assert.equal(fetchIsStale({ fetched_at_ms: 1_000 }, 30_000), false);
   assert.equal(fetchIsStale({ fetched_at_ms: 1_000 }, 70_000), true);
-  assert.match(describeRepoError({ code: "E_NOT_FOUND", details: { reason: "no_repository" } }), /no repository on this Mac/);
+  assert.match(describeRepoError({ code: "E_NOT_FOUND", details: { reason: "no_repository" } }), new RegExp(String.raw`no repository on this ${THIS_HOST}`));
   assert.match(describeRepoError({ code: "E_UNKNOWN_TYPE" }), /background service is older/);
 });
 
@@ -246,7 +248,7 @@ test("the search's rows: the active one is selected, the shown one says so", () 
   const element = ScopeList({ id: "x", options, active: 1, current: P, searching: false, onPick: (o) => picks.push(o.id), onActive() {} });
   const html = renderToStaticMarkup(element);
   assert.match(html, /id="x-1" role="option" aria-selected="true"/);
-  assert.match(html, /Kairos<\/span><span class="scope-hint">main branch, worktree, docs<\/span><span class="scope-hint">shown/);
+  assert.match(html, /Kairos<\/span><span class="scope-hint">main branch, worktree, docs, vault<\/span><span class="scope-hint">shown/);
   element.props.children[0][2].props.onClick();
   assert.deepEqual(picks, ["t2"]);
 });

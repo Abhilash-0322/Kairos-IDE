@@ -1,0 +1,35 @@
+/* KAI-352: Pane highlight › Liquid Metal. A soft silver light that seems to come from under the
+   pane: a halo filled with uneven patches of light and a trace of rainbow. The mask cuts the pane's
+   own box out, so nothing falls on it. The two layers turn against each other over minutes;
+   metal-drift.ts sets the angles, and stops for Reduce Motion. */
+@property --fq-metal-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --fq-metal-b { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+:root {
+  --fq-metal-1: hsl(220 4% 40%) 0%, hsl(220 4% 44%) 7.9%, hsl(320 0% 74%) 8.4%, hsl(220 4% 42%) 9.4%, hsl(220 4% 47%) 11.0%, hsl(265 0% 74%) 14.0%, hsl(220 4% 47%) 15.4%, hsl(220 4% 44%) 16.2%, hsl(150 0% 96%) 18.2%, hsl(220 4% 41%) 20.1%, hsl(220 4% 47%) 25.2%, hsl(20 0% 87%) 29.7%, hsl(220 4% 46%) 31.8%, hsl(220 4% 45%) 32.7%, hsl(320 16% 76%) 36.1%, hsl(220 4% 43%) 38.1%, hsl(220 4% 47%) 43.3%, hsl(150 0% 93%) 44.2%, hsl(220 4% 46%) 45.3%, hsl(220 4% 47%) 47.1%, hsl(20 0% 94%) 48.9%, hsl(220 4% 40%) 51.4%, hsl(220 4% 45%) 55.5%, hsl(20 0% 94%) 58.1%, hsl(220 4% 44%) 59.6%, hsl(220 4% 43%) 68.6%, hsl(265 16% 73%) 70.7%, hsl(220 4% 46%) 72.0%, hsl(220 4% 44%) 73.2%, hsl(265 0% 75%) 75.9%, hsl(220 4% 45%) 78.8%, hsl(220 4% 45%) 82.8%, hsl(200 16% 87%) 85.5%, hsl(220 4% 43%) 87.0%, hsl(220 4% 46%) 93.5%, hsl(150 16% 87%) 94.0%, hsl(220 4% 47%) 94.9%, hsl(220 4% 40%) 100%;
+  --fq-metal-2: hsl(220 4% 40%) 0%, hsl(220 4% 42%) 4.9%, hsl(150 16% 82%) 5.8%, hsl(220 4% 43%) 6.3%, hsl(220 4% 42%) 16.7%, hsl(150 16% 78%) 17.6%, hsl(220 4% 43%) 18.4%, hsl(220 4% 46%) 22.8%, hsl(20 16% 83%) 23.4%, hsl(220 4% 43%) 24.4%, hsl(220 4% 44%) 27.1%, hsl(20 16% 91%) 28.0%, hsl(220 4% 42%) 29.0%, hsl(220 4% 45%) 41.1%, hsl(265 0% 78%) 43.8%, hsl(220 4% 41%) 45.3%, hsl(220 4% 42%) 55.4%, hsl(320 0% 71%) 56.8%, hsl(220 4% 45%) 57.5%, hsl(220 4% 42%) 64.0%, hsl(48 0% 83%) 64.8%, hsl(220 4% 44%) 65.6%, hsl(220 4% 45%) 69.7%, hsl(20 16% 81%) 71.8%, hsl(220 4% 40%) 74.1%, hsl(220 4% 44%) 76.3%, hsl(200 16% 68%) 77.2%, hsl(220 4% 44%) 78.3%, hsl(220 4% 48%) 79.9%, hsl(150 16% 71%) 82.1%, hsl(220 4% 43%) 83.5%, hsl(220 4% 47%) 85.5%, hsl(320 16% 74%) 86.1%, hsl(220 4% 42%) 87.0%, hsl(220 4% 40%) 100%;
+}
+:root:not([data-outlines="on"]) .glow-preview[data-preview-style="liquid-metal"] .glow-preview-pane.focused::before,
+:root[data-glow-style="liquid-metal"]:not([data-outlines="on"]) :is(
+  .sv-tile.focused:not(.orchestrator),
+  .queue-rail .fq-card.selected:not(.drop-before),
+  .tm-node.selected,
+  .tm-card.selected,
+  .m-grid-tile.current,
+  .settings-page button.glow-style-option.on,
+  .settings-page button.bg-option.on,
+  .settings-page button.style-option.on
+)::before {
+  --fq-metal-a: inherit; --fq-metal-b: inherit;
+  content: ""; position: absolute; inset: -11px; padding: 5px; border: 6px solid transparent; pointer-events: none;
+  border-radius: 18px;
+  background:
+    conic-gradient(from var(--fq-metal-a) at 40% 45%, var(--fq-metal-1)) padding-box,
+    conic-gradient(from var(--fq-metal-b) at 64% 58%, var(--fq-metal-2)) padding-box;
+  background-blend-mode: soft-light, normal;
+  filter: blur(2.5px) brightness(var(--fq-metal-bright, 1));
+  opacity: var(--fq-metal-light, 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) border-box; -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) border-box;
+}
+:root[data-glow-style="liquid-metal"] .queue-rail .fq-card.selected::before { border-radius: calc(var(--fq-radius-card) + 11px); }
+.glow-style-chip.style-liquid-metal { box-shadow: 0 0 0 1px #c9cdd3, 0 0 5px 2px rgba(190, 196, 206, 0.7); }

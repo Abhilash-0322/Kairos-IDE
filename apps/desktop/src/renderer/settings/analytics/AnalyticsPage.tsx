@@ -10,6 +10,7 @@ import { Card, ComponentBars, DayBars, HBars, slotColor } from "./charts.js";
 import { compact, DEFAULT_RANGE, isRangeDays, localTimeZone, RANGE_OPTIONS, type RangeDays } from "./format.js";
 import { loadAnalyticsInput } from "./load.js";
 import { actualLabel, buildAnalytics, cachedLabel, callsLabel, dayHasTokens, type AnalyticsInput, type AnalyticsModel, type StepRow } from "./model.js";
+import { remoteHost } from "@kairos/domain/host";
 // analytics.css is loaded by styles.ts.
 
 export const SESSIONS_NOTE = "Per-agent usage needs the next kairosd update.";
@@ -35,12 +36,21 @@ export function AnalyticsPage(props: { bridge: KairosBridge; onClose: () => void
     return () => { live = false; };
   }, [props.bridge, opened]);
   const model = useMemo(() => buildAnalytics(input ?? emptyInput(opened.now, opened.timeZone)), [input, opened]);
-  return <AnalyticsView model={model} loading={input === null} range={range} onRange={setRange} onClose={props.onClose} />;
+  const exportSnapshot = input === null ? undefined : () => {
+    const blob = new Blob([JSON.stringify(input, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kairos-token-analytics-${new Date(input.now).toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  return <AnalyticsView model={model} loading={input === null} range={range} onRange={setRange} onClose={props.onClose} onExport={exportSnapshot} />;
 }
 
 const RANGE_CHOICES = RANGE_OPTIONS.map((n) => ({ value: String(n), label: n === 1 ? "1 day" : `${n} days` }));
 
-export function AnalyticsView(props: { model: AnalyticsModel; loading: boolean; range: RangeDays; onRange(next: RangeDays): void; onClose(): void }) {
+export function AnalyticsView(props: { model: AnalyticsModel; loading: boolean; range: RangeDays; onRange(next: RangeDays): void; onClose(): void; onExport?: (() => void) | undefined }) {
   const { model, range } = props;
   return (
     <div className="analytics-page" role="region" aria-label="Token analytics">
@@ -49,6 +59,9 @@ export function AnalyticsView(props: { model: AnalyticsModel; loading: boolean; 
         <h1>Token analytics</h1>
         {props.loading ? <span className="analytics-spinner" role="progressbar" aria-label="Loading" /> : null}
         <span className="analytics-spacer" />
+        {props.onExport !== undefined ? (
+          <button type="button" className="settings-btn" onClick={props.onExport}>Export JSON</button>
+        ) : null}
         <Segmented label="Range" value={String(range)} choices={RANGE_CHOICES}
           onChange={(next) => { const n = Number(next); if (isRangeDays(n)) props.onRange(n); }} />
       </header>
@@ -56,7 +69,7 @@ export function AnalyticsView(props: { model: AnalyticsModel; loading: boolean; 
         <div className="analytics-column">
           <Explanation />
           <p className="analytics-caption">
-            Snapshot taken when opened. Reopen to update. Days follow your Mac's time zone; 1 day means today. Calls show reported usage / attempts; attempts without reports may have failed or been stopped.
+            Snapshot taken when opened. Reopen to update. Days follow your {remoteHost()}'s time zone; 1 day means today. Calls show reported usage / attempts; attempts without reports may have failed or been stopped.
           </p>
           <SummaryTiles model={model} range={range} />
           <AgentDaily model={model} range={range} />
@@ -95,7 +108,7 @@ function Explanation() {
     <Card title="Where these numbers come from">
       <dl className="analytics-sources">
         <dt>Actual</dt>
-        <dd>Tokens the provider reported. Agent sessions come from Claude and Codex transcripts on this Mac; app steps come from each model call's usage report. Actual counts include cached tokens the model re-reads on every turn.</dd>
+        <dd>Tokens the provider reported. Agent sessions come from Claude and Codex transcripts on this {remoteHost()}; app steps come from each model call's usage report. Actual counts include cached tokens the model re-reads on every turn.</dd>
         <dt>Kairos text</dt>
         <dd>An estimate (characters ÷ 4) of only the text Kairos adds. It is one part of the actual input, so it is always smaller.</dd>
         <dt>CLI prompt &amp; other</dt>

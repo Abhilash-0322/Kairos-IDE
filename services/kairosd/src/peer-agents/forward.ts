@@ -9,6 +9,7 @@ import { kspError, kspRegistry, type KspErr } from "@kairos/ksp/ksp";
 import { failWith, KspFailure, type Handler, type HandlerRegistry, type RemoteGrant, type RequestContext } from "../ksp/handlers.js";
 import type { PeerLinks } from "../remote/peer/contract.js";
 import { offlineReason, type PeerHostState } from "./view.js";
+import { THIS_HOST, THIS_HOST_PLURAL } from "@kairos/domain/host";
 
 /** The part of L2's PeerHandle (remote/peer/contract.ts) this lane calls. */
 export interface PeerHandleLike {
@@ -84,8 +85,8 @@ export const FORWARDED_TYPES = [
  */
 export const TERMINAL_TYPES: ReadonlySet<string> = new Set(["session.attach", "terminal.snapshot", "terminal.resize", "lease.acquire"]);
 
-/** `owner.request`'s allowed types: the calls New Task makes for a launch placed on another Mac. */
-export const OWNER_REQUEST_TYPES: ReadonlySet<string> = new Set(["session.create", "task.update", "prompt.record", "task.get", "agent.get"]);
+/** `owner.request`'s allowed types: New Task's launch on another device, that device's Settings (KAI-306), and its update/drain controls (KAI-343). */
+export const OWNER_REQUEST_TYPES: ReadonlySet<string> = new Set(["session.create", "task.update", "prompt.record", "task.get", "agent.get", "settings.get", "settings.update", "install.status", "install.drain"]);
 
 export interface OwnerRouter {
   /** The owner of a mirrored record, or null when the record is this host's own (or unknown). */
@@ -119,7 +120,7 @@ export async function sendToOwner(router: OwnerRouter, hostId: string, type: str
   const hosts = await router.hosts();
   const now = router.now();
   const peer = router.links.peers().find((p) => p.hostId === hostId);
-  const host = hosts.get(hostId) ?? { host_id: hostId, label: peer?.label ?? "another Mac", online: peer !== undefined, last_seen: null };
+  const host = hosts.get(hostId) ?? { host_id: hostId, label: peer?.label ?? `another ${THIS_HOST}`, online: peer !== undefined, last_seen: null };
   if (peer === undefined) return failWith(unavailable(host, "offline", offlineReason(host, now)));
   try {
     // agent.update has remote_access null, so it is not peer-callable; a peer renames, resolves, or
@@ -141,13 +142,13 @@ export function forwarding(type: string, router: OwnerRouter): (inner: Handler) 
     const owner = await router.ownerOf(target);
     if (owner === null) return inner(request, body);
     // Only the agent sets its own status line, on the Mac that runs it (orchestrator, 2026-12-11).
-    if (type === "agent.activity") return failWith(kspError("E_ROLE_FORBIDDEN", "This agent runs on another Mac; only the agent sets its status line there"));
+    if (type === "agent.activity") return failWith(kspError("E_ROLE_FORBIDDEN", `This agent runs on another ${THIS_HOST}; only the agent sets its status line there`));
     if (TERMINAL_TYPES.has(type)) {
       const hosts = await router.hosts();
-      const host = hosts.get(owner) ?? { host_id: owner, label: "another Mac", online: false, last_seen: null };
+      const host = hosts.get(owner) ?? { host_id: owner, label: `another ${THIS_HOST}`, online: false, last_seen: null };
       if (!router.links.peers().some((p) => p.hostId === owner)) return failWith(unavailable(host, "offline", offlineReason(host, router.now())));
       if (router.relay?.active === true && request.socket != null) return router.relay.request(type, request.socket, body, owner);
-      return failWith(unavailable(host, "relay_unavailable", `This agent runs on ${host.label}; open its terminal on ${host.label} until this Mac can relay it`));
+      return failWith(unavailable(host, "relay_unavailable", `This agent runs on ${host.label}; open its terminal on ${host.label} until this ${THIS_HOST} can relay it`));
     }
     return sendToOwner(router, owner, type, body);
   };
@@ -158,7 +159,7 @@ export function installForwarding(handlers: HandlerRegistry, router: OwnerRouter
 }
 
 /** The grant a peer's request runs under: the same user, all projects, operate (M12's top level). */
-export const PEER_GRANT: RemoteGrant = { device_id: "peer", label: "another of your Macs", access: "operate", project_scope: "all" };
+export const PEER_GRANT: RemoteGrant = { device_id: "peer", label: `another of your ${THIS_HOST_PLURAL}`, access: "operate", project_scope: "all" };
 
 /**
  * The rows another of the user's Macs may call here: `"peer": true` in messages.json (orchestrator
@@ -170,6 +171,8 @@ export const PEER_SERVED_TYPES: ReadonlySet<string> = new Set([
   "attention.set", "attention.notice_file", "session.terminate", "session.resume",
   "schedule.add", "schedule.cancel", "schedule.retime",
   "session.attach", "terminal.snapshot", "terminal.resize", "lease.acquire",
+  "settings.get", "settings.update", // KAI-306: Settings on another device.
+  "install.status", "install.drain", // KAI-343: drain and update controls across devices.
 ]);
 
 /**
@@ -192,11 +195,38 @@ export function servePeers(handlers: HandlerRegistry): void {
  */
 export function registerOwnerAgentUpdate(handlers: HandlerRegistry, registry: ReturnType<typeof kspRegistry> = kspRegistry()): void {
   handlers.register("owner.agent_update", async (request, body) => {
-    if ((request.role as string) !== "peer") return failWith(kspError("E_ROLE_FORBIDDEN", "owner.agent_update is served only to another of your Macs"));
+    if ((request.role as string) !== "peer") return failWith(kspError("E_ROLE_FORBIDDEN", `owner.agent_update is served only to another of your ${THIS_HOST_PLURAL}`));
     const violation = registry.validateBody("agent.update", "request", body);
     if (violation !== null) return failWith(kspError("E_SCHEMA", "agent.update body does not match its schema", { pointer: violation.pointer, keyword: violation.keyword }));
     const entry = handlers.get("agent.update");
-    if (entry === undefined) return failWith(kspError("E_UNKNOWN_TYPE", "this Mac does not serve agent.update"));
+    if (entry === undefined) return failWith(kspError("E_UNKNOWN_TYPE", `this ${THIS_HOST} does not serve agent.update`));
     return entry.handler({ ...request, role: "desktop", remote: null }, body);
   }, { serial: true });
+}
+
+/**
+ * KAI-191: the owner side of `owner.approval_list` and `owner.approval_answer`. Another of the user's
+ * paired computers lists and answers open permission prompts on this computer's live agents. Served
+ * only on role peer; phones never reach either row (remote_access is null). Calls the captured local
+ * handlers directly, so a peer request can never fan back out.
+ */
+export function registerOwnerApprovals(
+  handlers: HandlerRegistry,
+  local: { list?: Handler | undefined; answer?: Handler | undefined },
+  registry: ReturnType<typeof kspRegistry> = kspRegistry(),
+): void {
+  handlers.register("owner.approval_list", async (request, body) => {
+    if ((request.role as string) !== "peer") return failWith(kspError("E_ROLE_FORBIDDEN", `owner.approval_list is served only to another of your ${THIS_HOST_PLURAL}`));
+    const violation = registry.validateBody("approval.list", "request", body);
+    if (violation !== null) return failWith(kspError("E_SCHEMA", "approval.list body does not match its schema", { pointer: violation.pointer, keyword: violation.keyword }));
+    if (local.list === undefined) return failWith(kspError("E_UNKNOWN_TYPE", `this ${THIS_HOST} does not serve approval.list`));
+    return local.list({ ...request, role: "cli", remote: null }, body);
+  });
+  handlers.register("owner.approval_answer", async (request, body) => {
+    if ((request.role as string) !== "peer") return failWith(kspError("E_ROLE_FORBIDDEN", `owner.approval_answer is served only to another of your ${THIS_HOST_PLURAL}`));
+    const violation = registry.validateBody("approval.answer", "request", body);
+    if (violation !== null) return failWith(kspError("E_SCHEMA", "approval.answer body does not match its schema", { pointer: violation.pointer, keyword: violation.keyword }));
+    if (local.answer === undefined) return failWith(kspError("E_UNKNOWN_TYPE", `this ${THIS_HOST} does not serve approval.answer`));
+    return local.answer({ ...request, role: "cli", remote: null }, body);
+  });
 }

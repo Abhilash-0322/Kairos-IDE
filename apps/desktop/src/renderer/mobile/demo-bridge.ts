@@ -5,8 +5,9 @@
 import type { KairosBridge, TerminalPort } from "../bridge.js";
 import { BridgeError } from "../bridge.js";
 import { demoDiffs, demoOutputs, demoSchedules, demoSnapshot, demoTaskChat, type DemoSnapshot } from "./demo-data.js";
+import { remoteHost } from "@kairos/domain/host";
 
-export const DEMO_MESSAGE = "Demo data. To see your Mac, open Remote access in Kairos on the Mac, choose Pair a device, and scan the code.";
+export const demoMessage = (): string => `Demo data. To see your ${remoteHost()}, open Remote access in Kairos on the ${remoteHost()}, choose Pair a device, and scan the code.`;
 
 export function demoBridge(snapshot: DemoSnapshot = demoSnapshot()): KairosBridge & { demo: true } {
   const all = [...snapshot.tasks, ...snapshot.closed];
@@ -50,6 +51,8 @@ export function demoBridge(snapshot: DemoSnapshot = demoSnapshot()): KairosBridg
       if (file === undefined) throw new BridgeError("E_NOT_FOUND", `"${path}" did not change`);
       return { path, old_path: null, base_oid: diffs.list["base_oid"], ...file, binary: false, too_large: false };
     },
+    // KAI-327: New Task's worktree field (one real repository).
+    "project.repositories": (body) => ({ project_id: String(body["project_id"]), repositories: [{ repository_id: "01900000-0000-7000-8000-0000000000a1", path: "/Users/demo/Code/kairos" }], folder: "/Users/demo/Kairos/projects/demo/workspace" }),
     "qchat.get": (body) => demoTaskChat(String(body["conversation"] ?? "task:KAI-097").replace(/^task:/, "")),
   };
   return {
@@ -61,13 +64,13 @@ export function demoBridge(snapshot: DemoSnapshot = demoSnapshot()): KairosBridg
     ksp: {
       call: async (type, body) => {
         const read = reads[type];
-        if (read === undefined) throw new BridgeError("E_DEMO", DEMO_MESSAGE);
+        if (read === undefined) throw new BridgeError("E_DEMO", demoMessage());
         return read(body as Record<string, unknown>);
       },
       beginLoad: async () => ({ load_id: "demo-load", subscribed: true }),
       onEvent: () => () => {},
       openTerminal: async (): Promise<TerminalPort> => {
-        throw new BridgeError("E_DEMO", DEMO_MESSAGE);
+        throw new BridgeError("E_DEMO", demoMessage());
       },
     },
     security: { report: async () => ({ demo: true }) },

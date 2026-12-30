@@ -76,7 +76,7 @@ export interface ScheduleRow {
   /** KAI-156 (migration 0021): a launch window's length, and what a late fire does. */
   window_ms: number | null;
   on_late: ScheduleOnLate | null;
-  /** KAI-240 (migration 0031): who hears that a resume did not arrive, and when they did. */
+  /** KAI-240 (migration 0035): who hears that a resume did not arrive, and when they did. */
   sender_agent_id: string | null;
   sender_told_at: number | null;
 }
@@ -634,7 +634,9 @@ function list(db: DomainQueryDb, raw: unknown): { schedules: ScheduleView[]; run
     where.push("t.project_id = ?");
     args.push(q.project_id);
   }
-  const rows = db.all(`${VIEW_SQL} WHERE ${where.join(" AND ")} ORDER BY s.fire_at, s.id LIMIT ?`, ...args, q.limit + 1) as ScheduleView[];
+  // Order active schedules (pending, claimed) before terminal ones so LIMIT and the
+  // response byte budget never hide upcoming work behind old expired/completed rows.
+  const rows = db.all(`${VIEW_SQL} WHERE ${where.join(" AND ")} ORDER BY CASE WHEN s.state IN ('pending', 'claimed') THEN 0 ELSE 1 END, s.fire_at, s.id LIMIT ?`, ...args, q.limit + 1) as ScheduleView[];
   const runWhere: string[] = ["r.recorded_at >= ?"];
   const runArgs: unknown[] = [q.now - SCHEDULE_RETENTION_MS];
   if (q.task_id !== null) {

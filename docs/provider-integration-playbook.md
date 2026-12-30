@@ -1,6 +1,110 @@
-# Kairos Provider Integration Playbook — Native Agents, Contracts, and Verification
+# Provider Integration Checklist and Playbook: How to Add a New Agent Provider to Kairos
 
 Created for KAI-148 (GitHub Copilot), 2026-12-04. Reuse this checklist for every new provider. This is the reusable process and corrections register; provider acceptance is tracked separately. First case study: [GitHub Copilot Native Integration Plan and Evidence](evidence/copilot-native-integration-plan.md). Second: [Google Gemini CLI Native Integration Plan and Evidence](evidence/gemini-native-integration-plan.md) (KAI-218).
+
+**Start with the [step-by-step checklist](#step-by-step-checklist).** The later sections hold the details behind each step.
+
+## Step-by-step checklist
+
+Copy this list into the new provider's plan document and tick each box there, with its evidence. Every box needs a result: done, "already generic" with proof, or "not supported" with the reason. Steps 1 and 2 come first because the rest uses their findings; steps 3 to 7 can run in parallel.
+
+### 1. Prepare
+
+- [ ] Create the provider's plan and evidence document (`docs/evidence/<provider>-native-integration-plan.md`) and record the request and success criteria.
+- [ ] Record the CLI version, OS, install path, and how the CLI updates itself.
+- [ ] Ask which account or plan the owner has. Decide what can be tested live and what needs a local stub with a scratch `HOME`.
+- [ ] Read the CLI's help and vendor docs. Mark each capability as tested, documented only, or unknown.
+
+### 2. Launch adapter
+
+- [ ] Add the adapter and a reviewed manifest entry with a closed version range. An unreviewed version must be refused with a clear message.
+- [ ] Find the installed binary under the coordinator's own `PATH`, not only the user's shell.
+- [ ] Launch in a fresh managed worktree without stopping at a folder-trust or first-run question.
+- [ ] Send the first prompt exactly once, including one that starts with a dash.
+- [ ] Resume the exact conversation without replaying the first prompt.
+- [ ] Map every permission mode, and reject flags that Kairos owns or has not reviewed.
+
+### 3. Instructions and project data
+
+Details: [Instruction delivery check](#instruction-delivery-check).
+
+- [ ] Kairos rules and the task and agent IDs reach the model.
+- [ ] User, project and task facts reach the model.
+- [ ] The engineering or orchestrator contract, matching the agent's role, reaches the model.
+- [ ] The user's global instructions reach the model from the provider's own global file.
+- [ ] The repository's own instruction files still load beside the Kairos context.
+- [ ] Context longer than the provider's size limit arrives whole, to its last line.
+- [ ] A resumed agent gets the current context, and no outdated copy stays beside it.
+- [ ] The live comparison against an existing provider passes, and real agents are seen following the rules.
+
+### 4. Status, messages and lifecycle
+
+- [ ] Working, waiting for approval, asking a question, and idle each show correctly.
+- [ ] The idle state at startup is not read as a finished turn. Test `--exit-when-done` several times: the reply must arrive before the session closes.
+- [ ] Typed and scheduled messages arrive exactly once.
+- [ ] Approval prompts are read in full, or marked as cut off, and can be answered from Kairos.
+- [ ] Pause, resume, terminate, crash and restart recovery work. Pausing never accepts an open approval.
+
+### 5. App and command line
+
+- [ ] New Task, New Agent, relaunch and schedules offer the provider, with its real model and effort lists.
+- [ ] Name, icon and labels are right everywhere; no raw provider ID shows.
+- [ ] Settings covers sign-in state, permissions, provider order and the built-in prompt list.
+- [ ] CLI commands, help and `docs/usage-cli.md` include the provider.
+- [ ] Every protocol schema that lists providers includes it.
+
+### 6. Kairos's own agents and usage
+
+- [ ] QChat Orchestrator, app assistant, watcher and automatic backup switching work with the provider.
+- [ ] Internal model agents (placement, extraction, activity, contracts) either support it or safely skip it.
+- [ ] Usage, limits and reports are attributed to it, and unknown values stay unknown.
+
+### 7. Terminal and phone
+
+- [ ] Every row of [Terminal, phone and message checks](#terminal-phone-and-message-checks) has a result at phone width.
+
+### 8. Verify and deliver
+
+- [ ] Every row of the [coverage matrix](#coverage-matrix) has evidence.
+- [ ] Focused tests and `pnpm run ci:quick` pass, and another reviewer has checked the evidence.
+- [ ] Live verification passes on the real CLI. See [Live verification and delivery](#live-verification-and-delivery).
+- [ ] The change is merged and installed, and a live agent from the installed app passes step 3 again.
+- [ ] New lessons are in the [corrections register](#corrections-and-lessons-register), and this document is mirrored and republished. See [Durable publication](#durable-publication).
+
+**After a provider CLI upgrade:** repeat steps 2, 3, 4 and 7 before widening the version range.
+
+## Instruction delivery check
+
+An agent gets its instructions from separate sources, and each can fail alone. In December 2026 Antigravity received everything Kairos sends but not the user's global instructions, because nobody had created its global file.
+
+| Source | Who delivers it | What to check |
+|---|---|---|
+| Kairos context: rules, IDs, facts and contract | Kairos, on every launch | The text sent to the provider matches `kairos-context.md` in the agent's runtime folder |
+| The user's global instructions | The provider CLI, from its own global file. Kairos does not create or sync these | The file exists and matches the user's other copies |
+| The repository's instruction files | The provider CLI | They still load, and Kairos did not change them |
+
+Known global files:
+
+| Provider | Global file |
+|---|---|
+| Claude Code | `~/.claude/CLAUDE.md` |
+| Codex | `~/.codex/AGENTS.md` |
+| Copilot | `~/.copilot/copilot-instructions.md` |
+| Kimi | `~/.kimi-code/AGENTS.md` |
+| Antigravity | `~/.gemini/GEMINI.md` (loading checked on 1.6.0) |
+| Gemini CLI | `~/.gemini/GEMINI.md`, shared with Antigravity (not checked live) |
+| OpenRouter (Ori) | `~/.ori/AGENTS.md` (checked against stub on 0.20.3; `~/.ori/CLAUDE.md` only when absent; cut near 64 KiB) |
+| OpenCode | `$XDG_CONFIG_HOME/opencode/AGENTS.md` (default `~/.config/opencode/AGENTS.md`, checked live on 2.6.6; `~/.opencode/AGENTS.md` ignored; falls back to `~/.claude/CLAUDE.md`) |
+| Grok Build | `~/.grok/AGENTS.md` (also loads `~/.claude/CLAUDE.md` and `~/.cursor/AGENTS.md` by default; do not duplicate identical copy unless `GROK_CLAUDE_AGENTS_ENABLED=0`) |
+| Cursor Agent CLI | None qualified on 2026.12.15 (`~/.cursor/AGENTS.md` and `~/.cursor/rules/global.mdc` both absent in TLS/protobuf capture; repo `AGENTS.md`, `CLAUDE.md`, and `.cursor/rules/*.mdc` load) |
+
+For a new provider, find the file it really loads: put a different marker in each candidate path under a scratch `HOME`, then see which markers reach the request. Create the user's real file only with their approval, and never overwrite an existing one.
+
+**Live test.** Launch the new provider and one that already works on the same task, each in an empty scratch folder. Use `--exit-when-idle 1`, and give both this prompt:
+
+> Do not use any tools and do not open any file. Answer only from the instructions already in your context: 1) your Kairos task key and agent ID; 2) the facts under "User"; 3) how many facts are under "Project", and the first one word for word; 4) the facts under "Task"; 5) the headings of the engineering contract; 6) the title and first line of your global instructions, or "none".
+
+It passes when both answers match each other and the launch context (the agent ID differs), no tool was used, and answer 6 is not "none". A reply proves delivery, not obedience: also check in a few real agents that they opened the task's `plan.md` and started no in-process sub-agents.
 
 ## Authority and terminology
 
@@ -44,7 +148,7 @@ Paths are audit entry points, not an exhaustive frozen file list. Re-discover cu
 | Discovery and registration | `services/kairosd/src/launch/{resolve-binary,runtime,pipeline,provision,module}.ts`, provider bindings | Installed binary discovery, absolute override, missing binary, alias exclusion, prepared runtime facts |
 | Workspace and capsule | daemon `launch/{project-workspace,pipeline,context}.ts`, `placement/`, `packages/git/` | Correct task/project/agent/runtime identity and worktree; durable replay does not duplicate spawn |
 | Context and signed contracts | daemon `development/tools/{launch,service,contracts}.ts`, domain development contract/brief code, context selection | Engineering/orchestrator contracts, phase, scoped facts, task-folder/CLI brief; unsigned or revoked contracts excluded |
-| Instruction files and customizations | `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, provider instruction directories, skills, custom agents and MCP sources | Actual discovery/precedence, user files preserved, generated Kairos context outside writable worktrees where required; no unintended hook/plugin activation |
+| Instruction files and customizations | `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, provider instruction directories, skills, custom agents and MCP sources | Every row of the [Instruction delivery check](#instruction-delivery-check), including the user's global file. Actual discovery/precedence, user files preserved, generated Kairos context outside writable worktrees where required; no unintended hook/plugin activation |
 | Protocol and codecs | `packages/ksp/schema/ksp/v1/`, generation scripts, fixtures, browser/native consumers | Round-trip settings/session/schedule messages; regenerate types; change only real constraints, not every provider-name comment |
 | CLI and documentation | `apps/cli/src/{cli,bodies,schedule}.ts`, `docs/usage-cli.md` | Task/placement launches, first prompt, role, resume, terminate, errors and help; first prompt never replays |
 | Desktop launch and identity | renderer `launch-options.ts`, queue sheets, `AgentPane.tsx`, labels/icons, domain `agent-fields.ts` | New Task/New Agent, advanced options, relaunch, model/effort choices and remembered selection; the CLI's own model list as a source in kairosd's `model-catalog.ts` (KAI-242) |
@@ -55,21 +159,48 @@ Paths are audit entry points, not an exhaustive frozen file list. Re-discover cu
 | Lifecycle and identity | Adapter normalization, providers hook clients, daemon launch tokens, observation consumers | Runtime-token and epoch checks, exact conversation binding, source/expiry, parent/subagent isolation, malformed events and hook loss |
 | Prompt capture and activity | daemon `context/capture-feed.ts`, `core-agents/{prompt-log,activity}.ts`, context capture | Initial and typed prompts exactly once; capture overrides; no prompt contents in analytics or general observations |
 | Scheduler | domain `schedule/rules.ts`, daemon `schedule/{service,deliver}.ts`, CLI and desktop scheduling | Launch/first prompt, exact-session resume, readiness/approval, deadlines, writer lease, no retry after ambiguous write; app-closed operation |
-| Internal Kairos model agents | daemon `core-agents/{settings,model-call}.ts`, development host/contracts/steward, renderer harness core-agent/model settings and API | Placement, extraction, activity, contract generation and steward; tool-free structured output, parsing/refusal/auth failure, usage; preserve defaults |
+| Internal Kairos model agents | daemon `core-agents/{settings,model-call,fallback}.ts`, development host/contracts/steward, renderer harness core-agent/model settings and API | Placement, extraction, activity, contract generation and steward; tool-free structured output, parsing/refusal/auth failure, usage; preserve defaults. Non-core providers in `models.provider_order` must be safely ignored by tool-free core agents |
+| QChat Orchestrator, Watcher and provider fallback | domain `qchat.ts` (`QCHAT_PROVIDERS`, defaults, `qchatLiveLines`), daemon `qchat/{command,service,store,copilot-gateway}.ts`, `launch/resolve-binary.ts` (`providerProgram`), `core-agents/{settings,fallback}.ts`, KSP `qchat.schema.json` & `context.schema.json`, CLI `apps/cli/src/cli.ts` (`QCHAT_PROVIDERS`), desktop `harness-qchat.tsx`, `harness-provider-order.tsx`, `QChatPanel.tsx`, `qchat/model.ts` | Required for every new provider (including future Grok, OpenRouter, etc.): qualify non-interactive prompt mode live (`stream-json`/JSON events, final reply, usage, live tool/command lines, leading-dash prompt, workspace trust, prompt-mode permission flags, binary alias resolution via `providerProgram`, restart recovery in `store.ts`); add provider to `QCHAT_PROVIDERS`, Settings › Harness Configs › QChat Orchestrator, QChat App assistant, QChat panel menus, Provider order (`models.provider_order`), and CLI handoff allowlist; verify automatic backup-chain switching through `models.provider_order` with shared `ProviderCooldowns` on limit, exit-0 quota refusal, error, or missing binary, updating live `turn_provider` and honoring Stop/Clear |
 | Analytics and reports | analytics provider/accounting/aggregate/session/transcript code, daemon usage and report readers, renderer analytics | Provider/model/session attribution, reported versus estimated counts, cache semantics, deduplication and late corrections; unknown stays unknown |
-| Terminal and remote/mobile | terminal conformance corpus, desktop agent/mobile code, `apps/remote-web/`, `packages/remote/` | Resize/restore/attach/reconnect, shared provider rendering and controls |
+| Terminal and remote/mobile | terminal conformance corpus, desktop agent/mobile code, `apps/remote-web/`, `packages/remote/` | Resize/restore/attach/reconnect, shared provider rendering and controls; every row of [Terminal, phone and message checks](#terminal-phone-and-message-checks) |
 | Attention and cleanup | Lifecycle/attention consumers, termination and workspace cleanup | Questions versus approvals versus turn end, auth errors, crashes and recovery; exit is not completion; provider background tools release workspaces |
 | Documentation and discovery | Master/module docs when behavior changes, CLI guide, this playbook, provider evidence, project mirrors/library | Fresh agent can repeat the process; evidence links to reviewed commit and installed build |
 
 Useful discovery commands:
 
 ```sh
-rg -n 'claude|codex|kimi|copilot|gemini|antigravity|CoreProvider|LaunchProfile|PERMISSION_PROVIDERS|SCHEDULED_LAUNCH_PROVIDERS' packages services apps docs
+rg -n 'claude|codex|kimi|copilot|gemini|antigravity|CoreProvider|QCHAT_PROVIDERS|LaunchProfile|PERMISSION_PROVIDERS|SCHEDULED_LAUNCH_PROVIDERS' packages services apps docs
 rg -n '"codex"' packages/ksp/schema  # every provider enum, one value per line included
 rg --files --hidden -g AGENTS.md -g '!node_modules' -g '!.git' -g '!.worktrees'
 ```
 
 Also inspect case variants and dynamic registries. Discover filenames before using globs. A codec may be provider-neutral; document that finding instead of adding unnecessary protocol branches.
+
+## Terminal, phone and message checks
+
+Added for KAI-158 (2026-12-17), after Copilot showed on the iPhone as one small screen that would not scroll. Each row is a way a provider's terminal UI broke the phone or message delivery. Check every row for each new provider, including CLIs that reach many models through one service (an OpenRouter-style CLI), and again after a CLI upgrade. Record the result per row in the provider's evidence: the CLI version, the pane size, and what you saw.
+
+Test on the real phone screen, not only on the Mac: the phone pane is about 40 to 60 columns wide, so the narrow-width layouts below only appear there. A quick way that needs no phone: render the mobile agent screen (`apps/desktop/src/renderer/mobile/AgentScreen.tsx`) in headless Chrome at iPhone size, with a stand-in bridge whose terminal is the live CLI in node-pty, and take screenshots. Use made-up prompts; never paste real transcripts into fixtures or evidence.
+
+| Check | What went wrong (provider, version) | How to verify |
+|---|---|---|
+| Which screen buffer the CLI draws on | Copilot 1.0.121, Codex 0.177.4 and Kimi 2.10.1 draw their whole UI on the alternate screen (`ESC[?1049h`), which keeps no scrollback. On the phone they showed one screen height and nothing above it. Claude and Antigravity 1.5.30 and 1.6.0 use the normal buffer and scroll as usual | Record `?1049h`, mouse modes (`?1000`/`?1002`/`?1003`, `?1006` SGR) and synchronized output (`?2026`) from a raw capture. An alternate-screen CLI needs the phone's **Show earlier output** path (`terminal-alt-history.ts`) |
+| Earlier output on an alternate-screen CLI | The phone loads earlier output by sending wheel-up reports and joining the frames the CLI redraws, then scrolls back down. It needs SGR mouse reporting and a wheel that scrolls the transcript | Tap **Show earlier output** until the first message shows; the text must appear once, in order, and the agent's screen must come back as it was. Repeat while the agent is writing |
+| Rows that stay put while scrolled | Codex and Kimi pin the current prompt on the first row while scrolled. Copilot keeps a 2-row tab bar and lays "Jump to latest ↓" over the last transcript row. Copilot and Kimi draw a scrollbar glyph in the last column, which the phone read as box art, so no line wrapped | List every fixed row, column and overlay. The joined history must not repeat them or let them overwrite text; add a test in `apps/desktop/test/terminal-alt-history.test.mjs` with a simulated screen, not real text |
+| Whole frames | Copilot, Codex, Kimi and Antigravity wrap each redraw in `ESC[?2026h` … `ESC[?2026l`. Reading the screen mid-frame mixes two frames | Capture only at the end of a synchronized update; check a CLI that does not use `?2026` separately |
+| Wrapping on a narrow pane | The phone joins rows the CLI wrapped itself. Copilot sets a prompt's time at the right edge of its first row ("…   16:46"); the empty prompt's dim hint (Codex's "Ask Codex to do anything", Antigravity's mode hint) showed on the phone as a draft typed on the Mac; nested list markers such as "• 1. " | Read the 40 to 60 column screenshots: no time inside a sentence, no hint shown as a draft, list items keep their indent, and the prompt row is not joined into the answer. Add a `terminal-reflow.test.mjs` case for each new layout |
+| Short screens | With a few lines of output the text sat at the top of the phone and the prompt in mid-screen | The prompt and footer stay at the bottom like on the Mac |
+| Ready for input at the phone's width | At narrow widths Copilot's footer is one row that begins `Interactive` (or `← open sidebar · Interactive`). kairosd's readiness check only knew the wide footer, so scheduled messages waited | Check the readiness rule in `services/kairosd/src/schedule/deliver.ts` at the narrowest and widest widths, with a test in `schedule-delivery.test.mjs` |
+| Sending a message | Text typed and Enter 120 ms later stayed in Kimi's box (twice). Text and Enter in one write read as a paste in Gemini | Send what kairosd sends: bracketed paste, 400 ms, then Enter (`agent-message.ts` on the phone, `deliver.ts` for schedules). Check that the message is sent, not left in the box, at least three times |
+| Completion pop-ups | A message ending in `@word` was not sent by Codex or Antigravity: Enter picked a file from the `@` pop-up. A trailing space fixed it | Send messages ending in `@word`, `/word`, `#word` and `!word`; each must be sent as typed. Add any new trigger to `bracketedPaste` |
+| Slash and shell commands | The phone types a one-line `/` or `!` command as keys instead of pasting it, so the CLI's command handling sees it. Tested with Copilot, Kimi, Antigravity (`/help`) and Codex 0.177.4, which has no `/help` and answers `/status` | Send `/help` and a `!` command from the phone in a fresh session with an empty prompt |
+| Open dialogs | Enter from a phone message picks a dialog's default answer. Claude's folder-trust dialog defaults to "No, exit" and quits | While a permission dialog is open the phone accepts only an option's number (`parseApprovalDialog`). Trust and sign-in dialogs are not recognised yet: record each provider's dialogs and their defaults |
+| Terminal query replies | Since a 2026-12-17 restart, three live Copilot prompts held a stray `[?2`; a lone `ESC[?2` written to Copilot reproduces it. The sender is not known yet | Write each query the CLI sends at start (device attributes, `DECRQM`, OSC colour queries) into a capture and check that the replies arrive whole. A prompt that is not empty also blocks message delivery |
+| Keyboard ownership | Loading earlier output and sending both take the keyboard from the Mac (writer lease, only on a person's act) | Check the Mac can take it back, and that nothing on the phone takes it without a tap |
+| Display names | The phone showed raw IDs ("copilot") | Every visible label uses the display name (`cliLabel`) |
+| Quota and account errors | Copilot answers "You have exceeded your monthly quota" as a transcript line and goes back to an empty prompt | Check what Kairos shows for the provider's quota, sign-in and plan errors; the attention row above covers whether one is raised |
+
+Live runs use the owner's real CLI accounts. Before each key, read the screen: Enter in a first-run, trust or sign-in dialog changes the user's own CLI settings (see the 2026-12-17 register row). Run first-run checks with a scratch `HOME`.
 
 ## Live verification and delivery
 
@@ -103,7 +234,7 @@ Version this file as `docs/provider-integration-playbook.md`, mirror it into the
 kairos library document /absolute/project/provider-integration-playbook.md --name provider-integration-playbook.md --role guide --task KAI-148 --project-wide
 kairos library document /absolute/project/copilot-native-integration-plan.md --name copilot-native-integration-plan.md --role plan --task KAI-148 --project-wide
 kairos library commit evidence/copilot-native-integration-audit.md --file /absolute/task/evidence/copilot-native-integration-audit.md --kind evidence --retention pinned --task KAI-148 --project-wide
-kairos library link /absolute/project/provider-integration-playbook.md --label "Provider Integration Playbook — Native Agents and Contracts" --task KAI-148 --project-wide
+kairos library link /absolute/project/provider-integration-playbook.md --label "Provider Integration Checklist: how to add a new agent provider" --task KAI-148 --project-wide
 kairos library list --task KAI-148 --verify
 ```
 
@@ -111,7 +242,7 @@ Paths above are placeholders. Add repository/vendor links and update the project
 
 ## Corrections and lessons register
 
-Every later correction gets: date, faithful user request, missed connection, cause, changed files, evidence/commit and new checklist rule. Distinguish a proposed fix from a verified one. Mirror and republish after changes. Update master/decision docs when an approved correction changes ratified behavior.
+Every later correction gets: date, faithful user request, missed connection, cause, changed files, evidence/commit and new checklist rule. Distinguish a proposed fix from a verified one. Mirror and republish after changes, and add a box to the [checklist](#step-by-step-checklist) when the lesson applies to every provider. Update master/decision docs when an approved correction changes ratified behavior.
 
 | Date / origin | Finding and process change | State |
 |---|---|---|
@@ -155,3 +286,14 @@ Every later correction gets: date, faithful user request, missed connection, cau
 | 2026-12-15, hooks without a per-run switch (KAI-218) | Antigravity's `--settings` rejects `hooks`, so lifecycle hooks would need a file in the user's home or the worktree | Look for any other per-run command the CLI runs on a state change. Antigravity's `statusLine` command gets the state and conversation ID as JSON, so the shared hook client reports from there. |
 | 2026-12-15, hidden command rows (KAI-218) | Antigravity shows four rows of a long command, then "(N lines hidden)"; the hidden rows held an `rm -rf`, and the approval reader called the prompt complete | Capture each provider's dialogs with a long command and a narrow pane. Anything the provider cuts must set `truncated`. |
 | 2026-12-15, instruction size caps (KAI-218) | Antigravity silently cuts a rule file at 24,000 bytes, below a full Kairos contract | Send a context longer than the CLI's documented cap and check that its last line reaches the model. Split it across files when the cap is per file. |
+| 2026-12-17, phone terminal (KAI-158) | The user reported that Copilot on the iPhone was small and would not scroll, and asked for Copilot, Kimi and Antigravity bugs to become checks for future providers. Copilot, Codex and Kimi draw on the alternate screen, so the phone had one screen of text and no history; the matrix row named only resize and attach | Added [Terminal, phone and message checks](#terminal-phone-and-message-checks). The phone now loads earlier output on a tap, docks short screens and reflows Copilot's layouts; tested live with Copilot, Codex, Kimi and Antigravity |
+| 2026-12-17, phone messages (KAI-158) | The phone typed a message and Enter itself: Kimi kept it in the box, a final `@word` made Codex and Antigravity pick a file, and Enter could answer an open dialog | The phone sends kairosd's bytes (paste, 400 ms, Enter), adds a space after a final `@word` and accepts only an option's number while a permission dialog is open. Trust and sign-in dialogs remain open |
+| 2026-12-17, live test on the owner's account (KAI-158) | A scripted send typed Enter into Gemini CLI's trust and sign-in dialogs and set its sign-in type, which KAI-218 had cleared with the owner's approval | The setting was removed the same day. Rule: read the screen before every key in a live run, and run first-run checks with a scratch `HOME` |
+| 2026-12-17, open: stray `[?2` (KAI-158) | Three live Copilot prompts held `[?2`, which looks like a typed draft and blocks message delivery; a lone `ESC[?2` reproduces it | Not fixed; the sender is unknown. Check terminal query replies for every provider (table above) |
+| 2026-12-17, user correction: watcher options and backup switching (KAI-301) | The user reported that the watcher (QChat Orchestrator) had no options for Antigravity or Kimi, did not automatically switch down the Settings backup chain (`models.provider_order`) when the orchestrator's provider reached its limit or could not answer, and required every future provider (e.g., Grok, OpenRouter) to include watcher and fallback integration. Cause: `QCHAT_PROVIDERS`, `qchatCommand`, `qchatLiveLines`, `store.ts`, KSP `qchat.schema.json`/`context.schema.json`, `models.provider_order`, and desktop Settings/QChat menus stayed hardcoded to `claude`/`codex`/`copilot`, `QChatService` did not consume `models.provider_order` or shared `ProviderCooldowns`, and `daemon.ts` did not map `antigravity` to `agy` for QChat. Added `antigravity` (`agy --print=... --output-format stream-json --disable-slash-commands --settings ...`) and `kimi` (`kimi --prompt=... --output-format stream-json`, without `--auto`/`--yolo`/`--plan` which Kimi 2.10.1 rejects with `--prompt`, plus `KIMI_CODE_TRUST_WORKSPACE`/`KIMI_MODEL_THINKING_EFFORT`), wired QChat/Watcher fallback through `models.provider_order` + shared `ProviderCooldowns` (including exit-0 bare quota refusals), and added the dedicated **QChat Orchestrator, Watcher and provider fallback** coverage-matrix row above | Implemented in KAI-301; verified with unit, schema, renderer, daemon fallback, and live `agy`/`kimi` prompt-mode checks |
+| 2026-12-18, CLI upgrade (KAI-305) | Homebrew moved `agy` to 1.6.0 and every launch was refused. Requalifying found two saved settings new in 1.6 that break a Kairos pane (a shared server that outlives it, an Agent View that hides the prompt), and an older fault in 1.5.30 too: at an edit approval Esc does nothing, so the Enter after a pause's typed `/quit` accepted the edit | A 1.6 manifest entry with per-run overrides; a pause types the quit only at the prompt. Rules: on an upgrade, diff `--help` and the changelog, and test each new saved setting that changes how a session starts. For every dialog, try Kairos's interrupt and quit keys and check the file or command afterwards |
+| 2026-12-21, user correction: instructions in Antigravity (KAI-222) | The user reported that Antigravity seemed to get no project data or to ignore it, then asked for a findable checklist. A live comparison with Codex showed the Kairos context arrived whole; only the user's global instructions were missing, because no `~/.gemini/GEMINI.md` existed. This playbook named instruction files but had no check for the user's global one | File added and the live test repeated: all sections quoted. Added the [step-by-step checklist](#step-by-step-checklist) and the [Instruction delivery check](#instruction-delivery-check) |
+| 2026-12-21, open: early exit (KAI-222) | One of two Antigravity launches with `--exit-when-done` was closed about half a second after its prompt was sent, before any reply: the idle state at startup counted as a finished turn | Not fixed. Until then use `--exit-when-idle 1` in Antigravity tests |
+| 2026-12-21, open: outdated context after a resume (KAI-222) | Kairos gives each runtime a new context folder, and Antigravity 1.6.0 keeps the first launch's folder in the conversation. Over 12 stubbed launches and resumes the current context always arrived, with the first copy beside it | Not fixed. Emptying or removing the old file stopped it from loading in the same stub |
+| 2026-12-21, binary collision (`agent`) & install path (KAI-344) | Grok Build 1.0.116 and Cursor Agent CLI 2026.12.15-99da7c2 both install `~/.local/bin/agent` (Cursor overwrote Grok's symlink), and `/usr/local/bin/cursor` is the IDE launcher. OpenCode 2.6.6 installs to `~/.opencode/bin/opencode` (not `~/.local/bin`) | Grok resolves `grok`, Cursor resolves `cursor-agent` (never `agent`), OpenRouter resolves `ori`, and `resolve-binary.ts` adds `.opencode/bin` |
+| 2026-12-21, global instructions & macOS Keychain isolation (KAI-344) | Grok loads `~/.claude/CLAUDE.md` and `~/.cursor/AGENTS.md` by default (duplicating identical `~/.grok/AGENTS.md`). OpenCode loads `$XDG_CONFIG_HOME/opencode/AGENTS.md` (ignores `~/.opencode/AGENTS.md`) and requires `OPENCODE_CLI_CONFIG_CONTENT={"highlights":false}` so release notes don't swallow messages. Cursor ignores `--add-dir` `AGENTS.md` and both tested home global files, truncates `AGENTS.md` at 100 KiB (130 KB `.mdc` arrived intact), and uses macOS Keychain independently of `HOME` (`AGENT_CLI_CREDENTIAL_STORE=memory` isolates scratch runs). Ori keeps a background server alive past pane exit, reads prompt hints as drafts unless filtered in `input-draft.ts`, and requires UUID-shaped prompt event IDs | Recorded in all four `docs/evidence/*-native-integration-plan.md` docs; created `~/.ori/AGENTS.md` and `~/.config/opencode/AGENTS.md` only; kept Cursor `launch.supported=false` until reserved `.cursor/rules/kairos-runtime.mdc` symlink lifecycle lands |

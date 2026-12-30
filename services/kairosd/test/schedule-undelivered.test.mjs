@@ -1,7 +1,7 @@
 // KAI-240 (M8 section 3.7, Undelivered messages): a message's sender hears that it did not arrive.
 // The schedule service over real storage with an injected clock, and the teller over the same store
 // with a fake writer: one line for several, never a line about a line, restarts, a person or a gone
-// sender in the app, and migration 0031 on a database that already holds messages.
+// sender in the app, and migration 0035 on a database that already holds messages.
 import assert from "node:assert/strict";
 import { copyFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,7 +14,7 @@ import { createScheduleService } from "../dist/schedule/service.js";
 import { SCHEDULE_HANDLER_MODULE } from "../dist/schedule/store.js";
 import { UndeliveredTeller, undeliveredLine } from "../dist/schedule/undelivered.js";
 
-const MIGRATION = "0031-schedule-sender.sql";
+const MIGRATION = "0035-schedule-sender.sql";
 const T0 = Math.floor(Date.now() / 60_000) * 60_000;
 const MIN = 60_000;
 const SECRET = "the message text";
@@ -233,10 +233,10 @@ test("what is not reported: delivered and cancelled messages; a paired device ca
   assert.deepEqual((await f.rows()).map((r) => r.sender_agent_id).sort(), [a.id, null, null].sort(), "neither a device's nor an unknown session addresses an agent");
 });
 
-test("migration 0031 keeps old messages as they are, and nobody hears about them", timeout, async (t) => {
+test("migration 0035 keeps old messages as they are, and nobody hears about them", timeout, async (t) => {
   const shipped = readdirSync(DEFAULT_MIGRATIONS_DIR).filter((f) => /^\d{4}-.*\.sql$/.test(f)).sort();
   assert.ok(shipped.includes(MIGRATION));
-  const before = mkdtempSync(join(tmpdir(), "kairos-pre-0031-"));
+  const before = mkdtempSync(join(tmpdir(), "kairos-pre-0035-"));
   t.after(() => rmSync(before, { recursive: true, force: true }));
   for (const f of shipped.filter((name) => name < MIGRATION)) copyFileSync(join(DEFAULT_MIGRATIONS_DIR, f), join(before, f));
   const old = await openIdentityStore({ migrationsDir: before, modules: [SCHEDULE_HANDLER_MODULE] });

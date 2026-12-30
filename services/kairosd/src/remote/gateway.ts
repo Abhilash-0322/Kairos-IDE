@@ -17,8 +17,8 @@
 // an opaque origin and never shares the PWA's or the app's origin.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
-import { readFile, realpath } from "node:fs/promises";
-import { extname, join, sep } from "node:path";
+import { chmod, readFile, realpath, rm, stat } from "node:fs/promises";
+import { dirname, extname, join, sep } from "node:path";
 import { duplexPair, type Duplex } from "node:stream";
 import { FRAME_HEADER, SENT_LIMITS } from "@kairos/ksp/ksp";
 import type { RemoteGrant } from "../ksp/handlers.js";
@@ -27,6 +27,7 @@ import { canonicalJwk, publicJwk, randomToken, sameSecret, thumbprint, verifySig
 import { peerTicketMessage, verifyEs256 } from "./peer/crypto.js";
 import { deviceOf, type DeviceRecord, type RemoteStore } from "./store.js";
 import { CLOSE, KspFrameSplitter, WebSocketConnection, acceptKey, validKey } from "./websocket.js";
+import { THIS_HOST } from "@kairos/domain/host";
 
 /** Where the gateway is published right now; null while it is not (every request then gets 503). */
 export type Publication = { dnsName: string; httpsPort: number; ownerLogin: string | null; ownerOnly: boolean };
@@ -87,6 +88,12 @@ export type GatewayOptions = {
   canvasFrame?: (token: string) => Promise<CanvasFrameAnswer>;
   /** KAI-193: the peer service, when this kairosd has one (null or absent: no peer surface). */
   peer?: () => PeerGatewayHooks | null;
+  /**
+   * KAI-191 (M21 section 6.2): this gateway listens on a private socket that SSH carries, not behind
+   * Tailscale Serve. It answers only the peer surface (.well-known, /api/peer/* and a peer's /ksp),
+   * at this origin. File permissions replace the Tailscale filters; the host keys still decide.
+   */
+  peerOnly?: { origin: () => string | null };
 };
 
 const CSP = "default-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'";
@@ -215,6 +222,22 @@ export class RemoteGateway {
     return this.#port;
   }
 
+  /** KAI-191: listens on a Unix socket only this account can open. The folder must be private already. */
+  async listenPrivately(path: string): Promise<void> {
+    if (this.#options.peerOnly === undefined) throw new Error("only a peer-only gateway may listen on a private socket");
+    if (((await stat(dirname(path))).mode & 0o077) !== 0) throw new Error("the folder of the private socket must be mode 0700");
+    await rm(path, { force: true });
+    await new Promise<void>((resolve, reject) => {
+      this.#server.once("error", reject);
+      this.#server.listen(path, () => {
+        this.#server.off("error", reject);
+        resolve();
+      });
+    });
+    await chmod(path, 0o600);
+    this.#options.trace("remote.peer_socket.listening", {});
+  }
+
   /** Disable: every WebSocket closes with 1001, then the listener closes. */
   async close(): Promise<void> {
     for (const s of [...this.#sockets]) {
@@ -232,6 +255,7 @@ export class RemoteGateway {
 
   /** The origin a device signs (strategy section 6.4); null while unpublished. */
   origin(): string | null {
+    if (this.#options.peerOnly !== undefined) return this.#options.peerOnly.origin();
     const p = this.#options.publication();
     return p === null ? null : `https://${p.dnsName}:${p.httpsPort}`;
   }
@@ -265,6 +289,7 @@ export class RemoteGateway {
    * loopback (we bind 127.0.0.1), so X-Forwarded-Host from Serve is trusted for the host check.
    */
   #filter(req: IncomingMessage, write: boolean): { status: number; title: string; text: string } | null {
+    if (this.#options.peerOnly !== undefined) return this.#peerOnlyFilter(req, write);
     const p = this.#options.publication();
     if (p === null) return { status: 503, title: "Remote access is starting", text: "Kairos is not reachable on your tailnet yet. Try again in a moment." };
     const expected = `${p.dnsName}:${p.httpsPort}`;
@@ -276,10 +301,20 @@ export class RemoteGateway {
       return { status: 403, title: "Tailscale identity required", text: "This request did not come through Tailscale from a signed-in user (a tagged device or a public Funnel cannot reach Kairos)." };
     }
     if (p.ownerOnly && login !== p.ownerLogin) {
-      return { status: 403, title: "Not this Mac's owner", text: "Only the Tailscale account signed in on this Mac can reach Kairos. Turn on \"Allow other people on my tailnet\" in the Mac's Remote access settings to change that." };
+      return { status: 403, title: `Not this ${THIS_HOST}'s owner`, text: `Only the Tailscale account signed in on this ${THIS_HOST} can reach Kairos. Turn on "Allow other people on my tailnet" in the ${THIS_HOST}'s Remote access settings to change that.` };
     }
     const origin = req.headers.origin;
     if (write && origin !== `https://${expected}` && !isAppOrigin(origin)) return { status: 403, title: "Cross-site request refused", text: "Kairos accepts changes only from its own page." };
+    return null;
+  }
+
+  /** KAI-191: a private socket serves another Kairos, never a browser or a phone. */
+  #peerOnlyFilter(req: IncomingMessage, write: boolean): { status: number; title: string; text: string } | null {
+    const origin = this.origin();
+    if (origin === null) return { status: 503, title: "Sync is starting", text: `This ${THIS_HOST} is not ready to sync yet. Try again in a moment.` };
+    const path = new URL(req.url ?? "/", "http://gateway").pathname;
+    if (path !== "/.well-known/kairos" && path !== "/ksp" && !path.startsWith("/api/peer/")) return { status: 404, title: "Not found", text: "There is nothing at this address." };
+    if (write && req.headers.origin !== origin) return { status: 403, title: "Wrong address", text: "That request was made for another Kairos." };
     return null;
   }
 
@@ -333,7 +368,7 @@ export class RemoteGateway {
       }
       if (write && path.startsWith("/api/")) {
         const body = await this.#body(req);
-        const login = req.headers["tailscale-user-login"] as string;
+        const login = this.#options.peerOnly === undefined ? (req.headers["tailscale-user-login"] as string) : "ssh";
         if (path === "/api/pair") return this.#json(res, 200, await this.#pair(body, login));
         if (path === "/api/challenge") return this.#json(res, 200, await this.#challenge(body));
         if (path === "/api/ticket") return this.#json(res, 200, await this.#ticket(body));
@@ -396,11 +431,12 @@ export class RemoteGateway {
     };
     const key = publicJwk(body["public_key_jwk"]);
     const label = typeof body["label"] === "string" ? body["label"].trim().slice(0, 64) : "";
+    const platform = typeof body["platform"] === "string" ? body["platform"].trim().toLowerCase() : null;
     if (typeof body["code"] !== "string" || key === null || label.length === 0) return fail(400, "E_PAIRING_INVALID", "send code, a P-256 public_key_jwk, and a label");
-    const outcome = await this.#options.store.pairComplete({ code: body["code"], public_key_jwk: canonicalJwk(key), key_thumbprint: thumbprint(key), label, tailscale_login: login, tailscale_node: null });
-    if (outcome.outcome === "invalid") return fail(400, "E_PAIRING_INVALID", "That code is not right. Check it on your Mac.");
+    const outcome = await this.#options.store.pairComplete({ code: body["code"], public_key_jwk: canonicalJwk(key), key_thumbprint: thumbprint(key), label, tailscale_login: login, tailscale_node: null, platform });
+    if (outcome.outcome === "invalid") return fail(400, "E_PAIRING_INVALID", `That code is not right. Check it on your ${THIS_HOST}.`);
     if (outcome.outcome === "expired") {
-      return fail(410, "E_PAIRING_EXPIRED", outcome.state === "burned" ? "Too many tries. Make a new code." : "This code expired. Make a new one on your Mac.");
+      return fail(410, "E_PAIRING_EXPIRED", outcome.state === "burned" ? "Too many tries. Make a new code." : `This code expired. Make a new one on your ${THIS_HOST}.`);
     }
     const device = deviceOf(outcome.device);
     this.#options.paired(device);
@@ -412,8 +448,8 @@ export class RemoteGateway {
   async #liveDevice(deviceId: unknown): Promise<DeviceRecord> {
     if (typeof deviceId !== "string") throw new HttpRefusal(400, "E_PAIRING_INVALID", "device_id is required");
     const device = await this.#options.device(deviceId);
-    if (device === null) throw new HttpRefusal(401, "E_PAIRING_INVALID", "this device is not paired; pair it again from your Mac");
-    if (device.revoked_at !== null) throw new HttpRefusal(401, "E_DEVICE_REVOKED", "This device's access was removed. Pair again from your Mac.");
+    if (device === null) throw new HttpRefusal(401, "E_PAIRING_INVALID", `this device is not paired; pair it again from your ${THIS_HOST}`);
+    if (device.revoked_at !== null) throw new HttpRefusal(401, "E_DEVICE_REVOKED", `This device's access was removed. Pair again from your ${THIS_HOST}.`);
     return device;
   }
 
@@ -464,7 +500,7 @@ export class RemoteGateway {
   async #peerRoute(path: string, body: Record<string, unknown>, login: string): Promise<object> {
     const hooks = this.#peerHooks();
     const origin = this.origin();
-    if (hooks === null || origin === null) throw new HttpRefusal(404, "E_NOT_FOUND", "sync is off on this Mac");
+    if (hooks === null || origin === null) throw new HttpRefusal(404, "E_NOT_FOUND", `sync is off on this ${THIS_HOST}`);
     if (path === "/api/peer/join") {
       const now = this.#now();
       if (this.#joinTries.count(now) >= this.#limits.pairFailuresPerMinute) throw new HttpRefusal(429, "E_TOO_MANY_REQUESTS", "too many join requests; wait a minute");
@@ -486,7 +522,7 @@ export class RemoteGateway {
     if (typeof hostId !== "string" || hostId.length === 0 || hostId.length > 64) throw new HttpRefusal(400, "E_INVALID_ARGUMENT", "host_id is required");
     const member = hooks.member(hostId);
     // One answer for unknown, unapproved, and revoked hosts: nothing past .well-known.
-    if (member === null) throw new HttpRefusal(401, "E_DEVICE_REVOKED", "this Mac is not an approved member of the peer set");
+    if (member === null) throw new HttpRefusal(401, "E_DEVICE_REVOKED", `this ${THIS_HOST} is not an approved member of the peer set`);
     const id = peerSocketId(hostId);
     this.#rate(id);
     if (path === "/api/peer/challenge") {
@@ -505,7 +541,7 @@ export class RemoteGateway {
       if (held === undefined || held.peer !== true || held.deviceId !== id || held.expires <= this.#now()) throw new HttpRefusal(401, "E_PAIRING_INVALID", "that challenge is unknown or expired; ask for a new one");
       if (!verifyEs256(member.publicKeyJwk, peerTicketMessage(origin, hostId, challenge), signature)) {
         this.#options.trace("remote.peer.bad_signature", { host: hostId });
-        throw new HttpRefusal(401, "E_PAIRING_INVALID", "the signature does not match this Mac's host key");
+        throw new HttpRefusal(401, "E_PAIRING_INVALID", `the signature does not match this ${THIS_HOST}'s host key`);
       }
       this.#prune(this.#tickets);
       const ticket = randomToken();

@@ -3,7 +3,7 @@
 import { execFile } from "node:child_process";
 import { posix, win32 } from "node:path";
 
-export type OpenRequest = { action: "open" | "reveal"; target: string };
+export type OpenRequest = { action: "open" | "reveal"; target: string; app?: string };
 export type OpenCommand = {
   file: string;
   args: string[];
@@ -14,8 +14,11 @@ export type OpenCommand = {
 };
 
 /** The program and arguments that open or reveal `target`, an absolute path or a URL. */
-export function openCommand({ action, target }: OpenRequest, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): OpenCommand {
-  if (platform === "darwin") return { file: "/usr/bin/open", args: action === "reveal" ? ["-R", target] : [target], verbatim: false, ignoreExitCode: false };
+export function openCommand({ action, target, app }: OpenRequest, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): OpenCommand {
+  if (platform === "darwin") {
+    if (action === "reveal") return { file: "/usr/bin/open", args: ["-R", target], verbatim: false, ignoreExitCode: false };
+    return { file: "/usr/bin/open", args: app !== undefined ? ["-a", app, target] : [target], verbatim: false, ignoreExitCode: false };
+  }
   if (platform === "win32") {
     // `"` cannot be in a Windows path, and a URL has it percent-encoded; refuse it, because these arguments are passed as written.
     if (target.includes('"')) throw new Error("the path or address contains a quote");

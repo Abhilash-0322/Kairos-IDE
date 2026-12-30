@@ -5,6 +5,7 @@
 import { delimiter } from "node:path";
 import { findGh, Gh, GitError, gitChildEnvironment } from "@kairos/git";
 import { candidateDirs, SYSTEM_DIRS } from "../../launch/resolve-binary.js";
+import { THIS_HOST_PLURAL } from "@kairos/domain/host";
 
 export type GithubAccount = {
   state: "signed_in" | "signed_out" | "missing" | "failed";
@@ -13,7 +14,7 @@ export type GithubAccount = {
   guidance: string | null;
 };
 
-export const SIGN_IN_GUIDANCE = "Sign in to GitHub: install the GitHub CLI (gh) if needed, then run `gh auth login` in Terminal, with the account your other Macs use.";
+export const SIGN_IN_GUIDANCE = `Sign in to GitHub: install the GitHub CLI (gh) if needed, then run \`gh auth login\` in Terminal, with the account your other ${THIS_HOST_PLURAL} use.`;
 const MISSING_GUIDANCE = "Sign in to GitHub: install the GitHub CLI (`brew install gh`), then run `gh auth login` in Terminal.";
 export const GITHUB_MAX_AGE_MS = 10 * 60_000;
 /** A failed or signed-out reading is retried sooner, so signing in shows up within a minute. */
@@ -28,18 +29,18 @@ export interface GithubSource {
  * gh found the way the project wizard's locateGh finds it: KAIROS_GH when set, else the folders
  * kairosd searches for provider CLIs (~/.local/bin, Homebrew, /usr/local/bin, ...) and then PATH.
  * A launchd kairosd's PATH is /usr/bin:/bin:/usr/sbin:/sbin, which never holds Homebrew's gh, so
- * searching PATH alone showed GitHub as missing on a signed-in Mac (KAI-193 drain 2).
+ * searching PATH alone showed GitHub as missing on a signed-in Mac (KAI-193 drain 2). Throws
+ * E_GH_MISSING when there is none.
  */
+export function kairosdGh(env: NodeJS.ProcessEnv = process.env, systemDirs: readonly string[] = SYSTEM_DIRS): Gh {
+  const raw = env as Record<string, string | undefined>;
+  const explicit = raw["KAIROS_GH"];
+  const ghPath = explicit !== undefined && explicit !== "" ? explicit : findGh({ ...raw, PATH: candidateDirs("gh", raw, systemDirs).join(delimiter) }, null);
+  return Gh.detect(gitChildEnvironment(raw, {}, env["SSH_AUTH_SOCK"] ?? null), ghPath);
+}
+
 export function ghGithubSource(env: NodeJS.ProcessEnv = process.env, cwd: string = process.env["HOME"] ?? "/", systemDirs: readonly string[] = SYSTEM_DIRS): GithubSource {
-  return {
-    async user() {
-      const raw = env as Record<string, string | undefined>;
-      const childEnv = gitChildEnvironment(raw, {}, env["SSH_AUTH_SOCK"] ?? null);
-      const explicit = raw["KAIROS_GH"];
-      const ghPath = explicit !== undefined && explicit !== "" ? explicit : findGh({ ...raw, PATH: candidateDirs("gh", raw, systemDirs).join(delimiter) }, null);
-      return Gh.detect(childEnv, ghPath).apiUser(cwd);
-    },
-  };
+  return { user: async () => kairosdGh(env, systemDirs).apiUser(cwd) };
 }
 
 export function accountOf(error: unknown): GithubAccount {

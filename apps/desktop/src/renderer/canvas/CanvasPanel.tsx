@@ -32,7 +32,8 @@ import type { CanvasAgentColumnArgs } from "./AgentColumn.js";
 
 type Selection = CanvasSelection | null;
 type EditorState = { edits: Record<string, unknown>[]; canUndo: boolean; canRedo: boolean; status: string; mode: "edit" | "interact"; ready: boolean };
-const EDITOR_IDLE: EditorState = { edits: [], canUndo: false, canRedo: false, status: "", mode: "edit", ready: false };
+/** A mockup opens in Interact, working as it will ship; Edit is a choice (KAI-334). */
+const EDITOR_IDLE: EditorState = { edits: [], canUndo: false, canRedo: false, status: "", mode: "interact", ready: false };
 
 /** KAI-119: the window's chosen canvas, so a restart reopens it. */
 export const CHOSEN_CANVAS_KEY = "kairos.canvas.chosen";
@@ -83,7 +84,7 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
   const restoreOnReady = useRef<Record<string, unknown>[] | null>(null);
   const editsRef = useRef<Record<string, unknown>[]>([]);
   const shownPage = useRef<CanvasArtifact | null>(null);
-  const modeRef = useRef<"edit" | "interact">("edit");
+  const modeRef = useRef<"edit" | "interact">(EDITOR_IDLE.mode);
   useEffect(() => { editsRef.current = editor.edits; modeRef.current = editor.mode; }, [editor.edits, editor.mode]);
   const summary = sessions?.find((s) => s.key === key) ?? null;
   // What is shown belongs to the chosen canvas; a stale load for another one is never shown.
@@ -261,7 +262,7 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
     }
   }, [preview, ref]);
 
-  // Place the preview over the stage; hide it whenever the panel is hidden.
+  // Place the preview over the stage; hide it whenever the panel is hidden or a page covers the workbench.
   const place = useCallback(() => {
     const el = stage.current;
     if (preview === undefined || el === null || key === null) return;
@@ -284,7 +285,12 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
     if (el === null) return;
     const rect = el.getBoundingClientRect();
     // KAI-174: the same page shown again (its tab came back to the front) starts clean: replay the unsent edits.
-    if (shownPage.current === artifact && editsRef.current.length > 0) restoreOnReady.current = editsRef.current;
+    // KAI-353: until the page answers again, nothing is selected in it and it cannot be exported.
+    if (shownPage.current === artifact) {
+      if (editsRef.current.length > 0) restoreOnReady.current = editsRef.current;
+      setEditor((e) => ({ ...e, ready: false }));
+      setSelection(null);
+    }
     shownPage.current = artifact;
     void preview.show(ref.key, artifact.html, fitPreview(viewport, { x: rect.left, y: rect.top, width: rect.width, height: rect.height }), onEditorMessage)
       .catch((e) => setError(message(e)));
@@ -389,28 +395,63 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
   const chosen = (s: CanvasSummary) => s.key === key && (ref === null || s.task_id === ref.task_id);
   return (
     <div className="cv-panel">
-      <div className="cv-toolbar">
-        <span className="cv-title">{summary === null ? "Loading…" : joinDisplayParts([summary.task_key, displayTitle({ title: summary.title, file: summary.file })])}</span>
+      <div className="cv-toolbar cv-edit-bar">
+        {preview !== undefined && !ended ? (
+          <>
+            <CanvasModeSwitch mode={editor.mode} onMode={(mode) => { modeRef.current = mode; setEditor((e) => ({ ...e, mode })); command({ type: "uc:set-mode", mode }); }} />
+            <div className="cv-edit-tools">
+              <button type="button" disabled={!editor.canUndo} onClick={() => command({ type: "uc:undo" })}>Undo</button>
+              <button type="button" disabled={!editor.canRedo} onClick={() => command({ type: "uc:redo" })}>Redo</button>
+              <button type="button" disabled={selection === null} onClick={() => command({ type: "uc:remove" })}>Remove</button>
+              <button type="button" disabled={editor.edits.length === 0} onClick={() => command({ type: "uc:reset" })}>Reset</button>
+            </div>
+          </>
+        ) : null}
         <ViewportPicker key={`${viewport.width}x${viewport.height}`} value={viewport} onChange={setViewport} />
-        <span className={`cv-presence ${session?.presence ?? "waiting"}`}>{session === null ? "" : presenceLabel(session.presence, agent)}</span>
-        {!ended ? <button type="button" className="cv-open-browser" disabled={busy !== null || ref === null} onClick={() => void openBrowser()}>Open in browser</button> : null}
+        {!ended ? (
+          <input className="cv-note-input" aria-label={`Note for ${agent}`} value={note} onChange={(e) => setNote(e.target.value)}
+            placeholder="Note…" title="Note sent with Apply or Finish" />
+        ) : null}
+        {busy !== null ? <span className="muted cv-busy">{busy}…</span> : null}
+        {!ended ? (
+          <div className="cv-actions">
+            <button type="button" title="Apply edits" disabled={busy !== null || preview === undefined || editor.edits.length === 0} onClick={() => void act("Apply", "edits")}>Apply</button>
+            <button type="button" className="primary" title="Save and Finish" disabled={busy !== null || artifact === null} onClick={() => void act("Save and Finish", "finish")}>Finish</button>
+            <button type="button" disabled={busy !== null} onClick={() => void end()}>End</button>
+            <button type="button" className="cv-open-browser" title="Open in browser" disabled={busy !== null || ref === null} onClick={() => void openBrowser()}>Browser</button>
+          </div>
+        ) : null}
+        {session !== null ? <span className={`cv-presence-dot ${session.presence}`} role="status" aria-label={presenceLabel(session.presence, agent)} title={presenceLabel(session.presence, agent)} /> : null}
       </div>
-      {browserUrl !== null ? (
-        <div className="cv-browser-url" role="status">
-          <span>Opened in your browser. It keeps working while Kairos is closed.</span>
-          <input aria-label="Browser session address" readOnly value={browserUrl} onFocus={(e) => e.currentTarget.select()} />
-          <button type="button" onClick={copyBrowserUrl}>Copy</button>
-          <button type="button" aria-label="Dismiss" onClick={() => setBrowserUrl(null)}>×</button>
+      {preview !== undefined && !ended && (editor.edits.length > 0 || error !== null || browserUrl !== null) ? (
+        <div className="cv-meta-bar">
+          {editor.edits.length > 0 ? (
+            <details className="cv-edits">
+              <summary>{editor.edits.length} edit{editor.edits.length === 1 ? "" : "s"} not yet sent</summary>
+              <ul>{editor.edits.map((edit, i) => <li key={i}>{summarizeEdit(edit)}</li>)}</ul>
+            </details>
+          ) : null}
+          {error !== null ? <p className="cv-error" role="alert">{error}</p> : null}
+          {browserUrl !== null ? (
+            <div className="cv-browser-url" role="status">
+              <span>Opened in your browser. It keeps working while Kairos is closed.</span>
+              <input aria-label="Browser session address" readOnly value={browserUrl} onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" onClick={copyBrowserUrl}>Copy</button>
+              <button type="button" aria-label="Dismiss" onClick={() => setBrowserUrl(null)}>×</button>
+            </div>
+          ) : null}
         </div>
-      ) : null}
-      {preview !== undefined && !ended ? (
-        <div className="cv-edit-bar">
-          <button type="button" aria-pressed={editor.mode === "edit"} onClick={() => { const mode = editor.mode === "edit" ? "interact" : "edit"; modeRef.current = mode; setEditor((e) => ({ ...e, mode })); command({ type: "uc:set-mode", mode }); }}>{editor.mode === "edit" ? "Editing" : "Interacting"}</button>
-          <button type="button" disabled={!editor.canUndo} onClick={() => command({ type: "uc:undo" })}>Undo</button>
-          <button type="button" disabled={!editor.canRedo} onClick={() => command({ type: "uc:redo" })}>Redo</button>
-          <button type="button" disabled={selection === null} onClick={() => command({ type: "uc:remove" })}>Remove</button>
-          <button type="button" disabled={editor.edits.length === 0} onClick={() => command({ type: "uc:reset" })}>Reset</button>
-          <span className="cv-status">{editor.status !== "" ? editor.status : selection !== null ? `${selection.tag} ${selection.selector}` : "Click to select, then drag to move; drag unselected space to box-select."}</span>
+      ) : (error !== null || browserUrl !== null) ? (
+        <div className="cv-meta-bar">
+          {error !== null ? <p className="cv-error" role="alert">{error}</p> : null}
+          {browserUrl !== null ? (
+            <div className="cv-browser-url" role="status">
+              <span>Opened in your browser. It keeps working while Kairos is closed.</span>
+              <input aria-label="Browser session address" readOnly value={browserUrl} onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" onClick={copyBrowserUrl}>Copy</button>
+              <button type="button" aria-label="Dismiss" onClick={() => setBrowserUrl(null)}>×</button>
+            </div>
+          ) : null}
         </div>
       ) : null}
       <div className="cv-body">
@@ -444,25 +485,6 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
               <iframe title={summary === null ? "Canvas" : displayTitle({ title: summary.title, file: summary.file })} sandbox="" srcDoc={artifact.html} style={{ width: Math.min(viewport.width, 1440), height: Math.min(viewport.height, 900) }} />
             ) : null}
           </div>
-          {!ended ? (
-            <div className="cv-foot">
-              {editor.edits.length > 0 ? (
-                <details className="cv-edits">
-                  <summary>{editor.edits.length} edit{editor.edits.length === 1 ? "" : "s"} not yet sent</summary>
-                  <ul>{editor.edits.map((edit, i) => <li key={i}>{summarizeEdit(edit)}</li>)}</ul>
-                </details>
-              ) : null}
-              <input aria-label={`Note for ${agent}`} value={note} onChange={(e) => setNote(e.target.value)}
-                placeholder="Note sent with Apply edits or Save and Finish…" />
-              <div className="cv-actions">
-                <button type="button" disabled={busy !== null || preview === undefined || editor.edits.length === 0} onClick={() => void act("Apply", "edits")}>Apply edits</button>
-                <button type="button" className="primary" disabled={busy !== null || artifact === null} onClick={() => void act("Save and Finish", "finish")}>Save and Finish</button>
-                <button type="button" disabled={busy !== null} onClick={() => void end()}>End</button>
-              </div>
-              {busy !== null ? <div className="muted">{busy}…</div> : null}
-              {error !== null ? <p className="cv-error" role="alert">{error}</p> : null}
-            </div>
-          ) : null}
         </div>
         {ref !== null && (preview !== undefined || props.renderAgentColumn !== undefined) ? (
           <aside className="cv-side">
@@ -472,6 +494,16 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** KAI-304: both modes are always named, so it is clear which one is on and how to reach the other. */
+export function CanvasModeSwitch(props: { mode: "edit" | "interact"; onMode: (mode: "edit" | "interact") => void }) {
+  return (
+    <span className="wb-segmented cv-mode" role="group" aria-label="Canvas mode">
+      <button type="button" aria-pressed={props.mode === "edit"} title="Select, move and restyle parts of the prototype" onClick={() => props.onMode("edit")}>Edit</button>
+      <button type="button" aria-pressed={props.mode === "interact"} title="Use the prototype: its buttons, links and fields work" onClick={() => props.onMode("interact")}>Interact</button>
+    </span>
   );
 }
 

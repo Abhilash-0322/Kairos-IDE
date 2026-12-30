@@ -1059,6 +1059,251 @@
         "files",
         "files_truncated"
       ]
+    },
+    "FileResolveContext": {
+      "$comment": "KAI-338: optional scope hints for file.resolve so relative paths and overlapping realpaths prefer the chat's own agent, task, and project.",
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "task_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "project_id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "file.resolve.request": {
+      "$comment": "KAI-338: read-only Query mapping a chat file link (file:// URI, absolute path, ~/ path, or relative path) to a Kairos FileRoot + relative path when possible, else reporting an outside-root path or why it is missing/refused. Never reads file contents and never crosses remote access.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "context": {
+          "$ref": "files.schema.json#/$defs/FileResolveContext"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "file.resolve.response": {
+      "$comment": "KAI-338: status is root (regular file inside a FileRoot), root_dir (directory inside a FileRoot), outside (regular file outside all known roots), outside_dir (directory outside all known roots), or missing (not found, .git, or escaping/dangling symlink). openable mirrors OPENABLE_EXTENSIONS so callers know whether native open runs directly or prompts.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "root",
+            "root_dir",
+            "outside",
+            "outside_dir",
+            "missing"
+          ]
+        },
+        "root": {
+          "$ref": "files.schema.json#/$defs/FileRoot"
+        },
+        "path": {
+          "$ref": "files.schema.json#/$defs/RelativePath"
+        },
+        "abs_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "openable": {
+          "type": "boolean"
+        },
+        "reason": {
+          "enum": [
+            "not_found",
+            "git",
+            "symlink",
+            "invalid"
+          ]
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "file.open.request": {
+      "$comment": "KAI-338: opens or reveals a file on this Mac through /usr/bin/open (no shell). Either root + path (scoped to a Kairos FileRoot) or abs_path (explicit outside-root path from file.resolve). Without app, action open enforces OPENABLE_EXTENSIONS on both requested and real basenames; anything else answers E_INVALID_ARGUMENT with details.reason not_openable. With app (an existing .app bundle path from file.open_with_apps), kairosd passes -a <app> <file>. Receipted Mutation so retries do not launch an app twice.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "command_id": {
+              "$ref": "common.schema.json#/$defs/CommandId"
+            },
+            "root": {
+              "$ref": "files.schema.json#/$defs/FileRoot"
+            },
+            "path": {
+              "$ref": "files.schema.json#/$defs/FilePath"
+            },
+            "action": {
+              "$ref": "files.schema.json#/$defs/OutputsOpenAction"
+            },
+            "app": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "command_id",
+            "root",
+            "path",
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command_id": {
+              "$ref": "common.schema.json#/$defs/CommandId"
+            },
+            "abs_path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "action": {
+              "$ref": "files.schema.json#/$defs/OutputsOpenAction"
+            },
+            "app": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "command_id",
+            "abs_path",
+            "action"
+          ]
+        }
+      ]
+    },
+    "OpenWithApp": {
+      "$comment": "KAI-338: one macOS application Launch Services reports can open a file.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "is_default": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "is_default"
+      ]
+    },
+    "file.open_with_apps.request": {
+      "$comment": "KAI-338: read-only Query listing the macOS applications that can open a file (either root + path or abs_path). Desktop and cli only, never remote.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "root": {
+              "$ref": "files.schema.json#/$defs/FileRoot"
+            },
+            "path": {
+              "$ref": "files.schema.json#/$defs/FilePath"
+            }
+          },
+          "required": [
+            "root",
+            "path"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "abs_path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "abs_path"
+          ]
+        }
+      ]
+    },
+    "file.open_with_apps.response": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "default_app": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "apps": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "$ref": "files.schema.json#/$defs/OpenWithApp"
+          }
+        }
+      },
+      "required": [
+        "path",
+        "default_app",
+        "apps"
+      ]
+    },
+    "file.open.response": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "action": {
+          "$ref": "files.schema.json#/$defs/OutputsOpenAction"
+        },
+        "receipt": {
+          "$ref": "common.schema.json#/$defs/Receipt"
+        }
+      },
+      "required": [
+        "path",
+        "action",
+        "receipt"
+      ]
     }
   }
 }

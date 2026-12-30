@@ -1,0 +1,21 @@
+/* KAI-352: Cotton Letterpress and Smoked Jade (material-prefs.ts writes the variables). A still
+   texture sits behind clear base containers (water.css clears them for both kinds of backdrop);
+   panes and cards stay flat and solid, and ::after draws only their edge. */
+:root[data-material] {
+  --fq-backdrop-color: var(--fq-bg);
+  --fq-backdrop-chrome: color-mix(in srgb, var(--fq-bg) 50%, transparent);
+  --fq-backdrop-float: var(--fq-surface);
+}
+.km-layer { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--fq-bg); }
+.km-layer::before, .km-layer::after { content: ""; position: absolute; inset: 0; }
+.km-layer::before { background-image: var(--fq-material-image); opacity: var(--fq-material-strength); }
+.km-layer::after { background-image: var(--fq-material-light); }
+
+:root[data-material] .settings-card { position: relative; }
+:root[data-material] :is(.sv-tile, .fq-card:not(.drop-after), .settings-card)::after {
+  content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: inherit;
+  box-shadow: var(--fq-material-edge);
+}
+:root[data-material] :is(.sv-tile.focused, .fq-card.selected:not(.drop-after))::after {
+  box-shadow: var(--fq-material-edge), var(--fq-material-focus);
+}

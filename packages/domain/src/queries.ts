@@ -37,6 +37,8 @@ export interface AgentView {
   role: string | null;
   role_source: string | null;
   role_notice: string | null;
+  /** KAI-307: the cluster node its latest launch named (provider_options.node, KAI-191); null when it works on this Mac. */
+  node: string | null;
   /** The current process generation, if any (M4 section 6.2). Separate from provider identity. */
   runtime: { session_id: string; runtime_epoch: number; runtime_id: string } | null;
 }
@@ -45,6 +47,18 @@ function runtimeOf(db: DomainQueryDb, agentId: string): AgentView["runtime"] {
   const rows = db.all("SELECT * FROM sessions WHERE agent_id = ? ORDER BY id DESC", agentId) as SessionRow[];
   const current = rows.find((s) => s.state === "starting" || isLive(s));
   return current === undefined ? null : { session_id: current.id, runtime_epoch: current.epoch, runtime_id: current.runtime_id };
+}
+
+/**
+ * The node of the agent's latest recorded launch, as a resume reads it (kairosd launch/module.ts savedNode).
+ * task_id comes first because operations is indexed by it, not by kind or resource.
+ */
+function nodeOf(db: DomainQueryDb, row: AgentRow): string | null {
+  const launch = db.get(
+    "SELECT json_extract(recovery_payload, '$.provider_options.node') AS node FROM operations WHERE task_id = ? AND kind = 'agent.launch' AND resource_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+    row.task_id, row.id,
+  ) as { node: unknown } | undefined;
+  return typeof launch?.node === "string" ? launch.node : null;
 }
 
 export function agentView(db: DomainQueryDb, row: AgentRow): AgentView {
@@ -67,6 +81,7 @@ export function agentView(db: DomainQueryDb, row: AgentRow): AgentView {
     role: row.role ?? null,
     role_source: row.role_source ?? null,
     role_notice: row.role_notice ?? null,
+    node: nodeOf(db, row),
     runtime: runtimeOf(db, row.id),
   };
 }
@@ -76,7 +91,8 @@ export const queries = {
   "project.list"(db: DomainQueryDb, raw: unknown): { project_id: string; name: string; task_prefix: string | null }[] {
     const p = paramsOf(raw);
     // KAI-110 lane 3: task_prefix (migration 0013) is null for a project made before the wizard.
-    return db.all("SELECT id AS project_id, name, task_prefix FROM projects WHERE id > ? ORDER BY id LIMIT ?", after(p), limit(p)) as { project_id: string; name: string; task_prefix: string | null }[];
+    // KAI-340: archived/deleting/deleted projects are excluded from active menus and lists.
+    return db.all("SELECT id AS project_id, name, task_prefix FROM projects WHERE id > ? AND state = 'active' ORDER BY id LIMIT ?", after(p), limit(p)) as { project_id: string; name: string; task_prefix: string | null }[];
   },
 
   /** `task.list` (P-1): `{ project_id?, statuses?, after, limit }` → TaskView[] in ascending task_id. */

@@ -10,6 +10,7 @@ import { ksp } from "@kairos/ksp";
 import { KspFailure } from "@kairos/kairosd";
 import { uuidv7 } from "@kairos/storage";
 import { startFake } from "./fake-kairosd.mjs";
+import { THIS_HOST } from "@kairos/domain/host";
 
 const NOW = Date.parse("2026-12-03T20:00:00Z"); // 15:00 EST
 const MIN = 60_000;
@@ -79,7 +80,7 @@ async function startSchedules(t) {
   handlers.register("schedule.list", (_request, body) => {
     fake.schedule.requests.push({ type: "schedule.list", body });
     const all = [...store.values()].filter((s) => body.task_id === undefined || s.task_id === body.task_id);
-    return { schedules: all, runs: [], now: iso(NOW), truncated: false, ...(fake.schedule.builds === undefined ? {} : { builds: fake.schedule.builds }) };
+    return { schedules: all, runs: [], now: iso(NOW), truncated: fake.schedule.truncated === true, ...(fake.schedule.builds === undefined ? {} : { builds: fake.schedule.builds }) };
   });
   return fake;
 }
@@ -241,6 +242,10 @@ test("list: a table by default, the raw body with --json, one task's with <TASK>
   assert.equal(rows.length, 2);
   assert.match(rows[1], /^[0-9a-f-]{36} {2}pending {3}repeat KAI-7 +Thu Dec 3 15:30 EST \(every hour\) {2}Repeat it$/);
   assert.equal((await command(fake, ["schedule", "list", "KAI-7", "--json"])).json().schedules.length, 1);
+  fake.schedule.truncated = true;
+  const cut = await command(fake, ["schedule", "list"]);
+  assert.equal(cut.code, EXIT.ok, cut.err);
+  assert.match(cut.out, /Output truncated \(more schedules exist\)\. Pass <TASK> to filter or --json to inspect\.$/m);
 });
 
 test("cancel sends the schedule id and prints what it cancelled", { timeout: 30_000 }, async (t) => {
@@ -519,7 +524,7 @@ test("KAI-246: list names the Mac's heavy builds, who runs them, why, and rough 
     { ...base, id: "2-1", title: "Drain", kind: "drain", state: "waiting", ahead: 1, why: "Installs merged changes", queued_at: iso(NOW), started_at: null, expected_start: iso(NOW + 420_000), expected_end: iso(NOW + 720_000), estimate: "none" },
   ];
   const { out } = await command(fake, ["schedule", "list"]);
-  assert.match(out, /heavy builds on this Mac \(one at a time\)/);
+  assert.match(out, new RegExp(String.raw`heavy builds on this ${THIS_HOST} \(one at a time\)`));
   assert.match(out, /Running +≈ .* – .* +KAI-236 iPhone app build {2}\(Claude: Lane A\)/);
   assert.doesNotMatch(out, /Orchestrator controls/, "the task title is not a reason");
   assert.match(out, /Next +Starts ≈ .*, length unknown +Drain {2}\(Kairos \(Drain now\)\)\n +why +Installs merged changes/);

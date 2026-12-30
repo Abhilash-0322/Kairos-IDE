@@ -97,10 +97,30 @@ export function sessionsWindow(tomorrow: string, timeZone: string): { from: numb
   return { from: Math.max(dayStart(addDays(tomorrow, -SESSIONS_DAYS), timeZone), to - SESSIONS_MAX_RANGE_MS), to };
 }
 
+const MAX_SESSION_PAGES = 100;
+
 async function loadSessions(bridge: KairosBridge, timeZone: string, tomorrow: string): Promise<AnalyticsInput["sessions"]> {
   try {
-    const result = await loadUsageSessions(bridge, { ...sessionsWindow(tomorrow, timeZone), time_zone: timeZone });
-    return { state: "ready", agents: result.sessions.map(sessionToAgent), message: null, dataQuality: result.data_quality, filesRead: result.files_read };
+    const window = sessionsWindow(tomorrow, timeZone);
+    const sessions: UsageSession[] = [];
+    let dataQuality: string[] = [];
+    let filesRead = 0;
+    let cursor: string | null = null;
+    for (let page = 0; page < MAX_SESSION_PAGES; page += 1) {
+      const result = await loadUsageSessions(bridge, {
+        ...window,
+        time_zone: timeZone,
+        ...(cursor === null ? {} : { cursor }),
+      });
+      if (page === 0) {
+        dataQuality = result.data_quality;
+        filesRead = result.files_read;
+      }
+      sessions.push(...result.sessions);
+      if (result.next_cursor === null || result.next_cursor === cursor || result.sessions.length === 0) break;
+      cursor = result.next_cursor;
+    }
+    return { state: "ready", agents: sessions.map(sessionToAgent), message: null, dataQuality, filesRead };
   } catch (error) {
     return { state: isUnavailable(error) ? "unavailable" : "failed", agents: [], message: message(error), dataQuality: [], filesRead: 0 };
   }

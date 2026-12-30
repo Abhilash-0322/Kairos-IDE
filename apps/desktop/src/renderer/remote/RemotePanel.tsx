@@ -9,6 +9,7 @@ import { PairModal } from "./PairModal.js";
 import { ACCESS_LABEL, ago, deviceMeta, displayChecks, liveLine } from "./format.js";
 import { activeDevices, type RemoteStore, type RemoteView } from "./store.js";
 import type { Access, Check, Fix } from "./types.js";
+import { remoteHost } from "@kairos/domain/host";
 
 export type ProjectRef = { project_id: string; name: string };
 
@@ -16,7 +17,7 @@ const CHECK_ICON: Record<Check["state"], string> = { ok: "✓", fail: "✕", pen
 const CHECK_WORD: Record<Check["state"], string> = { ok: "passed", fail: "failed", pending: "checking", skipped: "skipped" };
 
 export const CT_NOTICE =
-  "Turning on HTTPS certificates publishes this Mac's tailnet name (for example mac.tailnet.ts.net) in public Certificate Transparency logs. Your files and traffic stay private.";
+  `Turning on HTTPS certificates publishes this ${remoteHost()}'s tailnet name (for example mac.tailnet.ts.net) in public Certificate Transparency logs. Your files and traffic stay private.`;
 
 export function useRemoteView(store: RemoteStore): RemoteView {
   return useSyncExternalStore((notify) => store.subscribe(notify), () => store.current, () => store.current);
@@ -195,9 +196,10 @@ export function RemotePanel(props: {
 
         {/* the maintainer, canvas review 2026-12-01: the switch and the certificate notice lead, then Devices, then setup. */}
         <section className="remote-section">
-          <h3>Devices</h3>
+          <h3>Mobile devices (iPhone &amp; Android)</h3>
+          <p className="muted">iPhone and Android apps view and control this device over Tailscale. They cannot run a session persistence daemon or host their own agent jobs.</p>
           <div className="remote-devices">
-            {devices.length === 0 ? <div className="remote-empty">No paired devices yet.</div> : null}
+            {devices.length === 0 ? <div className="remote-empty">No paired mobile devices yet.</div> : null}
             {devices.map((device) => (
               <div className="remote-device" key={device.device_id} data-device-id={device.device_id}>
                 <div>
@@ -270,13 +272,13 @@ export function RemotePanel(props: {
             </div>
             <div className="remote-adv-row">
               <input id="remote-keep-awake" type="checkbox" checked={status.keep_awake} disabled={view.saving} onChange={(e) => void store.configure({ keep_awake: e.target.checked })} />
-              <label htmlFor="remote-keep-awake">Keep this Mac awake while remote access is on</label>
+              <label htmlFor="remote-keep-awake">Keep this {remoteHost()} awake while remote access is on</label>
             </div>
             <div className="remote-adv-row">
               <input id="remote-others" type="checkbox" checked={!status.owner_only} disabled={view.saving} onChange={(e) => void store.configure({ owner_only: !e.target.checked })} />
               <label htmlFor="remote-others">Allow other people on my tailnet</label>
             </div>
-            <div className="remote-adv-warn">Anyone you share this Mac with on Tailscale could pair if they see a code.</div>
+            <div className="remote-adv-warn">Anyone you share this {remoteHost()} with on Tailscale could pair if they see a code.</div>
           </details>
         </section>
       </div>

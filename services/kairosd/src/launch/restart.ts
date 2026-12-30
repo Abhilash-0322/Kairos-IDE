@@ -14,10 +14,11 @@
 import { closeSync, existsSync, fstatSync, openSync, readdirSync, readSync } from "node:fs";
 import { homedir, uptime } from "node:os";
 import { join } from "node:path";
-import { antigravityOpenQuestion, antigravityQuestionShown, antigravityTranscriptPath, classifyAntigravityRecord, classifyClaudeRecord, classifyGeminiRecord, classifyKimiRecord, copilotTranscriptPath, claudeSessionIdFor, claudeTranscriptPath, geminiTranscriptPath, locateKimiWire, type ManifestEntry } from "@kairos/providers";
+import { grokSessionIdFor, grokTranscriptPath, grokTurnState, antigravityOpenQuestion, antigravityQuestionShown, antigravityTranscriptPath, classifyAntigravityRecord, classifyClaudeRecord, classifyGeminiRecord, classifyKimiRecord, copilotTranscriptPath, claudeSessionIdFor, claudeTranscriptPath, geminiTranscriptPath, locateKimiWire, type ManifestEntry } from "@kairos/providers";
 import { resumeMode } from "./lifecycle-module.js";
 import { HOST_MAX_SESSIONS } from "./slots.js";
 import type { StopMarker } from "../state.js";
+import { THIS_HOST } from "@kairos/domain/host";
 
 // ---------------------------------------------------------------- constants
 
@@ -25,9 +26,8 @@ import type { StopMarker } from "../state.js";
 export const RESTART_WINDOW_MS = 30_000;
 /** Pause between two auto-resumes, so 50 agents do not start in the same second. */
 /**
- * kairos-pty's live-session cap (services/kairos-pty/rust/src/limits.rs MAX_SESSIONS; the host's
- * hello limits answer it). Auto-resume never asks past it; what does not fit waits in a queue.
- * KAI-166: it lives in slots.ts, which the launch pipeline's room check shares.
+ * The cap when no host states one. Auto-resume never asks past the cap in force (slots.ts, which the
+ * launch pipeline's room check shares); what does not fit waits in a queue.
  */
 export { HOST_MAX_SESSIONS } from "./slots.js";
 /** A queued resume is retried this often while a slot may have freed. */
@@ -76,9 +76,9 @@ export const PAUSE_HOLD = { min: 60_000, max: PAUSE_RESUME_MAX_AGE_MS } as const
 export const PAUSE_SPARES_PROVIDER = "generic";
 
 /** D5: the one note an agent that was mid-turn receives after its auto-resume. */
-export const MID_TURN_NOTE = "A Mac restart interrupted your last turn; check what was running (tests, builds, git state) and continue.";
+export const MID_TURN_NOTE = `A ${THIS_HOST} restart interrupted your last turn; check what was running (tests, builds, git state) and continue.`;
 /** An agent that was waiting on the user's answer to its question asks again. */
-export const QUESTION_NOTE = "A Mac restart interrupted your session while you were waiting for the user's answer to your question; ask the question again.";
+export const QUESTION_NOTE = `A ${THIS_HOST} restart interrupted your session while you were waiting for the user's answer to your question; ask the question again.`;
 /** KAI-220: the same two notes after a pause. */
 export const PAUSE_MID_TURN_NOTE = "Kairos paused your session during your last turn (an install drain or a pause); check what was running (tests, builds, git state) and continue.";
 export const PAUSE_QUESTION_NOTE = "Kairos paused your session while you were waiting for the user's answer to your question; ask the question again.";
@@ -89,20 +89,23 @@ export const PAUSE_QUESTION_NOTE = "Kairos paused your session while you were wa
  * it only arms "Press Ctrl+C again to exit"), Claude Code 2.1 Esc (its status line: "esc to
  * interrupt"; at an idle prompt Esc does nothing). Gemini CLI 0.73 Esc (its spinner: "esc to cancel";
  * at an idle prompt Ctrl-C would only arm "Press Ctrl+C again to exit"; KAI-218 evidence), and
- * Antigravity CLI 1.5 the same.
+ * Antigravity CLI 1.5 and 1.6 the same, except at an edit approval, which Esc does not close.
  */
-export const INTERRUPT_KEYS: Readonly<Record<string, string>> = Object.freeze({ claude: "\u001b", codex: "\u001b", kimi: "\u0003", copilot: "\u0003", gemini: "\u001b", antigravity: "\u001b" });
+export const INTERRUPT_KEYS: Readonly<Record<string, string>> = Object.freeze({ claude: "\u001b", codex: "\u001b", kimi: "\u0003", copilot: "\u0003", gemini: "\u001b", antigravity: "\u001b", grok: "\u0003" });
 /**
  * Each provider's own quit, typed as a prompt. Claude asks "Background work is running" when a
  * background shell lives; its default choice is "Exit and stop tasks", so one more Enter confirms.
+ * Antigravity's edit approval ignores Esc, and the Enter after a typed quit would accept the edit (KAI-305,
+ * 1.5.30 and 1.6.0), so its quit is typed only once the agent is back at its prompt.
  */
-export const QUIT_KEYS: Readonly<Record<string, { text: string; confirm: boolean }>> = Object.freeze({
+export const QUIT_KEYS: Readonly<Record<string, { text: string; confirm: boolean; prompt_only?: true }>> = Object.freeze({
   claude: { text: "/exit", confirm: true },
   codex: { text: "/quit", confirm: false },
   kimi: { text: "/exit", confirm: false },
   copilot: { text: "/exit", confirm: false },
   gemini: { text: "/quit", confirm: false },
-  antigravity: { text: "/quit", confirm: false },
+  antigravity: { text: "/quit", confirm: false, prompt_only: true },
+  grok: { text: "/quit", confirm: false, prompt_only: true },
 });
 
 const SIGNAL_EXIT_CODES = new Set([129, 130, 137, 143]);
@@ -425,6 +428,7 @@ export function transcriptPathFor(c: Pick<RestartCandidate, "provider" | "provid
       const path = c.provider_session_id === null ? null : antigravityTranscriptPath(c.provider_home ?? join(home, ".gemini", "antigravity-cli"), c.provider_session_id);
       return path !== null && existsSync(path) ? path : null;
     }
+    if (c.provider === "grok") return grokTranscriptPath(c.provider_home ?? join(home, ".grok"), c.cwd, c.provider_session_id ?? grokSessionIdFor(c.session_id, c.runtime_epoch));
     if (c.provider === "codex") {
       return c.provider_session_id === null ? null : findCodexRollout(c.provider_home ?? join(home, ".codex"), c.provider_session_id);
     }
@@ -440,7 +444,7 @@ export function transcriptPathFor(c: Pick<RestartCandidate, "provider" | "provid
 }
 
 const TURN_READERS: Readonly<Record<string, (lines: readonly string[], whole: boolean) => TurnState>> = {
-  claude: claudeTurnState, codex: codexTurnState, kimi: kimiTurnState, copilot: copilotTurnState, gemini: geminiTurnState, antigravity: antigravityTurnState,
+  claude: claudeTurnState, codex: codexTurnState, kimi: kimiTurnState, copilot: copilotTurnState, gemini: geminiTurnState, antigravity: antigravityTurnState, grok: grokTurnState,
 };
 
 /**
@@ -516,8 +520,8 @@ export interface AutoResumePorts {
   verified?(c: RestartCandidate): boolean;
   /** Live generations on the PTY host now; with `capacity`, a resume waits for a free slot. */
   liveCount?(): Promise<number>;
-  /** The host's live-session cap (default HOST_MAX_SESSIONS). */
-  capacity?: number;
+  /** The cap in force, read once a pass (KAI-178: it follows Settings › Maximum agents); default HOST_MAX_SESSIONS. */
+  capacity?: number | (() => Promise<number>);
 }
 
 /** A turn read by a pass, and the generation it belongs to: the one that ended, or our own refused resume of it. */
@@ -597,7 +601,7 @@ export async function runAutoResume(ports: AutoResumePorts, ctx: RestartContext,
     ready.push({ c, why, turn });
   }
   ready.sort((x, y) => TURN_PRIORITY[x.turn] - TURN_PRIORITY[y.turn] || y.c.updated_at - x.c.updated_at);
-  const capacity = ports.capacity ?? HOST_MAX_SESSIONS;
+  const capacity = typeof ports.capacity === "function" ? await ports.capacity().catch(() => HOST_MAX_SESSIONS) : ports.capacity ?? HOST_MAX_SESSIONS;
   /** `refusedEpoch`: the generation the refused resume of `ready[from]` wrote, when it wrote one. */
   const queue = (from: number, live: number | null, refusedEpoch?: unknown): void => {
     for (const [i, { c, why, turn }] of ready.slice(from).entries()) {
@@ -689,11 +693,12 @@ async function closeOne(ports: SuspendPorts, t: SuspendTarget, reason: SuspendRe
   const interrupt = INTERRUPT_KEYS[t.provider];
   const quit = QUIT_KEYS[t.provider];
   try {
+    let atPrompt = false;
     if (interrupt !== undefined) {
       await ports.keys(t, interrupt);
-      await until(ports, start + deadlineMs * PROMPT_SHARE, () => ports.atPrompt(t));
+      atPrompt = await until(ports, start + deadlineMs * PROMPT_SHARE, () => ports.atPrompt(t));
     }
-    if (quit !== undefined && !(await ports.ended(t).catch(() => false))) {
+    if (quit !== undefined && (atPrompt || quit.prompt_only !== true) && !(await ports.ended(t).catch(() => false))) {
       await ports.type(t, quit.text);
       const quitBy = start + deadlineMs * (PROMPT_SHARE + QUIT_SHARE);
       const confirmAt = Math.min(quitBy, ports.now() + 1_500);

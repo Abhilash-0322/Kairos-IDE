@@ -14,6 +14,7 @@ import { LIVE_IDS, PREFLIGHT_IDS, type Check, type CheckId, type ServeSession, t
 import { peerSocketId, RemoteGateway, type CanvasFrameAnswer, type GatewayLimits, type PeerGatewayHooks, type Publication } from "./gateway.js";
 import { deviceView, type DeviceRecord, type RemoteStore, type Settings } from "./store.js";
 import { CLOSE } from "./websocket.js";
+import { THIS_HOST } from "@kairos/domain/host";
 
 export type RemoteStatus = {
   enabled: boolean;
@@ -247,7 +248,7 @@ export class RemoteService {
       const answered = await (this.#o.probe ?? defaultProbe)(`https://${dnsName}:${httpsPort}/.well-known/kairos`);
       reachCheck = answered === this.#o.environmentId
         ? check("route_reachable", "ok", `Reachable at https://${dnsName}:${httpsPort}`)
-        : { id: "route_reachable", state: "fail", summary: answered === null ? "This Mac could not reach its own tailnet address" : "Another service answers at this address", fix: null };
+        : { id: "route_reachable", state: "fail", summary: answered === null ? `This ${THIS_HOST} could not reach its own tailnet address` : "Another service answers at this address", fix: null };
     }
     this.#checks = [...nine, gatewayCheck, routeCheck, reachCheck];
     this.#checkedAt = this.#now();
@@ -441,6 +442,15 @@ export class RemoteService {
     const { devices, offers } = await this.#o.store.list(includeRevoked);
     const connected = this.#gateway?.connectedDevices() ?? new Set<string>();
     return { devices: devices.map((d) => deviceView(d, connected.has(d.device_id))), offers };
+  }
+
+  /**
+   * KAI-306: a phone's settings record changed. `cause` update asks that phone to report, and its
+   * answer carries the change; every cause makes an open Settings page read the record again. Other
+   * phones never see it (remote/scope.ts).
+   */
+  deviceSettingsChanged(deviceId: string, cause: "update" | "report"): void {
+    this.#o.ksp.broadcast("settings.device.changed", { device_id: deviceId, cause });
   }
 
   connected(deviceId: string): boolean {

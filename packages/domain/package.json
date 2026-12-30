@@ -5,6 +5,10 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
+    "./host": {
+      "types": "./src/host.ts",
+      "default": "./dist/host.js"
+    },
     "./agent-permissions": {
       "types": "./src/agent-permissions.ts",
       "default": "./dist/agent-permissions.js"
@@ -32,6 +36,10 @@
     "./development": {
       "types": "./src/development/index.ts",
       "default": "./dist/development/index.js"
+    },
+    "./scopes": {
+      "types": "./src/scopes/index.ts",
+      "default": "./dist/scopes/index.js"
     },
     "./schedule": {
       "types": "./src/schedule/index.ts",
@@ -68,6 +76,30 @@
     "./task-matching": {
       "types": "./src/task-matching.ts",
       "default": "./dist/task-matching.js"
+    },
+    "./task-cleaner": {
+      "types": "./src/task-cleaner.ts",
+      "default": "./dist/task-cleaner.js"
+    },
+    "./provider-accounts": {
+      "types": "./src/provider-accounts.ts",
+      "default": "./dist/provider-accounts.js"
+    },
+    "./appearance-settings": {
+      "types": "./src/appearance-settings.ts",
+      "default": "./dist/appearance-settings.js"
+    },
+    "./device-settings": {
+      "types": "./src/device-settings.ts",
+      "default": "./dist/device-settings.js"
+    },
+    "./vault": {
+      "types": "./src/vault.ts",
+      "default": "./dist/vault.js"
+    },
+    "./cli-install": {
+      "types": "./src/cli-install.ts",
+      "default": "./dist/cli-install.js"
     }
   }
 }

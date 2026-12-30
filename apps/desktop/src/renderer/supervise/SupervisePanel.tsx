@@ -30,24 +30,29 @@
 // grid back on the page the user left. The zoomed pane keeps its terminal.
 // KAI-220 (the maintainer, 2026-12-15): each pane has the agent's Pause or Play (agent-run.ts), on its
 // provider glyph (KAI-231), as the first item of its menu, and large in the body of a pane whose agent has ended.
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { formatAge, formatStateAge, formatStatus, joinDisplayParts, statusTone, type StatusTone } from "@kairos/domain/format-status";
 import { useBridge, type KairosBridge } from "../bridge.js";
-import { runCommand } from "../commands.js";
-import { RUN_WORD, runAgent, runControl, runFailure, useRunState, type RunControl } from "../agent-run.js"; // KAI-220
+import { RUN_WORD, runAgent, runControl, runFailure, useRunState } from "../agent-run.js"; // KAI-220
 import { RoleBadge, isOrchestrator, roleMenuItems, useRoleDropClass } from "../agent-role.js"; // KAI-236
 import { pausedCause, pausedText } from "../session-end-cause.js";
 import { useNow } from "../hooks.js";
 import { AgentNoticeLines, useAgentNotices } from "../agent-notices.js";
-import { TerminalView, type TerminalViewHandle } from "../TerminalView.js";
+import type { TerminalViewHandle } from "../TerminalView.js";
+import { AgentTerminal } from "../chat/AgentTerminal.js"; // KAI-299: Settings › Appearance › Agent view
+import { useChatFileLinkOpener } from "../chat/useChatFileLink.js"; // KAI-338
+import { useWorkbenchIntents } from "../workbench/intents.js";
 import { useMarkViewed } from "../viewed.js";
 import type { ListModel, ListState } from "../load.js";
-import type { AgentResolution, QueueAgent, QueueTask, TaskChanges } from "../api/tasks.js";
+import type { QueueAgent, QueueTask } from "../api/tasks.js";
 import { agentTitle } from "../queue/AgentRow.js";
-import { IconChevronDown, IconChevronRight, IconSearch, ProviderGlyph, RunIcon } from "../queue/icons.js";
+import { agentDevice, DeviceTag, runsOnText, useThisDeviceLabel } from "../device-origin.js"; // KAI-300
+import { IconChevronDown, IconChevronRight, IconPlus, IconSearch, ProviderGlyph, RunIcon } from "../queue/icons.js";
 import { agentGlyphKey, agentLabel } from "../queue/agent-labels.js";
 import { MenuButton, type MenuItem } from "../queue/Menu.js";
-import { runAgentUpdate, runTaskUpdate } from "../queue/task-commands.js";
+import { NewAgentSheet, NewTaskSheet, PromptDraftEntry } from "../queue/Sheets.js"; // KAI-354
+import type { TaskPromptDraft } from "../queue/task-drafts.js";
 import type { ControllerSnapshot, WorkbenchController } from "../workbench/controller.js";
 import { useWorkbenchServices } from "../workbench/services.js";
 import { ViewMenu, useViewPrefs } from "../shell/ViewMenu.js";
@@ -57,7 +62,12 @@ import {
   PRESET_LABELS, PRESETS, autoLayout, applyDrop, dropCaption, dropTarget, layoutOrder, layoutTree, leafRects, pageKey, reconcile,
   type DropTarget, type PaneLayout, type Rect,
 } from "./layout.js";
-import { RESOLVE_GRACE_MS, RESOLVE_WAIT_MS, otherLiveAgents, resolveFailure, resolveMenu, runResolve, type ResolvePlan, type ResolveSteps } from "./resolve.js";
+import { otherLiveAgents, resolveFailure, resolveItems, resolveMenu, runResolve, type ResolveMenuProps, type ResolvePlan } from "./resolve.js";
+import { resolveSteps } from "./resolve-steps.js";
+import { OPEN_MODALS, OPEN_PAGES, stepSupervisePane, superviseKeyAction } from "./keyboard.js";
+
+// KAI-296: the steps moved beside the queue's agent rows, which resolve agents too.
+export { resolveSteps };
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -187,31 +197,6 @@ type DragHandlers = {
   cancel: (event: ReactPointerEvent<HTMLElement>) => void;
 };
 
-type ResolveMenuProps = { plans: ResolvePlan[]; roleItems: MenuItem[]; othersLive: number; control: RunControl | null; onRun: () => void; onRequest: (plan: ResolvePlan) => void };
-
-/** The pane's actions: Pause or Play, then what ends the agent or the task. */
-function resolveItems(props: ResolveMenuProps): MenuItem[] {
-  const entry = (plan: ResolvePlan): MenuItem => ({ label: plan.label, ...(plan.danger ? { danger: true } : {}), onSelect: () => props.onRequest(plan) });
-  const agentPlans = props.plans.filter((plan) => plan.scope === "agent");
-  const taskPlans = props.plans.filter((plan) => plan.scope === "task");
-  // KAI-138: agent actions never touch the task; the task section says what it changes.
-  const { control } = props;
-  return [
-    ...(control === null ? [] : [
-      { label: control.label, disabled: control.busy || control.blocked !== null, onSelect: props.onRun },
-      ...(control.blocked === null ? [] : [{ kind: "note" as const, label: control.blocked }]),
-      { kind: "separator" as const },
-    ]),
-    { kind: "section", label: "This agent · task keeps going" },
-    ...agentPlans.map(entry),
-    ...props.roleItems,
-    { kind: "separator" },
-    { kind: "section", label: "Whole task" },
-    ...(taskPlans.length > 0 ? taskPlans.map(entry)
-      : [{ kind: "note" as const, label: `${plural(props.othersLive, "other agent is", "other agents are")} still running. Task actions appear on the task's last running agent.` }]),
-  ];
-}
-
 export function ResolveButton(props: ResolveMenuProps & { name: string; busy: string | null }) {
   const [primary] = props.plans;
   if (primary === undefined) return null;
@@ -274,6 +259,8 @@ function Tile(props: {
   const statusText = control?.note != null ? control.note : paused !== null ? pausedText(paused, now) : status === null ? "status unknown" : formatStateAge(status, now, tile.records);
   const fullStatus = status === null ? statusText : formatStatus(status, now, undefined, tile.records);
   const minimal = useViewPrefs().supervisePanes === "minimal";
+  // KAI-300: the computer the agent runs on. Minimal: on the state's tooltip and in the strip below. Maximal: beside the status.
+  const device = agentDevice(agent, useThisDeviceLabel());
   const glance = tileGlance(tile, props.stale);
   const name = agentTitle(agent);
   const agentId = agent.agent_id;
@@ -287,8 +274,18 @@ function Tile(props: {
     if (plan.confirm !== null) setPending(plan);
     else props.onResolve(tile, plan);
   };
+  // KAI-335: the status opens the same menu as the pane's ⋯ button or icon.
+  const menuItems = () => resolveItems({ plans, roleItems, othersLive: otherLiveAgents(task, agent as QueueAgent), control, onRun: toggleRun, onRequest: request });
+  const statusMenu = { ariaLabel: `Status and actions for ${name}`, align: "end" as const, contextMenu: true, disabled: props.resolving !== null, items: menuItems };
   // KAI-236: the role in both menus, its icon in the strip below the terminal, and the pane as a place to drop it.
   const roleItems = roleMenuItems(props.bridge, props.model, agent as QueueAgent);
+  // KAI-338: clickable file links in Supervise Chat tiles open in Review (or prompt outside Kairos roots).
+  const intents = useWorkbenchIntents();
+  const fileLinks = useChatFileLinkOpener(props.bridge, intents, {
+    agent_id: agentId,
+    task_id: task.task_id,
+    ...(task.project_id !== undefined ? { project_id: task.project_id } : {}),
+  });
   const orchestrates = isOrchestrator(agent as QueueAgent);
   const roleDrop = useRoleDropClass(agentId).trim();
   const classes = ["sv-tile", roleDrop, props.focused ? "focused" : "", tile.attention > 0 ? "attention" : "", props.orchestrator !== null ? "orchestrator" : "", props.dragging ? "dragging" : ""].filter((c) => c !== "").join(" ");
@@ -325,7 +322,8 @@ function Tile(props: {
           <>
             <span className="sv-min-name">{tile.key === task.task_id ? task.title : props.level === "tasks" ? `${task.title} › ${name}` : name}</span>
             {tile.agentCount !== null ? <span className="sv-count">{plural(tile.agentCount, "agent", "agents")}</span> : null}
-            <span className={`sv-state tone-${glance.tone}`}>{control?.note ?? joinDisplayParts([glance.word, ...(glance.since === null ? [] : [formatAge(now - glance.since)])])}</span>
+            <MenuButton {...statusMenu} className={`sv-state tone-${glance.tone}`} title={`${runsOnText(device)}\nClick for this agent's actions`}
+              label={control?.note ?? joinDisplayParts([glance.word, ...(glance.since === null ? [] : [formatAge(now - glance.since)])])} />
           </>
         ) : (
           <>
@@ -352,7 +350,8 @@ function Tile(props: {
             <span className="sv-tile-name">{name}</span>
           </span>
           {props.orchestrator !== null ? <span className="sv-orchestrator" title={`The Orchestrator is looking at this ${props.level === "tasks" ? "task" : "agent"}`}>Orchestrator</span> : null}
-          <span className={`sv-status tone-${statusTone(status, tile.records)}`} title={fullStatus}>{statusText}</span>
+          <DeviceTag device={device} now={now} className="sv-device" />
+          <MenuButton {...statusMenu} className={`sv-status tone-${statusTone(status, tile.records)}`} title={`${fullStatus}\nClick for this agent's actions`} label={statusText} />
           <ResolveButton control={control} onRun={toggleRun} plans={plans} roleItems={roleItems} name={name} othersLive={otherLiveAgents(task, agent as QueueAgent)} busy={props.resolving} onRequest={request} />
         </div>
           </>
@@ -368,7 +367,9 @@ function Tile(props: {
       </header>
       <div className="sv-tile-body">
         {agent.runtime !== null ? (
-          <TerminalView bridge={props.bridge} viewKey={agent.runtime} handleRef={handleRef} visible={props.visible} over={<AgentNoticeLines agent={notices} />} />
+          <AgentTerminal provider={agent.provider} busy={statusTone(status, tile.records) === "working"} compact
+            bridge={props.bridge} viewKey={agent.runtime} handleRef={handleRef} visible={props.visible} over={<AgentNoticeLines agent={notices} />}
+            onOpenFileLink={fileLinks.onOpenFileLink} fileLinkNotice={fileLinks.fileLinkNotice} />
         ) : (
           <div className="pane-empty">
             <span>{status !== null ? statusText : "No runtime"}</span>
@@ -384,7 +385,7 @@ function Tile(props: {
             ariaLabel={control === null ? `Actions for ${name}` : `${RUN_WORD[control.action]} agent ${name}`}
             title={joinDisplayParts([name, agentLabel(agent), ...(control === null ? ["click for its actions"] : [control.title, "right-click for Done and more"])])}
             {...(control === null ? {} : { onPrimary: toggleRun })}
-            items={() => resolveItems({ plans, roleItems, othersLive: otherLiveAgents(task, agent as QueueAgent), control, onRun: toggleRun, onRequest: request })}
+            items={menuItems}
             label={control === null ? <ProviderGlyph provider={agentGlyphKey(agent)} /> : (
               <>
                 <span className="sv-run-glyph"><ProviderGlyph provider={agentGlyphKey(agent)} /></span>
@@ -392,67 +393,12 @@ function Tile(props: {
               </>
             )} /> : null}
           {minimal && props.resolving !== null ? <span className="sv-count">{props.resolving}</span> : null}
+          {minimal ? <DeviceTag device={device} now={now} className="sv-device sv-foot-device" /> : null}
           <RoleBadge bridge={props.bridge} model={props.model} agent={agent as QueueAgent} label />
         </footer>
       ) : null}
     </section>
   );
-}
-
-const findTask = (model: ListModel, taskId: string): QueueTask | null =>
-  ([...model.current.tasks, ...(model.current.closedTasks ?? [])] as QueueTask[]).find((task) => task.task_id === taskId) ?? null;
-
-const findAgent = (model: ListModel, agentId: string): QueueAgent | null => {
-  for (const task of [...model.current.tasks, ...(model.current.closedTasks ?? [])]) {
-    const agent = (task.agents ?? []).find((a) => a.agent_id === agentId);
-    if (agent !== undefined) return agent as QueueAgent;
-  }
-  return null;
-};
-
-/** The resolve steps over KSP: the same commands the agent pane and the rail send. */
-export function resolveSteps(bridge: KairosBridge, model: ListModel): ResolveSteps {
-  return {
-    async terminate(agent) {
-      const runtime = (findAgent(model, agent.agent_id) ?? agent).runtime;
-      if (runtime === null) return { ok: true };
-      const phase = await runCommand({
-        type: "session.terminate",
-        progressLabel: "Ending…",
-        call: (type, body) => bridge.ksp.call(type, body),
-        body: (commandId) => ({ command_id: commandId, ...runtime, grace_ms: RESOLVE_GRACE_MS }),
-        onPhase: () => {},
-      });
-      if (phase.phase === "done") {
-        // Degraded mode only: the list re-reads now and after the grace, when the ended state lands.
-        model.commandSucceeded(agent.task_id, RESOLVE_GRACE_MS + 1_000);
-        return { ok: true };
-      }
-      return { ok: false, message: phase.phase === "failed" ? phase.message : phase.phase === "review" ? "Needs a human" : "The command did not finish." };
-    },
-    waitEnded(agentId) {
-      return new Promise((resolve) => {
-        const ended = () => { const agent = findAgent(model, agentId); return agent === null || !isLive(agent); };
-        if (ended()) { resolve(); return; }
-        let off: () => void = () => {};
-        const timer = setTimeout(() => { off(); resolve(); }, RESOLVE_WAIT_MS);
-        off = model.subscribe(() => { if (ended()) { clearTimeout(timer); off(); resolve(); } });
-      });
-    },
-    async resolveAgent(agent, resolution: AgentResolution) {
-      const latest = findAgent(model, agent.agent_id) ?? agent;
-      const outcome = await runAgentUpdate(bridge, model, latest, { resolution }, latest.revision ?? 0, undefined, "Resolving…");
-      if (!outcome.ok) return { ok: false, message: outcome.message };
-      const marked = findAgent(model, agent.agent_id);
-      return marked !== null && isLive(marked) ? { ok: true, live: true } : { ok: true };
-    },
-    async updateTask(taskId: string, changes: TaskChanges, label: string) {
-      const task = findTask(model, taskId);
-      if (task === null) return { ok: false, message: "The task is no longer in the list." };
-      const outcome = await runTaskUpdate(bridge, model, task, changes, label);
-      return outcome.ok ? { ok: true } : { ok: false, message: outcome.message };
-    },
-  };
 }
 
 type DragState = { key: string; pointerId: number; startX: number; startY: number; x: number; y: number; active: boolean; drop: DropTarget | null };
@@ -503,6 +449,35 @@ export function AgentSearch(props: { query: string; onQuery: (query: string) => 
   );
 }
 
+/** KAI-354: what the empty multiplexer's Launch agent opens; pinned at the click, so a list change cannot retarget an open sheet. */
+type LaunchSheet = { draft: TaskPromptDraft | null } & ({ kind: "agent"; task: QueueTask } | { kind: "task"; project: { project_id: string; name: string } });
+
+/**
+ * KAI-354: the multiplexer with no agents. Launch agent opens the creator the queue's own buttons
+ * open: New Agent for the open task, else New Task in the selected project.
+ */
+function NoAgents(props: { task: QueueTask | null; project: { project_id: string; name: string } | null; onLaunch: (sheet: LaunchSheet) => void }) {
+  const { task, project } = props;
+  const launch = (draft: TaskPromptDraft | null) => {
+    if (task !== null) props.onLaunch({ kind: "agent", task, draft });
+    else if (project !== null) props.onLaunch({ kind: "task", project, draft });
+  };
+  const blocked = task === null && project === null;
+  const projectId = task?.project_id ?? project?.project_id ?? null;
+  return (
+    <div className="sv-empty sv-empty-centered">
+      <p>{task === null ? "No agents" : `No agents on ${task.title}`}</p>
+      <p className="muted">{blocked ? "Select a project in the queue to launch an agent." : "Launch one and its terminal appears here."}</p>
+      <PromptDraftEntry key={task?.task_id ?? projectId ?? "no-project"} projectId={projectId} {...(task !== null ? { taskId: task.task_id } : {})} onChoose={launch}>
+        <button type="button" className="primary sv-empty-launch" disabled={blocked} onClick={() => launch(null)}
+          title={task !== null ? "Start an agent on this task with a prompt" : project !== null ? `Start an agent on a new task in ${project.name}` : "Select a project first"}>
+          <IconPlus /> Launch agent
+        </button>
+      </PromptDraftEntry>
+    </div>
+  );
+}
+
 export function SupervisePanel(props: { visible?: boolean }) {
   const bridge = useBridge();
   const { model, controller, onTerminalHandle } = useWorkbenchServices();
@@ -532,7 +507,11 @@ export function SupervisePanel(props: { visible?: boolean }) {
   const levelNoun = searching || screen.level === "agents" ? "Agents" : "Tasks";
   // Keep the state matching the screen once the list is loaded, so a later
   // list change cannot move the view by itself (settleNav).
-  const settled = list.phase === "ready" ? settleNav(wb.supervise, searching ? superviseScreen(wb.supervise, list.tasks, panesPerPage) : screen) : null;
+  const base = searching ? superviseScreen(wb.supervise, list.tasks, panesPerPage) : screen;
+  // KAI-354: a task without agents has no agents level, so the screen falls back to the tasks. When no other
+  // task has agents either, the panel stays on the opened task (not settled away): it names it and launches on it.
+  const agentlessTask = base.tiles.length === 0 ? list.tasks.find((task) => task.task_id === wb.supervise.taskId && task.archived !== true) ?? null : null;
+  const settled = list.phase === "ready" && agentlessTask === null ? settleNav(wb.supervise, base) : null;
   useEffect(() => {
     if (settled !== null) controller.superviseSettle(wb.supervise, settled);
   }, [controller, wb.supervise, settled]);
@@ -657,6 +636,71 @@ export function SupervisePanel(props: { visible?: boolean }) {
 
   const preset = layout.preset;
 
+  // KAI-356: Shift+ArrowLeft steps one level out (matching Back); ArrowLeft/ArrowRight navigates between panes.
+  const navVisible = props.visible !== false;
+  const keyState = useRef({ screen, layout, wb, list, panesPerPage, dragging: drag !== null });
+  useLayoutEffect(() => { keyState.current = { screen, layout, wb, list, panesPerPage, dragging: drag !== null }; });
+  useEffect(() => {
+    if (!navVisible) return;
+    const located = (node: EventTarget | null) => (node instanceof Element && node !== document.body && node !== document.documentElement ? node : null);
+    const onKeyDown = (event: KeyboardEvent) => {
+      const s = keyState.current;
+      if (s.dragging) return;
+      const action = superviseKeyAction(event, {
+        visible: true,
+        inTask: s.screen.level === "agents" && s.screen.task !== null,
+        hasPanes: s.screen.tiles.length > 0,
+        target: located(event.target),
+        active: located(document.activeElement),
+        modalOpen: document.querySelector(OPEN_MODALS) !== null,
+        pageOpen: document.querySelector(OPEN_PAGES) !== null,
+      });
+      if (action === null) return;
+      if (action.kind === "back") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat) return;
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active.closest(".sv .terminal-wrap") !== null) active.blur();
+        controller.superviseBack();
+        return;
+      }
+      const step = stepSupervisePane({
+        direction: action.direction,
+        screen: s.screen,
+        layout: s.layout,
+        focusAgentId: s.wb.focusAgentId,
+        zoomAgentId: s.wb.superviseZoom,
+        nav: s.wb.supervise,
+        search: s.wb.superviseSearch,
+        tasks: s.list.tasks,
+        panesPerPage: s.panesPerPage,
+        stale: s.list.stale,
+        getLayout: (k) => layouts.get(k),
+      });
+      if (step === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (step.kind === "focus") {
+        controller.superviseFocusAgent(step.agentId);
+      } else if (step.kind === "zoom") {
+        controller.superviseZoom(step.agentId);
+        controller.superviseFocusAgent(step.agentId);
+      } else {
+        controller.supervisePage(step.page);
+        if (step.agentId !== null) controller.superviseFocusAgent(step.agentId);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [navVisible, controller, layouts]);
+
+  // KAI-354: held here, not in the empty state, so an agent appearing meanwhile does not close a sheet being typed in.
+  const intents = useWorkbenchIntents();
+  const [launchSheet, setLaunchSheet] = useState<LaunchSheet | null>(null);
+  const closeLaunch = () => setLaunchSheet(null);
+  const project = list.projects.find((p) => p.project_id === list.selectedProjectId) ?? null;
+
   return (
     <div className="sv">
       <div className="sv-tab-row">
@@ -673,14 +717,12 @@ export function SupervisePanel(props: { visible?: boolean }) {
         ) : null}
       </div>
       {screen.tiles.length === 0 ? (
-        <div className="sv-empty">
-          {list.phase === "loading" || list.phase === "idle" ? <p>Loading tasks…</p> : (
-            <>
-              <p>{searching ? "No agents match your search." : "No task has agents yet."}</p>
-              <p className="muted">{searching ? "Try another keyword or work state, or clear search to show all agents." : "Start an agent from a task in the queue; its terminal appears here beside the others."}</p>
-            </>
-          )}
-        </div>
+        list.phase === "loading" || list.phase === "idle" ? <div className="sv-empty"><p>Loading tasks…</p></div> : searching ? (
+          <div className="sv-empty">
+            <p>No agents match your search.</p>
+            <p className="muted">Try another keyword or work state, or clear search to show all agents.</p>
+          </div>
+        ) : <NoAgents task={agentlessTask} project={project} onLaunch={setLaunchSheet} />
       ) : (
         <div className={`sv-grid${drag !== null ? " dragging" : ""}`} data-layout={preset}>
           <div className="sv-stage" ref={stage}>
@@ -725,6 +767,14 @@ export function SupervisePanel(props: { visible?: boolean }) {
           </div>
         </div>
       )}
+      {/* In the body, as the drafts popover is, so the workbench's panels cannot clip or shift the sheet. */}
+      {launchSheet === null ? null : createPortal(launchSheet.kind === "agent" ? (
+        <NewAgentSheet key={launchSheet.task.task_id} bridge={bridge} task={launchSheet.task} initialDraft={launchSheet.draft} onClose={closeLaunch}
+          onLaunched={(id) => intents.openAgent(id)} onSucceeded={() => model.commandSucceeded(launchSheet.task.task_id)} />
+      ) : (
+        <NewTaskSheet key={launchSheet.project.project_id} bridge={bridge} model={model} projectId={launchSheet.project.project_id} projectName={launchSheet.project.name}
+          initialDraft={launchSheet.draft} onClose={closeLaunch} onLaunched={(id) => intents.openAgent(id)} />
+      ), document.body)}
     </div>
   );
 }

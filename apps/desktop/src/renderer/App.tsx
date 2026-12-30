@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { BridgeContext, hostBridge, type DaemonStatus, type KairosBridge } from "./bridge.js";
 import { ListModel, type ListState } from "./load.js";
 import { joinDisplayParts } from "@kairos/domain/format-status";
+import { PlacementList } from "./queue/PlacementList.js";
 import { QueueRail } from "./queue/QueueRail.js";
 import { QChatSidePanel, type QChatDock, type QChatDockDrag } from "./qchat/QChatPanel.js"; // KAI-130 QChat port
 import { WorkbenchIntentsContext, type WorkbenchIntents } from "./workbench/intents.js";
@@ -21,17 +22,20 @@ import { ShellToolbar } from "./shell/ShellToolbar.js";
 import { ToolbarMore } from "./shell/ToolbarMore.js";
 import { ViewMenu } from "./shell/ViewMenu.js";
 import { StatusBar } from "./shell/StatusBar.js";
+import { SandboxWarning } from "./shell/SandboxWarning.js"; // KAI-290
 import { UsageMeters } from "./usage-limits/UsageMeters.js"; // KAI-173
 import { useModelCatalog } from "./model-catalog.js"; // KAI-242
 import { projectProviders } from "./usage-limits/model.js";
 import { Inspector } from "./shell/Inspector.js";
 import { railForMode, railInMode, railOpened, railToggled, taskBadgeShownIn, type RailState } from "./shell/rail-visibility.js";
+import { PROJECT_REVIEW_CHAT_IDLE, inProjectReview, projectReviewChatClosed, projectReviewChatStep, qchatShownSide, type ProjectReviewChat } from "./shell/rail-visibility.js"; // KAI-298
 import { badgeProject, badgeTask, badgeTaskById } from "./shell/TaskBadge.js";
 import { ScopePicker } from "./shell/ScopePicker.js"; // KAI-241
 import { SELECTED_AGENT_KEY, WorkbenchController, type KeyValueStore } from "./workbench/controller.js";
 import { WorkbenchServicesContext, type WorkbenchServices } from "./workbench/services.js";
-import { ModeSwitcher, Workbench, useControllerSnapshot } from "./workbench/Workbench.js";
-import { MODE_LABELS, REVIEW_PLAN_PATH } from "./workbench/modes.js";
+import { ModeSwitcher, PROCESS_LABEL, Workbench, useControllerSnapshot } from "./workbench/Workbench.js";
+import { MODE_LABELS, REVIEW_PLAN_PATH, resolveProjectPlan } from "./workbench/modes.js";
+import { hideOtherVaults } from "./vault/index.js"; // KAI-298
 import { statFiles } from "./api/files.js";
 import { awaitingCount, listCanvases } from "./canvas/model.js";
 import { SuperviseSummary, SuperviseViewMenu } from "./supervise/SupervisePanel.js";
@@ -42,6 +46,9 @@ import { chooseLayout, type Layout } from "./layout.js";
 import { MobileShell } from "./mobile/MobileShell.js";
 import type { ConnectionInfo } from "./mobile/SettingsScreen.js";
 import { isDemoBridge } from "./mobile/demo-bridge.js";
+import { allows, deviceAccess } from "./mobile/device-access.js";
+import { AppearanceSyncController } from "./theme/appearance-sync.js";
+import { DeviceSettingsReporter } from "./mobile/device-settings.js";
 import { demoDrafts } from "./mobile/demo-data.js";
 import type { DraftData } from "./mobile/draft-sources.js";
 import { RemotePanel } from "./remote/RemotePanel.js";
@@ -49,26 +56,35 @@ import { RemotePill } from "./remote/RemotePill.js";
 import { RemoteStore } from "./remote/store.js";
 import { SyncStore } from "./devices-sync/store.js"; // KAI-193 L4: Devices and sync
 import { SyncPill } from "./devices-sync/SyncPill.js";
+import { setThisDeviceLabel } from "./device-origin.js"; // KAI-300
 import { UpdatesStore } from "./updates/store.js"; // KAI-195: owed drains
 import { UpdatesPill } from "./updates/UpdatesCard.js";
 import { saveSettingsTab } from "./settings/model.js";
 import { SettingsPage } from "./settings/SettingsPage.js"; // KAI-127
-import { TaskMapPage } from "./taskmap/TaskMapPage.js"; // KAI-130
-import type { TaskMapView } from "./taskmap/model.js";
+import { LostSavesNotice } from "./settings/device/LostSavesNotice.js";
+import { TaskMapPage } from "./taskmap/TaskMapPage.js"; // KAI-130 / KAI-325: unified Process view
+import type { ProcessViewTab, TaskMapView } from "./taskmap/model.js";
 import { OsNotifier, clickTarget, noticeTarget } from "./notifications/os-notifier.js";
 import { OrchestratorNotifier } from "./notifications/orchestrator-notifier.js";
-// KAI-128: Focus Queue's Schedule panel, a page over the workbench like the task map.
-import { SchedulePage } from "./schedule/SchedulePage.js";
+// KAI-128: Focus Queue's Schedule model (now hosted as the Schedule tab inside Process).
 import { scheduleModelFor } from "./schedule/model.js";
 import { openReportsSettings, useScheduleSnapshot } from "./schedule/entry.js";
 import type { QueueTask } from "./api/tasks.js";
 import { leadAgent } from "./supervise/model.js";
 import { taskHandle } from "./queue/queue-view.js";
-import { requestReveal } from "./development/context.js";
+import { requestReveal, revealAnywhere } from "./development/context.js";
 import { RoleLayer } from "./agent-role.js";
 
-/** One main window until M13 adds more; the layout payload records it (M14). */
+/** The first workbench window's ID; saved layouts are kept under it (M14). */
 export const MAIN_WINDOW_ID = "main";
+
+/**
+ * KAI-330: the ID a workbench window saves its layout under, from its webview label. The first
+ * window keeps "main", the ID from before there were more, so its saved layout still opens.
+ */
+export function windowIdFor(label: string | null): string {
+  return label !== null && label.startsWith("workbench-") ? label : MAIN_WINDOW_ID;
+}
 
 function DaemonGate(props: { bridge: KairosBridge; onReady: () => void }) {
   const { bridge, onReady } = props;
@@ -152,9 +168,10 @@ export function launchDimensions(handles: Iterable<{ dimensions(): { cols: numbe
   return fallback();
 }
 
-export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: DraftData; mobileConnection?: ConnectionInfo | null }) {
+export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: DraftData; mobileConnection?: ConnectionInfo | null; windowId?: string }) {
   const bridge = useMemo(() => props.bridge ?? hostBridge(), [props.bridge]);
   const layout = useMemo(() => props.layout ?? chooseLayout(), [props.layout]);
+  const windowId = props.windowId ?? MAIN_WINDOW_ID;
   // Draft screens (parity.ts status "draft") show demo data until their mobile sources go live.
   const drafts = useMemo(() => props.drafts ?? demoDrafts(), [props.drafts]);
   const model = useMemo(() => new ListModel(bridge), [bridge]);
@@ -171,31 +188,41 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   const [settingsSeq, setSettingsSeq] = useState(0);
   // KAI-127: Focus Queue's Settings page covers the workbench, like Remote access.
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // KAI-130: the task map (dependency tree, Kanban board, grid list) also covers the workbench.
-  const [taskMapView, setTaskMapView] = useState<TaskMapView | null>(null);
-  // KAI-128: the Schedule page. Its open state lives in the shared schedule model, so the rail toggle,
-  // the header link, the Process board's card, and the palette all show and flip the same state.
+  // KAI-130 / KAI-325: unified Process view (Tree, Board, Grid, Schedule, Devices, Dev plan) over the workbench.
+  const [processTab, setProcessTab] = useState<ProcessViewTab | null>(null);
+  const lastProcessTab = useRef<ProcessViewTab>("tree");
+  // KAI-128: the shared schedule model stays synced with the Process view's Schedule tab.
   const schedule = useMemo(() => scheduleModelFor(bridge), [bridge]);
   const scheduleSnap = useScheduleSnapshot(schedule);
-  const scheduleOpen = scheduleSnap.pageOpen && layout !== "mobile";
-  const openTaskMap = useCallback((view: TaskMapView | null) => { setRemoteOpen(false); setSettingsOpen(false); schedule.setPageOpen(false); setTaskMapView(view); }, [schedule]);
-  const closeTaskMap = useCallback(() => setTaskMapView(null), []);
-  const openSettings = useCallback(() => { setRemoteOpen(false); setTaskMapView(null); schedule.setPageOpen(false); setSettingsOpen(true); }, [schedule]);
+  const scheduleOpen = processTab === "schedule" && layout !== "mobile";
+  const openProcessTab = useCallback((tab: ProcessViewTab | null) => {
+    if (tab !== null) lastProcessTab.current = tab;
+    setRemoteOpen(false);
+    setSettingsOpen(false);
+    setProcessTab(tab);
+    schedule.setPageOpen(tab === "schedule");
+  }, [schedule]);
+  const closeProcess = useCallback(() => openProcessTab(null), [openProcessTab]);
+  // KAI-353: Process is one of the mode switcher's choices: choosing it opens the last tab used, choosing a mode closes it.
+  const openProcess = useCallback(() => openProcessTab(lastProcessTab.current), [openProcessTab]);
+  // Any page over the workbench hides its panels, above all their native previews, which no z-index covers.
+  const workbenchCovered = processTab !== null || settingsOpen || remoteOpen;
+  const openTaskMap = useCallback((view: TaskMapView | null) => openProcessTab(view), [openProcessTab]);
+  const openSettings = useCallback(() => { setRemoteOpen(false); setProcessTab(null); schedule.setPageOpen(false); setSettingsOpen(true); }, [schedule]);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   // The pill opens Settings on Devices, remounting the page if it is already open on another tab.
   const openDevices = useCallback(() => { saveSettingsTab(browserStorage(), "devices"); setSettingsSeq((n) => n + 1); openSettings(); }, [openSettings]);
   // The updates pill opens Settings on General, where Updates is the first card.
   const openUpdates = useCallback(() => { saveSettingsTab(browserStorage(), "general"); setSettingsSeq((n) => n + 1); openSettings(); }, [openSettings]);
-  const openRemote = useCallback(() => { schedule.setPageOpen(false); setRemoteOpen(true); }, [schedule]);
+  const openRemote = useCallback(() => { setProcessTab(null); schedule.setPageOpen(false); setRemoteOpen(true); }, [schedule]);
   const openReportSettings = useCallback(() => openReportsSettings(browserStorage(), openSettings), [openSettings]);
-  const openSchedule = useCallback(() => { setRemoteOpen(false); setSettingsOpen(false); setTaskMapView(null); schedule.setPageOpen(true); }, [schedule]);
-  const closeSchedule = useCallback(() => schedule.setPageOpen(false), [schedule]);
-  const toggleSchedule = useCallback(() => (schedule.current.pageOpen ? closeSchedule() : openSchedule()), [schedule, openSchedule, closeSchedule]);
-  // The Process board's card opens the page through the model directly; opening it closes the others.
-  // The close runs in the model's listener (an external event), not during render or an effect body.
+  const openSchedule = useCallback(() => openProcessTab("schedule"), [openProcessTab]);
+  const toggleSchedule = useCallback(() => openProcessTab(processTab === "schedule" ? null : "schedule"), [openProcessTab, processTab]);
+  // External callers opening the schedule model directly open the Schedule tab in Process.
   useEffect(() => schedule.subscribe(() => {
     if (!schedule.current.pageOpen) return;
-    setRemoteOpen(false); setSettingsOpen(false); setTaskMapView(null);
+    lastProcessTab.current = "schedule";
+    setRemoteOpen(false); setSettingsOpen(false); setProcessTab("schedule");
   }), [schedule]);
   const listState = useSyncExternalStore(
     useCallback((notify: () => void) => model.subscribe(() => notify()), [model]),
@@ -215,7 +242,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     let initialAgentId: string | null = null;
     try { initialAgentId = storage?.getItem(SELECTED_AGENT_KEY) ?? null; } catch { initialAgentId = null; }
     return new WorkbenchController({
-      windowId: MAIN_WINDOW_ID,
+      windowId,
       storage,
       initialAgentId,
       taskForAgent: (agentId) => taskForAgent(model.current, agentId),
@@ -232,6 +259,11 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
         const [stat] = await statFiles(bridge, { kind: "task", task_id: taskId }, [REVIEW_PLAN_PATH]);
         return stat?.exists === true && stat.kind !== "dir";
       },
+      // KAI-298: entering Review's project view opens the project's central plan or master plan.
+      projectPlan: async (projectId) => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        return resolveProjectPlan(projectId, (root, paths) => statFiles(bridge, root, paths));
+      },
       // KAI-241: with no task picked, Review shows the rail's project; All has no repository to show.
       currentProject: () => {
         const { phase, selectedProjectId } = model.current;
@@ -239,13 +271,22 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
       },
       onLog: (entry) => console.info(`[workbench] ${entry}`),
     });
-  }, [bridge, model, storage]);
+  }, [bridge, model, storage, windowId]);
   useEffect(() => () => controller.dispose(), [controller]);
 
   // KAI-241: a Review with nothing to show fills with the project once the list loads, and a project
   // view follows the rail to another project.
   const railProject = listState.phase === "ready" && !isAppProject(listState.selectedProjectId) ? listState.selectedProjectId : null;
   useEffect(() => controller.projectShown(railProject), [controller, railProject]);
+  // KAI-298: a value revealed in another project's vault hides when the rail switches projects, and
+  // every revealed value hides when the window does.
+  useEffect(() => hideOtherVaults(bridge, railProject), [bridge, railProject]);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onHide = () => { if (document.visibilityState === "hidden") hideOtherVaults(bridge, null); };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [bridge]);
 
   // KAI-095 first-run walkthrough: starts once the first list load lands, so
   // its goal steps compare against real projects and tasks; the ? button
@@ -254,7 +295,10 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // null until the user opens or closes it: then a first run shows it once the list is ready.
   const [tourChoice, setTourOpen] = useState<boolean | null>(null);
   const tourAuto = useMemo(() => shouldAutoStart(storage), [storage]);
-  const tourOpen = tourChoice ?? (tourAuto && listState.phase === "ready");
+  // Once the first list load lands, the tour stays open: a later reload (phase "loading") must not unmount it and drop its step.
+  const [tourAutoStarted, setTourAutoStarted] = useState(false);
+  if (!tourAutoStarted && tourAuto && listState.phase === "ready") setTourAutoStarted(true);
+  const tourOpen = tourChoice ?? tourAutoStarted;
   const finishTour = useCallback(() => { setTourOpen(false); markCompleted(storage); }, [storage]);
   const wb = useControllerSnapshot(controller);
 
@@ -270,7 +314,23 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // KAI-231: one open flag; the qchatSide preference puts the chat over the queue rail or in the
   // inspector column, so changing it (Settings, a drag) moves an open chat.
   const [qchatOpen, setQChatOpen] = useState(false);
-  const qchatSide = useViewPrefs().qchatSide;
+  const qchatPreference = useViewPrefs().qchatSide;
+  // KAI-298: entering Project Review opens QChat's App Assistant / Orchestrator pane on the right-hand
+  // side whatever side the chat docks on; closing or dragging it holds until they leave Project Review.
+  const [projectChat, setProjectChat] = useState<ProjectReviewChat>(PROJECT_REVIEW_CHAT_IDLE);
+  const projectReview = inProjectReview(wb.mode, wb.shownProjectId);
+  if (projectChat.inReview !== projectReview) {
+    const step = projectReviewChatStep(projectChat, projectReview, qchatOpen);
+    setProjectChat(step.state);
+    if (step.openRail) setRailState(railOpened(rail, wb.mode));
+    if (step.chatOpen !== null) setQChatOpen(step.chatOpen);
+  }
+  const qchatSide = qchatShownSide(qchatPreference, projectChat);
+  /** Opening or closing QChat by the user: a close ends Project Review's right-side override. */
+  const setChatOpen = useCallback((open: boolean) => {
+    setQChatOpen(open);
+    if (!open) setProjectChat(projectReviewChatClosed);
+  }, []);
   const [seenQChatSide, setSeenQChatSide] = useState(qchatSide);
   if (seenQChatSide !== qchatSide) {
     setSeenQChatSide(qchatSide);
@@ -280,17 +340,26 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   const qchatRight = qchatOpen && qchatSide === "right";
   const qchatShown = qchatRight || (qchatOpen && sidebarVisible);
   const [qchatDrag, setQChatDrag] = useState<QChatDockDrag | null>(null);
-  const qchatDock: QChatDock = useMemo(() => ({ onDrag: setQChatDrag, onDock: (side) => { viewPrefs.update({ qchatSide: side }); setQChatOpen(true); } }), []);
+  // KAI-298: docking by drag is the user's choice of side, so it ends Project Review's right-side override.
+  const qchatDock: QChatDock = useMemo(() => ({
+    onDrag: setQChatDrag,
+    onDock: (side) => {
+      viewPrefs.update({ qchatSide: side });
+      setProjectChat(projectReviewChatClosed);
+      setQChatOpen(true);
+      if (side === "left") setRailState((state) => railOpened(state, controller.current.mode));
+    },
+  }), [controller]);
   const toggleSidebar = useCallback(() => setRailState((state) => railToggled(state, controller.current.mode)), [controller]);
   // With Queue chat beside the queue, the inspector button brings the task details back.
   const toggleInspector = useCallback(() => {
-    if (qchatRight) { setQChatOpen(false); setInspectorVisible(true); return; }
+    if (qchatRight) { setChatOpen(false); setInspectorVisible(true); return; }
     setInspectorVisible((v) => !v);
-  }, [qchatRight]);
+  }, [qchatRight, setChatOpen]);
   const toggleQChat = useCallback(() => {
-    setQChatOpen(!qchatShown);
+    setChatOpen(!qchatShown);
     if (!qchatShown && qchatSide === "left") setRailState((state) => railOpened(state, controller.current.mode));
-  }, [qchatShown, qchatSide, controller]);
+  }, [qchatShown, qchatSide, controller, setChatOpen]);
   // KAI-203: the usage meters show the open project's providers; null under All or no project.
   const usageProviders = useMemo(() => (listState.selectedProjectId == null || isAppProject(listState.selectedProjectId) ? null : projectProviders(listState.tasks)),
     [listState.selectedProjectId, listState.tasks]);
@@ -314,6 +383,26 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
 
   // KAI-128: the schedule model follows kairosd for the app's life (the header count, the page, the phone).
   useEffect(() => { if (daemonReady) schedule.attach(model); }, [schedule, model, daemonReady]);
+
+  // KAI-161: Desktop <-> Mobile Appearance sync through kairosd's settings.json and live settings.changed events.
+  useEffect(() => {
+    if (!daemonReady || isDemoBridge(bridge)) return;
+    const syncer = new AppearanceSyncController({
+      bridge,
+      role: layout === "mobile" ? "mobile" : "desktop",
+      canWrite: () => layout !== "mobile" || allows(deviceAccess(bridge), "operate"),
+    });
+    void syncer.start();
+    return () => syncer.dispose();
+  }, [bridge, daemonReady, layout]);
+
+  // KAI-306: a paired phone reports its own settings to the Mac and applies what the Mac changed.
+  useEffect(() => {
+    if (!daemonReady || deviceAccess(bridge).kind !== "remote") return;
+    const reporter = new DeviceSettingsReporter({ bridge });
+    reporter.start();
+    return () => reporter.dispose();
+  }, [bridge, daemonReady]);
 
   // The Prototype tab's queue count: canvases whose agent is parked awaiting the user (canvas
   // presence "listening"). Event-driven, never clock-driven (F3): on load, on every task/agent
@@ -344,6 +433,11 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // KAI-094: one remote.status read once the daemon is ready, then remote.state pushes. The phone has no panel.
   useEffect(() => (daemonReady && layout !== "mobile" ? remote.start() : undefined), [remote, daemonReady, layout]);
   useEffect(() => (daemonReady && layout !== "mobile" ? sync.start() : undefined), [sync, daemonReady, layout]);
+  // KAI-300: this Mac's name for the device each agent runs on, from the same store's peer.list.
+  useEffect(() => {
+    setThisDeviceLabel(sync.current.peers?.label);
+    return sync.subscribe((view) => setThisDeviceLabel(view.peers?.label));
+  }, [sync]);
   // A matched join request (notification click or the host banner's Review) opens Settings › Devices.
   useEffect(() => (daemonReady && layout !== "mobile" ? updates.start() : undefined), [updates, daemonReady, layout]);
   useEffect(() => sync.setOpener(openDevices), [sync, openDevices]);
@@ -365,7 +459,7 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
   // user action; agent output and attention never reach these (M14 focus rules).
   // Each one also closes the Remote access sheet (KAI-094) and the Settings page (KAI-127), so the
   // workbench shows what was picked.
-  const showWorkbench = useCallback(() => { setRemoteOpen(false); setSettingsOpen(false); setTaskMapView(null); schedule.setPageOpen(false); }, [schedule]);
+  const showWorkbench = useCallback(() => { setRemoteOpen(false); setSettingsOpen(false); setProcessTab(null); schedule.setPageOpen(false); }, [schedule]);
   const intents: WorkbenchIntents = useMemo(() => ({
     openAgent: (agentId) => { showWorkbench(); controller.openAgent(agentId); },
     openDocument: (root, path, title) => { showWorkbench(); controller.openDocument(root, path, title); },
@@ -379,8 +473,8 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     openDiff: (agentId, path, oldPath) => { showWorkbench(); controller.openDiff(agentId, path, oldPath ?? null); },
     // KAI-221: Review's "Edit files": a changed file opens editable, its changed lines marked.
     editFile: (agentId, path) => { showWorkbench(); controller.editFile(agentId, path); },
-    // KAI-110 lane 4: the full-screen Process view, guidelines, and the project map.
-    openDevelopment: () => { showWorkbench(); controller.openDevelopment(); },
+    // KAI-110 / KAI-325: the unified Process view (opens on Dev plan when invoked directly), guidelines, and the project map.
+    openDevelopment: () => { openProcessTab("devplan"); },
     openGuideline: (name) => { showWorkbench(); controller.openGuideline(name); },
     openProjectMap: () => { showWorkbench(); controller.openProjectMap(); },
     // KAI-183: Settings' project files open in Review's project layout.
@@ -388,9 +482,16 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
     // KAI-241: the project's own view in Review: its main branch, worktree and docs.
     selectProject: (projectId) => { setSettingsOpen(false); controller.selectProject(projectId); },
     openProject: (projectId) => { showWorkbench(); controller.openProject(projectId); },
+    // KAI-298: the project's full Vault Manager, beside Review's project tabs.
+    openProjectVault: (projectId) => { showWorkbench(); controller.openProjectVault(projectId); },
     // KAI-121: a selected task card highlights its agent in the multiplexer.
     selectTask: (taskId, agentId) => { setSettingsOpen(false); controller.selectTask(taskId, agentId); },
-  }), [controller, showWorkbench]);
+    // KAI-295: a task named in Settings shows in the sidebar; Settings stays open.
+    revealTask: (taskId) => {
+      setRailState((state) => railOpened(state, controller.current.mode));
+      void revealAnywhere(bridge, model, taskId).catch((error: unknown) => console.info(`[settings] task ${taskId} not shown: ${(error as Error).message}`));
+    },
+  }), [bridge, controller, model, openProcessTab, showWorkbench]);
 
   // KAI-118, M20 native notifications: the desktop claims and shows banners for attention.raised
   // events (never a focus change); a clicked banner selects its task's project and opens the agent,
@@ -502,50 +603,49 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
             qchatDrag={qchatDrag}
             sidebar={<QueueRail bridge={bridge} model={model} intents={intents} selectedAgentId={wb.selectedAgentId} selectionSeq={wb.pickSeq} restoreTerminalFocus={() => focusedTerminal()?.focus()} dimensions={dimensions}
               footer={<RemotePill store={remote} onOpen={openRemote} />}
-              onOpenSettings={openSettings} taskMapView={taskMapView} onTaskMapView={openTaskMap}
-              scheduleOpen={scheduleOpen} onToggleSchedule={toggleSchedule} onOpenSchedule={openSchedule} scheduledCount={scheduleSnap.scheduledCount}
-              qchatOpen={qchatOpen} onQChatOpen={setQChatOpen} qchatDock={qchatDock} onReviewJoin={(id) => sync.requestApproval(id)} />}
+              onOpenSettings={openSettings} onOpenSchedule={openSchedule} scheduledCount={scheduleSnap.scheduledCount}
+              qchatOpen={qchatOpen} onQChatOpen={setChatOpen} qchatDock={qchatDock} onReviewJoin={(id) => sync.requestApproval(id)}
+              qchatSide={qchatSide} />}
             toolbar={
               <>
-                <ShellToolbar title={MODE_LABELS[wb.mode]}
+                <ShellToolbar title={processTab !== null ? PROCESS_LABEL : MODE_LABELS[wb.mode]}
                   badge={taskBadgeShownIn(wb.mode) ? <ScopePicker task={reviewedTask} mode={wb.mode} list={listState} current={reviewedTask?.taskId || wb.shownProjectId}
                     onPickTask={openReviewTask} onPickProject={(id) => intents.openProject?.(id)} onOpenQueue={openRail} onOpen={() => void model.expandClosed()} /> : undefined}
                   detail={wb.mode === "supervise" ? <SuperviseSummary /> : undefined} viewMenu={wb.mode === "supervise" ? <SuperviseViewMenu /> : <ViewMenu />} sidebarVisible={sidebarVisible} onToggleSidebar={toggleSidebar} inspectorVisible={inspectorVisible && !qchatRight} onToggleInspector={toggleInspector} />
                 <ModeSwitcher mode={wb.mode} onMode={intents.setMode} onReset={() => controller.resetLayout()}
                   badges={{ prototype: canvasAwaiting }}
-                  onProcess={() => intents.openDevelopment?.()} processDisabled={listState.selectedProjectId == null || isAppProject(listState.selectedProjectId)}
-                  {...(isAppProject(listState.selectedProjectId) ? { processTitle: "All spans every project and has no development process. Pick a project for its Process view." } : {})} />
+                  onProcess={openProcess} processActive={processTab !== null} />
                 <UpdatesPill store={updates} onOpen={openUpdates} />
                 <SyncPill store={sync} onOpen={openDevices} />
                 <button type="button" className="chrome icon tour-help" data-fit-hide="help" aria-label="Walkthrough" title="Replay the walkthrough" onClick={() => setTourOpen(true)}>?</button>
-                <ToolbarMore onReset={() => controller.resetLayout()} onProcess={() => intents.openDevelopment?.()}
-                  processDisabled={listState.selectedProjectId == null || isAppProject(listState.selectedProjectId)} onTour={() => setTourOpen(true)} />
+                <ToolbarMore onReset={() => controller.resetLayout()} onTour={() => setTourOpen(true)} />
               </>
             }
             content={
               <>
-                <Workbench controller={controller} />
+                <Workbench controller={controller} covered={workbenchCovered} />
                 {remoteOpen ? (
                   <div className="remote-sheet">
                     <RemotePanel store={remote} projects={listState.projects} onClose={() => setRemoteOpen(false)} />
                   </div>
                 ) : null}
-                {taskMapView !== null ? <TaskMapPage bridge={bridge} model={model} intents={intents} view={taskMapView} onView={openTaskMap} onClose={closeTaskMap} /> : null}
+                {processTab !== null ? (
+                  <TaskMapPage bridge={bridge} model={model} intents={intents} view={processTab} onView={openProcessTab} onClose={closeProcess}
+                    schedule={{ data: scheduleSnap.data, actions: schedule.actions, projects: scheduleProjects, scheduledCount: scheduleSnap.scheduledCount, openTask: openScheduledTask, openReportSettings }} />
+                ) : null}
                 {settingsOpen ? <SettingsPage key={settingsSeq} bridge={bridge} model={model} intents={intents} onClose={closeSettings}
                   sync={sync} updates={updates} openRemote={() => { setSettingsOpen(false); openRemote(); }} /> : null}
-                {scheduleOpen ? (
-                  <SchedulePage data={scheduleSnap.data} actions={schedule.actions} projects={scheduleProjects} selectedProjectId={listState.selectedProjectId ?? null}
-                    openTask={openScheduledTask} close={closeSchedule} openReportSettings={openReportSettings} />
-                ) : null}
               </>
             }
             inspector={qchatRight
-              ? <QChatSidePanel bridge={bridge} projects={listState.projects} onSelectProject={(id) => { void model.selectProject(id); }} projectId={isAppProject(listState.selectedProjectId) ? null : listState.selectedProjectId ?? null} projectName={isAppProject(listState.selectedProjectId) ? null : shownProject?.name ?? null} onClose={() => setQChatOpen(false)} dock={qchatDock} onOpenAgent={openAgentAnywhere} />
+              ? <QChatSidePanel bridge={bridge} projects={listState.projects} onSelectProject={(id) => { void model.selectProject(id); }} projectId={isAppProject(listState.selectedProjectId) ? null : listState.selectedProjectId ?? null} projectName={isAppProject(listState.selectedProjectId) ? null : shownProject?.name ?? null} onClose={() => setChatOpen(false)} dock={qchatDock} onOpenAgent={openAgentAnywhere}
+                  {...(projectChat.rightChat ? { preferMode: "assistant" as const, preferSeq: projectChat.assistantSeq } : {})} />
               : inspectorVisible ? <Inspector /> : undefined}
-            statusBar={<StatusBar left={coordinatorLine(listState)} center={daemonReady ? <UsageMeters bridge={bridge} events={model} activeProviders={usageProviders} /> : null} right={<span className="muted">{MODE_LABELS[wb.mode]} mode</span>} />}
+            statusBar={<StatusBar left={coordinatorLine(listState)} center={daemonReady ? <UsageMeters bridge={bridge} events={model} activeProviders={usageProviders} /> : null} right={<><SandboxWarning bridge={bridge} /><span className="muted">{processTab !== null ? PROCESS_LABEL : MODE_LABELS[wb.mode]} mode</span></>} />}
           />
         ) : (
           <div className="pane">
+            <SandboxWarning bridge={bridge} full />
             <DaemonGate bridge={bridge} onReady={onReady} />
           </div>
         )}
@@ -553,6 +653,9 @@ export function App(props: { bridge?: KairosBridge; layout?: Layout; drafts?: Dr
         {daemonReady && layout !== "mobile" ? <CommandHost bridge={bridge} model={model} controller={controller} intents={intents} listState={listState} toggleRail={toggleSidebar} toggleInspector={toggleInspector} openSettings={openSettings} openTaskMap={openTaskMap}
           scheduleOpen={scheduleOpen} toggleSchedule={toggleSchedule} qchatSideOpen={qchatShown} toggleQChat={toggleQChat} /> : null}
         {daemonReady && layout !== "mobile" ? <RoleLayer /> : null}{/* KAI-236 */}
+        {layout !== "mobile" ? <LostSavesNotice /> : null}{/* KAI-306 */}
+        {/* KAI-239: with the queue rail hidden, launches still being placed show over the workbench. */}
+        {daemonReady && layout !== "mobile" && !sidebarVisible ? <PlacementList bridge={bridge} floating /> : null}
         {daemonReady && layout !== "mobile" && tourOpen ? <Walkthrough bridge={bridge} state={listState} storage={storage} onFinish={finishTour} /> : null}
       </div>
       </WorkbenchServicesContext.Provider>

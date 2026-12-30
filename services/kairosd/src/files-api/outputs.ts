@@ -38,8 +38,12 @@ export const isOpenable = (name: string): boolean => OPENABLE_EXTENSIONS.has(ext
 /** Opens or reveals a file; `args` are /usr/bin/open's (`-R <path>` or `<path>`). Tests pass a recorder instead. */
 export type OpenPath = (args: readonly string[]) => Promise<void>;
 
-/** The OS's own opener; the path is absolute, so it is never read as an option. */
-export const openWithSystem: OpenPath = (args) => openExternal({ action: args[0] === "-R" ? "reveal" : "open", target: args.at(-1) ?? "" });
+/** The OS's own opener; paths are absolute, so they are never read as options. */
+export const openWithSystem: OpenPath = (args) => {
+  if (args[0] === "-R") return openExternal({ action: "reveal", target: args.at(-1) ?? "" });
+  if (args[0] === "-a" && args.length >= 3) return openExternal({ action: "open", app: args[1]!, target: args[2]! });
+  return openExternal({ action: "open", target: args.at(-1) ?? "" });
+};
 
 /**
  * The real outputs/ folder under a resolved task folder, or null when it does not exist yet.

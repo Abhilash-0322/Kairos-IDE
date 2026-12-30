@@ -20,6 +20,7 @@
 // A kairosd without event.subscribe refuses it with E_UNKNOWN_TYPE; the
 // connection then runs degraded, still forwarding kairosd's broadcast events
 // (session.state, daemon.state) and never polling (M16-C4).
+import { LOCAL_HOST, setRemoteHost } from "@kairos/domain/host";
 import { BridgeError, type LoadMessage } from "../bridge.js";
 import { uuidv7 } from "../uuid.js";
 import type { KspConnection, KspEvent, KspResponse, OpenConnection } from "./link.js";
@@ -87,6 +88,8 @@ export class ControlConnection {
       const previousEpoch = this.epoch;
       this.epoch = opened.hello["daemon_epoch"] as number;
       this.daemonState = opened.hello["daemon_state"] as string;
+      // The desktop app runs beside its kairosd, so a daemon too old to send host_os is on this OS, not a Mac.
+      setRemoteHost(opened.hello["host_os"] ?? LOCAL_HOST);
       this.reconnectDelay = BACKOFF_MIN_MS;
       this.client = client;
       const connected = client;
@@ -191,7 +194,8 @@ export class ControlConnection {
   async call(type: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
     const client = await this.ensureClient();
     let response: KspResponse;
-    try { response = await client.request(type, body, { timeoutMs: 30_000 }); }
+    // A native chooser waits for the user to finish selecting a path.
+    try { response = await client.request(type, body, { timeoutMs: type === "project.choose_path" ? 610_000 : 30_000 }); }
     catch (error) { throw new BridgeError("E_DAEMON_UNAVAILABLE", `${type}: ${(error as Error).message}`, true); }
     if (!response.ok) throw new BridgeError(response.error.code, response.error.message, response.error.retryable, response.error.details);
     return response.body;

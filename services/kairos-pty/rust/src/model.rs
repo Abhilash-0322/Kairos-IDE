@@ -3,6 +3,7 @@
 // forwards feeds, replies, and snapshot chunks. Mirrors services/kairos-pty/src/model.ts.
 use crate::frame::{self, BIN_FLAG_REPLAY, BIN_MODEL_FEED, BIN_MODEL_REPLY, BIN_SNAPSHOT_CHUNK, FRAME_BINARY, FrameDecoder, FrameError, RawFrame};
 use crate::host::{Host, HostError, State, Timer, TimerKey, fail, key_str};
+use crate::ids::{Cid, Generation, Sid};
 use crate::limits::{PING_INTERVAL_MS, SOCKET_SEND_BUDGET};
 use crate::msg::Msg;
 use crate::queue::OutQueue;
@@ -41,11 +42,11 @@ impl MState {
 }
 
 pub enum Pending {
-    Hello { generation: u64, after_crash: bool },
-    Ping { generation: u64 },
-    Open { sid: u64 },
+    Hello { generation: Generation, after_crash: bool },
+    Ping { generation: Generation },
+    Open { sid: Sid },
     Ignore,
-    Snapshot { cid: u64, id: String, sid: u64, timer: TimerKey },
+    Snapshot { cid: Cid, id: String, sid: Sid, timer: TimerKey },
 }
 
 pub struct ModelSup {
@@ -53,7 +54,7 @@ pub struct ModelSup {
     pub state: MState,
     pub restarts: u64,
     /// Increments per kairos-term process, so messages from an old one are ignored.
-    pub generation: u64,
+    pub generation: Generation,
     pid: Option<i32>,
     alive: bool,
     stdin: Option<OutQueue>,
@@ -74,7 +75,7 @@ impl ModelSup {
             enabled,
             state: if enabled { MState::Starting } else { MState::Disabled },
             restarts: 0,
-            generation: 0,
+            generation: Generation(0),
             pid: None,
             alive: false,
             stdin: None,
@@ -102,9 +103,9 @@ impl ModelSup {
 }
 
 /// The signal that ended the process; Windows has none.
-fn exit_signal(status: &std::process::ExitStatus) -> Option<i32> {
+fn exit_signal(status: std::process::ExitStatus) -> Option<i32> {
     #[cfg(unix)]
-    return std::os::unix::process::ExitStatusExt::signal(status);
+    return std::os::unix::process::ExitStatusExt::signal(&status);
     #[cfg(windows)]
     return crate::win_command::decode_exit(status.code().unwrap_or(0) as u32).1;
 }
@@ -115,7 +116,7 @@ fn model_error(message: impl Into<String>, retryable: bool) -> HostError {
     error
 }
 
-fn stream_reader<R: Read + Send + 'static>(generation: u64, mut source: R, tx: crate::msg::Tx, stdout: bool) {
+fn stream_reader<R: Read + Send + 'static>(generation: Generation, mut source: R, tx: crate::msg::Tx, stdout: bool) {
     let mut decoder = FrameDecoder::default();
     let mut buf = vec![0u8; 65_536];
     loop {
@@ -149,7 +150,7 @@ impl Host {
         }
         let next = if self.model.state == MState::Restarting { MState::Restarting } else { MState::Starting };
         self.set_model_state(next);
-        self.model.generation += 1;
+        self.model.generation.0 += 1;
         let generation = self.model.generation;
         self.model.missed_pings = 0;
         let (Some(node), Some(entry)) = (self.config.node_path.clone(), self.config.model_entry.clone()) else { return };
@@ -172,9 +173,14 @@ impl Host {
         let (stdin, stdout, stderr) = (child.stdin.take(), child.stdout.take(), child.stderr.take());
         let tx = self.tx.clone();
         self.model.stdin = stdin.map(|sink| {
-            OutQueue::start("kpty-model-in", sink, move || {
-                let _ = tx.send(Msg::ModelWritable(generation));
-            }, || {})
+            OutQueue::start(
+                "kpty-model-in",
+                sink,
+                move || {
+                    let _ = tx.send(Msg::ModelWritable(generation));
+                },
+                || {},
+            )
         });
         if let Some(out) = stdout {
             let tx = self.tx.clone();
@@ -187,13 +193,13 @@ impl Host {
         let tx = self.tx.clone();
         let _ = std::thread::Builder::new().name("kpty-model-wait".into()).spawn(move || {
             let why = match child.wait() {
-                Ok(status) => format!("exit code {:?} signal {:?}", status.code(), exit_signal(&status)),
+                Ok(status) => format!("exit code {:?} signal {:?}", status.code(), exit_signal(status)),
                 Err(e) => format!("wait failed: {}", e.kind()),
             };
             let _ = tx.send(Msg::ModelExited(generation, why));
         });
         let after_crash = self.model.restarts > 0;
-        let workers = std::thread::available_parallelism().map_or(1, |n| n.get()).saturating_sub(1).clamp(1, 4);
+        let workers = std::thread::available_parallelism().map_or(1, std::num::NonZero::get).saturating_sub(1).clamp(1, 4);
         let body = json!({ "protocol": crate::limits::protocol(), "host_instance_id": self.instance_id, "workers": workers });
         self.model_request("model.hello", body, 5_000, Pending::Hello { generation, after_crash });
     }
@@ -279,7 +285,7 @@ impl Host {
         }
     }
 
-    pub fn model_ping_tick(&mut self, generation: u64) {
+    pub fn model_ping_tick(&mut self, generation: Generation) {
         if generation != self.model.generation || self.model.state != MState::Ready {
             return;
         }
@@ -293,7 +299,7 @@ impl Host {
     }
 
     /// Kills the current kairos-term and runs crash recovery.
-    pub fn model_crash(&mut self, generation: u64, reason: &str) {
+    pub fn model_crash(&mut self, generation: Generation, reason: &str) {
         if generation != self.model.generation || !self.model.alive {
             return;
         }
@@ -303,7 +309,7 @@ impl Host {
         self.on_model_crash(generation, reason);
     }
 
-    pub fn model_exited(&mut self, generation: u64, why: &str) {
+    pub fn model_exited(&mut self, generation: Generation, why: &str) {
         if generation != self.model.generation {
             return;
         }
@@ -314,7 +320,7 @@ impl Host {
         self.on_model_crash(generation, why);
     }
 
-    fn on_model_crash(&mut self, generation: u64, reason: &str) {
+    fn on_model_crash(&mut self, generation: Generation, reason: &str) {
         if generation != self.model.generation || !self.model.alive {
             return;
         }
@@ -393,7 +399,7 @@ impl Host {
         self.set_timer(Duration::from_millis(wait_ms), Timer::ModelStopKill(generation));
     }
 
-    pub fn model_stop_kill(&mut self, generation: u64) {
+    pub fn model_stop_kill(&mut self, generation: Generation) {
         if generation == self.model.generation && self.model.alive {
             if let Some(pid) = self.model.pid {
                 crate::procs::kill_process(pid);
@@ -402,7 +408,7 @@ impl Host {
         }
     }
 
-    pub fn model_stderr(&mut self, generation: u64, bytes: &[u8]) {
+    pub fn model_stderr(&mut self, generation: Generation, bytes: &[u8]) {
         if generation != self.model.generation {
             return;
         }
@@ -420,7 +426,7 @@ impl Host {
         self.log.write("model_stderr", json!({ "bytes": allowed.len(), "text": text }));
     }
 
-    pub fn model_frames(&mut self, generation: u64, frames: Vec<RawFrame>) {
+    pub fn model_frames(&mut self, generation: Generation, frames: Vec<RawFrame>) {
         for raw in frames {
             if generation != self.model.generation || !self.model.alive {
                 return;
@@ -495,7 +501,7 @@ impl Host {
         if state != MState::Failed {
             return;
         }
-        let affected: Vec<u64> = self.sessions.iter().filter(|(_, s)| s.live() && s.model.wanted && s.fidelity != "none").map(|(&sid, _)| sid).collect();
+        let affected: Vec<Sid> = self.sessions.iter().filter(|(_, s)| s.live() && s.model.wanted && s.fidelity != "none").map(|(&sid, _)| sid).collect();
         for sid in affected {
             if let Some(s) = self.sessions.get_mut(&sid) {
                 s.fidelity = "none";
@@ -507,7 +513,7 @@ impl Host {
 
     /// Crash recovery steps 3 to 5, or the first open of sessions queued while starting.
     fn on_model_ready(&mut self, after_crash: bool) {
-        let ready: Vec<u64> = self
+        let ready: Vec<Sid> = self
             .sessions
             .iter()
             .filter(|(_, s)| s.model.wanted && s.ring.is_some() && !s.model.open && (s.live() || after_crash))
@@ -519,7 +525,7 @@ impl Host {
         self.queue_model_pump();
     }
 
-    pub fn open_model(&mut self, sid: u64, after_crash: bool) {
+    pub fn open_model(&mut self, sid: Sid, after_crash: bool) {
         let Some(s) = self.sessions.get_mut(&sid) else { return };
         let (Some(ring), Some(spec)) = (&s.ring, s.model.spec.clone()) else { return };
         let first = ring.oldest();
@@ -553,7 +559,7 @@ impl Host {
         }
     }
 
-    pub fn close_model(&mut self, sid: u64) {
+    pub fn close_model(&mut self, sid: Sid) {
         let Some(s) = self.sessions.get_mut(&sid) else { return };
         if s.model.open {
             s.model.open = false;
@@ -564,7 +570,7 @@ impl Host {
 
     fn on_model_outage(&mut self) {
         // Rule F6: release the model pointer, so PTY reads continue.
-        let all: Vec<u64> = self.sessions.keys().copied().collect();
+        let all: Vec<Sid> = self.sessions.keys().copied().collect();
         for sid in all {
             if let Some(s) = self.sessions.get_mut(&sid) {
                 s.model.open = false;
@@ -573,7 +579,7 @@ impl Host {
         }
     }
 
-    fn on_model_applied(&mut self, sid: u64, through: u64) {
+    fn on_model_applied(&mut self, sid: Sid, through: u64) {
         let Some(s) = self.sessions.get_mut(&sid) else { return };
         if !s.model.open {
             return;
@@ -587,7 +593,7 @@ impl Host {
         self.review_flow(sid);
     }
 
-    fn on_model_status(&mut self, sid: u64, fidelity: &'static str) {
+    fn on_model_status(&mut self, sid: Sid, fidelity: &'static str) {
         let Some(s) = self.sessions.get_mut(&sid) else { return };
         if !s.model.open || s.fidelity == fidelity || s.fidelity == "gap" {
             return;
@@ -596,7 +602,7 @@ impl Host {
         self.publish_state(sid);
     }
 
-    fn on_model_reply(&mut self, sid: u64, after_seq: u64, payload: Vec<u8>) {
+    fn on_model_reply(&mut self, sid: Sid, after_seq: u64, payload: Vec<u8>) {
         let Some(s) = self.sessions.get(&sid) else { return };
         if s.state != State::Running || after_seq <= s.model.replay_through {
             return;
@@ -604,7 +610,7 @@ impl Host {
         self.write_reply(sid, payload);
     }
 
-    fn on_model_chunk(&mut self, sid: u64, index: u64, payload: Vec<u8>) {
+    fn on_model_chunk(&mut self, sid: Sid, index: u64, payload: Vec<u8>) {
         let Some(cid) = self.controller else { return };
         let Some(s) = self.sessions.get(&sid) else { return };
         let bytes = frame::encode_binary(BIN_SNAPSHOT_CHUNK, 0, &s.session_id, s.epoch, index, &payload);
@@ -678,10 +684,29 @@ impl Host {
 /// Error codes are a closed set in M2 section 12; a model code outside it is reported as unavailable.
 fn leak_code(code: &str) -> &'static str {
     const CODES: [&str; 23] = [
-        "E_FRAME", "E_SCHEMA", "E_UNKNOWN_TYPE", "E_PROTOCOL_MAJOR", "E_AUTH", "E_FENCED", "E_TOO_MANY_REQUESTS",
-        "E_INVALID_ARGUMENT", "E_SESSION_UNKNOWN", "E_STALE_EPOCH", "E_SESSION_EXITED", "E_SESSION_RUNNING",
-        "E_SPAWN_CONFLICT", "E_SPAWN_FAILED", "E_LIMIT_SESSIONS", "E_LEASE_FENCED", "E_INPUT_GAP", "E_INPUT_WINDOW",
-        "E_SEQ_EXPIRED", "E_MODEL_UNAVAILABLE", "E_SNAPSHOT_UNFAITHFUL", "E_DRAINING", "E_INTERNAL",
+        "E_FRAME",
+        "E_SCHEMA",
+        "E_UNKNOWN_TYPE",
+        "E_PROTOCOL_MAJOR",
+        "E_AUTH",
+        "E_FENCED",
+        "E_TOO_MANY_REQUESTS",
+        "E_INVALID_ARGUMENT",
+        "E_SESSION_UNKNOWN",
+        "E_STALE_EPOCH",
+        "E_SESSION_EXITED",
+        "E_SESSION_RUNNING",
+        "E_SPAWN_CONFLICT",
+        "E_SPAWN_FAILED",
+        "E_LIMIT_SESSIONS",
+        "E_LEASE_FENCED",
+        "E_INPUT_GAP",
+        "E_INPUT_WINDOW",
+        "E_SEQ_EXPIRED",
+        "E_MODEL_UNAVAILABLE",
+        "E_SNAPSHOT_UNFAITHFUL",
+        "E_DRAINING",
+        "E_INTERNAL",
     ];
     CODES.iter().copied().find(|c| *c == code).unwrap_or("E_MODEL_UNAVAILABLE")
 }

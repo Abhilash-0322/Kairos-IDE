@@ -65,7 +65,22 @@
   --fq-status-cancelled: #8a948f;
   --fq-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   --fq-overlay: rgba(0, 0, 0, 0.45);
-  --fq-focus-ring: 0 0 0 3px rgba(10, 132, 255, 0.45);
+  --fq-focus-ring: 0 0 0 1px rgba(10, 132, 255, 0.5);
+  /* KAI-352: outer-only highlight defaults (Default 1px ring; overridden by glow-prefs.ts). */
+  --fq-glow-color: var(--fq-accent);
+  --fq-glow-secondary: color-mix(in srgb, var(--fq-accent) 72%, #7dd3fc);
+  --fq-glow-scale: 1;
+  --fq-glow-rim: color-mix(in srgb, var(--fq-glow-color) 48%, transparent);
+  --fq-glow-shadow: 0 0 0 1px var(--fq-glow-rim);
+  --fq-glow-shadow-card: 0 0 0 1px var(--fq-glow-rim);
+  --fq-glow-shadow-soft: 0 0 0 1px color-mix(in srgb, var(--fq-glow-color) 34%, transparent);
+  --fq-glow-outline: none;
+  --fq-glow-outline-offset: 0px;
+  --fq-glow-shadow-tab: inset 0 -2px 0 color-mix(in srgb, var(--fq-glow-color) 52%, transparent);
+  --fq-glow-shadow-edge: inset 2px 0 0 var(--fq-glow-rim);
+  --fq-glow-orchestrator-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 68%, transparent);
+  --fq-glow-orchestrator-shadow-dim: 0 0 0 1px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 15%, transparent);
+  --fq-glow-focus-ring: var(--fq-glow-shadow-soft);
   /* KAI-127 lane 2: the queue's sync dot and progress marks, which the accent styles recolor.
      Aliases, so each follows the theme's semantic color unless an accent style sets it. */
   --fq-sync-live: var(--fq-success);
@@ -120,7 +135,17 @@
     --fq-status-cancelled: #8a948f;
     --fq-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
     --fq-overlay: rgba(0, 0, 0, 0.25);
-    --fq-focus-ring: 0 0 0 3px rgba(0, 122, 255, 0.35);
+    --fq-focus-ring: 0 0 0 1px rgba(0, 122, 255, 0.42);
+    --fq-glow-rim: color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 42%, transparent);
+    --fq-glow-shadow: 0 0 0 1px var(--fq-glow-rim);
+    --fq-glow-shadow-card: 0 0 0 1px var(--fq-glow-rim);
+    --fq-glow-shadow-soft: 0 0 0 1px color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 30%, transparent);
+    --fq-glow-outline: none;
+    --fq-glow-outline-offset: 0px;
+    --fq-glow-shadow-tab: inset 0 -2px 0 color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 44%, transparent);
+    --fq-glow-shadow-edge: inset 2px 0 0 var(--fq-glow-rim);
+    --fq-glow-orchestrator-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 56%, transparent);
+    --fq-glow-orchestrator-shadow-dim: 0 0 0 1px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 11%, transparent);
   }
 }
 
@@ -168,7 +193,17 @@
   --fq-status-cancelled: #8a948f;
   --fq-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
   --fq-overlay: rgba(0, 0, 0, 0.25);
-  --fq-focus-ring: 0 0 0 3px rgba(0, 122, 255, 0.35);
+  --fq-focus-ring: 0 0 0 1px rgba(0, 122, 255, 0.42);
+  --fq-glow-rim: color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 42%, transparent);
+  --fq-glow-shadow: 0 0 0 1px var(--fq-glow-rim);
+  --fq-glow-shadow-card: 0 0 0 1px var(--fq-glow-rim);
+  --fq-glow-shadow-soft: 0 0 0 1px color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 30%, transparent);
+  --fq-glow-outline: none;
+  --fq-glow-outline-offset: 0px;
+  --fq-glow-shadow-tab: inset 0 -2px 0 color-mix(in srgb, var(--fq-glow-color, var(--fq-accent)) 44%, transparent);
+  --fq-glow-shadow-edge: inset 2px 0 0 var(--fq-glow-rim);
+  --fq-glow-orchestrator-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 56%, transparent);
+  --fq-glow-orchestrator-shadow-dim: 0 0 0 1px color-mix(in srgb, var(--sv-orchestrator, var(--fq-accent)) 11%, transparent);
 }
 
 /* KAI-127 (the maintainer, 2026-12-03): the agent status colors. A surface marks a status line or an

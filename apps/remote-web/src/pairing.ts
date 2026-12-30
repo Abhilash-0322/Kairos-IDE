@@ -6,6 +6,7 @@
 import type { DeviceStore, StoredDevice } from "./device-store.js";
 import { GatewayError, type Access, type GatewayClient, type ProjectScope } from "./gateway.js";
 import { exportPublicJwk, generateDeviceKey } from "./signing.js";
+import { remoteHost } from "@kairos/domain/host";
 
 /** Crockford base32, 8 symbols in two groups (strategy 6.3 `device.pair_begin`). */
 const CODE_PATTERN = /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
@@ -38,6 +39,14 @@ export function takePairFragment(location: LocationLike, history: HistoryLike): 
   return code === null ? null : normalizeCode(code) ?? code;
 }
 
+/** Structured platform from the user agent ("iphone", "ipad", "android", or "browser"). */
+export function detectPlatform(userAgent: string): "iphone" | "ipad" | "android" | "browser" {
+  if (/iPhone/.test(userAgent)) return "iphone";
+  if (/iPad/.test(userAgent)) return "ipad";
+  if (/Android/.test(userAgent)) return "android";
+  return "browser";
+}
+
 /** A short device name from the user agent ("iPhone", "iPad", "Android phone", "Mac"). */
 export function defaultLabel(userAgent: string): string {
   if (/iPhone/.test(userAgent)) return "iPhone";
@@ -56,11 +65,11 @@ export type PairResult = { device: StoredDevice; access: Access; project_scope: 
 /** The pair screen's copy for each refusal (strategy 4.3 item 1). */
 export function pairErrorText(error: unknown): string {
   const code = error instanceof GatewayError ? error.code : "";
-  if (code === "E_PAIRING_EXPIRED") return "This code expired. Make a new one on your Mac.";
+  if (code === "E_PAIRING_EXPIRED") return `This code expired. Make a new one on your ${remoteHost()}.`;
   if (code === "E_RATE_LIMITED" || (error instanceof GatewayError && error.status === 429)) return "Too many tries. Make a new code.";
   if (code === "E_PAIRING_INVALID") return "That code did not match. Check it and try again.";
-  if (code === "E_UNREACHABLE") return "Your Mac is unreachable. It may be asleep or off Tailscale.";
-  if (error instanceof GatewayError && error.status === 403) return "This Mac only accepts devices signed in to its own Tailscale account.";
+  if (code === "E_UNREACHABLE") return `Your ${remoteHost()} is unreachable. It may be asleep or off Tailscale.`;
+  if (error instanceof GatewayError && error.status === 403) return `This ${remoteHost()} only accepts devices signed in to its own Tailscale account.`;
   return `Pairing failed: ${(error as Error).message}`;
 }
 
@@ -75,7 +84,8 @@ export async function pairDevice(gateway: GatewayClient, store: DeviceStore, cod
   const trimmed = label.trim().slice(0, LABEL_MAX) || "Browser";
   const key = await generateDeviceKey();
   const publicJwk = await exportPublicJwk(key);
-  const result = await gateway.pair(normalized, publicJwk, trimmed);
+  const ua = typeof globalThis.navigator?.userAgent === "string" ? globalThis.navigator.userAgent : "";
+  const result = await gateway.pair(normalized, publicJwk, trimmed, ua ? detectPlatform(ua) : null);
   const device: StoredDevice = { device_id: result.device_id, key, label: trimmed, paired_at: now().toISOString() };
   await store.save(device);
   return { device, access: result.access, project_scope: result.project_scope };

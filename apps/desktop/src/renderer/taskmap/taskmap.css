@@ -1,4 +1,4 @@
-/* KAI-130: the task map (dependency tree, Kanban board, grid list) and the
+/* KAI-130: the task map (dependency tree, Kanban board, grid list, board by device) and the
    queue rail's Tree · Board · Grid row. Colors come from the theme tokens. */
 
 /* The rail's view row, under Focus / Completed. */
@@ -24,28 +24,26 @@
 }
 .taskmap-page:focus { outline: none; }
 .taskmap-header {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
-  padding: 10px 14px; border-bottom: 1px solid var(--fq-border);
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 8px 12px; border-bottom: 1px solid var(--fq-border);
 }
 .tm-back {
-  width: 30px; height: 30px; display: grid; place-items: center; flex: none;
+  width: 28px; height: 28px; display: grid; place-items: center; flex: none;
   font: 700 20px/1 var(--fq-font); color: var(--fq-text);
   background: transparent; border: none; border-radius: var(--fq-radius-sm); cursor: pointer;
 }
 .tm-back:hover { background: var(--fq-surface-hover); }
-.tm-heading { display: flex; flex-direction: column; min-width: 0; margin-right: 6px; }
-.tm-title { font-size: 14px; font-weight: 700; white-space: nowrap; }
-.tm-sub { font-size: 11.5px; color: var(--fq-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-meta { font-size: 11.5px; color: var(--fq-text-muted); white-space: nowrap; }
 .tm-views { flex: none; }
-.tm-views button { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; flex: none; }
+.tm-views button { display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; flex: none; white-space: nowrap; }
 .tm-spacer { flex: 1; }
 .tm-search {
-  display: flex; align-items: center; gap: 6px; width: 220px; height: 28px; padding: 0 10px;
+  display: flex; align-items: center; gap: 6px; width: 190px; min-width: 140px; height: 28px; padding: 0 10px;
   background: var(--fq-surface); border: 1px solid var(--fq-border); border-radius: var(--fq-radius-pill); color: var(--fq-text-muted);
 }
 .tm-search input { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--fq-text); font: inherit; font-size: 12px; }
 .tm-scope { flex: none; }
-.tm-scope button { padding: 0 12px; flex: none; }
+.tm-scope button { padding: 0 10px; flex: none; }
 .tm-banner { margin: 8px 14px 0; }
 .tm-note {
   margin: 8px 14px 0; padding: 8px 12px; font-size: 12px; color: var(--fq-text-muted);
@@ -105,10 +103,10 @@
 .tm-node.status-qa { border-left: 3px solid var(--fq-status-qa); }
 .tm-node.closed { background: var(--fq-surface-sunken); color: var(--fq-text-muted); box-shadow: none; }
 .tm-node.closed .tm-node-title { color: var(--fq-text-muted); }
-.tm-node.selected { border-color: var(--fq-accent); box-shadow: 0 0 0 2px var(--fq-accent-soft); }
-.tm-node.upstream, .tm-node.downstream { border-color: var(--fq-accent); }
+.tm-node.selected { border-color: transparent; box-shadow: var(--fq-glow-shadow); z-index: 10; }
+.tm-node.upstream, .tm-node.downstream { border-color: transparent; box-shadow: var(--fq-glow-shadow-soft); }
 .tm-node.faded { opacity: 0.32; }
-.tm-node.match { box-shadow: 0 0 0 2px var(--fq-warning-soft); border-color: var(--fq-warning); }
+.tm-node.match { border-color: transparent; box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--fq-warning) 62%, transparent), 0 4px 12px -2px var(--fq-warning-soft); }
 .tm-node-head { display: flex; align-items: center; gap: 6px; min-width: 0; height: 14px; }
 .tm-node-title {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -162,7 +160,7 @@
 }
 .tm-card:hover { border-color: var(--fq-border-strong); }
 .tm-card:focus-visible { outline: 2px solid var(--fq-focus-ring); outline-offset: 1px; }
-.tm-card.selected { border-color: var(--fq-accent); box-shadow: 0 0 0 2px var(--fq-accent-soft); }
+.tm-card.selected { border-color: transparent; box-shadow: var(--fq-glow-shadow); position: relative; z-index: 10; }
 .tm-card.closed { background: var(--fq-surface-sunken); }
 .tm-card.closed .tm-card-title { color: var(--fq-text-muted); }
 .tm-card.needs-attention { border-left: 3px solid var(--fq-agent-needs-you); }
@@ -194,6 +192,17 @@
 .tm-column-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; }
 .tm-column-title { font-size: 12px; font-weight: 700; }
 .tm-column-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 8px 10px; }
+
+/* Board by device (KAI-307). */
+.tm-device { flex-basis: 250px; max-width: 420px; }
+.tm-device .tm-column-head { color: var(--fq-text-muted); }
+.tm-device .tm-column-title { color: var(--fq-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-device-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tm-device-note { font-size: 11px; color: var(--fq-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-device.offline .tm-device-note { color: var(--fq-warning); }
+.tm-device-group { display: flex; flex-direction: column; gap: 8px; }
+.tm-device-group h3 { display: flex; align-items: center; gap: 6px; margin: 4px 4px 0; font-size: 11px; font-weight: 650; color: var(--fq-text-muted); }
+.tm-card-also { font-size: 11px; color: var(--fq-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Grid list. */
 .tm-grid-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 24px; }

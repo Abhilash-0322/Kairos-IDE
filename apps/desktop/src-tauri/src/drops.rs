@@ -18,17 +18,18 @@
 // most READ_MAX per call), or saved in place with `dropped_file_write`; every other path is
 // refused. Grants live in memory for this app run, newest GRANTS_MAX kept. kairosd's file roots
 // are unchanged: it never reads or writes dropped paths.
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::UNIX_EPOCH;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use tauri::ipc::{Channel, Response};
+use tauri::ipc::{Channel, InvokeBody, Request, Response};
 use tauri::{DragDropEvent, Manager, PhysicalPosition, Runtime, Webview, Window};
 
-use crate::security::{IpcError, WORKBENCH};
+use crate::security::{IpcError, is_workbench};
 
 const E_INVALID: &str = "E_INVALID_ARGUMENT";
 /// The path was not dropped in this app run (or its grant aged out): drop it again.
@@ -47,6 +48,13 @@ pub const DROP_FILES_MAX: usize = 64;
 pub const READ_MAX: u64 = 4 * 1024 * 1024;
 /// The largest text `dropped_file_write` saves.
 pub const WRITE_MAX: usize = 16 * 1024 * 1024;
+/// The largest pasted clipboard image `clipboard_image_save` stores (matches ImageView / files-api 25 MiB cap).
+pub const CLIPBOARD_IMAGE_MAX: usize = 25 * 1024 * 1024;
+/// Pasted clipboard images older than this are pruned on the next save.
+pub const CLIPBOARD_IMAGE_MAX_AGE: Duration = Duration::from_hours(7 * 24);
+/// Header carrying the clipboard MIME type hint on `clipboard_image_save` (raw body holds image bytes).
+pub const IMAGE_TYPE_HEADER: &str = "kairos-image-type";
+static NEXT_CLIPBOARD_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// One dropped file. `kind` is "file", "dir" or "other" (missing, or a socket and the like).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -69,9 +77,10 @@ pub enum DropMessage {
 
 #[derive(Default)]
 struct State {
-    channel: Option<Channel<DropMessage>>,
-    /// Whether the drag in progress carries files (an in-page drag carries none and is ignored).
-    files_in_drag: bool,
+    /// Each workbench window's channel, by label (KAI-330).
+    channels: HashMap<String, Channel<DropMessage>>,
+    /// The windows a drag that carries files is over (an in-page drag carries none and is ignored).
+    files_in_drag: HashSet<String>,
     grants: VecDeque<PathBuf>,
 }
 
@@ -102,31 +111,44 @@ impl Drops {
         if path.is_empty() || !Path::new(path).is_absolute() {
             return Err(IpcError { code: E_INVALID, message: "path must be an absolute dropped path".into() });
         }
-        self.state().grants.iter().find(|p| p.as_os_str() == path).cloned().ok_or_else(|| IpcError {
-            code: E_NOT_DROPPED,
-            message: format!("{path} was not dropped onto Kairos in this session; drop it again"),
-        })
+        self.state()
+            .grants
+            .iter()
+            .find(|p| p.as_os_str() == path)
+            .cloned()
+            .ok_or_else(|| IpcError { code: E_NOT_DROPPED, message: format!("{path} was not dropped onto Kairos in this session; drop it again") })
     }
 
-    /// Turns one native event into the channel message, updating the drag state and grants.
-    /// None: nothing to send (a drag without files).
-    pub fn message(&self, event: &DragDropEvent, to_css: impl Fn(PhysicalPosition<f64>) -> (f64, f64)) -> Option<DropMessage> {
+    /// The window was destroyed. Paths dropped on it stay granted: grants are the app run's.
+    pub fn closed(&self, window: &str) {
+        let mut state = self.state();
+        state.channels.remove(window);
+        state.files_in_drag.remove(window);
+    }
+
+    /// Turns one native event over `window` into the channel message, updating the drag state and
+    /// grants. None: nothing to send (a drag without files).
+    pub fn message(&self, window: &str, event: &DragDropEvent, to_css: impl Fn(PhysicalPosition<f64>) -> (f64, f64)) -> Option<DropMessage> {
         match event {
             DragDropEvent::Enter { paths, position } => {
                 let files = !paths.is_empty();
-                self.state().files_in_drag = files;
+                if files {
+                    self.state().files_in_drag.insert(window.to_string());
+                } else {
+                    self.state().files_in_drag.remove(window);
+                }
                 let (x, y) = to_css(*position);
-                files.then(|| DropMessage::Enter { x, y, count: paths.len() })
+                files.then_some(DropMessage::Enter { x, y, count: paths.len() })
             }
             DragDropEvent::Over { position } => {
-                if !self.state().files_in_drag {
+                if !self.state().files_in_drag.contains(window) {
                     return None;
                 }
                 let (x, y) = to_css(*position);
                 Some(DropMessage::Over { x, y })
             }
             DragDropEvent::Drop { paths, position } => {
-                self.state().files_in_drag = false;
+                self.state().files_in_drag.remove(window);
                 let kept: Vec<&Path> = paths.iter().map(PathBuf::as_path).filter(|p| p.is_absolute() && p.to_str().is_some()).take(DROP_FILES_MAX).collect();
                 if kept.is_empty() {
                     return Some(DropMessage::Leave);
@@ -136,15 +158,15 @@ impl Drops {
                 Some(DropMessage::Drop { x, y, files: kept.into_iter().map(describe).collect() })
             }
             DragDropEvent::Leave => {
-                let was = std::mem::replace(&mut self.state().files_in_drag, false);
+                let was = self.state().files_in_drag.remove(window);
                 was.then_some(DropMessage::Leave)
             }
             _ => None,
         }
     }
 
-    fn send(&self, message: DropMessage) {
-        let channel = self.state().channel.clone();
+    fn send(&self, window: &str, message: DropMessage) {
+        let channel = self.state().channels.get(window).cloned();
         if let Some(channel) = channel {
             let _ = channel.send(message);
         }
@@ -162,7 +184,7 @@ fn describe(path: &Path) -> DroppedFile {
         path: path.to_str().unwrap_or_default().to_string(),
         name: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
         kind,
-        size: meta.filter(|m| m.is_file()).map(|m| m.len()),
+        size: meta.filter(std::fs::Metadata::is_file).map(|m| m.len()),
     }
 }
 
@@ -182,7 +204,7 @@ fn css_position<R: Runtime>(window: &Window<R>, position: PhysicalPosition<f64>)
 /// (`frame.height - draggingLocation.y`), so only a child's y is off, by the height it lacks.
 /// Elsewhere positions are relative to the child.
 fn page_offset<R: Runtime>(webview: &Webview<R>) -> (f64, f64) {
-    if webview.label() == WORKBENCH {
+    if is_workbench(webview.label()) {
         return (0.0, 0.0);
     }
     let window = webview.window();
@@ -194,20 +216,20 @@ fn page_offset<R: Runtime>(webview: &Webview<R>) -> (f64, f64) {
             _ => (0.0, 0.0),
         };
     }
-    webview.position().map(|p| (f64::from(p.x) / scale, f64::from(p.y) / scale)).unwrap_or((0.0, 0.0))
+    webview.position().map_or((0.0, 0.0), |p| (f64::from(p.x) / scale, f64::from(p.y) / scale))
 }
 
 fn forward_at<R: Runtime>(window: &Window<R>, event: &DragDropEvent, offset: (f64, f64)) {
-    if window.label() != WORKBENCH {
+    if !is_workbench(window.label()) {
         return;
     }
     let drops = window.state::<Drops>();
-    let message = drops.message(event, |p| {
+    let message = drops.message(window.label(), event, |p| {
         let (x, y) = css_position(window, p);
         (x + offset.0, y + offset.1)
     });
     if let Some(message) = message {
-        drops.send(message);
+        drops.send(window.label(), message);
     }
 }
 
@@ -226,7 +248,7 @@ pub fn forward_webview<R: Runtime>(webview: &Webview<R>, event: &DragDropEvent) 
 #[tauri::command]
 pub fn file_drops(webview: Webview, drops: tauri::State<'_, Drops>, channel: Channel<DropMessage>) -> Result<(), IpcError> {
     crate::lifecycle::check_caller(&webview)?;
-    drops.state().channel = Some(channel);
+    drops.state().channels.insert(webview.label().to_string(), channel);
     Ok(())
 }
 
@@ -246,8 +268,14 @@ pub fn stat(path: &Path) -> DroppedStat {
         Ok(meta) => DroppedStat {
             path: text,
             exists: true,
-            kind: Some(if meta.is_file() { "file" } else if meta.is_dir() { "dir" } else { "other" }),
-            size: meta.is_file().then(|| meta.len()),
+            kind: Some(if meta.is_file() {
+                "file"
+            } else if meta.is_dir() {
+                "dir"
+            } else {
+                "other"
+            }),
+            size: meta.is_file().then_some(meta.len()),
             mtime_ms: meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.0),
         },
         Err(_) => DroppedStat { path: text, exists: false, kind: None, size: None, mtime_ms: None },
@@ -256,7 +284,10 @@ pub fn stat(path: &Path) -> DroppedStat {
 
 /// Up to `length` bytes (at most READ_MAX) of a regular file from `offset`; fewer at its end.
 pub fn read(path: &Path, offset: u64, length: u64) -> Result<Vec<u8>, IpcError> {
-    let io = |e: std::io::Error| IpcError { code: if e.kind() == std::io::ErrorKind::NotFound { E_NOT_FOUND } else { E_IO }, message: format!("could not read {}: {e}", path.display()) };
+    let io = |e: std::io::Error| IpcError {
+        code: if e.kind() == std::io::ErrorKind::NotFound { E_NOT_FOUND } else { E_IO },
+        message: format!("could not read {}: {e}", path.display()),
+    };
     let mut file = std::fs::File::open(path).map_err(io)?;
     if !file.metadata().map_err(io)?.is_file() {
         return Err(IpcError { code: E_INVALID, message: format!("{} is not a file", path.display()) });
@@ -330,7 +361,7 @@ pub fn write(path: &Path, text: &[u8], expected: Option<Expected>) -> Result<Dro
     // A symlink keeps pointing at the file it names.
     let target = std::fs::canonicalize(path).map_err(failed)?;
     let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let nonce = std::time::SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let copy = target.with_file_name(format!(".{name}.kairos-{}-{nonce}", std::process::id()));
     let staged = (|| {
         std::fs::copy(&target, &copy)?;
@@ -374,9 +405,115 @@ fn write_over(target: &Path, text: &[u8]) -> std::io::Result<()> {
 
 /// Saves a dropped text file in place (the editor of a file opened in Review or Prototype).
 #[tauri::command]
-pub async fn dropped_file_write(webview: Webview, drops: tauri::State<'_, Drops>, path: String, text: String, expected: Option<Expected>) -> Result<DroppedStat, IpcError> {
+pub async fn dropped_file_write(
+    webview: Webview,
+    drops: tauri::State<'_, Drops>,
+    path: String,
+    text: String,
+    expected: Option<Expected>,
+) -> Result<DroppedStat, IpcError> {
     crate::lifecycle::check_caller(&webview)?;
     write(&drops.granted(&path)?, text.as_bytes(), expected)
+}
+
+/// The directory storing pasted clipboard images: user-scoped temp dir with no spaces in its name.
+pub fn clipboard_dir() -> PathBuf {
+    std::env::temp_dir().join("kairos-clipboard")
+}
+
+/// Raster image extension determined strictly from magic bytes (never from caller claims or filenames).
+#[must_use]
+pub fn clipboard_image_ext(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("png")
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("jpg")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("gif")
+    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("webp")
+    } else if bytes.starts_with(&[0x49, 0x49, 0x2a, 0x00]) || bytes.starts_with(&[0x4d, 0x4d, 0x00, 0x2a]) {
+        Some("tif")
+    } else if bytes.len() >= 14 && bytes.starts_with(b"BM") {
+        Some("bmp")
+    } else {
+        None
+    }
+}
+
+/// Removes pasted images older than `max_age` in `dir`; failures are ignored so a save still succeeds.
+pub fn prune_clipboard_dir(dir: &Path, now: SystemTime, max_age: Duration) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = entry.metadata() else { continue };
+        if !meta.is_file() {
+            continue;
+        }
+        let Ok(modified) = meta.modified() else { continue };
+        if now.duration_since(modified).is_ok_and(|age| age > max_age) {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+/// Writes validated clipboard image bytes to `dir` (owner-only modes on Unix) and returns its file record.
+pub fn save_clipboard_image_to(dir: &Path, bytes: &[u8], claimed_type: Option<&str>) -> Result<DroppedFile, IpcError> {
+    if bytes.is_empty() {
+        return Err(IpcError { code: E_INVALID, message: "clipboard image is empty".into() });
+    }
+    if bytes.len() > CLIPBOARD_IMAGE_MAX {
+        return Err(IpcError { code: E_INVALID, message: format!("clipboard image exceeds {CLIPBOARD_IMAGE_MAX} bytes") });
+    }
+    let Some(ext) = clipboard_image_ext(bytes) else {
+        let hint = claimed_type.filter(|t| !t.is_empty()).map_or_else(String::new, |t| format!(" ({t})"));
+        return Err(IpcError { code: E_INVALID, message: format!("clipboard data is not a supported image format{hint}") });
+    };
+    let io = |e: std::io::Error| IpcError { code: E_IO, message: format!("could not save clipboard image: {e}") };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).map_err(io)?;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(io)?;
+    }
+    #[cfg(not(unix))]
+    std::fs::create_dir_all(dir).map_err(io)?;
+
+    let now = SystemTime::now();
+    prune_clipboard_dir(dir, now, CLIPBOARD_IMAGE_MAX_AGE);
+
+    let millis = now.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let seq = NEXT_CLIPBOARD_SEQ.fetch_add(1, Ordering::Relaxed);
+    let name = format!("pasted-{millis}-{}-{seq}.{ext}", std::process::id());
+    let path = dir.join(&name);
+
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&path).map_err(io)?;
+    if let Err(error) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+        let _ = std::fs::remove_file(&path);
+        return Err(io(error));
+    }
+    Ok(DroppedFile { path: path.to_str().unwrap_or_default().to_string(), name, kind: "file", size: Some(bytes.len() as u64) })
+}
+
+/// Saves a pasted clipboard image as a private temp file and grants it in `Drops` so it can be
+/// read or previewed like a dragged file.
+#[tauri::command]
+pub fn clipboard_image_save(webview: Webview, drops: tauri::State<'_, Drops>, request: Request<'_>) -> Result<DroppedFile, IpcError> {
+    crate::lifecycle::check_caller(&webview)?;
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(IpcError { code: E_INVALID, message: "clipboard_image_save takes raw image bytes".into() });
+    };
+    let claimed = request.headers().get(IMAGE_TYPE_HEADER).and_then(|v| v.to_str().ok());
+    let saved = save_clipboard_image_to(&clipboard_dir(), bytes.as_slice(), claimed)?;
+    drops.grant([Path::new(&saved.path)]);
+    Ok(saved)
 }
 
 /// Probe builds only (cargo feature `probe`): scripted drags for the live sanity run (the KAI-091
@@ -398,7 +535,9 @@ pub mod probe {
     pub fn parse(line: &str) -> Option<DragDropEvent> {
         let value: serde_json::Value = serde_json::from_str(line).ok()?;
         let position = PhysicalPosition::new(value["x"].as_f64().unwrap_or(0.0), value["y"].as_f64().unwrap_or(0.0));
-        let paths = || -> Vec<PathBuf> { value["paths"].as_array().map(|list| list.iter().filter_map(|p| p.as_str().map(PathBuf::from)).collect()).unwrap_or_default() };
+        let paths = || -> Vec<PathBuf> {
+            value["paths"].as_array().map(|list| list.iter().filter_map(|p| p.as_str().map(PathBuf::from)).collect()).unwrap_or_default()
+        };
         match value["kind"].as_str()? {
             "enter" => Some(DragDropEvent::Enter { paths: paths(), position }),
             "over" => Some(DragDropEvent::Over { position }),
@@ -421,7 +560,10 @@ pub mod probe {
             loop {
                 std::thread::sleep(Duration::from_millis(50));
                 let Ok(text) = std::fs::read_to_string(&feed) else { continue };
-                let Some(fresh) = text.get(done..) else { done = 0; continue };
+                let Some(fresh) = text.get(done..) else {
+                    done = 0;
+                    continue;
+                };
                 let Some(end) = fresh.rfind('\n') else { continue };
                 for event in fresh[..end].lines().filter_map(parse) {
                     let target = window.clone();
@@ -486,10 +628,10 @@ mod tests {
     fn a_drag_without_files_sends_nothing() {
         let drops = Drops::default();
         let at = PhysicalPosition::new(10.0, 20.0);
-        assert_eq!(drops.message(&DragDropEvent::Enter { paths: vec![], position: at }, same), None);
-        assert_eq!(drops.message(&DragDropEvent::Over { position: at }, same), None);
-        assert_eq!(drops.message(&DragDropEvent::Leave, same), None);
-        assert_eq!(drops.message(&DragDropEvent::Drop { paths: vec![], position: at }, same), Some(DropMessage::Leave));
+        assert_eq!(drops.message("workbench", &DragDropEvent::Enter { paths: vec![], position: at }, same), None);
+        assert_eq!(drops.message("workbench", &DragDropEvent::Over { position: at }, same), None);
+        assert_eq!(drops.message("workbench", &DragDropEvent::Leave, same), None);
+        assert_eq!(drops.message("workbench", &DragDropEvent::Drop { paths: vec![], position: at }, same), Some(DropMessage::Leave));
     }
 
     #[test]
@@ -500,13 +642,17 @@ mod tests {
         let drops = Drops::default();
         let at = PhysicalPosition::new(40.0, 50.0);
         assert_eq!(
-            drops.message(&DragDropEvent::Enter { paths: vec![image.clone(), dir.clone()], position: at }, same),
+            drops.message("workbench", &DragDropEvent::Enter { paths: vec![image.clone(), dir.clone()], position: at }, same),
             Some(DropMessage::Enter { x: 40.0, y: 50.0, count: 2 })
         );
-        assert_eq!(drops.message(&DragDropEvent::Over { position: PhysicalPosition::new(41.0, 52.0) }, same), Some(DropMessage::Over { x: 41.0, y: 52.0 }));
+        assert_eq!(
+            drops.message("workbench", &DragDropEvent::Over { position: PhysicalPosition::new(41.0, 52.0) }, same),
+            Some(DropMessage::Over { x: 41.0, y: 52.0 })
+        );
         // Hovering grants nothing: only a drop does.
         assert_eq!(drops.granted(image.to_str().unwrap()).unwrap_err().code, E_NOT_DROPPED);
-        let dropped = drops.message(&DragDropEvent::Drop { paths: vec![image.clone(), dir.clone(), PathBuf::from("relative.txt")], position: at }, same);
+        let dropped =
+            drops.message("workbench", &DragDropEvent::Drop { paths: vec![image.clone(), dir.clone(), PathBuf::from("relative.txt")], position: at }, same);
         let Some(DropMessage::Drop { files, .. }) = dropped else { panic!("expected a drop") };
         assert_eq!(files.len(), 2, "a relative path is left out");
         assert_eq!(files[0], DroppedFile { path: image.to_str().unwrap().into(), name: "Screen Shot.png".into(), kind: "file", size: Some(11) });
@@ -514,9 +660,25 @@ mod tests {
         assert_eq!(files[1].size, None);
         assert_eq!(drops.granted(image.to_str().unwrap()).unwrap(), image);
         // After the drop, the drag is over: a stray Over or Leave sends nothing.
-        assert_eq!(drops.message(&DragDropEvent::Over { position: at }, same), None);
-        assert_eq!(drops.message(&DragDropEvent::Leave, same), None);
+        assert_eq!(drops.message("workbench", &DragDropEvent::Over { position: at }, same), None);
+        assert_eq!(drops.message("workbench", &DragDropEvent::Leave, same), None);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// KAI-330: a drag crossing from one window to the other may enter the second before it leaves
+    /// the first.
+    #[test]
+    fn each_window_tracks_its_own_drag() {
+        let drops = Drops::default();
+        let at = PhysicalPosition::new(1.0, 2.0);
+        let enter = DragDropEvent::Enter { paths: vec![PathBuf::from("/tmp/a")], position: at };
+        assert!(drops.message("workbench", &enter, same).is_some());
+        assert_eq!(drops.message("workbench-2", &DragDropEvent::Over { position: at }, same), None);
+        assert!(drops.message("workbench-2", &enter, same).is_some());
+        assert_eq!(drops.message("workbench", &DragDropEvent::Leave, same), Some(DropMessage::Leave));
+        assert_eq!(drops.message("workbench-2", &DragDropEvent::Over { position: at }, same), Some(DropMessage::Over { x: 1.0, y: 2.0 }));
+        drops.closed("workbench-2");
+        assert_eq!(drops.message("workbench-2", &DragDropEvent::Over { position: at }, same), None);
     }
 
     #[test]
@@ -641,5 +803,60 @@ mod tests {
         assert_eq!(std::fs::read(&file).unwrap(), b"short");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn clipboard_image_ext_matches_magic_bytes_only() {
+        assert_eq!(clipboard_image_ext(b"\x89PNG\r\n\x1a\npayload"), Some("png"));
+        assert_eq!(clipboard_image_ext(&[0xff, 0xd8, 0xff, 0xe0, 0x00]), Some("jpg"));
+        assert_eq!(clipboard_image_ext(b"GIF89a\x01\x00"), Some("gif"));
+        assert_eq!(clipboard_image_ext(b"GIF87a\x01\x00"), Some("gif"));
+        assert_eq!(clipboard_image_ext(b"RIFF\x10\x00\x00\x00WEBPvp8 "), Some("webp"));
+        assert_eq!(clipboard_image_ext(&[0x49, 0x49, 0x2a, 0x00, 0x08]), Some("tif"));
+        assert_eq!(clipboard_image_ext(&[0x4d, 0x4d, 0x00, 0x2a, 0x00]), Some("tif"));
+        assert_eq!(clipboard_image_ext(b"BM\x36\x00\x00\x00\x00\x00\x00\x00\x36\x00\x00\x00"), Some("bmp"));
+        assert_eq!(clipboard_image_ext(b"BM"), None);
+        assert_eq!(clipboard_image_ext(b"<svg xmlns='http://www.w3.org/2000/svg'/>"), None);
+        assert_eq!(clipboard_image_ext(b"plain text"), None);
+        assert_eq!(clipboard_image_ext(b""), None);
+    }
+
+    #[test]
+    fn save_clipboard_image_validates_saves_uniquely_and_prunes_old_files() {
+        let dir = scratch("clipboard");
+        assert_eq!(save_clipboard_image_to(&dir, b"", Some("image/png")).unwrap_err().code, E_INVALID);
+        assert_eq!(save_clipboard_image_to(&dir, b"<svg/>", Some("image/svg+xml")).unwrap_err().code, E_INVALID);
+        assert_eq!(save_clipboard_image_to(&dir, &vec![0; CLIPBOARD_IMAGE_MAX + 1], Some("image/png")).unwrap_err().code, E_INVALID);
+
+        let png = b"\x89PNG\r\n\x1a\nhello";
+        let first = save_clipboard_image_to(&dir, png, Some("image/jpeg")).unwrap();
+        let second = save_clipboard_image_to(&dir, png, None).unwrap();
+        assert_eq!(Path::new(&first.name).extension(), Some("png".as_ref()), "magic bytes win over claimed mime: {}", first.name);
+        assert!(!first.name.contains(' '), "generated names need no shell quoting");
+        assert_ne!(first.path, second.path, "consecutive saves never collide");
+        assert_eq!(first.kind, "file");
+        assert_eq!(first.size, Some(png.len() as u64));
+        assert_eq!(std::fs::read(&first.path).unwrap(), png);
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
+            assert_eq!(std::fs::metadata(&first.path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+
+        // Pruning removes only files older than max_age.
+        let future = SystemTime::now() + Duration::from_secs(10);
+        prune_clipboard_dir(&dir, future, Duration::from_secs(5));
+        assert!(!Path::new(&first.path).exists());
+        assert!(!Path::new(&second.path).exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn clipboard_image_save_command_is_wired_to_workbench() {
+        let lib = include_str!("lib.rs");
+        assert!(lib.contains("drops::clipboard_image_save"));
+        assert!(lib.contains("\"allow-clipboard-image-save\""));
     }
 }
