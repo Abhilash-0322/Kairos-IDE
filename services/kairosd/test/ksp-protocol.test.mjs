@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { ksp } from "@kairos/ksp";
 import { socketPath, startReady, tempSupport } from "./helpers.mjs";
+import { approvedPeer, bootMac, pairedPhone, syncOn, tailnet } from "./peer-helpers.mjs";
 import { HandlerRegistry } from "../dist/ksp/handlers.js";
 import { KspServer } from "../dist/ksp/server.js";
 
@@ -111,7 +112,25 @@ test("M4-C2: every valid request fixture is accepted by kairosd's validator and 
   // ECX-030: approval.* are for the local CLI only, so the sweep sends them as one.
   const clis = new Map();
   const cliOnly = (fixture) => registry.lookup(fixture.type, fixture.body)?.roles.join() === "cli";
+  // KAI-351: a row with no local role is served only through the remote gateway: to a linked Mac
+  // (role peer) or a paired phone (role remote). The role is checked before the body (M4 section
+  // 5.2), so the sweep sends each from the caller it is for, over a real gateway.
+  const gatewayRole = (fixture) => {
+    const row = registry.lookup(fixture.type, fixture.body);
+    if (row === undefined || row.roles.length > 0) return null;
+    return row.peer === true ? "peer" : "remote";
+  };
+  const mac = await bootMac(t, tailnet(), { name: "mac", hostId: "0193a6f0-7c1e-7d2a-9b3c-4d5e6f70a001" });
+  await syncOn(mac);
+  const openGateway = { peer: await approvedPeer(mac, "0193a6f0-7c1e-7d2a-9b3c-4d5e6f70b002"), remote: await pairedPhone(mac) };
+  const gatewayClients = new Map();
   const clientFor = async (fixture, fallback, strict) => {
+    const role = gatewayRole(fixture);
+    if (role !== null) {
+      const key = `${role} ${strict}`;
+      if (!gatewayClients.has(key)) gatewayClients.set(key, await openGateway[role]({ strict }));
+      return gatewayClients.get(key);
+    }
     if (cliOnly(fixture)) {
       if (!clis.has(strict)) {
         clis.set(strict, (await open(support, token, { role: "cli", strict })).c);
@@ -132,6 +151,10 @@ test("M4-C2: every valid request fixture is accepted by kairosd's validator and 
     const res = await sender.request(fixture.type, fixture.body);
     assert.notEqual(res.error?.code, "E_SCHEMA", `${fixture.file}: ${JSON.stringify(res.error)}`);
     noViolations(sender);
+    if (gatewayRole(fixture) !== null) {
+      assert.notEqual(res.error?.code, "E_ROLE_FORBIDDEN", `${fixture.file}: ${JSON.stringify(res.error)}`);
+      assert.equal((await c.request(fixture.type, fixture.body)).error?.code, "E_ROLE_FORBIDDEN", `${fixture.file} from the desktop`);
+    }
     if (hookOnly(fixture)) {
       assert.equal((await c.request(fixture.type, fixture.body)).error?.code, "E_ROLE_FORBIDDEN");
       const cli = await open(support, token, { role: "cli" });
@@ -172,6 +195,12 @@ test("M4-C2: every valid request fixture is accepted by kairosd's validator and 
   assert.equal(refused, invalid.filter((f) => f.direction === "request" && f.type !== "hello").length);
   assert.ok(accepted >= 20 && refused >= 30, `${accepted} accepted, ${refused} refused`);
   assert.equal((await loose.request("session.list", {})).ok, true, "the connection stayed open through every refusal");
+  assert.deepEqual([...gatewayClients.keys()].sort(), ["peer false", "peer true", "remote false", "remote true"], "both gateway roles sent valid and invalid bodies");
+  for (const sender of gatewayClients.values()) {
+    assert.equal(sender.transport.closed, false, "a gateway connection stayed open through every refusal");
+    noViolations(sender);
+    sender.close();
+  }
   noViolations(c);
   noViolations(loose);
 });
