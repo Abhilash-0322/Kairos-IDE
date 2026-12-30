@@ -432,6 +432,7 @@ pub fn run() {
             commands::ksp_credit,
             commands::ksp_close,
             external::open_external,
+            external::open_licenses,
             project_picker::choose_project_path,
             accounts::provider_status,
             accounts::provider_sign_in,

@@ -11,6 +11,8 @@ const COMMANDS: &[&str] = &[
     "ksp_credit",
     "ksp_close",
     "open_external",
+    // KAI-252: the bundled third-party license file, and no other file.
+    "open_licenses",
     "choose_project_path",
     // KAI-102 (decision D1 option A): walkthrough provider sign-in, fixed scripts only.
     "provider_status",

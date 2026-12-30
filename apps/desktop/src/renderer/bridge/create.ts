@@ -102,6 +102,8 @@ export type BridgeHost = {
   securityReport(): Promise<Record<string, unknown>>;
   /** The Rust `open_external` command (KAI-094 strategy section 6.5). */
   openExternal?(target: string): Promise<void>;
+  /** The Rust `open_licenses` command (KAI-252). */
+  openLicenses?(): Promise<void>;
   /** The local desktop picker returns null when the platform uses the coordinator picker. */
   chooseProjectPath?(kind: "folder" | "documents", prompt: string): Promise<string[] | null>;
   /** KAI-102 walkthrough sign-in (provider_status, provider_sign_in); absent on hosts without it. */
@@ -148,7 +150,10 @@ export function createBridge(host: BridgeHost): HostedBridge {
       openTerminal: (key) => terminals.openTerminal(key),
     },
     security: { report: () => host.securityReport() },
-    ...(host.openExternal === undefined ? {} : { shell: { openExternal: (target: string) => host.openExternal!(target) } }),
+    ...(host.openExternal === undefined ? {} : { shell: {
+      openExternal: (target: string) => host.openExternal!(target),
+      ...(host.openLicenses === undefined ? {} : { openLicenses: () => host.openLicenses!() }),
+    } }),
     ...(host.accounts === undefined ? {} : { accounts: host.accounts }),
     ...(host.notifications === undefined ? {} : { notifications: host.notifications }),
     ...(host.windows === undefined ? {} : { windows: host.windows }),

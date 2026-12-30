@@ -136,3 +136,23 @@ test("KAI-317: General offers one daily database backup, off unless the setting 
   assert.doesNotMatch(toggle({}), /checked=""/);
   assert.match(toggle({ "backups.enabled": true }), /checked=""/);
 });
+
+test("KAI-252: About links the source code, and the third-party licenses where the app carries them", async () => {
+  const { SOURCE_CODE_URL } = await import("@kairos/domain/source-code");
+  assert.equal(SOURCE_CODE_URL, "https://github.com/haelyra/Kairos-IDE");
+  const about = (shell) => {
+    const ctx = fakeCtx();
+    if (shell !== undefined) ctx.bridge.shell = shell;
+    const html = renderToStaticMarkup(createElement(GeneralTab, { ctx }));
+    return html.slice(html.indexOf("About Kairos"), html.indexOf(">Projects<"));
+  };
+  const app = about({ openExternal: async () => {}, openLicenses: async () => {} });
+  assert.ok(app.includes(SOURCE_CODE_URL));
+  assert.match(app, />Source code<\/button>/);
+  assert.match(app, />Third-party licenses<\/button>/);
+  // The phone app has no shell: the address is shown and copied, and no license button leads nowhere.
+  const phone = about(undefined);
+  assert.ok(phone.includes(SOURCE_CODE_URL));
+  assert.match(phone, />Copy source code address<\/button>/);
+  assert.doesNotMatch(phone, /Third-party licenses/);
+});

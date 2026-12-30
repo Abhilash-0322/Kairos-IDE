@@ -31,6 +31,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assembleRealRuntime } from "./assemble-daemon-payload.mjs";
+import { LICENSES_RESOURCE, verifyBundledLicenses, writeThirdPartyLicenses } from "./third-party-licenses.mjs";
 import { repoVersion } from "../../../scripts/version.mjs";
 
 const desktopDir = fileURLToPath(new URL("..", import.meta.url));
@@ -41,7 +42,7 @@ export const TARGET_DIR = process.env.CARGO_TARGET_DIR ?? join(homedir(), "Libra
 export function buildConfig({ version, drill = false, pubkey = null }) {
   const config = {
     version,
-    bundle: { targets: ["app", "dmg"], resources: { "../build/daemon/": "daemon/" }, createUpdaterArtifacts: drill },
+    bundle: { targets: ["app", "dmg"], resources: { "../build/daemon/": "daemon/", ...LICENSES_RESOURCE }, createUpdaterArtifacts: drill },
   };
   if (drill) {
     if (!pubkey) throw new Error("a drill build needs the drill public key");
@@ -102,7 +103,10 @@ async function tauri({ version, out, drill, features, host }) {
   const featureList = [...new Set([...(features ? features.split(",") : []), ...(drill ? ["update-drill"] : [])])].filter(Boolean);
   const keys = drill ? await import(pathToFileURL(join(repoRoot, "conformance", "packaging", "drill-key.mjs")).href) : null;
   run("pnpm", ["run", "build"], repoRoot);
-  const manifest = await assembleRealRuntime({ version, out: join(desktopDir, "build", "daemon"), host });
+  const daemon = join(desktopDir, "build", "daemon");
+  const manifest = await assembleRealRuntime({ version, out: daemon, host });
+  // KAI-252: the license file of everything the bundle ships, checked again in the finished app below.
+  const licensed = writeThirdPartyLicenses({ nodeLicense: join(daemon, "node", "LICENSE"), features: featureList });
   const configDir = join(tmpdir(), `kairos-package-${process.pid}`);
   mkdirSync(configDir, { recursive: true });
   const configFile = join(configDir, "tauri.package.json");
@@ -123,6 +127,7 @@ async function tauri({ version, out, drill, features, host }) {
   run("cp", [join(bundleDir, "dmg", dmg), join(out, dmg)], repoRoot);
   for (const name of drill ? ["Kairos.app.tar.gz", "Kairos.app.tar.gz.sig"] : []) run("cp", [join(macos, name), join(out, name)], repoRoot);
   const payload = verifyBundledPayload(join(out, "Kairos.app"));
+  const licenses = verifyBundledLicenses(join(out, "Kairos.app", "Contents", "Resources"), licensed);
   const codesign = execFileSync("/usr/bin/codesign", ["--verify", "--deep", "--strict", "--verbose=2", join(out, "Kairos.app")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const sizes = Object.fromEntries(readdirSync(out).filter((name) => name !== "Kairos.app").map((name) => [name, statSync(join(out, name)).size]));
   const record = {
@@ -135,6 +140,7 @@ async function tauri({ version, out, drill, features, host }) {
     identity: process.env.KAIROS_MAC_IDENTITY ?? "-",
     tauriCli: JSON.parse(readFileSync(join(desktopDir, "node_modules", "@tauri-apps", "cli", "package.json"), "utf8")).version,
     bundledPayload: payload,
+    thirdPartyLicenses: licenses,
     codesignVerify: codesign.trim() || "valid",
     sizes,
     builtAt: new Date().toISOString(),
@@ -142,6 +148,7 @@ async function tauri({ version, out, drill, features, host }) {
   };
   writeFileSync(join(out, "build-record.json"), `${JSON.stringify(record, null, 2)}\n`);
   if (payload.problems.length) throw new Error(`bundled payload differs from manifest.json: ${payload.problems.slice(0, 10).join("; ")}`);
+  if (licenses.problems.length) throw new Error(`third-party licenses: ${licenses.problems.slice(0, 10).join("; ")}`);
   return record;
 }
 
@@ -149,5 +156,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const options = parse(process.argv.slice(2));
   const record = await tauri(options);
   console.error(`package-mac: ${options.version} written to ${options.out}`);
-  console.error(JSON.stringify({ sizes: record.sizes, payloadProblems: record.bundledPayload.problems.length }));
+  console.error(JSON.stringify({ sizes: record.sizes, payloadProblems: record.bundledPayload.problems.length, licensedPackages: record.thirdPartyLicenses.packages }));
 }

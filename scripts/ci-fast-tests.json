@@ -51,6 +51,7 @@
         "apps/desktop/test/mobile.test.mjs": 6.79,
         "apps/desktop/test/status-feedback.test.mjs": 1.26,
         "apps/desktop/test/payload-pty-host.test.mjs": 1.48,
+        "apps/desktop/test/third-party-licenses.test.mjs": 0.6,
         "apps/desktop/test/bytes-out-of-react.test.mjs": 1,
         "apps/desktop/test/markdown.test.mjs": 11.61,
         "apps/desktop/test/launch-smoke.test.mjs": 5.44

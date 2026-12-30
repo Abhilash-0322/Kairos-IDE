@@ -2,7 +2,13 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { AttentionRecord, StatusView } from "@kairos/ksp/browser";
 import { formatAge, formatStatusParts, statusTone, type StatusTone } from "@kairos/domain/format-status";
+import { SOURCE_CODE_URL } from "@kairos/domain/source-code";
 import type { LinkState, RemoteControl } from "../control.js";
+
+/** The source offer to everyone who uses Kairos over the network (AGPL-3.0 section 13, KAI-252). */
+export function SourceCodeLink() {
+  return <p className="fine dim">Kairos is free software (AGPL-3.0). <a className="source-code" href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer">Source code</a></p>;
+}
 
 export function useNow(intervalMs = 15_000): number {
   const [now, setNow] = useState(() => Date.now());

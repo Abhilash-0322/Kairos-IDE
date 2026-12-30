@@ -54,6 +54,8 @@ export interface KairosBridge {
   shell?: {
     /** Opens an allowlisted URL or app bundle ID (strategy section 6.5); Rust refuses anything else. */
     openExternal(target: string): Promise<void>;
+    /** KAI-252: opens the third-party license file inside the installed app; a build without one rejects. */
+    openLicenses?(): Promise<void>;
   };
   /**
    * KAI-102 provider sign-in (walkthrough Agents step). Optional: a host without it, such as

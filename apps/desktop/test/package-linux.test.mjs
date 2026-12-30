@@ -12,7 +12,7 @@ test("the .deb carries the service payload, its dependencies and the CLI", () =>
   const { version, bundle } = linuxBuildConfig({ version: "1.2.3", cliWrapper: "/tmp/kairos" });
   assert.equal(version, "1.2.3");
   assert.deepEqual(bundle.targets, ["deb"]);
-  assert.deepEqual(bundle.resources, { "../build/daemon/": "daemon/" });
+  assert.deepEqual(bundle.resources, { "../build/daemon/": "daemon/", "../build/THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt" });
   assert.deepEqual(bundle.linux.deb.files, { "/usr/bin/kairos": "/tmp/kairos" });
   for (const name of ["libwebkit2gtk-4.1-0", "libstdc++6", "git"]) assert.ok(bundle.linux.deb.depends.includes(name), name);
   assert.match(CLI_WRAPPER, /^#!\/bin\/sh\n[\s\S]*\/usr\/lib\/Kairos\/daemon\/bin\/kairos "\$@"\n$/);

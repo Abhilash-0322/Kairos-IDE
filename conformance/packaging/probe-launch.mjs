@@ -28,7 +28,7 @@ import { pathToFileURL } from "node:url";
 /** M13 section 9.1 "Content security policy", the shipped policy. */
 export const EXPECTED_CSP = "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /** M13 section 9.3: the Kairos command permissions, and nothing else. */
-export const EXPECTED_PERMISSIONS = ["allow-window-ready", "allow-security-report", "allow-daemon-status", "allow-daemon-ensure-started", "allow-ksp-open", "allow-ksp-send", "allow-ksp-credit", "allow-ksp-close", "allow-open-external", "allow-provider-status", "allow-provider-sign-in", "allow-notification-show", "allow-notification-clicks", "allow-open-compact-queue", "allow-file-drops", "allow-dropped-file-stat", "allow-dropped-file-read", "allow-dropped-file-write", "allow-window-glass"];
+export const EXPECTED_PERMISSIONS = ["allow-window-ready", "allow-security-report", "allow-daemon-status", "allow-daemon-ensure-started", "allow-ksp-open", "allow-ksp-send", "allow-ksp-credit", "allow-ksp-close", "allow-open-external", "allow-open-licenses", "allow-provider-status", "allow-provider-sign-in", "allow-notification-show", "allow-notification-clicks", "allow-open-compact-queue", "allow-file-drops", "allow-dropped-file-stat", "allow-dropped-file-read", "allow-dropped-file-write", "allow-window-glass"];
 /** M13 9.1 "Prototype freeze": on since the patched xterm (KAI-082, d0366e8) closed D1's exception. */
 export const RECORDED_PROTOTYPE_FROZEN = true;
 

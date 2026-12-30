@@ -158,6 +158,7 @@ export function tauriHost(core: TauriCore, web: KspWeb): BridgeHost {
       try { await core.invoke<void>("open_external", { target }); }
       catch (error) { throw bridgeError(error); }
     },
+    openLicenses: () => call<void>("open_licenses"),
     // KAI-102: the provider name is the only argument; the Rust side runs fixed scripts.
     accounts: {
       status: (provider) => call("provider_status", { provider }),

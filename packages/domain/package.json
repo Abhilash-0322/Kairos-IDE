@@ -9,6 +9,10 @@
       "types": "./src/host.ts",
       "default": "./dist/host.js"
     },
+    "./source-code": {
+      "types": "./src/source-code.ts",
+      "default": "./dist/source-code.js"
+    },
     "./agent-permissions": {
       "types": "./src/agent-permissions.ts",
       "default": "./dist/agent-permissions.js"

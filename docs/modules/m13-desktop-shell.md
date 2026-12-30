@@ -95,6 +95,7 @@ The build ships the real payload, because size and signing gates mean little wit
 | node-pty `spawn-helper` (macOS) | Inside node-pty 1.2.0-beta.18, beside the addon | `resources/daemon/native/`, executable mode preserved |
 | `kairos-services` | `services/` | `resources/daemon/bin/` |
 | `manifest.json` | Generated at build | `resources/daemon/` |
+| `THIRD-PARTY-LICENSES.txt` (KAI-252) | Generated at build by `apps/desktop/scripts/third-party-licenses.mjs` from the npm and Cargo dependencies | `resources/` |
 
 The app itself never loads node-pty or better-sqlite3. Only daemons do. If KAI-006 has not selected a host, KAI-008 sizes both candidates (R1).
 
@@ -311,7 +312,7 @@ The workbench webview has no Node or OS access by construction. Tauri capabiliti
 |---|---|
 | Workbench capability | `src-tauri/capabilities/workbench.json` names only the workbench webviews (`workbench` and, for the windows File › New Window opens, `workbench-*`; KAI-330) and grants only the Kairos command permissions (section 9.3) |
 | Other webviews | The compact queue webview `queue` has its own capability, `src-tauri/capabilities/queue.json` (outline 3.4, KAI-119): the four relay commands, `focus_workbench`, and `window_glass` (KAI-223), nothing else. Its relay connections are read-only (section 9.3 rule 3). No other capability names a webview; the preview surface (section 9.4) has zero permissions |
-| App commands | Declared in the app manifest (`tauri_build`'s `AppManifest`), so capabilities gate them. Without that declaration, Tauri lets every webview call app commands |
+| App commands | Declared in the app manifest (`tauri_build`'s `AppManifest`), so capabilities gate them. Without that declaration, Tauri lets every webview call app commands. `open_licenses` (KAI-252, workbench only) opens `resources/THIRD-PARTY-LICENSES.txt` with the system's opener; it takes no argument, so it can open no other file |
 | Plugins | No fs, shell, http, or other plugin permission is granted to any webview. `tauri-plugin-updater` and `tauri-plugin-notification` run from Rust only |
 | Core permissions | No `core:default` set. Each core permission the workbench needs is added only with a failing test and a recorded reason |
 | Remote origins | No capability lists a remote URL. Only the bundled front end can call commands |

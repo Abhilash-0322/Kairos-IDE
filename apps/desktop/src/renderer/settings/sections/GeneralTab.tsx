@@ -4,9 +4,10 @@
 // (KAI-118; Capacity and scheduling is on Appearance since KAI-231), Reports (Lane 5), and Tools › Diagnostics. Left out: Markdown files, Bulletin board,
 // weekly cleanup, and Connector diagnostics; the lane's result gives the reason for each.
 import { isAppProject } from "@kairos/domain/project-rules";
+import { SOURCE_CODE_URL } from "@kairos/domain/source-code";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import type { DaemonStatus } from "../../bridge.js";
+import type { DaemonStatus, KairosBridge } from "../../bridge.js";
 import { getDevelopment } from "../../api/development.js";
 import { detectPlatform } from "../../commands/keyboard.js";
 import { useListState } from "../../hooks.js";
@@ -58,6 +59,31 @@ function PathRow(props: { label: string; path: string; detail: string }) {
   );
 }
 
+/** KAI-252: the source offer (AGPL-3.0 section 13) and the licenses of what Kairos includes. */
+function LicenseRow(props: { shell: KairosBridge["shell"] }) {
+  const { shell } = props;
+  const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null);
+  const failed = (error: unknown) => setNote({ text: `Did not open: ${error instanceof Error ? error.message : String(error)}`, failed: true });
+  // The phone app opens no other page, so there the address is copied.
+  const source = () => {
+    setNote(null);
+    if (shell !== undefined) void shell.openExternal(SOURCE_CODE_URL).catch(failed);
+    else void copyText(SOURCE_CODE_URL).then((ok) => setNote(ok ? { text: "Address copied.", failed: false } : { text: "Copy failed; select the address instead.", failed: true }));
+  };
+  return (
+    <>
+      <SettingCaption>Kairos is free software under the GNU AGPL-3.0. Its source code is at <code className="general-code">{SOURCE_CODE_URL}</code></SettingCaption>
+      <div className="settings-actions">
+        <button type="button" title={SOURCE_CODE_URL} onClick={source}>{shell === undefined ? "Copy source code address" : "Source code"}</button>
+        {shell?.openLicenses !== undefined ? (
+          <button type="button" title="The packages Kairos includes, and their licenses" onClick={() => { setNote(null); void shell.openLicenses!().catch(failed); }}>Third-party licenses</button>
+        ) : null}
+      </div>
+      {note !== null ? <SettingCaption tone={note.failed ? "warning" : "muted"}>{note.text}</SettingCaption> : null}
+    </>
+  );
+}
+
 function AboutCard(props: { ctx: SettingsContext }) {
   const { bridge } = props.ctx;
   const [status, setStatus] = useState<DaemonStatus | null>(null);
@@ -79,6 +105,7 @@ function AboutCard(props: { ctx: SettingsContext }) {
       <div className="settings-actions">
         <button type="button" onClick={() => { setStatus(null); setChecks((n) => n + 1); }} title="Ask kairosd again">Check again</button>
       </div>
+      <LicenseRow shell={bridge.shell} />
     </SettingsSection>
   );
 }

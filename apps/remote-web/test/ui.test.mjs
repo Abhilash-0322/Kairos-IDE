@@ -12,7 +12,7 @@ import { latestSummary, AgentScreen, KEYS } from "../dist-node/ui/AgentView.js";
 import { bannerText } from "../dist-node/ui/Banner.js";
 import { HomeView } from "../dist-node/ui/Home.js";
 import { PairScreen } from "../dist-node/ui/PairScreen.js";
-import { RevokedScreen, shouldShowInstallHint } from "../dist-node/ui/Screens.js";
+import { RevokedScreen, SettingsScreen, shouldShowInstallHint } from "../dist-node/ui/Screens.js";
 import { fitFontSize } from "../dist-node/ui/TerminalPane.js";
 import { THIS_HOST } from "@kairos/domain/host";
 
@@ -141,4 +141,12 @@ test("Gemini uses the generic remote task and attention rendering without wideni
     assert.match(html, /class="provider">gemini<\/span>/);
     assert.equal(callableTypes(access).has("session.create"), access === "operate");
   }
+});
+
+test("KAI-252: the pair and device screens offer Kairos's source code (AGPL-3.0 section 13)", () => {
+  const link = '<a class="source-code" href="https://github.com/haelyra/Kairos-IDE" target="_blank" rel="noopener noreferrer">Source code</a>';
+  const pair = renderToStaticMarkup(createElement(PairScreen, { initialCode: null, defaultLabel: "Phone", alreadyPaired: false, pair: async () => {}, onPaired() {} }));
+  const device = renderToStaticMarkup(createElement(SettingsScreen, { whoami: null, label: "Phone", pairedAt: "2026-12-30T12:00:00.000Z", origin: "https://mac.example.ts.net:8443", onBack() {}, onForget: async () => {} }));
+  assert.ok(pair.includes(link));
+  assert.ok(device.includes(link));
 });

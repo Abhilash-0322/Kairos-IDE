@@ -28,6 +28,7 @@ import { repoVersion } from "../../../scripts/version.mjs";
 import { assembleRealRuntime } from "./assemble-daemon-payload.mjs";
 import { appImageToolsEnv, assertOnlyPinnedTools, restorePayload, verifyAppImage } from "./package-appimage.mjs";
 import { tauriBuildEnv, verifyPayload } from "./package-mac.mjs";
+import { LICENSES_RESOURCE, verifyBundledLicenses, writeThirdPartyLicenses } from "./third-party-licenses.mjs";
 
 const desktopDir = fileURLToPath(new URL("..", import.meta.url));
 const repoRoot = join(desktopDir, "..", "..");
@@ -50,7 +51,7 @@ export function linuxBuildConfig({ version, cliWrapper }) {
     version,
     bundle: {
       targets: ["deb"],
-      resources: { "../build/daemon/": "daemon/" },
+      resources: { "../build/daemon/": "daemon/", ...LICENSES_RESOURCE },
       linux: { deb: { depends: DEB_DEPENDS, section: "devel", files: { "/usr/bin/kairos": cliWrapper } } },
     },
   };
@@ -72,7 +73,7 @@ function setDebianVersion(deb, version, scratch) {
 export const dependencyNames = (depends) => depends.split(",").map((part) => part.trim().split(/[\s(|]/)[0]).filter(Boolean);
 
 /** Unpacks the .deb and checks what a user would get. Throws on the first problem. */
-export function verifyDeb(deb) {
+export function verifyDeb(deb, licensed = []) {
   const root = mkdtempSync(join(tmpdir(), "kairos-deb-"));
   try {
     execFileSync("dpkg-deb", ["-x", deb, root]);
@@ -82,10 +83,12 @@ export function verifyDeb(deb) {
     const daemon = join(root, "usr", "lib", "Kairos", "daemon");
     const payload = verifyPayload(daemon);
     if (payload.problems.length) throw new Error(`packaged payload differs from manifest.json: ${payload.problems.slice(0, 10).join("; ")}`);
+    const licenses = verifyBundledLicenses(join(root, "usr", "lib", "Kairos"), licensed);
+    if (licenses.problems.length) throw new Error(`third-party licenses: ${licenses.problems.slice(0, 10).join("; ")}`);
     for (const name of ["Kairos", "kairos"]) if (!(statSync(join(root, "usr", "bin", name)).mode & 0o111)) throw new Error(`/usr/bin/${name} is not executable`);
     execFileSync(join(daemon, "bin", "kairos"), ["--help"], { stdio: "ignore" });
     execFileSync(join(daemon, "node", "bin", "node"), [join(daemon, "kairosd", "main.js"), "--version"], { stdio: "ignore" });
-    return { depends, payloadFiles: payload.files, runtimeVersion: payload.version };
+    return { depends, payloadFiles: payload.files, runtimeVersion: payload.version, licensedPackages: licenses.packages };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -105,6 +108,7 @@ export async function packageLinux({ version, out, host, appimage = false, keepT
   const started = Date.now();
   run("pnpm", ["run", "build"], repoRoot);
   const manifest = await assembleRealRuntime({ version, out: join(desktopDir, "build", "daemon"), host });
+  const licensed = writeThirdPartyLicenses({ nodeLicense: join(desktopDir, "build", "daemon", "node", "LICENSE") });
   const scratch = mkdtempSync(join(tmpdir(), "kairos-package-"));
   const target = targetDir();
   const bundle = join(target, "release", "bundle");
@@ -124,7 +128,7 @@ export async function packageLinux({ version, out, host, appimage = false, keepT
     const deb = join(out, name);
     copyFileSync(join(bundle, "deb", name), deb);
     setDebianVersion(deb, version, scratch);
-    const checked = verifyDeb(deb);
+    const checked = verifyDeb(deb, licensed);
     if (appimage) {
       assertOnlyPinnedTools(cache);
       const image = readdirSync(join(bundle, "appimage")).find((file) => file.endsWith(".AppImage"));

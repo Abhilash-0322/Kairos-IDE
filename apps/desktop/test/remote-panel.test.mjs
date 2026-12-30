@@ -450,6 +450,9 @@ test("the bridge offers the seven remote types and open_external through the Tau
   const bridge = createBridge(host);
   await bridge.shell.openExternal("https://login.tailscale.com/admin/dns");
   assert.deepEqual(invoked, [{ cmd: "open_external", args: { target: "https://login.tailscale.com/admin/dns" } }]);
+  // KAI-252: the license file opens without the webview naming a path.
+  await bridge.shell.openLicenses();
+  assert.deepEqual(invoked[1], { cmd: "open_licenses", args: undefined });
   await assert.rejects(bridge.ksp.call("remote.whoami", {}), (e) => e.code === "E_IPC_DENIED", "remote-only rows stay off the desktop");
   bridge.dispose();
   const bare = createBridge({ ...host, openExternal: undefined });

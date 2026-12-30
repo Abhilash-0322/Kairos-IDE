@@ -3,7 +3,9 @@
 // Kairos. The webview has no shell or opener plugin (M13 section 9.1), so this
 // command is the only way out, and `parse_target` is its gate. No new crate:
 // the URL is checked with the `url` parser Tauri already re-exports.
-use tauri::{Url, Webview};
+use std::path::Path;
+
+use tauri::{Manager, Url, Webview};
 
 use crate::Shell;
 use crate::security::IpcError;
@@ -19,11 +21,17 @@ const BUNDLES: &[&str] = &["io.tailscale.ipn.macsys", "io.tailscale.ipn.macos"];
 /// KAI-191: the only screen address: `node.screen.open`'s tunnel on this Mac's loopback.
 const SCREEN_PREFIX: &str = "vnc://127.0.0.1:";
 
+/// The third-party license file in the bundle's resources (KAI-252); the packaging scripts
+/// (`scripts/third-party-licenses.mjs`) put it there.
+const LICENSES_FILE: &str = "THIRD-PARTY-LICENSES.txt";
+
 /// What the system opener is asked to open.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     Url(String),
     Bundle(&'static str),
+    /// The bundled license file's absolute path, from `licenses_target` only.
+    Licenses(String),
 }
 
 impl Target {
@@ -31,7 +39,7 @@ impl Target {
     /// `vnc://`, so it can never be read as an option.
     pub fn args(&self) -> Vec<&str> {
         match self {
-            Self::Url(url) => vec![url.as_str()],
+            Self::Url(target) | Self::Licenses(target) => vec![target.as_str()],
             Self::Bundle(id) => vec!["-b", id],
         }
     }
@@ -63,6 +71,16 @@ pub fn parse_target(target: &str) -> Result<Target, IpcError> {
         Ok(url) if matches!(url.scheme(), "http" | "https") && url.username().is_empty() && url.password().is_none() => Ok(Target::Url(url.into())),
         _ => Err(denied(format!("{target:?} is not an allowed target"))),
     }
+}
+
+/// The bundled license file. The webview names no path, so this can open nothing else.
+fn licenses_target(resources: &Path) -> Result<Target, IpcError> {
+    let missing = |message: &str| IpcError { code: E_OPEN_FAILED, message: message.to_string() };
+    let file = resources.join(LICENSES_FILE);
+    if !file.is_absolute() || !file.is_file() {
+        return Err(missing("this build has no third-party license file; packaged builds include it"));
+    }
+    file.to_str().map(|path| Target::Licenses(path.to_string())).ok_or_else(|| missing("the app's folder has a name Kairos cannot read"))
 }
 
 /// The system's own opener, with no shell in between; the same programs as kairosd's open-external.ts.
@@ -106,9 +124,35 @@ pub async fn open_external(webview: Webview, shell: tauri::State<'_, Shell>, tar
         .map_err(|e| IpcError { code: E_OPEN_FAILED, message: format!("open task failed: {e}") })?
 }
 
+/// KAI-252: opens the third-party license file from Settings › General › About Kairos.
+#[tauri::command]
+pub async fn open_licenses(webview: Webview, shell: tauri::State<'_, Shell>) -> Result<(), IpcError> {
+    shell.check(&webview)?;
+    let resources = webview.path().resource_dir().map_err(|e| IpcError { code: E_OPEN_FAILED, message: format!("the app's resources were not found: {e}") })?;
+    let target = licenses_target(&resources)?;
+    tauri::async_runtime::spawn_blocking(move || open(&target))
+        .await
+        .map_err(|e| IpcError { code: E_OPEN_FAILED, message: format!("open task failed: {e}") })?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_license_target_is_only_the_bundled_file_and_a_missing_one_says_so() {
+        let dir = std::env::temp_dir().join(format!("kairos-licenses-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(licenses_target(&dir).unwrap_err().code, E_OPEN_FAILED);
+        assert_eq!(licenses_target(Path::new("relative")).unwrap_err().code, E_OPEN_FAILED);
+        let file = dir.join(LICENSES_FILE);
+        std::fs::write(&file, "x").unwrap();
+        let target = licenses_target(&dir).unwrap();
+        assert_eq!(target.args(), vec![file.to_str().unwrap()]);
+        std::fs::remove_dir_all(&dir).unwrap();
+        // The webview's own command never reaches a file.
+        assert_eq!(parse_target(file.to_str().unwrap()).unwrap_err().code, E_IPC_DENIED);
+    }
 
     #[test]
     fn accepts_web_pages_and_the_tailscale_app() {
