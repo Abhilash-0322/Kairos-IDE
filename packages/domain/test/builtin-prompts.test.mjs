@@ -3,14 +3,14 @@ import { test } from "node:test";
 import { BUILT_IN_PROMPTS, builtInPlanningGuideline, builtInPromptDocument } from "../dist/builtin-prompts.js";
 import { guidelinePrompt, CONTRACT_GENERATOR_TEMPLATE, KAIROS_ORCHESTRATOR_RULES } from "../dist/development/index.js";
 import { canvasNextStep } from "../dist/canvas.js";
-import { COPILOT_INSTRUCTIONS_FILE, COPILOT_QCHAT_TOOL_RULES, copilotStructuredPrompt, GEMINI_CONTEXT_FILE, GEMINI_CONTEXT_FOLDER, ANTIGRAVITY_CONTEXT_FILE, ANTIGRAVITY_CONTEXT_FOLDER } from "../dist/builtin-agent-instructions.js";
+import { COPILOT_INSTRUCTIONS_FILE, COPILOT_QCHAT_TOOL_RULES, copilotStructuredPrompt, GEMINI_CONTEXT_FILE, GEMINI_CONTEXT_FOLDER, ANTIGRAVITY_CONTEXT_FILE, ANTIGRAVITY_CONTEXT_FOLDER, KIMI_AGENT_FILE } from "../dist/builtin-agent-instructions.js";
 
 const byId = (id) => BUILT_IN_PROMPTS.find((p) => p.id === id);
 
-test("all 22 requested categories and ten Kairos additions have readable build-owned documents", () => {
+test("all 22 requested categories and eleven Kairos additions have readable build-owned documents", () => {
   const ids = ["queue-agent", "task-placement", "data-extraction", "development-steward", "contract-generator",
     "document-editor", "document-reader", "document-fork", "push-review", "daily-classification", "daily-analysis",
-    "claude-editor", "kimi-profiles", "copilot-instructions", "gemini-instructions", "antigravity-instructions",
+    "claude-editor", "kimi-profiles", "kimi-instructions", "copilot-instructions", "gemini-instructions", "antigravity-instructions",
     "openrouter-instructions", "grok-instructions", "opencode-instructions", "cursor-instructions", "canvas-feedback", "concept-generator", "research-generator",
     "design-generator", "prd-generator", "technical-design-generator", "module-generator", "devplan-generator", "task-cleaner", "live-status", "kairos-launch", "structured-output"];
   assert.deepEqual(BUILT_IN_PROMPTS.map((p) => p.id), ids);
@@ -98,4 +98,13 @@ test("Copilot instructions come from the launch file, tool-free prompt, and QCha
   assert.ok(copilot.text.includes(`{{QCHAT_PROMPT}}\n\n${COPILOT_QCHAT_TOOL_RULES}`));
   assert.equal(copilotStructuredPrompt("S", "{\"type\":\"object\"}", "M"), 'S\n\nReturn only one JSON object matching this schema: {"type":"object"}\n\nM');
   assert.match(builtInPromptDocument(copilot), /read-only/);
+});
+
+test("KAI-219: the Kimi entry names the shipped agent file and the resume limit", () => {
+  const { text, delivery, available } = byId("kimi-instructions");
+  assert.equal(available, true);
+  assert.ok(text.includes(`--agent-file names {{RUNTIME_FOLDER}}/${KIMI_AGENT_FILE}, outside the worktree.`));
+  assert.ok(text.endsWith("{{KIMI_SYSTEM_PROMPT}}\n\n{{KAIROS_LAUNCH_INSTRUCTIONS}}\n\n{{SCOPED_FACTS}}\n\n{{SIGNED_CONTRACT}}"));
+  assert.match(delivery, /a resumed agent keeps the context of its first launch/);
+  assert.match(byId("kimi-profiles").delivery, /see Kimi instructions/);
 });

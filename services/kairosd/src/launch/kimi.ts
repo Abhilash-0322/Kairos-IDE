@@ -1,9 +1,10 @@
 // The Kimi binding for pipeline P1 (KAI-068). kairosd probes the binary and hands the adapter
 // the probe version. Kimi takes no Kairos-owned hooks (KAI-105 decision D1), so a launch carries
-// only the binary, the user's argv, and the report environment; status comes from the wire log in
-// the Kimi home, which the transcript driver reads (provider_home).
+// only the binary, the user's argv, the agent file with the Kairos context (KAI-219), and the report
+// environment; status comes from the wire log in the Kimi home, which the transcript driver reads
+// (provider_home).
 import { join } from "node:path";
-import { kimiAdapter } from "@kairos/providers";
+import { KIMI_CONTEXT_MARKER, kimiAdapter, kimiSavedPromptHolds } from "@kairos/providers";
 import { readFile } from "node:fs/promises";
 import { parseKimiModels } from "../model-catalog.js";
 import { probeRun } from "./codex.js";
@@ -48,6 +49,8 @@ export function kimiBinding(options: KimiBindingOptions): ProviderBinding {
         request: {
           binary,
           runtime_version: probe.version,
+          // A resume keeps the conversation's saved system prompt; the adapter says whether it has the context.
+          ...(typeof input.provider_session_id === "string" && home !== undefined ? { kimi_context_saved: kimiSavedPromptHolds(home, input.provider_session_id, KIMI_CONTEXT_MARKER) } : {}),
           ...(Array.isArray(opts["argv"]) ? { argv: opts["argv"] as string[] } : {}),
         },
         // Each worktree is a new folder to Kimi; its trust dialog would stop the agent (Focus Queue sets the same).

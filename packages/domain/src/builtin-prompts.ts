@@ -1,7 +1,7 @@
 // Build-owned Kairos prompt catalog. Runtime instructions are imported, never copied from
 // Focus Queue or a user's project. Missing workflows have an explanation, not a pretend prompt.
 import {
-  ACTIVITY_SYSTEM_PROMPT, COPILOT_INSTRUCTIONS_FILE, COPILOT_QCHAT_TOOL_RULES, copilotStructuredPrompt, GEMINI_CONTEXT_FILE, GEMINI_CONTEXT_FOLDER, ANTIGRAVITY_CONTEXT_FILE, ANTIGRAVITY_CONTEXT_FOLDER,
+  ACTIVITY_SYSTEM_PROMPT, COPILOT_INSTRUCTIONS_FILE, COPILOT_QCHAT_TOOL_RULES, copilotStructuredPrompt, GEMINI_CONTEXT_FILE, GEMINI_CONTEXT_FOLDER, ANTIGRAVITY_CONTEXT_FILE, ANTIGRAVITY_CONTEXT_FOLDER, KIMI_AGENT_FILE,
   EXTRACTION_SYSTEM_PROMPT, PLACEMENT_SYSTEM_PROMPT, placementMessage, extractionMessage, activityMessage,
 } from "./builtin-agent-instructions.js";
 import { canvasNextStep } from "./canvas-feedback.js";
@@ -107,6 +107,16 @@ function antigravityInstructionsCatalog(): string {
   ].join("\n\n");
 }
 
+/** KAI-219: what Kimi Code receives, from the strings kairosd sends. */
+function kimiInstructionsCatalog(): string {
+  return [
+    "## Agent launches",
+    `--agent-file names {{RUNTIME_FOLDER}}/${KIMI_AGENT_FILE}, outside the worktree. It extends Kimi's default agent: Kimi's own system prompt, with the user's and the repository's AGENTS.md files, then the Kairos launch instructions entry, the selected scoped facts, and the role's signed contract.`,
+    "## Contents",
+    "{{KIMI_SYSTEM_PROMPT}}\n\n{{KAIROS_LAUNCH_INSTRUCTIONS}}\n\n{{SCOPED_FACTS}}\n\n{{SIGNED_CONTRACT}}",
+  ].join("\n\n");
+}
+
 /** All Focus Queue categories, plus the Kairos-specific activity and launch prompts. */
 export const BUILT_IN_PROMPTS: readonly BuiltInPrompt[] = [
   active("queue-agent", "QChat prompts: Orchestrator and App assistant", "QChat runs one headless turn of its mode's provider per message. Each project has its own Orchestrator, All's covers them, and each task chat is one too; they supervise the agents in open tasks; with Watch agents on, Kairos also starts its turns when agents stop, and its NEEDS-YOU lines notify you. The App assistant (every other tab) answers about Kairos, settings, tasks, and documents, without orchestrator rules. Settings › Harness › QChat sets each mode's model.",
@@ -125,7 +135,9 @@ export const BUILT_IN_PROMPTS: readonly BuiltInPrompt[] = [
   absent("daily-classification", "Daily report classification prompt", "Kairos's scheduled reports summarize usage and performance. They do not classify collected customer sources into task proposals."),
   absent("daily-analysis", "Customer concern analysis prompt", "Kairos has no daily-report model pass for customer concern analysis."),
   absent("claude-editor", "Claude document editor system prompt", "Kairos runs Claude through its provider CLI. There is no separate tool-free document editor system prompt."),
-  absent("kimi-profiles", "Kimi chat and document profiles", "Kairos launches Kimi's CLI with provider settings and the session's Kairos context. It does not select Focus Queue's chat, reader, editor, or tool-free profiles."),
+  absent("kimi-profiles", "Kimi chat and document profiles", "Kairos launches Kimi's CLI with provider settings and, on Kimi 2.12, the session's Kairos context (see Kimi instructions). It does not select Focus Queue's chat, reader, editor, or tool-free profiles."),
+  active("kimi-instructions", "Kimi instructions", `Kimi Code agents get the Kairos launch instructions, the scoped facts, and their role's signed contract in ${KIMI_AGENT_FILE}, which Kairos writes to its own runtime folder and adds with --agent-file. Kimi's built-in system prompt stays in place. Kimi saves the prompt with the conversation, so a resumed agent keeps the context of its first launch. This works on Kimi 2.12. Any other Kimi version gets no context, and Kairos says so when it launches the agent.`,
+    kimiInstructionsCatalog()),
   active("copilot-instructions", "Copilot instructions", `Copilot agents get the Kairos launch instructions, the scoped facts, and their role's signed contract in ${COPILOT_INSTRUCTIONS_FILE}, which Kairos writes to the runtime folder and adds with COPILOT_CUSTOM_INSTRUCTIONS_DIRS beside the repository's own instruction files. Copilot's prompt mode has no system-prompt flag, so each tool-free model call and QChat turn sends one prompt, shown below. Kairos has no Copilot document-editing workflow.`,
     copilotInstructionsCatalog()),
   active("gemini-instructions", "Gemini instructions", `Gemini CLI agents get the Kairos launch instructions, the scoped facts, and their role's signed contract in ${GEMINI_CONTEXT_FILE}, which Kairos writes to its own runtime folder and adds with --include-directories. Gemini's built-in system prompt stays in place. Kairos does not yet run Gemini for QChat or tool-free model calls.`,

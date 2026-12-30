@@ -102,12 +102,14 @@ export interface LaunchRequest {
   binary?: string;
   /** The version the probe read (`ProbeResult.version`), recorded on every launch (M13). */
   runtime_version?: string | null;
-  /** Copilot, Gemini and Antigravity: the owned runtime folder (`<support>/runtimes/<runtime_id>`), allocated by the launch coordinator. */
+  /** Copilot, Gemini, Antigravity and Kimi: the owned runtime folder (`<support>/runtimes/<runtime_id>`), allocated by the launch coordinator. */
   runtime_dir?: string;
   /** Copilot: whether its saved folder trust covers `cwd` (the binding reads it; null when unknown). */
   folder_trusted?: boolean | null;
   /** Gemini: the effective `context.fileName` setting the binding read, or null when unset or unreadable (GEMINI.md). */
   context_file_names?: string[] | null;
+  /** Kimi, on a resume: whether the conversation's saved system prompt holds a Kairos context (the binding reads its log). */
+  kimi_context_saved?: boolean;
   /** Codex: the realpath of the CODEX_HOME the agent gets (M11). Required for a full Codex launch. */
   codex_home?: string;
   /** Codex: realpaths of `/tmp` and `$TMPDIR`; DEFAULT_TMP_ROOTS are always added (M11, M3). */

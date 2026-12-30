@@ -99,7 +99,7 @@ test("Claude-specific choices map to their own flags on launch and resume", () =
   }
 });
 
-for (const [version, range] of [["2.9.0", ">=2.9.0 <2.10.0"], ["2.10.0", ">=2.10.0 <2.11.0"]]) test(`Kimi ${version} selects a reviewed entry and keeps Settings permission flags on launch and resume`, async () => {
+for (const [version, range] of [["2.9.0", ">=2.9.0 <2.10.0"], ["2.10.0", ">=2.10.0 <2.11.0"], ["2.11.1", ">=2.11.1 <2.12.0"], ["2.12.0", ">=2.12.0 <2.13.0"]]) test(`Kimi ${version} selects a reviewed entry and keeps Settings permission flags on launch and resume`, async () => {
   const probe = await kimiAdapter.probe({ os: "macos", binary: KIMI.binary, run: async () => ({ code: 0, stdout: `${version}\n`, stderr: "", timedOut: false }) });
   assert.equal(probe.matched, true);
   assert.equal(probe.entry.version_range, range);
@@ -120,7 +120,7 @@ test("an unsupported Claude mode falls back to explicit Manual, even if the CLI 
 });
 
 
-for (const range of [">=2.9.0 <2.10.0", ">=2.10.0 <2.11.0"]) test(`Kimi ${range} wire schema retains running, approval, input, and blocked status`, () => {
+for (const range of [">=2.9.0 <2.10.0", ">=2.10.0 <2.11.0", ">=2.11.1 <2.12.0", ">=2.12.0 <2.13.0"]) test(`Kimi ${range} wire schema retains running, approval, input, and blocked status`, () => {
   const m = entry("kimi", range);
   assert.ok(kimiAdapter.transcriptSource(m));
   for (const [event, state] of [

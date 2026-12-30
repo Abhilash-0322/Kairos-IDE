@@ -1,7 +1,7 @@
 // The Kimi adapter (KAI-068), suite `provider-adapters`. Fixtures only: the runner is injected.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gatedValue, isRefusal, isRejection, kimiAdapter, kimiResumeArgs, kimiResumedSessionId, loadManifest, providerView, reviewedResumeEntry, statusPolicyFor, storedArgv } from "@kairos/providers";
+import { gatedValue, inRange, isRefusal, isRejection, KIMI_CONTEXT_MARKER, KIMI_KEPT_CONTEXT_NOTICE, KIMI_NO_CONTEXT_NOTICE, KIMI_OWN_AGENT_NOTICE, KIMI_UNVERIFIED_CONTEXT_NOTICE, kimiAdapter, kimiAgentFile, kimiResumeArgs, kimiResumedSessionId, loadManifest, providerView, reviewedResumeEntry, statusPolicyFor, storedArgv } from "@kairos/providers";
 
 const BIN = "/Users/test/.kimi-code/bin/kimi";
 const REQ = { session_id: "0193a0c0-0000-7000-8000-0000000000aa", runtime_epoch: 1, cwd: "/Users/x/kairos/worktrees/kai-1", binary: BIN };
@@ -66,10 +66,61 @@ test("the launch spec is the binary plus the user's own argv, with the report en
   assert.deepEqual(providerView({ entry: kimi, notice: null }).resume, { by: "relaunch", label: "relaunch: no conversation continuity" });
 });
 
-test("a requested context block is named as not implemented, never silently dropped", () => {
-  const spec = kimiAdapter.launchSpec({ ...REQ, context: { text: "facts", path: "/tmp/x" } }, kimi);
-  assert.match(spec.notices.join(), /context injection is not implemented/);
-  assert.deepEqual(storedArgv(spec), [BIN]);
+const kimi212 = loadManifest().find((e) => e.provider === "kimi" && e.version_range === ">=2.12.0 <2.13.0");
+const DIR = "/Users/x/support/runtimes/r1";
+const CONTEXT = { context: { text: "Task KAI-1.\nLast line", path: `${DIR}/kairos-context.md` }, runtime_dir: DIR };
+
+test("a version not verified for context says so, never silently dropping it", async () => {
+  const unknown = (await kimiAdapter.probe(runner("2.13.0\n"))).entry;
+  const older = kimiAdapter.entries.filter((e) => e !== kimiAdapter.entries.find((x) => x.version_range === kimi212.version_range));
+  assert.equal(older.length, 5);
+  for (const entry of [...older, unknown]) {
+    const spec = kimiAdapter.launchSpec({ ...REQ, ...CONTEXT }, entry);
+    assert.ok(spec.notices.includes(KIMI_UNVERIFIED_CONTEXT_NOTICE), entry.version_range);
+    assert.deepEqual(storedArgv(spec), [BIN]);
+    assert.deepEqual(spec.files, []);
+  }
+});
+
+test("KAI-219: 2.12 launches carry the context in an agent file outside the worktree, before the permission flags and user argv", async () => {
+  assert.deepEqual((await kimiAdapter.probe(runner("2.12.0\n"))).entry, kimi212);
+  assert.ok(!inRange("2.11.1", kimi212.version_range), "the 2.11 terminal ignores the agent file");
+  const spec = kimiAdapter.launchSpec({ ...REQ, ...CONTEXT, permissions: "auto", argv: ["-m", "kimi-code/k3"] }, kimi212);
+  assert.deepEqual(storedArgv(spec), [BIN, "--agent-file", `${DIR}/kimi-agent.md`, "--yolo", "-m", "kimi-code/k3"]);
+  assert.deepEqual(spec.files, [{ name: "kimi-agent.md", contents: kimiAgentFile(CONTEXT.context.text), mode: 0o600 }]);
+  assert.deepEqual(spec.notices, []);
+  assert.equal(spec.context_in_conversation, undefined);
+  // No context: no file and no flag.
+  const bare = kimiAdapter.launchSpec({ ...REQ, runtime_dir: DIR }, kimi212);
+  assert.deepEqual([storedArgv(bare), bare.files, bare.notices], [[BIN], [], []]);
+  // No runtime folder to write to: said, not dropped.
+  const homeless = kimiAdapter.launchSpec({ ...REQ, context: CONTEXT.context }, kimi212);
+  assert.deepEqual([storedArgv(homeless), homeless.files, homeless.notices], [[BIN], [], [KIMI_UNVERIFIED_CONTEXT_NOTICE]]);
+});
+
+test("KAI-219: the agent file is Kimi's default agent plus the exact context, whatever the context's text", () => {
+  // Kimi 2.12.0's own template pass (renderPrompt): base_prompt is filled in, every other name stays.
+  const render = (template) => template.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (all, name) => (name === "base_prompt" ? "KIMI" : all));
+  const text = "Use ${cwd}, $${agents_md}, ${other}, $& and $1.\n---\nname: x\n---\n${base_prompt}\nLast line";
+  const [, frontmatter, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(kimiAgentFile(text));
+  assert.deepEqual(frontmatter.split("\n"), ["name: agent", "description: Kimi Code with the Kairos context"], "no tools or subagents key: the defaults stay");
+  assert.equal(render(body.trim()), `KIMI\n\n${KIMI_CONTEXT_MARKER}\n${text.replace("${base_prompt}", "$ {base_prompt}")}`);
+});
+
+test("KAI-219: a launch that picks its own agent or session keeps it, and says the context is missing", () => {
+  for (const argv of [["--agent", "coder"], ["--agent-file=/x.md"], ["--session", "session_1"], ["-Sabc"], ["-r", "x"], ["--resume=x"], ["--continue"], ["-c"]]) {
+    const spec = kimiAdapter.launchSpec({ ...REQ, ...CONTEXT, argv }, kimi212);
+    assert.deepEqual([storedArgv(spec), spec.files, spec.notices], [[BIN, ...argv], [], [KIMI_OWN_AGENT_NOTICE]], argv.join(" "));
+  }
+  assert.ok(storedArgv(kimiAdapter.launchSpec({ ...REQ, ...CONTEXT, argv: ["--skills-dir", "/s", "--plan"] }, kimi212)).includes("--agent-file"));
+});
+
+test("KAI-219: a resume passes no agent file and says which context the conversation has", () => {
+  const KS = "session_5faeebce-a084-425c-97f2-7c04b99e988f";
+  for (const [saved, notice] of [[true, KIMI_KEPT_CONTEXT_NOTICE], [false, KIMI_NO_CONTEXT_NOTICE], [undefined, KIMI_NO_CONTEXT_NOTICE]]) {
+    const spec = kimiAdapter.resumeSpec({ ...REQ, ...CONTEXT, runtime_epoch: 2, provider_session_id: KS, ...(saved === undefined ? {} : { kimi_context_saved: saved }) }, kimi212);
+    assert.deepEqual([storedArgv(spec), spec.files, spec.notices, spec.context_in_conversation], [[BIN, "--session", KS], [], [notice], true]);
+  }
 });
 
 test("the launch refuses a non-absolute binary and honors verified forbidden flags", () => {
@@ -93,9 +144,9 @@ test("resume is a labeled relaunch of the same argv", () => {
   assert.deepEqual(spec.notices, ["relaunch: no conversation continuity"]);
 });
 
-test("KAI-159, KAI-233: Kimi 2.8, 2.9 and 2.10 resume the bound session with --session <id>, the permission flags, and no prompt", () => {
+test("KAI-159, KAI-233, KAI-219: Kimi 2.8 to 2.12 resume the bound session with --session <id>, the permission flags, and no prompt", () => {
   const KS = "session_5faeebce-a084-425c-97f2-7c04b99e988f";
-  for (const range of [">=2.8.1 <2.9.0", ">=2.9.0 <2.10.0", ">=2.10.0 <2.11.0"]) {
+  for (const range of [">=2.8.1 <2.9.0", ">=2.9.0 <2.10.0", ">=2.10.0 <2.11.0", ">=2.11.1 <2.12.0", ">=2.12.0 <2.13.0"]) {
     const entry = loadManifest().find((e) => e.provider === "kimi" && e.version_range === range);
     assert.equal(gatedValue(entry.resume.by), "conversation_id", range);
     const spec = kimiAdapter.resumeSpec({ ...REQ, runtime_epoch: 2, permissions: "auto", argv: ["-m", "kimi-code/k3", "--session", "session_00000000-0000-0000-0000-000000000000", "-p", "old prompt"], start_args: ["hi"], provider_session_id: KS }, entry);

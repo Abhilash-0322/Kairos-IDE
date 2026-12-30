@@ -225,6 +225,49 @@ export function createKimiWireReader(path: string, binding: { session_id: string
 /** The main agent's wire log inside a session folder. */
 export const kimiWirePath = (sessionDir: string): string => join(sessionDir, "agents", MAIN_AGENT, "wire.jsonl");
 
+/** A new session's log binds its system prompt in its first few records; one bind stays far below this. */
+const BIND_HEAD_BYTES = 4 << 20;
+
+/**
+ * KAI-219: whether the saved system prompt of session `id` holds `marker`. Kimi writes the prompt once,
+ * in the main log's `profile.bind` record, and restores it on every resume. Read-only; false when the
+ * session or the record cannot be read. The prompt's text never leaves this function.
+ */
+export function kimiSavedPromptHolds(home: string, id: string, marker: string): boolean {
+  if (!KIMI_SESSION_ID.test(id)) return false;
+  const sessions = join(home, "sessions");
+  let workspaces: string[];
+  try {
+    workspaces = readdirSync(sessions);
+  } catch {
+    return false;
+  }
+  for (const workspace of workspaces) {
+    let fd: number | undefined;
+    try {
+      fd = openSync(kimiWirePath(join(sessions, workspace, id)), "r");
+      const bytes = Buffer.alloc(Math.min(fstatSync(fd).size, BIND_HEAD_BYTES));
+      const lines = bytes.subarray(0, readSync(fd, bytes, 0, bytes.length, 0)).toString("utf8").split("\n");
+      let prompt: unknown = null;
+      for (const line of lines) {
+        if (!line.includes('"profile.bind"')) continue;
+        try {
+          const record = JSON.parse(line) as Record<string, unknown>;
+          if (record["type"] === "profile.bind" && record["agentId"] === MAIN_AGENT) prompt = record["systemPrompt"];
+        } catch {
+          /* A cut or half-written line. */
+        }
+      }
+      return typeof prompt === "string" && prompt.includes(marker);
+    } catch {
+      continue; // Another workspace's folder.
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
+  }
+  return false;
+}
+
 function readTail(path: string, max: number): string {
   const fd = openSync(path, "r");
   try {

@@ -6,7 +6,9 @@
 // generic adapter). Resume continues the bound session with `--session <id>` where the manifest
 // verifies it (KAI-159), else a labeled relaunch (M8 section 6.3). Every flag comes from its own
 // manifest fact and is added only when that fact is verified (section 7.3 rule 1).
+import { join } from "node:path";
 import { isAbsolutePath, type Observation } from "@kairos/domain";
+import { KIMI_AGENT_FILE } from "@kairos/domain/builtin-agent-instructions";
 import {
   PROBE_TIMEOUT_MS,
   reportEnvironment,
@@ -84,6 +86,26 @@ export function kimiResumeArgs(args: readonly string[]): { kept: string[]; dropp
   return { kept, dropped };
 }
 
+/** Starts the context part of the agent file, so a conversation that got one holds it in its saved system prompt. */
+export const KIMI_CONTEXT_MARKER = "<!-- Kairos context -->";
+export const KIMI_UNVERIFIED_CONTEXT_NOTICE = "Scoped context injection is not verified for this Kimi version.";
+export const KIMI_OWN_AGENT_NOTICE = "This launch picks its own Kimi agent or session, so Kimi cannot take the Kairos context.";
+export const KIMI_KEPT_CONTEXT_NOTICE = "Kimi keeps a conversation's system prompt, so this resumed agent has the Kairos context from its first launch.";
+export const KIMI_NO_CONTEXT_NOTICE = "This conversation started without the Kairos context, and Kimi cannot add it on a resume. A new agent gets it.";
+
+/** Kimi options that choose the agent or session; `--agent-file` cannot be combined with any of them. */
+const PICKS_AGENT_OR_SESSION = new Set(["--agent", "--agent-file", "-S", "--session", "-r", "--resume", "-c", "--continue"]);
+const picksAgentOrSession = (args: readonly string[]): boolean => args.some((arg) => PICKS_AGENT_OR_SESSION.has(arg.split("=", 1)[0]!) || /^-[Sr]./.test(arg));
+
+/**
+ * KAI-219: a Kimi agent definition that is Kimi's default agent (`name: agent`, `${base_prompt}`)
+ * plus the Kairos context. `${base_prompt}` is the only variable Kimi fills in an agent file, every
+ * time it appears, so a context that quotes it gets a space there; any other `${name}` stays as written.
+ */
+export function kimiAgentFile(context: string): string {
+  return `---\nname: agent\ndescription: Kimi Code with the Kairos context\n---\n\n\${base_prompt}\n\n${KIMI_CONTEXT_MARKER}\n${context.replaceAll("${base_prompt}", () => "$ {base_prompt}")}\n`;
+}
+
 function forbiddenIn(args: readonly string[], forbidden: readonly string[]): string | null {
   for (const arg of args) for (const flag of forbidden) if (arg === flag || arg.startsWith(`${flag}=`)) return flag;
   return null;
@@ -145,15 +167,24 @@ export const kimiAdapter: ProviderAdapter & { readonly entries: ManifestEntry[] 
     if ("refused" in ok) return ok;
     const perms = permissionPlan(m, req.permissions, "Kimi");
     const permNotice = perms.notice === null ? [] : [perms.notice];
-    if (m.adapter !== "full") return spec({ ...req, binary: ok.binary }, ok.extra, ["No reviewed manifest entry covers this Kimi version: generic behavior.", ...permNotice], "none", null);
+    if (m.adapter !== "full") return spec({ ...req, binary: ok.binary }, ok.extra, ["No reviewed manifest entry covers this Kimi version: generic behavior.", ...(req.context?.text ? [KIMI_UNVERIFIED_CONTEXT_NOTICE] : []), ...permNotice], "none", null);
     if (!gates(m.launch.supported) || m.launch.supported.value !== true) return refuse("E_LAUNCH_UNSUPPORTED", "the manifest does not mark this Kimi launch supported");
-    return spec({ ...req, binary: ok.binary }, [...perms.args, ...ok.extra], [...(req.context?.text ? ["Scoped context injection is not implemented for Kimi launches."] : []), ...permNotice], "none", m);
+    const text = req.context?.text ?? "";
+    const contextNotice = text === "" ? null
+      : gatedValue(m.launch.context_file_flag) !== "--agent-file" || req.runtime_dir === undefined ? KIMI_UNVERIFIED_CONTEXT_NOTICE
+      : picksAgentOrSession(ok.extra) ? KIMI_OWN_AGENT_NOTICE : null;
+    const inject = text !== "" && contextNotice === null;
+    return {
+      ...spec({ ...req, binary: ok.binary }, [...(inject ? ["--agent-file", join(req.runtime_dir!, KIMI_AGENT_FILE)] : []), ...perms.args, ...ok.extra], [...(contextNotice === null ? [] : [contextNotice]), ...permNotice], "none", m),
+      files: inject ? [{ name: KIMI_AGENT_FILE, contents: kimiAgentFile(text), mode: 0o600 }] : [],
+    };
   },
 
   /**
    * Section 6.3, KAI-159: where the manifest verifies resume by conversation id, `--session <id>` with
    * the permission flags and the launch's own arguments minus session pickers and prompts; never a
-   * prompt. Else a labeled relaunch.
+   * prompt. Else a labeled relaunch. Kimi restores the conversation's saved system prompt and takes no
+   * agent file on a resume (KAI-219), so this delivers no context and says which one the agent has.
    */
   resumeSpec(req: ResumeRequest, m: ManifestEntry): LaunchSpec | Refusal {
     const ok = check(req, m, false);
@@ -167,7 +198,8 @@ export const kimiAdapter: ProviderAdapter & { readonly entries: ManifestEntry[] 
     if (typeof id !== "string" || !KIMI_SESSION_ID.test(id)) return refuse("E_RESUME_NOT_AVAILABLE", "no recorded Kimi session id");
     const { kept, dropped } = kimiResumeArgs(ok.extra);
     const notices = dropped.length === 0 ? [] : [`This resume does not replay ${dropped.length} launch argument${dropped.length === 1 ? "" : "s"} that would pick another session or send a prompt.`];
-    return spec({ ...req, binary: ok.binary }, ["--session", id, ...perms.args, ...kept], [...notices, ...permNotice], "none", m);
+    if (req.context?.text) notices.push(req.kimi_context_saved === true ? KIMI_KEPT_CONTEXT_NOTICE : KIMI_NO_CONTEXT_NOTICE);
+    return { ...spec({ ...req, binary: ok.binary }, ["--session", id, ...perms.args, ...kept], [...notices, ...permNotice], "none", m), context_in_conversation: true };
   },
 
   /** Section 7.1: the wire log, only where the entry verifies it (rule 1); otherwise no transcript. */

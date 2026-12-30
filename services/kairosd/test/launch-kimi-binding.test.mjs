@@ -1,10 +1,11 @@
 // KAI-105: the Kimi binding hands the transcript driver the Kimi home and selects the 2.8 entry.
 // A fake binary prints the version, so no real Kimi runs.
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { KIMI_CONTEXT_MARKER, KIMI_KEPT_CONTEXT_NOTICE, KIMI_NO_CONTEXT_NOTICE } from "@kairos/providers";
 import { kimiBinding } from "../dist/launch/kimi.js";
 
 function fakeKimi(version) {
@@ -45,4 +46,33 @@ test("KAI-242: an effort Kimi's own config lists launches; any other is refused"
   const prepare = (effort) => { const i = input(bin); return kimiBinding({ env: { PATH: "/usr/bin:/bin", KIMI_CODE_HOME: home } }).prepare({ ...i, options: { ...i.options, effort } }); };
   for (const effort of ["medium", "max"]) assert.deepEqual((await prepare(effort)).env.KIMI_MODEL_THINKING_EFFORT, { literal: effort });
   await assert.rejects(prepare("hyper"), /must be one of low, high, max, medium/);
+});
+
+test("KAI-219: a resume reads whether the conversation's saved system prompt holds the Kairos context", async (t) => {
+  const { bin, done } = fakeKimi("2.12.0");
+  const home = mkdtempSync(join(tmpdir(), "kimi-home-"));
+  t.after(() => { done(); rmSync(home, { recursive: true, force: true }); });
+  const session = (n, records) => {
+    const id = `session_5faeebce-a084-425c-97f2-7c04b99e988${n}`;
+    const main = join(home, "sessions", "wd_repo_0123456789ab", id, "agents", "main");
+    mkdirSync(main, { recursive: true });
+    writeFileSync(join(main, "wire.jsonl"), ['{"type":"metadata","protocol_version":"1.5","created_at":1}', ...records.map((r) => (typeof r === "string" ? r : JSON.stringify(r)))].join("\n"));
+    return id;
+  };
+  mkdirSync(join(home, "sessions", "wd_other_0123456789ab"), { recursive: true });
+  const bind = (systemPrompt, agentId = "main") => ({ type: "profile.bind", agentId, systemPrompt });
+  const held = session("1", [bind(`KIMI\n\n${KIMI_CONTEXT_MARKER}\nTask KAI-1.`)]);
+  const plain = session("2", [bind("KIMI"), { type: "turn.prompt", agentId: "main", input: KIMI_CONTEXT_MARKER }]);
+  const rebound = session("3", [bind(KIMI_CONTEXT_MARKER), bind("KIMI")]);
+  const damaged = session("4", ['{"type":"profile.bind", cut']);
+  const absent = "session_5faeebce-a084-425c-97f2-7c04b99e9889";
+  const binding = kimiBinding({ env: { PATH: "/usr/bin:/bin", KIMI_CODE_HOME: home } });
+  for (const [id, saved] of [[held, true], [plain, false], [rebound, false], [damaged, false], [absent, false], ["../escape", false]]) {
+    const prepared = await binding.prepare({ ...input(bin), provider_session_id: id });
+    assert.equal(prepared.request.kimi_context_saved, saved, id);
+    if (id === "../escape") continue;
+    const spec = binding.adapter.resumeSpec({ ...input(bin), ...prepared.request, provider_session_id: id, context: { text: "Task KAI-1.", path: "/r/kairos-context.md" }, runtime_dir: "/r" }, prepared.entry);
+    assert.deepEqual(spec.notices, [saved ? KIMI_KEPT_CONTEXT_NOTICE : KIMI_NO_CONTEXT_NOTICE], id);
+  }
+  assert.ok(!("kimi_context_saved" in (await binding.prepare(input(bin))).request), "a new launch reads no session");
 });

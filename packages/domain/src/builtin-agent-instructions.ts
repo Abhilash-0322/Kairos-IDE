@@ -187,5 +187,8 @@ export const ANTIGRAVITY_CONTEXT_FILE = "AGENTS.md";
 export const ANTIGRAVITY_CONTEXT_FOLDER = "antigravity";
 /** agy cuts a rule file at 24,000 bytes; longer context goes into more folders (`antigravity-2`, ...). */
 export const ANTIGRAVITY_RULE_MAX_BYTES = 23_500;
+// KAI-219: Kimi Code's instructions, the same launch text as every provider.
+/** The owned launch file `--agent-file` names: Kimi's own system prompt plus the Kairos context (outside the worktree). */
+export const KIMI_AGENT_FILE = "kimi-agent.md";
 /** Follows every Copilot QChat turn's prompt; the kairos_qchat MCP gateway enforces the same policy. */
 export const COPILOT_QCHAT_TOOL_RULES = "Use only the kairos_qchat MCP tools. The kairos_command tool accepts argv tokens without the initial kairos word. No shell syntax is executed. Read files with read_file, find files with list_files/search_files, and edit only task files with write_task_file/edit_task_file. The tool server enforces this mode's command policy. For simple research, the Orchestrator may use web_fetch on a search-engine results URL or a source page. Never claim an action happened without a successful tool result.";
