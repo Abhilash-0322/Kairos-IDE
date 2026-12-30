@@ -64,6 +64,7 @@ import {
 } from "./layout.js";
 import { otherLiveAgents, resolveFailure, resolveItems, resolveMenu, runResolve, type ResolveMenuProps, type ResolvePlan } from "./resolve.js";
 import { resolveSteps } from "./resolve-steps.js";
+import { OPEN_MODALS, OPEN_PAGES, stepSupervisePane, superviseKeyAction } from "./keyboard.js";
 
 // KAI-296: the steps moved beside the queue's agent rows, which resolve agents too.
 export { resolveSteps };
@@ -634,6 +635,65 @@ export function SupervisePanel(props: { visible?: boolean }) {
   }, [bridge, model]);
 
   const preset = layout.preset;
+
+  // KAI-356: Shift+ArrowLeft steps one level out (matching Back); ArrowLeft/ArrowRight navigates between panes.
+  const navVisible = props.visible !== false;
+  const keyState = useRef({ screen, layout, wb, list, panesPerPage, dragging: drag !== null });
+  useLayoutEffect(() => { keyState.current = { screen, layout, wb, list, panesPerPage, dragging: drag !== null }; });
+  useEffect(() => {
+    if (!navVisible) return;
+    const located = (node: EventTarget | null) => (node instanceof Element && node !== document.body && node !== document.documentElement ? node : null);
+    const onKeyDown = (event: KeyboardEvent) => {
+      const s = keyState.current;
+      if (s.dragging) return;
+      const action = superviseKeyAction(event, {
+        visible: true,
+        inTask: s.screen.level === "agents" && s.screen.task !== null,
+        hasPanes: s.screen.tiles.length > 0,
+        target: located(event.target),
+        active: located(document.activeElement),
+        modalOpen: document.querySelector(OPEN_MODALS) !== null,
+        pageOpen: document.querySelector(OPEN_PAGES) !== null,
+      });
+      if (action === null) return;
+      if (action.kind === "back") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat) return;
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active.closest(".sv .terminal-wrap") !== null) active.blur();
+        controller.superviseBack();
+        return;
+      }
+      const step = stepSupervisePane({
+        direction: action.direction,
+        screen: s.screen,
+        layout: s.layout,
+        focusAgentId: s.wb.focusAgentId,
+        zoomAgentId: s.wb.superviseZoom,
+        nav: s.wb.supervise,
+        search: s.wb.superviseSearch,
+        tasks: s.list.tasks,
+        panesPerPage: s.panesPerPage,
+        stale: s.list.stale,
+        getLayout: (k) => layouts.get(k),
+      });
+      if (step === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (step.kind === "focus") {
+        controller.superviseFocusAgent(step.agentId);
+      } else if (step.kind === "zoom") {
+        controller.superviseZoom(step.agentId);
+        controller.superviseFocusAgent(step.agentId);
+      } else {
+        controller.supervisePage(step.page);
+        if (step.agentId !== null) controller.superviseFocusAgent(step.agentId);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [navVisible, controller, layouts]);
 
   // KAI-354: held here, not in the empty state, so an agent appearing meanwhile does not close a sheet being typed in.
   const intents = useWorkbenchIntents();
