@@ -147,7 +147,7 @@ export function openCanvases<T extends { status: string }>(sessions: readonly T[
 /** One row the screen shows: demo data, or a live session with its mockup. */
 type Shown = { key: string; title: string; label: string; state: string; html: string };
 type EditorState = { edits: Msg[]; canUndo: boolean; canRedo: boolean; status: string; mode: "edit" | "interact"; ready: boolean };
-const EDITOR_IDLE: EditorState = { edits: [], canUndo: false, canRedo: false, status: "", mode: "edit", ready: false };
+const EDITOR_IDLE: EditorState = { edits: [], canUndo: false, canRedo: false, status: "", mode: "interact", ready: false };
 type Selection = CanvasSelection | null;
 
 export function PrototypeScreen(props: { sessions: CanvasSession[]; actionsEnabled: boolean; bridge?: KairosBridge; gatewayOrigin?: string | null }) {
@@ -186,7 +186,7 @@ export function PrototypeScreen(props: { sessions: CanvasSession[]; actionsEnabl
   const restoreOnReady = useRef<Msg[] | null>(null);
   const keptViewport = useRef<string | null>(null);
   const editsRef = useRef<Msg[]>([]);
-  const modeRef = useRef<"edit" | "interact">("edit");
+  const modeRef = useRef<"edit" | "interact">(EDITOR_IDLE.mode);
   const exports = useRef(new Map<string, (value: { html: string; edits: Msg[] }) => void>());
   useEffect(() => { editsRef.current = editor.edits; modeRef.current = editor.mode; }, [editor.edits, editor.mode]);
 
@@ -470,7 +470,7 @@ export function PrototypeScreen(props: { sessions: CanvasSession[]; actionsEnabl
               </div>
             ) : null}
             {editable && !ended ? (
-              <div className="muted m-edit-status">{editor.status !== "" ? editor.status : selection !== null ? `${selection.tag} ${selection.selector}` : editor.ready ? "Pinch to zoom. Swipe unselected space to scroll; drag selected items to move." : "Loading the canvas…"}</div>
+              <div className="muted m-edit-status">{editor.status !== "" ? editor.status : selection !== null ? `${selection.tag} ${selection.selector}` : !editor.ready ? "Loading the canvas…" : editor.mode === "edit" ? "Pinch to zoom. Swipe unselected space to scroll; drag selected items to move." : "Tap to use the page. Pinch to zoom; swipe to scroll."}</div>
             ) : null}
             {editable && !ended ? <SelectionInspector selection={selection} command={command} disabled={!editor.ready || editor.mode !== "edit"} /> : null}
             {editor.edits.length > 0 ? (

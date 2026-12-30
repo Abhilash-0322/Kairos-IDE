@@ -173,6 +173,7 @@ test("Save and Finish, Undo, and the mode buttons sit together in one compact to
   for (const text of ["Note…", ">Apply<", ">Finish<", ">End<", ">Browser<", ">Edit<", ">Interact<", ">Undo<", ">Redo<", ">Remove<", ">Reset<"]) assert.ok(at(text) < stage, `${text} is above the stage`);
   assert.doesNotMatch(html, /class="cv-send"|class="cv-title"|Use the prototype as it will work/, "no task title, hint text, or separate send row");
   assert.equal((html.match(/class="cv-toolbar cv-edit-bar"/g) ?? []).length, 1, "one combined toolbar row");
+  assert.match(html, /aria-pressed="false"[^>]*>Edit<.*aria-pressed="true"[^>]*>Interact</s, "a mockup opens in Interact, not Edit (KAI-334)");
   assert.doesNotMatch(html.slice(stage), /<button|<input/);
 });
 

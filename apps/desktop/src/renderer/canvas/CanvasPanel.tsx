@@ -32,7 +32,8 @@ import type { CanvasAgentColumnArgs } from "./AgentColumn.js";
 
 type Selection = CanvasSelection | null;
 type EditorState = { edits: Record<string, unknown>[]; canUndo: boolean; canRedo: boolean; status: string; mode: "edit" | "interact"; ready: boolean };
-const EDITOR_IDLE: EditorState = { edits: [], canUndo: false, canRedo: false, status: "", mode: "edit", ready: false };
+/** A mockup opens in Interact, working as it will ship; Edit is a choice (KAI-334). */
+const EDITOR_IDLE: EditorState = { edits: [], canUndo: false, canRedo: false, status: "", mode: "interact", ready: false };
 
 /** KAI-119: the window's chosen canvas, so a restart reopens it. */
 export const CHOSEN_CANVAS_KEY = "kairos.canvas.chosen";
@@ -83,7 +84,7 @@ export function CanvasPanel(props: { visible: boolean; bridge?: KairosBridge; re
   const restoreOnReady = useRef<Record<string, unknown>[] | null>(null);
   const editsRef = useRef<Record<string, unknown>[]>([]);
   const shownPage = useRef<CanvasArtifact | null>(null);
-  const modeRef = useRef<"edit" | "interact">("edit");
+  const modeRef = useRef<"edit" | "interact">(EDITOR_IDLE.mode);
   useEffect(() => { editsRef.current = editor.edits; modeRef.current = editor.mode; }, [editor.edits, editor.mode]);
   const summary = sessions?.find((s) => s.key === key) ?? null;
   // What is shown belongs to the chosen canvas; a stale load for another one is never shown.
