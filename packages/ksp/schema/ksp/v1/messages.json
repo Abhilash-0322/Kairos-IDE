@@ -3709,6 +3709,24 @@
       "remote_access": null
     },
     {
+      "type": "sync.project.progress",
+      "variant": null,
+      "group": "Sync",
+      "kind": "evt",
+      "class": "Event",
+      "roles": [],
+      "hook_tokens": [],
+      "since_minor": 0,
+      "capability": "event.push",
+      "core": false,
+      "phase": "KAI-217",
+      "request": null,
+      "response": null,
+      "event": "sync.schema.json#/$defs/sync.project.progress.event",
+      "remote_access": null,
+      "direction": "to_client"
+    },
+    {
       "type": "sync.changed",
       "variant": null,
       "group": "Sync",

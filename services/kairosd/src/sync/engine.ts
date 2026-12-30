@@ -23,6 +23,16 @@ export interface SyncStorage {
   query<T = unknown>(name: string, params?: unknown): Promise<T>;
 }
 
+/** The `sync.project.progress` event: `done` of `total` chosen repositories are in place. */
+export interface AddProgressBody {
+  project_id: string;
+  step: string;
+  done: number;
+  total: number;
+  finished: boolean;
+  error?: string;
+}
+
 export interface SyncEngineOptions {
   storage: SyncStorage;
   appVersion: string;
@@ -33,6 +43,8 @@ export interface SyncEngineOptions {
   activeHostIds?: () => ReadonlySet<string> | null;
   /** Test seam: how long `sync.project.add` may take before it answers E_IN_PROGRESS. */
   addAnswerMs?: number;
+  /** Pushes `sync.project.progress` to this host's own desktop and CLI clients. */
+  addProgress?: (body: AddProgressBody) => void;
   keyStore?: KeyStore;
   trace?: (event: string, detail?: Record<string, unknown>) => void;
   now?: () => number;
@@ -1002,11 +1014,32 @@ export class SyncEngineImpl implements SyncEngine {
     }
   }
 
+  /** One add, reported as it goes; the last event always has `finished: true`, and `error` when it failed. */
   async #projectAdd(body: { project_id: string; choices?: { origin_url: string; path: string }[] }): Promise<Record<string, unknown>> {
-    if (body.choices !== undefined && body.choices.length > 0) {
-      if (!this.#o.installer) throw new SyncError("E_NOT_READY", "repository install is not available yet");
-      await this.#o.installer.install(body.project_id, body.choices);
+    const total = body.choices?.length ?? 0;
+    let done = 0;
+    const report = (step: string, end: { finished: boolean; error?: string } = { finished: false }) =>
+      this.#o.addProgress?.({ project_id: body.project_id, step, done, total, ...end });
+    try {
+      const answer = await this.#addSteps(body, (step, inPlace) => {
+        done = inPlace;
+        report(step);
+      });
+      report("Added", { finished: true });
+      return answer;
+    } catch (error) {
+      report("Not added", { finished: true, error: error instanceof Error && error.message !== "" ? error.message : "the project was not added" });
+      throw error;
     }
+  }
+
+  async #addSteps(body: { project_id: string; choices?: { origin_url: string; path: string }[] }, report: (step: string, done: number) => void): Promise<Record<string, unknown>> {
+    const choices = body.choices ?? [];
+    if (choices.length > 0) {
+      if (!this.#o.installer) throw new SyncError("E_NOT_READY", "repository install is not available yet");
+      await this.#o.installer.install(body.project_id, choices, (repo, done) => report(`Cloning ${repo}…`, done));
+    }
+    report("Copying tasks and documents…", choices.length);
     await this.addProject(body.project_id);
     const state = await this.#state();
     const waiting = state.needs_snapshot.includes(body.project_id);

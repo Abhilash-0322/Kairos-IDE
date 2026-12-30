@@ -55,7 +55,8 @@ export function AddSheetBody(props: {
   if (state.phase === "error") return <><p className="mark-error" role="alert">{state.message}</p><SheetButtons onClose={props.onClose} /></>;
   if (state.phase === "adding") {
     const p = state.progress;
-    const pct = p !== null && p.total > 0 ? Math.round((p.done / p.total) * 100) : null;
+    // No percentage before the first repository is in place: a bar at 0% for a whole clone looks stuck.
+    const pct = p !== null && p.total > 0 && p.done > 0 ? Math.round((p.done / p.total) * 100) : null;
     return (
       <>
         <p>{p?.error ?? p?.step ?? "Starting…"}</p>

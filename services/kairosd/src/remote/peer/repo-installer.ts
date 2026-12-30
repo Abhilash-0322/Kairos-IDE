@@ -115,8 +115,8 @@ export class GhRepoInstaller implements RepoInstaller {
     return out;
   }
 
-  install(projectId: string, choices: Choice[]): Promise<void> {
-    const run = this.#last.then(() => this.#install(projectId, choices));
+  install(projectId: string, choices: Choice[], onClone?: (repo: string, done: number) => void): Promise<void> {
+    const run = this.#last.then(() => this.#install(projectId, choices, onClone));
     this.#last = run.catch(() => undefined);
     return run;
   }
@@ -127,7 +127,7 @@ export class GhRepoInstaller implements RepoInstaller {
     await this.#last;
   }
 
-  async #install(projectId: string, choices: Choice[]): Promise<void> {
+  async #install(projectId: string, choices: Choice[], onClone?: (repo: string, done: number) => void): Promise<void> {
     const plan = await this.#plan(projectId, choices);
     const clones = plan.filter((step) => step.repo !== null);
     if (clones.length > 0) {
@@ -137,7 +137,10 @@ export class GhRepoInstaller implements RepoInstaller {
       } catch (error) {
         throw mapped(error, clones[0]!.origin);
       }
-      for (const step of clones) await this.#clone(gh, step.repo!, step);
+      for (const [i, step] of clones.entries()) {
+        onClone?.(step.repo!, plan.length - clones.length + i);
+        await this.#clone(gh, step.repo!, step);
+      }
     }
     this.#checkOpen();
     for (const step of plan) await this.#o.catalog.addRepository(projectId, step.path);

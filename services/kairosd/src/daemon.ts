@@ -3276,6 +3276,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         storage: opened,
         appVersion: options.version,
         installer,
+        addProgress: (body) => broadcast({ type: "sync.project.progress", body }),
         activeHostIds: () => peerService?.currentHostIds() ?? null,
         ...(options.testAddAnswerMs === undefined ? {} : { addAnswerMs: options.testAddAnswerMs }),
         keyStore: ownKeychain ?? systemKeyStore(),

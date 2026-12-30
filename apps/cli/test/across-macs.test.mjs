@@ -411,6 +411,15 @@ async function newMac(t, repositories, { testAddAnswerMs } = {}) {
   };
 }
 
+/** Every `sync.project.progress` body one Mac's desktop client receives, in order (strict schemas). */
+async function progressOf(t, mac) {
+  const heard = [];
+  const desk = await ksp.KspClient.connect(socketPath(mac.support), { strict: true, onEvent: (event) => { if (event.type === "sync.project.progress") heard.push(event.body); } });
+  t.after(() => desk.close());
+  assert.equal((await desk.hello({ token: client.readToken(mac.support), role: "desktop", capabilities: ["event.push"] })).ok, true);
+  return heard;
+}
+
 const APP = "https://github.com/example/app.git";
 
 test("KAI-193 Add to this Mac: a clone already on the new Mac is registered without gh and not changed; another repository or a full folder is refused", { timeout: 180_000 }, async (t) => {
@@ -476,6 +485,8 @@ test("KAI-193 Add to this Mac: gh clones only for a named repository and folder;
   const { b, fake, root, upstream } = mac;
   const app = join(root, "code", "app");
   const data = join(root, "code", "data");
+  // KAI-217: what B's own desktop hears while each add runs.
+  const heard = await progressOf(t, b);
   const refusedFor = async (what, reason, ...repos) => {
     const refused = await mac.add(...repos);
     assert.notEqual(refused.code, EXIT.ok, what);
@@ -494,7 +505,14 @@ test("KAI-193 Add to this Mac: gh clones only for a named repository and folder;
 
   // Two repositories, and the second fails: the first is not registered on its own.
   fake.set({ auth: true, prs: [], repos: { "example/app": upstream } });
+  heard.length = 0;
   await refusedFor("the second clone fails", /cannot see https:\/\/github\.com\/example\/data\.git/, [APP, app], [DATA, data]);
+  await until("the failed add's last event", () => heard.at(-1)?.finished);
+  const at = { project_id: mac.id, total: 2 };
+  assert.deepEqual(heard.slice(0, 2), [{ ...at, step: "Cloning example/app…", done: 0, finished: false }, { ...at, step: "Cloning example/data…", done: 1, finished: false }]);
+  assert.equal(heard.length, 3);
+  assert.deepEqual([heard[2].step, heard[2].done, heard[2].finished], ["Not added", 1, true]);
+  assert.match(heard[2].error, /cannot see https:\/\/github\.com\/example\/data\.git/);
   assert.deepEqual(readdirSync(join(root, "code")), ["app"], "the finished clone stays, for the next try");
   // One bad folder refuses the request before anything is cloned.
   const clonesBefore = mac.clones();
@@ -505,17 +523,22 @@ test("KAI-193 Add to this Mac: gh clones only for a named repository and folder;
   rmSync(data, { recursive: true });
 
   // The clone takes longer than one answer: the CLI keeps asking, and gh clones once.
+  heard.length = 0;
   const go = join(root, "go");
   fake.set({ auth: true, prs: [], repos: { "example/app": upstream, "example/data": upstream }, cloneWaits: go });
   const adding = mac.add([APP, app], [DATA, data]);
   await until("the slow clone runs", () => mac.clones() === clonesBefore + 1);
   await sleep(1_000);
   await mac.untouched("a clone still running");
+  const cloning = { ...at, step: "Cloning example/data…", done: 1, finished: false };
+  assert.deepEqual(heard, [cloning], "the running clone is reported before it ends, and asking again reports nothing twice");
   assert.equal(existsSync(data), false, "the folder appears only when its clone is complete");
   writeFileSync(go, "");
   const added = await adding;
   assert.equal(added.code, EXIT.ok, added.err);
   assert.match(added.err, /E_IN_PROGRESS; asking again with the same command_id/);
+  await until("the add's last event", () => heard.at(-1)?.finished);
+  assert.deepEqual(heard, [cloning, { ...at, step: "Copying tasks and documents…", done: 2, finished: false }, { ...at, step: "Added", done: 2, finished: true }]);
   assert.equal(mac.clones(), clonesBefore + 1, "one clone: the first repository was already there, and asking again starts no second one");
   assert.deepEqual((await mac.onB()).repositories.map((r) => [r.origin_url, r.path]).sort(), [["github.com/example/app", app], ["github.com/example/data", data]]);
   assert.equal((await mac.onB()).subscribed, true);

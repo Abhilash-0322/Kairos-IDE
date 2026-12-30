@@ -474,6 +474,24 @@ test("Add to this Mac: editable proposed folders, an existing clone kept, missin
   assert.match(done, />Done<\/button>/);
 });
 
+test("KAI-217: kairosd's own sync.project.progress bodies drive the Add sheet", async () => {
+  // The KSP fixtures kairosd's strict schema checks, so the screen and kairosd read one shape.
+  const sent = (n) => JSON.parse(readFileSync(new URL(`../../../packages/ksp/schema/ksp/v1/fixtures/valid/sync.project.progress.event.${n}.json`, import.meta.url), "utf8")).body;
+  const { bridge, store } = await loaded();
+  const stop = store.start();
+  const [running, failed] = [sent(1), sent(2)];
+  const sheet = () => renderToStaticMarkup(createElement(AddSheetBody, { project: { name: "Recipes" }, state: { phase: "adding", progress: store.current.adds.get(running.project_id) }, onClose() {} }));
+  bridge.event("load-1", "sync.project.progress", running);
+  assert.match(sheet(), /Cloning example\/app…/);
+  assert.match(sheet(), /<progress max="100" aria-label/, "no percentage until a repository is in place");
+  bridge.event("load-1", "sync.project.progress", { ...running, done: 1 });
+  assert.match(sheet(), /<progress max="100" value="50"/);
+  bridge.event("load-1", "sync.project.progress", failed);
+  assert.match(sheet(), /gh could not clone example\/app/);
+  assert.doesNotMatch(sheet(), /<progress/);
+  stop();
+});
+
 test("Remove from this Mac confirms that clones are kept", () => {
   const html = renderToStaticMarkup(createElement(RemoveSheetBody, { project: { name: "Thesis" }, busy: false, result: null, onRemove() {}, onClose() {} }));
   assert.match(html, /Your repository clones stay where they are, and your other devices keep their copies/);

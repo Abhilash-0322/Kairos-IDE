@@ -68,8 +68,9 @@ export interface RepoInstaller {
   /**
    * Uses a clone already at a chosen folder, else clones with `gh repo clone`; then registers each
    * with `project.add_repository`, only when every clone worked. Only a person's choices reach it.
+   * `onClone` hears each clone as it starts, with how many of the choices are already in place.
    */
-  install(projectId: string, choices: { origin_url: string; path: string }[]): Promise<void>;
+  install(projectId: string, choices: { origin_url: string; path: string }[], onClone?: (repo: string, done: number) => void): Promise<void>;
   /** kairosd is stopping: ends a running clone and removes what it wrote. */
   close?(): Promise<void>;
 }
