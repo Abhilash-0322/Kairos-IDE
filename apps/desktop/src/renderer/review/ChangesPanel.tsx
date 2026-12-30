@@ -5,12 +5,14 @@
 // and never moves focus by itself (M14 focus rules B).
 // KAI-221: the header is the "Edit files" toggle. While on, a changed file opens editable (its
 // changed lines marked) instead of as a diff; a deleted file, with nothing to edit, still diffs.
+// KAI-328: committed and merged files stay listed in muted gray, and a removed worktree's changes
+// stay listed read-only.
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import type { KairosBridge } from "../bridge.js";
 import { ContextMenu } from "../queue/Menu.js";
 import { buildOpenWithMenuItems, fetchMenuApps, runFileOpen, type OpenWithMenuState } from "../files/open-with-menu.js";
 import type { WorkbenchIntents } from "../workbench/intents.js";
-import { describeError, groupChanges, rangeLabel, splitPath, STATUS_LETTER, totals, type ErrorLike } from "./changes-model.js";
+import { describeError, groupChanges, isCommitted, rangeLabel, RETIRED_NOTE, splitPath, STATE_LABEL, stateSummary, STATUS_LETTER, totals, type ErrorLike } from "./changes-model.js";
 import { listChanges, type DiffEntry, type DiffList } from "./diff-api.js";
 import { EditIcon, RefreshIcon } from "./icons.js";
 
@@ -48,6 +50,7 @@ export function ChangesView(props: ChangesViewProps) {
   const { state } = props;
   const list = state.phase === "ready" ? state.list : null;
   const sum = list === null ? null : totals(list.files);
+  const states = list === null ? null : stateSummary(list.files);
   return (
     <div className="review-changes" role="region" aria-label={props.title} aria-busy={state.phase === "loading" || (state.phase === "ready" && state.refreshing)}>
       <div className="review-toolbar">
@@ -70,13 +73,14 @@ export function ChangesView(props: ChangesViewProps) {
       </div>
       {sum !== null ? (
         <div className="review-summary">
-          <span>{sum.files === 1 ? "1 file changed" : `${sum.files} files changed`}</span>
+          <span>{sum.files === 1 ? "1 file changed" : `${sum.files} files changed`}{states !== null ? <span className="review-states"> ({states})</span> : null}</span>
           <Counts additions={sum.additions} deletions={sum.deletions} />
         </div>
       ) : null}
       {state.phase === "loading" ? <div className="review-empty">Loading changes…</div> : null}
       {state.phase === "error" ? <div className="review-notice review-notice-danger" role="alert">{state.message}</div> : null}
       {state.phase === "ready" && state.refreshError !== null ? <div className="review-notice review-notice-danger" role="alert">Refresh failed: {state.refreshError}</div> : null}
+      {list !== null && list.retired === true ? <div className="review-notice" role="status">{RETIRED_NOTE}</div> : null}
       {list !== null && list.truncated ? <div className="review-notice review-notice-warning" role="status">Showing the first {list.files.length} changed files; more changed than one list can carry.</div> : null}
       {list !== null && list.counts_truncated === true ? <div className="review-notice review-notice-warning" role="status">Some new files were too many bytes to count; they show +0.</div> : null}
       {list !== null && list.files.length === 0 ? <div className="review-empty">No changes against the base commit.</div> : null}
@@ -96,9 +100,9 @@ export function ChangesView(props: ChangesViewProps) {
                     <li key={entry.path}>
                       <button
                         type="button"
-                        className={`review-row status-${entry.status}${selected ? " selected" : ""}`}
+                        className={`review-row status-${entry.status}${isCommitted(entry) ? " committed" : ""}${selected ? " selected" : ""}`}
                         aria-current={selected ? "true" : undefined}
-                        title={entry.old_path !== null ? `${entry.old_path} → ${entry.path}` : entry.path}
+                        title={`${entry.old_path !== null ? `${entry.old_path} → ${entry.path}` : entry.path}${entry.state === undefined ? "" : ` (${STATE_LABEL[entry.state].toLowerCase()})`}`}
                         onClick={() => props.onOpen(entry)}
                         onContextMenu={(event) => props.onContextMenu?.(entry, event)}
                       >
@@ -167,21 +171,23 @@ export function ChangesPanel(props: ChangesPanelProps) {
   // Unmount drops answers still in flight; a remount (React StrictMode) loads again.
   useEffect(() => () => { generation.current += 1; wasShown.current = null; }, []);
 
-  const editing = props.editing === true && intents.editFile !== undefined;
+  // KAI-328: a removed worktree has no file to edit or open, only its diffs.
+  const retired = state.phase === "ready" && state.list.retired === true;
+  const editing = props.editing === true && intents.editFile !== undefined && !retired;
   const open = (entry: DiffEntry) => {
     setSelected(entry.path);
     if (editing && entry.status !== "deleted") intents.editFile!(agentId, entry.path);
     else if (intents.openDiff !== undefined) intents.openDiff(agentId, entry.path, entry.old_path);
-    else if (entry.status !== "deleted") intents.openDocument({ kind: "workspace", agent_id: agentId }, entry.path);
+    else if (entry.status !== "deleted" && !retired) intents.openDocument({ kind: "workspace", agent_id: agentId }, entry.path);
   };
   const onEditing = props.onEditing;
-  const onEditFiles = onEditing === undefined || intents.editFile === undefined ? null : () => {
+  const onEditFiles = retired || onEditing === undefined || intents.editFile === undefined ? null : () => {
     const deleted = state.phase === "ready" ? state.list.files.filter((f) => f.status === "deleted").map((f) => f.path) : [];
     onEditing(!editing, deleted);
   };
 
   const onRowContextMenu = (entry: DiffEntry, event: MouseEvent) => {
-    if (entry.status === "deleted") return;
+    if (entry.status === "deleted" || retired) return;
     event.preventDefault();
     event.stopPropagation();
     setSelected(entry.path);

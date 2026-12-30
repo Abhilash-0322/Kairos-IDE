@@ -223,8 +223,8 @@ export function demoDiffs(): { list: Record<string, unknown>; files: Record<stri
     list: {
       base_oid: "4f1c2a9d0b7e6c5a4f3e2d1c0b9a8f7e6d5c4b3a", head_oid: "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b", truncated: false,
       files: [
-        { path: "apps/desktop/src/renderer/layout.ts", old_path: null, status: "modified", additions: 4, deletions: 0, binary: false },
-        { path: "apps/desktop/test/layout.test.mjs", old_path: null, status: "added", additions: 5, deletions: 0, binary: false },
+        { path: "apps/desktop/src/renderer/layout.ts", old_path: null, status: "modified", additions: 4, deletions: 0, binary: false, state: "uncommitted" },
+        { path: "apps/desktop/test/layout.test.mjs", old_path: null, status: "added", additions: 5, deletions: 0, binary: false, state: "committed" },
       ],
     },
     files: {

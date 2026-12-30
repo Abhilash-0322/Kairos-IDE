@@ -713,6 +713,14 @@
         },
         "binary": {
           "type": "boolean"
+        },
+        "state": {
+          "$comment": "KAI-328, file.diff only. uncommitted: the worktree differs from HEAD here, whether or not commits touched it too. committed: only the agent's commits changed it. merged: committed, and every one of those commits is in the integration branch. Absent from an older kairosd and in file.repo_status.",
+          "enum": [
+            "uncommitted",
+            "committed",
+            "merged"
+          ]
         }
       },
       "required": [
@@ -755,7 +763,7 @@
       ]
     },
     "file.diff.list": {
-      "$comment": "The agent worktree (committed, staged, unstaged, and untracked but not ignored) against the workspace base_oid, sorted by path. Tracked changes fill the budget first, then untracked files, so untracked files never hide a tracked change. At most 5,000 files and at most 240,000 bytes of encoded entries; truncated is true when more exist. counts_truncated is true when untracked files went uncounted (0 additions) because the request's 64 MiB or 2 s line-count budget ran out. head_oid is null on an unborn branch.",
+      "$comment": "The agent's own changes (committed, staged, unstaged, and untracked but not ignored), sorted by path. KAI-328: commits it only merged or rebased onto are not its changes, so base_oid is the parent of its first own commit since the workspace's base commit, or HEAD when it has none; a file with only an uncommitted edit compares with HEAD. retired is true once the worktree is removed: the list then comes from the commits its cleanup recorded, head_oid is the last of them, and nothing can be edited. Tracked changes fill the budget first, then untracked files, so untracked files never hide a tracked change. At most 5,000 files and at most 240,000 bytes of encoded entries; truncated is true when more exist. counts_truncated is true when untracked files went uncounted (0 additions) because the request's 64 MiB or 2 s line-count budget ran out. head_oid is null on an unborn branch.",
       "type": "object",
       "properties": {
         "base_oid": {
@@ -785,6 +793,9 @@
         },
         "counts_truncated": {
           "type": "boolean"
+        },
+        "retired": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -795,7 +806,7 @@
       ]
     },
     "file.diff.file": {
-      "$comment": "One file. base_text is the blob at old_path in base_oid (null when absent there); work_text is the worktree file (null when deleted); a symlink's text is its target, as Git diffs it. Both texts drop a UTF-8 BOM. binary (NUL in the first 8,000 bytes, not UTF-8, or a submodule) and too_large (the two texts JSON-encoded exceed 240,000 bytes, the file.read text budget) answer both texts null.",
+      "$comment": "One file, compared as the list compares it (KAI-328). retired is true once the worktree is removed; work_text is then the committed or archived file. base_text is the blob at old_path in base_oid (null when absent there); work_text is the worktree file (null when deleted); a symlink's text is its target, as Git diffs it. Both texts drop a UTF-8 BOM. binary (NUL in the first 8,000 bytes, not UTF-8, or a submodule) and too_large (the two texts JSON-encoded exceed 240,000 bytes, the file.read text budget) answer both texts null.",
       "type": "object",
       "properties": {
         "path": {
@@ -847,6 +858,9 @@
         },
         "bom_changed": {
           "$comment": "True when one side has a UTF-8 BOM and the other does not; both texts drop the BOM.",
+          "type": "boolean"
+        },
+        "retired": {
           "type": "boolean"
         }
       },

@@ -49,13 +49,13 @@ test("Review shows the picked task, else the open agent's task, else the first",
   assert.equal(sessionTaskOf(tasks, "nobody"), null);
 });
 
-test("Review lists agents most recently active first and leaves resolved, ended agents out", () => {
+test("Review lists working agents most recently active first, then finished ones, whose changes stay (KAI-328)", () => {
   const task = taskView({ agents: [
     agentView({ agent_id: "old", activity_at: "2026-12-10T10:00:00Z" }),
     agentView({ agent_id: "new", activity_at: "2026-12-10T12:00:00Z" }),
     agentView({ agent_id: "done", resolution: "completed", runtime: null }),
   ] });
-  assert.deepEqual(reviewAgents(task).map((a) => a.agent_id), ["new", "old"]);
+  assert.deepEqual(reviewAgents(task).map((a) => a.agent_id), ["new", "old", "done"]);
   assert.match(reviewError({ code: "E_ROLE_FORBIDDEN" }), /older than this app/);
   assert.match(reviewError({ code: "E_NOT_FOUND", details: { reason: "no_workspace" } }), /no workspace yet/);
 });
@@ -113,6 +113,7 @@ test("the demo bridge answers file.diff lists and files, and qchat.get for a tas
   const bridge = demoBridge();
   const list = await bridge.ksp.call("file.diff", { root: { kind: "workspace", agent_id: "any" } });
   assert.deepEqual(list.files.map((f) => f.status), ["modified", "added"]);
+  assert.deepEqual(list.files.map((f) => f.state), ["uncommitted", "committed"]);
   const file = await bridge.ksp.call("file.diff", { root: { kind: "workspace", agent_id: "any" }, path: list.files[1].path });
   assert.equal(file.base_text, null);
   assert.ok(unifiedDiff(file.base_text, file.work_text).some((l) => l.kind === "add"));

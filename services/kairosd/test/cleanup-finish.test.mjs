@@ -18,6 +18,7 @@ import { DOMAIN_HANDLER_MODULE } from "@kairos/domain";
 import { GitError, RepoMutex, branchName, taskSlug, worktreePath } from "@kairos/git";
 import { UUID_V7, openStorage, uuidv7 } from "@kairos/storage";
 import { CLEANUP_HANDLER_MODULE, CleanupRuntime, InjectedCrash } from "../dist/cleanup/runtime.js";
+import { cliDiffGit, createDiffService, FILES_HANDLER_MODULE, storageRootResolver } from "../dist/files-api/index.js";
 import { LAUNCH_HANDLER_MODULE } from "../dist/launch/runtime.js";
 import { createRemoteSource, integrationTargets } from "../dist/workspace/remote.js";
 import { TEST_MODULE, meta } from "./identity-helpers.mjs";
@@ -37,7 +38,7 @@ async function openStore() {
     supportDir: dir,
     lock: { path: join(dir, "run", "kairosd.lock"), acquiredAt: Date.now() },
     appVersion: "test",
-    handlerModules: [DOMAIN_HANDLER_MODULE, TEST_MODULE, LAUNCH_HANDLER_MODULE, CLEANUP_HANDLER_MODULE],
+    handlerModules: [DOMAIN_HANDLER_MODULE, TEST_MODULE, LAUNCH_HANDLER_MODULE, CLEANUP_HANDLER_MODULE, FILES_HANDLER_MODULE],
     migrationsDir: migrations.dir,
   });
   return {
@@ -154,6 +155,53 @@ finishCase("completion: every worktree goes at once; unmerged commits and uncomm
   assert.equal(existsSync(join(trashed, "node_modules")), false, "build output is deleted, not trashed");
   assert.equal(readFileSync(join(trashed, ".env"), "utf8"), "ignored\n", "other ignored files are still recoverable from the Trash");
   assert.deepEqual(await sweep(rt), { swept: 0, strays: 0, purged: 0 }, "nothing is left for the sweep");
+});
+
+finishCase("KAI-328: a task's changed files stay listed while uncommitted, committed, merged, and after the worktree is removed", async (st) => {
+  const f = await fixture(st, { agents: 2 });
+  const [a, other] = f.agents;
+  const service = createDiffService({ resolver: storageRootResolver(st.storage, { support: st.dir, machineId: null }), git: cliDiffGit(testGit()) });
+  const list = (agent) => service.diff({ root: { kind: "workspace", agent_id: agent.agent_id } });
+  const one = (agent, path) => service.diff({ root: { kind: "workspace", agent_id: agent.agent_id }, path });
+  const states = async (agent) => Object.fromEntries((await list(agent)).files.map((e) => [e.path, e.state]));
+
+  writeFileSync(join(a.path, "a.txt"), "one\n");
+  assert.deepEqual(await states(a), { "a.txt": "uncommitted" });
+  commit(a.path, "a.txt", "one\n");
+  writeFileSync(join(a.path, "b.txt"), "draft\n");
+  assert.deepEqual(await states(a), { "a.txt": "committed", "b.txt": "uncommitted" });
+
+  // Someone else's work lands on main; the agent rebases onto it, then its branch is merged.
+  commit(f.repo.primary, "theirs.txt", "not this task's\n");
+  commit(a.path, "b.txt", "two\n");
+  git(a.path, "rebase", "-q", "main");
+  assert.deepEqual(await states(a), { "a.txt": "committed", "b.txt": "committed" }, "a rebase brings no foreign file in");
+  git(f.repo.primary, "merge", "-q", "--ff-only", a.branch);
+  assert.deepEqual(await states(a), { "a.txt": "merged", "b.txt": "merged" }, "HEAD equals main, and the files are still there");
+  writeFileSync(join(a.path, "a.txt"), "one\nmore\n");
+  assert.deepEqual(await states(a), { "a.txt": "uncommitted", "b.txt": "merged" });
+  git(a.path, "checkout", "-q", "--", "a.txt");
+
+  // Squash-merged commits, plus work never committed.
+  commit(other.path, "c.txt", "three\n");
+  git(f.repo.primary, "merge", "-q", "--squash", other.branch);
+  git(f.repo.primary, "commit", "-q", "-m", "squash");
+  writeFileSync(join(other.path, "loose.txt"), "never committed\n");
+
+  await setStatus(st, f.seeded.task_id, "resolved");
+  await cleanupTask(runtime(st), f.seeded.task_id);
+  for (const w of f.agents) assert.equal(existsSync(w.path), false);
+  commit(f.repo.primary, "a.txt", "changed by a later task\n");
+  const after = await list(a);
+  assert.equal(after.retired, true);
+  assert.deepEqual(after.files.map((e) => [e.path, e.status, e.additions, e.state]), [["a.txt", "added", 1, "merged"], ["b.txt", "added", 1, "merged"]]);
+  const file = await one(a, "a.txt");
+  assert.deepEqual([file.base_text, file.work_text, file.retired], [null, "one\n", true], "the file as this task left it");
+  assert.deepEqual(await states(other), { "c.txt": "merged", "loose.txt": "uncommitted" });
+  assert.equal((await one(other, "loose.txt")).work_text, "never committed\n", "read from the archive ref");
+
+  const [op] = await st.all("SELECT recovery_payload FROM operations WHERE kind = 'workspace.cleanup' AND resource_id = ?", a.workspace_id);
+  assert.equal(JSON.parse(op.recovery_payload).own_commits.length, 2, "the agent's two commits are recorded, not main's");
 });
 
 finishCase("a Trash that refuses does not leave the folder behind; the archive ref holds the work", async (st) => {

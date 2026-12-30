@@ -235,7 +235,7 @@ A provisioned workspace stays assigned to its agent even when the spawn fails, s
 
 ### 6.3 `cleanup.execute` and `workspace.cleanup`
 
-`cleanup.execute` is the parent operation, keyed by the plan ID and carrying the command ID. Each workspace in the plan gets a `workspace.cleanup` child. `recovery_payload` records the preview item: path, branch, `head_oid`, the dirty-state hash, `merged`, the planned steps, the archive ref, the trash path, and the sessions to end.
+`cleanup.execute` is the parent operation, keyed by the plan ID and carrying the command ID. Each workspace in the plan gets a `workspace.cleanup` child. `recovery_payload` records the preview item: path, branch, `head_oid`, `own_commits` (KAI-328: the agent's own commits, read while the worktree's reflog exists, so Review still lists its files afterwards; [M17](m17-files.md) section 8.1), the dirty-state hash, `merged`, the planned steps, the archive ref, the trash path, and the sessions to end.
 
 Order per item, from P9: archive first, then remove or trash, then delete merged branches. Each item has a **disposal** (KAI-189, section 6.4): `remove` when its work is integrated and the worktree has no uncommitted or untracked changes, else `trash`.
 

@@ -251,7 +251,8 @@ function describe(db: QueryDb, ws: Record<string, unknown>): unknown {
   const sessions = db.all("SELECT id, state, ended, exit_json, agent_id, task_id FROM sessions WHERE workspace_id = ? ORDER BY id", ws["id"]);
   const open = db.get("SELECT id, kind, phase FROM operations WHERE resource_id IN (?, ?) AND phase IN ('intended','applying','compensating','review') LIMIT 1", ws["id"], assignment?.agent_id ?? ws["id"]) ?? null;
   const claims = ws["branch"] === null ? [] : db.all("SELECT id, task_id FROM workspaces WHERE branch = ? AND id <> ? AND state NOT IN ('purged','failed')", ws["branch"], ws["id"]);
-  return { workspace: ws, repository, agent_id: assignment?.agent_id ?? null, task, sessions, open_operation: open, branch_claims: claims };
+  const recorded = db.get("SELECT json_extract(recovery_payload, '$.own_commits') AS own FROM operations WHERE resource_id = ? AND kind = 'workspace.cleanup' AND phase = 'applied' ORDER BY finished_at DESC, id DESC LIMIT 1", ws["id"]) as { own: string | null } | undefined;
+  return { workspace: ws, repository, agent_id: assignment?.agent_id ?? null, task, sessions, open_operation: open, branch_claims: claims, recorded_commits: recorded?.own == null ? null : (JSON.parse(recorded.own) as string[]) };
 }
 
 export const queries: Record<string, (db: QueryDb, params: unknown) => unknown> = {

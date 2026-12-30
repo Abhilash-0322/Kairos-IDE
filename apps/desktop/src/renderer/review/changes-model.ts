@@ -1,11 +1,27 @@
 // KAI-091 lane 9: the Changes panel's pure model. Groups an agent's changed files by status,
 // totals the +/- counts, and words the errors a review can hit. No React, so it tests under node.
-import type { DiffEntry, DiffList, DiffStatus } from "./diff-api.js";
+import type { ChangeState, DiffEntry, DiffList, DiffStatus } from "./diff-api.js";
 
 /** Group order: what the agent edited first, then what it created, moved, and removed. */
 export const STATUS_ORDER: readonly DiffStatus[] = ["modified", "added", "renamed", "deleted"];
 export const STATUS_LABEL: Record<DiffStatus, string> = { modified: "Modified", added: "Added", renamed: "Renamed", deleted: "Deleted" };
 export const STATUS_LETTER: Record<DiffStatus, string> = { modified: "M", added: "A", renamed: "R", deleted: "D" };
+
+/** KAI-328: committed and merged files show muted; an uncommitted one, or one from an older kairosd, does not. */
+export const isCommitted = (entry: Pick<DiffEntry, "state">): boolean => entry.state === "committed" || entry.state === "merged";
+export const STATE_LABEL: Record<ChangeState, string> = { uncommitted: "Not committed", committed: "Committed", merged: "Merged" };
+
+/** "3 not committed, 2 committed, 5 merged", leaving out zeros; null when no file carries a state. */
+export function stateSummary(files: readonly DiffEntry[]): string | null {
+  const parts = (["uncommitted", "committed", "merged"] as const)
+    .map((state) => ({ state, n: files.filter((f) => f.state === state).length }))
+    .filter((p) => p.n > 0)
+    .map((p) => `${p.n} ${STATE_LABEL[p.state].toLowerCase()}`);
+  return parts.length === 0 ? null : parts.join(", ");
+}
+
+/** KAI-328: says why a removed worktree's changes cannot be edited. */
+export const RETIRED_NOTE = "This agent's worktree was removed. These are the changes it left, read-only.";
 
 export type ChangeGroup = { status: DiffStatus; label: string; files: DiffEntry[] };
 export type ChangeTotals = { files: number; additions: number; deletions: number; binary: number };
@@ -36,7 +52,8 @@ export function splitPath(path: string): { dir: string; name: string } {
 export const shortOid = (oid: string | null): string => (oid === null ? "unborn" : oid.slice(0, 7));
 
 /** The words for a header like "base 1a2b3c4 → HEAD 5d6e7f8 + working tree". */
-export function rangeLabel(list: Pick<DiffList, "base_oid" | "head_oid">): string {
+export function rangeLabel(list: Pick<DiffList, "base_oid" | "head_oid" | "retired">): string {
+  if (list.retired === true) return `${shortOid(list.base_oid)} → ${shortOid(list.head_oid)}`;
   return `${shortOid(list.base_oid)} → ${list.head_oid === null ? "working tree" : `${shortOid(list.head_oid)} + working tree`}`;
 }
 
@@ -49,6 +66,7 @@ export function describeError(error: ErrorLike): string {
     case "E_NOT_FOUND":
       if (reason === "no_base") return "This agent's workspace records no base commit, so there is nothing to compare against.";
       if (reason === "base_missing") return "The workspace's base commit is no longer in the repository.";
+      if (reason === "head_missing") return "The removed worktree's commits are no longer in the repository.";
       if (reason === "no_workspace") return "This agent has no workspace yet.";
       return error.message ?? "Not found.";
     case "E_WORKSPACE_UNAVAILABLE": return "The agent's workspace is not available on this machine right now.";

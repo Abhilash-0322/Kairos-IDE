@@ -27,6 +27,7 @@ import {
   GitError,
   archiveRef,
   checkOwnership,
+  ownCommits,
   pathExists,
   samePath,
   slugOfWorktree,
@@ -54,6 +55,9 @@ const BUILD_DIRS = new Set(["node_modules", "dist", "build", "target", ".turbo",
 const TRASH_TIMEOUT_MS = 60_000;
 /** M9 section 6: recovery waits up to 30 s for Git locks, then sends the operation to review. */
 export const RECOVERY_LOCK_WAIT_MS = 30_000;
+
+/** KAI-328: at most this many own commits fit a payload (64 KiB); past it Review falls back to the task key. */
+export const OWN_COMMITS_MAX = 500;
 
 export const CLEANUP_HANDLER_MODULE = new URL("./module.js", import.meta.url).href;
 
@@ -110,6 +114,8 @@ export interface CleanupPayload {
   off_branch?: { checked_out: string | null };
   /** KAI-317: cleaned because its task finished, so moving the task back to the queue restores it. */
   restore_on_reopen?: boolean;
+  /** KAI-328: the agent's own commits in `base_oid..head_oid`, so Review still lists its files once the worktree and its reflog are gone. */
+  own_commits?: string[];
 }
 
 export interface ExecuteItem {
@@ -156,6 +162,8 @@ interface Described {
   sessions: { id: string; state: string; ended: string | null; exit_json: string | null }[];
   open_operation: { id: string; kind: string; phase: string } | null;
   branch_claims: { id: string; task_id: string | null }[];
+  /** KAI-328: the own commits an earlier cleanup recorded (the worktree was restored since). */
+  recorded_commits?: string[] | null;
 }
 
 interface Planned {
@@ -428,14 +436,29 @@ export class CleanupRuntime {
       archive_ref: archive ? archiveRef(slug, d.agent_id, utc, planId) : null,
       disposal,
     };
+    const own = await this.#ownCommits(d, fp.head, targets);
     const payload: CleanupPayload = {
       workspace_id: ws.id, plan_id: planId, repository_id: repo.id, primary_path: repo.primary_path, common_dir: repo.common_dir,
       agent_id: d.agent_id, task_id: ws.task_id, path: ws.immutable_path, branch: ws.branch,
       head_oid: fp.head, dirty_hash: fp.hash, clean: fp.clean, merged: integration.integrated, integrated_via: integration.via,
       integration_targets: targets, steps, archive_ref: planned.archive_ref, archive_oid: archive && fp.clean ? fp.head : null, sessions: planned.sessions,
       disposal, ...(offBranch === undefined ? {} : { off_branch: offBranch }), restore_on_reopen: finished && !(integration.integrated && fp.clean),
+      ...(own === null ? {} : { own_commits: own }),
     };
     return { item: planned, dirty_hash: fp.hash, payload };
+  }
+
+  /** KAI-328: read while the worktree's reflog exists. A failure never holds a cleanup back: Review then works from the task key. */
+  async #ownCommits(d: Described, head: string, targets: readonly string[]): Promise<string[] | null> {
+    const base = d.workspace.base_oid;
+    if (base === null) return null;
+    try {
+      const own = await ownCommits(this.#o.git, { cwd: d.workspace.immutable_path, base, tip: head, targets, taskKey: d.task?.key ?? null, live: true, recorded: d.recorded_commits ?? null });
+      return own.length > OWN_COMMITS_MAX ? null : own.map((c) => c.oid);
+    } catch (error) {
+      this.#o.trace("cleanup.own_commits_failed", { workspace_id: d.workspace.id, message: String((error as Error)?.message ?? error).slice(0, 300) });
+      return null;
+    }
   }
 
   async #ownership(workspaceId: string, repo: { primary_path: string; common_dir: string }, where: { path: string; trashed: boolean; branch: string | null; head: string | null }, observed: OwnershipObserved = {}): Promise<OwnershipCheck[]> {

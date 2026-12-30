@@ -13,3 +13,4 @@ export * from "./workspace.js";
 export * from "./remote.js";
 export * from "./gh.js";
 export * from "./origin-url.js";
+export * from "./own-commits.js";

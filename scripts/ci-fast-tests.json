@@ -188,6 +188,7 @@
         "packages/git/test/ownership.test.mjs": 2.79,
         "packages/git/test/porcelain.test.mjs": 4.56,
         "packages/git/test/ops.test.mjs": 6.32,
+        "packages/git/test/own-commits.test.mjs": 2.5,
         "packages/providers/test/start-args.test.mjs": 0.52,
         "packages/providers/test/package.test.mjs": 0.53,
         "packages/providers/test/kimi.test.mjs": 0.61,

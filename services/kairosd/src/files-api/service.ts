@@ -22,6 +22,7 @@ import { inputHash, kspError, KSP_LIMITS, type KspErr, type Role } from "@kairos
 import type { Git } from "@kairos/git";
 import { STORAGE_CODES, UUID_V7, type CommandMeta, type CommandOutcome } from "@kairos/storage";
 import { failWith, KspFailure } from "../ksp/handlers.js";
+import { integrationTargets } from "../workspace/remote.js";
 import {
   diskRevision,
   encodeForSave,
@@ -48,7 +49,7 @@ import { createRepoStatus } from "./repo-status.js";
 import { isOpenable, listOutputs, openWithSystem, OUTPUTS_DIR, outputsFolder, type OpenPath } from "./outputs.js";
 import { queryOpenWithApps, validateAppPath, type OpenWithQuery } from "./open-with.js";
 import { hasGitSegment, matchBestRoot, parseLinkPath, type CandidateRoot } from "./resolve.js";
-import { FILES_ALL_ROOTS_QUERY, FILES_RECEIPT_QUERY, FILES_RECORD_COMMAND, FILES_ROOT_QUERY, type AllRootsRow, type RootRow } from "./store.js";
+import { FILES_ALL_ROOTS_QUERY, FILES_CHANGES_QUERY, FILES_RECEIPT_QUERY, FILES_RECORD_COMMAND, FILES_ROOT_QUERY, type AllRootsRow, type ChangesRow, type RootRow } from "./store.js";
 
 /** `file.list` returns at most this many entries, then `truncated: true`. */
 export const LIST_MAX_ENTRIES = 5_000;
@@ -75,7 +76,23 @@ export type RootKind = "workspace" | "task" | "project" | "repository";
  */
 export type ResolvedRoot = { kind: RootKind; path: string; readOnly: boolean; baseOid?: string | null; integrationRef?: string };
 
+/** KAI-328: what `file.diff` compares: a live worktree, or a removed one through its repository. */
+export type ChangesRoot = {
+  /** The worktree, or the repository's primary checkout when `retired` is set. */
+  path: string;
+  baseOid: string | null;
+  /** Refs that count as merged. */
+  targets: string[];
+  taskKey: string | null;
+  /** The own commits a cleanup recorded, or null (none ran, or one from before KAI-328). */
+  recorded: string[] | null;
+  /** Set once the worktree is removed: its last commit, and the snapshot of its uncommitted work, if any. */
+  retired: { head: string; archive: string | null; integrated: boolean } | null;
+};
+
 export interface RootResolver {
+  /** KAI-328: `file.diff`'s root. Unlike `resolve`, a removed worktree still answers. Absent in test resolvers, where `resolve` stands in. */
+  changes?(root: Record<string, unknown>): Promise<ChangesRoot>;
   /** The root's directory, already a realpath, or a KSP failure (E_NOT_FOUND, E_WORKSPACE_UNAVAILABLE, E_PATH_SYMLINK). */
   resolve(root: Record<string, unknown>): Promise<ResolvedRoot>;
   /** KAI-338: lists every local root realpath for `file.resolve` fallback matching; optional for test resolvers. */
@@ -231,6 +248,32 @@ export function storageRootResolver(storage: Pick<FilesStorage, "query">, option
       if (baseOid !== undefined) resolved.baseOid = baseOid;
       if (integrationRef !== undefined) resolved.integrationRef = integrationRef;
       return resolved;
+    },
+    async changes(root) {
+      let row: ChangesRow | null;
+      try {
+        row = await storage.query<ChangesRow | null>(FILES_CHANGES_QUERY, { agent_id: root["agent_id"] });
+      } catch (error) {
+        return storageFailure(error);
+      }
+      const recorded = row?.cleanup?.own_commits == null ? null : (JSON.parse(row.cleanup.own_commits) as string[]);
+      const common = {
+        baseOid: row?.workspace.base_oid ?? null,
+        targets: row?.repository == null ? [] : integrationTargets(row.repository),
+        taskKey: row?.task_key ?? null,
+        recorded,
+      };
+      const gone = row !== null && (row.workspace.state === "purged" || row.workspace.state === "trashed") && (options.machineId === null || row.workspace.machine_id === options.machineId);
+      if (!gone || row?.cleanup?.head_oid == null || row.repository === null) return { ...common, path: (await this.resolve(root)).path, retired: null };
+      let path: string;
+      try {
+        path = await realpath(row.repository.primary_path);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return notFound("the repository no longer exists", { root_kind: "workspace", reason: "root_missing" });
+        throw error;
+      }
+      const { head_oid: head, archive_oid: archive, clean, integrated_via: via } = row.cleanup;
+      return { ...common, path, retired: { head, archive: clean === 1 || archive === head ? null : archive, integrated: via !== null } };
     },
     async listAll() {
       let rows: AllRootsRow;

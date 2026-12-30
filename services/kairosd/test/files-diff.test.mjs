@@ -64,6 +64,7 @@ function change(w) {
 
 test("file.diff lists committed, staged, unstaged, untracked, deleted, renamed and binary changes against base_oid, sorted, with counts", T, async (t) => {
   const f = await diffFixture(t);
+  git(f.w, "switch", "-q", "-c", "agent");
   change(f.w);
   const body = await f.diff();
   assert.equal(body.base_oid, f.base);
@@ -71,12 +72,12 @@ test("file.diff lists committed, staged, unstaged, untracked, deleted, renamed a
   assert.notEqual(body.head_oid, f.base);
   assert.equal(body.truncated, false);
   assert.deepEqual(body.files, [
-    { path: "README.md", old_path: null, status: "modified", additions: 2, deletions: 1, binary: false },
-    { path: "gone.txt", old_path: null, status: "deleted", additions: 0, deletions: 3, binary: false },
-    { path: "logo.png", old_path: null, status: "modified", additions: 0, deletions: 0, binary: true },
-    { path: "src/new-name.ts", old_path: "src/old-name.ts", status: "renamed", additions: 1, deletions: 1, binary: false },
-    { path: "staged-new.md", old_path: null, status: "added", additions: 1, deletions: 0, binary: false },
-    { path: "untracked.md", old_path: null, status: "added", additions: 3, deletions: 0, binary: false },
+    { path: "README.md", old_path: null, status: "modified", additions: 2, deletions: 1, binary: false, state: "committed" },
+    { path: "gone.txt", old_path: null, status: "deleted", additions: 0, deletions: 3, binary: false, state: "uncommitted" },
+    { path: "logo.png", old_path: null, status: "modified", additions: 0, deletions: 0, binary: true, state: "uncommitted" },
+    { path: "src/new-name.ts", old_path: "src/old-name.ts", status: "renamed", additions: 1, deletions: 1, binary: false, state: "uncommitted" },
+    { path: "staged-new.md", old_path: null, status: "added", additions: 1, deletions: 0, binary: false, state: "uncommitted" },
+    { path: "untracked.md", old_path: null, status: "added", additions: 3, deletions: 0, binary: false, state: "uncommitted" },
   ]);
   assert.ok(!body.files.some((e) => e.path.startsWith("ignored") || e.path.endsWith(".log") || e.path === "keep.txt"));
 });
@@ -210,7 +211,7 @@ test("file.diff only reads: the Git argv set is read-only and the repository's i
   assert.equal(snapshot(), before);
   assert.ok(f.runs.some((args) => args[0] === "cat-file" && args[1] === "blob"), "blob reads go through the shared, audited runner");
   const verbs = new Set(f.runs.map((args) => args[0]));
-  assert.deepEqual([...verbs].sort(), ["cat-file", "diff", "ls-files", "ls-tree", "rev-parse"]);
+  assert.deepEqual([...verbs].sort(), ["cat-file", "diff", "log", "ls-files", "ls-tree", "rev-list", "rev-parse"]);
   for (const args of f.runs) assert.ok(!args.includes("-c"), `no -c override: ${args.join(" ")}`);
   for (const args of f.runs.filter((a) => a[0] === "diff")) {
     assert.ok(args.includes("--no-ext-diff") && args.includes("--no-textconv"), args.join(" "));

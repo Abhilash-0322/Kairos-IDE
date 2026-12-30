@@ -188,6 +188,11 @@
 .review-counts { flex: none; display: inline-flex; gap: 6px; font: 11.5px var(--fq-mono); }
 .review-add { color: var(--fq-success); }
 .review-del { color: var(--fq-danger); }
+/* KAI-328: committed and merged files step back in gray; what is not committed keeps its colors. */
+.review-row.committed .review-name { color: var(--fq-text-muted); }
+.review-row.committed .review-letter { background: var(--fq-surface-2); color: var(--fq-text-muted); }
+.review-row.committed .review-add,
+.review-row.committed .review-del { color: var(--fq-text-muted); }
 .review-tag {
   padding: 0 5px;
   border-radius: 4px;

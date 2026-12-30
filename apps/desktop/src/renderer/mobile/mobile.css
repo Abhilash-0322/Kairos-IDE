@@ -558,6 +558,9 @@
 .m-review-letter.s-deleted { color: var(--bad); }
 .m-review-letter.s-renamed { color: var(--accent); }
 .m-review-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* KAI-328: committed and merged files in gray, as on the desktop. */
+.m-review-file.committed .m-review-name, .m-review-file.committed .m-review-letter,
+.m-review-file.committed .m-add, .m-review-file.committed .m-del { color: var(--fg-dim); }
 .m-review-dir { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-review-files { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .m-review-files .m-ev-heading { margin-bottom: 0; }

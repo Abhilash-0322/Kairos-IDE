@@ -1,9 +1,15 @@
 // `file.diff` (KAI-091 lane 9; outline 3.7 diff review, M14 Review mode, M17, M9): an agent
-// worktree against its workspace `base_oid`, committed plus uncommitted, untracked included.
+// worktree's own changes, committed plus uncommitted, untracked included.
 //
+// - KAI-328: what is compared. The agent's own commits since the workspace's `base_oid` come from
+//   @kairos/git `ownCommits`; the base side is the parent of the first one, so the integration
+//   commits it merged or rebased onto are not its changes. A file with no own commit is listed only
+//   for its uncommitted edit, against HEAD. Each entry says `uncommitted`, `committed` or `merged`.
+// - KAI-328: a removed worktree still answers, read-only (`retired: true`), from the commits its
+//   cleanup recorded, in the repository's object store.
 // - Git runs behind the typed `DiffGit` operations below, through @kairos/git's runner (M9
 //   section 4.1: argv arrays, no shell, no `-c`, GIT_OPTIONAL_LOCKS=0, timeouts, redacted
-//   stderr). Every command here only reads: diff, ls-files, ls-tree, rev-parse, cat-file.
+//   stderr). Every command here only reads: diff, ls-files, ls-tree, rev-parse, cat-file, log, rev-list.
 //   `--no-ext-diff` and `--no-textconv` keep user-configured programs from running, and
 //   GIT_LITERAL_PATHSPECS=1 makes a path argument a path, never pathspec magic.
 // - The real index is never touched (review of 909eba9, finding 1). `git diff <base>` refreshes
@@ -23,12 +29,12 @@ import { constants, type Stats } from "node:fs";
 import { copyFile, lstat, mkdtemp, open, readlink, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { GitError, isGitError, type Git } from "@kairos/git";
+import { GitError, isGitError, ownCommits, type Git, type OwnCommit, type OwnCommitsOptions } from "@kairos/git";
 import { kspError } from "@kairos/ksp/ksp";
 import { failWith, KspFailure } from "../ksp/handlers.js";
 import { BINARY_SNIFF_BYTES, eolOf, hasBom, isBinary, isUtf8, READ_TEXT_BUDGET } from "./content.js";
 import { confirmOpened, isGitName, normalizePath, resolveInside } from "./paths.js";
-import type { ResolvedRoot, RootResolver } from "./service.js";
+import type { ChangesRoot, ResolvedRoot, RootResolver } from "./service.js";
 
 /** A list returns at most this many files (the `file.list` entry cap), then `truncated: true`. */
 export const DIFF_MAX_FILES = 5_000;
@@ -43,6 +49,8 @@ export const UNTRACKED_COUNT_DEADLINE_MS = 2_000;
 const LIST_FRAME_OVERHEAD = 512;
 
 export type DiffStatus = "added" | "modified" | "deleted" | "renamed";
+/** KAI-328: `merged` when every own commit of the file is in the integration branch; `uncommitted` wins over both. */
+export type ChangeState = "uncommitted" | "committed" | "merged";
 export interface DiffEntry {
   path: string;
   old_path: string | null;
@@ -50,6 +58,8 @@ export interface DiffEntry {
   additions: number;
   deletions: number;
   binary: boolean;
+  /** Absent in `file.repo_status`, whose files are all uncommitted. */
+  state?: ChangeState;
 }
 export interface NameStatus {
   path: string;
@@ -83,6 +93,12 @@ export interface DiffGit {
   head(cwd: string): Promise<string | null>;
   /** True when `oid` names a commit in this repository. */
   hasCommit(cwd: string, oid: string): Promise<boolean>;
+  /** KAI-328: the agent's own commits (@kairos/git `ownCommits`). */
+  ownCommits(options: OwnCommitsOptions): Promise<OwnCommit[]>;
+  /** `git diff --name-status -z --find-renames <base> <tip>`, two commits; no index is read. */
+  treeNameStatus(cwd: string, base: string, tip: string): Promise<NameStatus[]>;
+  /** `git diff --numstat -z --find-renames <base> <tip>`, keyed by new path. */
+  treeNumstat(cwd: string, base: string, tip: string): Promise<Map<string, NumStat>>;
   /** `git diff --name-status -z --find-renames <base>`: the work tree (and index) against base. */
   nameStatus(cwd: string, base: string, env?: Record<string, string>): Promise<NameStatus[]>;
   /** `git diff --numstat -z --find-renames <base>`, keyed by new path. */
@@ -216,6 +232,21 @@ export function cliDiffGit(git: Git): DiffGit {
       if (run.timedOut) throw failed("cat-file", run);
       return run.code === 0;
     },
+    ownCommits: (options) => ownCommits(git, options),
+    async treeNameStatus(cwd, base, tip) {
+      assertOid(base);
+      assertOid(tip);
+      const run = await read(["diff", ...DIFF_FLAGS, "--name-status", base, tip, "--"], cwd);
+      if (run.code !== 0) throw failed("diff --name-status", run);
+      return parseNameStatus(run.stdout);
+    },
+    async treeNumstat(cwd, base, tip) {
+      assertOid(base);
+      assertOid(tip);
+      const run = await read(["diff", ...DIFF_FLAGS, "--numstat", base, tip, "--"], cwd);
+      if (run.code !== 0) throw failed("diff --numstat", run);
+      return parseNumstat(run.stdout);
+    },
     async nameStatus(cwd, base, env) {
       assertOid(base);
       const run = await onCopy(cwd, env, ["diff", ...DIFF_FLAGS, "--name-status", base, "--"]);
@@ -291,10 +322,11 @@ function countLines(bytes: Buffer, last: number | undefined): number {
   return last !== undefined && last !== 10 ? n + 1 : n;
 }
 
-type WorkSide = { kind: "missing" } | { kind: "dir" } | { kind: "link"; bytes: Buffer } | { kind: "file"; path: string; stat: Stats };
+type LocalSide = { kind: "missing" } | { kind: "dir" } | { kind: "link"; bytes: Buffer } | { kind: "file"; path: string; stat: Stats };
+type WorkSide = LocalSide | { kind: "blob"; oid: string; size: number };
 
 /** Locates a worktree path under Lane 2's rules. The last segment is not followed: Git diffs a symlink as its target text. */
-async function locateWork(root: Pick<ResolvedRoot, "path">, segments: readonly string[], display: string): Promise<WorkSide> {
+async function locateWork(root: Pick<ResolvedRoot, "path">, segments: readonly string[], display: string): Promise<LocalSide> {
   const parent = await resolveInside(root.path, segments.slice(0, -1), display);
   if (!parent.exists || !parent.stat.isDirectory()) return { kind: "missing" };
   const full = join(parent.real, segments[segments.length - 1]!);
@@ -362,56 +394,115 @@ const textual = (bytes: Buffer): boolean => !isBinary(bytes) && isUtf8(bytes);
 const byPath = (a: { path: string }, b: { path: string }): number => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 const safe = (path: string): boolean => path !== "" && !path.split("/").some((part) => part === ".." || isGitName(part));
 
+/** KAI-328: the two sides of one agent's changes. */
+interface Compare {
+  root: Pick<ChangesRoot, "path">;
+  /** The base side of files in `own`. */
+  base: string;
+  /** The base side of every other file: the last commit. Null on an unborn branch. */
+  head: string | null;
+  own: Map<string, "committed" | "merged">;
+  /** A removed worktree: the commit that stands in for its files, and the snapshot of its uncommitted work. */
+  retired: { tip: string; archive: string | null } | null;
+}
+
 export function createDiffService(options: DiffOptions): DiffService {
   const bodyBudget = options.bodyBudget ?? DIFF_BODY_BUDGET;
   const countBudget = options.countBudget ?? UNTRACKED_COUNT_BUDGET;
   const countDeadlineMs = options.countDeadlineMs ?? UNTRACKED_COUNT_DEADLINE_MS;
   const now = options.now ?? Date.now;
 
-  async function workspace(body: Record<string, unknown>): Promise<{ root: ResolvedRoot; base: string; git: DiffGit }> {
+  async function workspace(body: Record<string, unknown>): Promise<{ compare: Compare; git: DiffGit }> {
     const raw = body["root"];
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return invalid("root must be an object");
-    if ((raw as Record<string, unknown>)["kind"] !== "workspace") return invalid("file.diff takes a workspace root", { root_kind: (raw as Record<string, unknown>)["kind"] });
+    const named = raw as Record<string, unknown>;
+    if (named["kind"] !== "workspace") return invalid("file.diff takes a workspace root", { root_kind: named["kind"] });
     const git = options.git;
     if (git === null) return failWith(kspError("E_GIT_UNSUPPORTED", "kairosd has no Git configured for file.diff"));
-    const root = await options.resolver.resolve(raw as Record<string, unknown>);
-    const base = root.baseOid ?? null;
+    let root: ChangesRoot;
+    if (options.resolver.changes !== undefined) root = await options.resolver.changes(named);
+    else {
+      const { path, baseOid } = await options.resolver.resolve(named);
+      root = { path, baseOid: baseOid ?? null, targets: [], taskKey: null, recorded: null, retired: null };
+    }
+    const base = root.baseOid;
     if (base === null) return notFound("the agent's workspace records no base commit", { reason: "no_base" });
     try {
       if (!(await git.hasCommit(root.path, base))) return notFound("the workspace's base commit is not in the repository", { reason: "base_missing", base_oid: base });
+      for (const oid of root.retired === null ? [] : [root.retired.head, root.retired.archive]) {
+        if (oid !== null && !(await git.hasCommit(root.path, oid))) return notFound("the removed worktree's commits are not in the repository", { reason: "head_missing", head_oid: oid });
+      }
+      return { compare: await compareOf(root, base, git), git };
     } catch (error) {
       return gitFailure(error);
     }
-    return { root, base, git };
   }
 
-  async function list(root: Pick<ResolvedRoot, "path">, base: string, git: DiffGit): Promise<{ base_oid: string; head_oid: string | null; files: DiffEntry[]; truncated: boolean; counts_truncated?: true }> {
-    let head: string | null;
-    let names: NameStatus[];
-    let counts: Map<string, NumStat>;
-    let untracked: string[];
-    let copy: IndexCopy;
-    try {
-      copy = await git.indexCopy(root.path);
-    } catch (error) {
-      return gitFailure(error);
+  async function compareOf(root: ChangesRoot, base: string, git: DiffGit): Promise<Compare> {
+    const head = root.retired?.head ?? (await git.head(root.path));
+    if (head === null) return { root, base, head, own: new Map(), retired: null };
+    const commits = await git.ownCommits({ cwd: root.path, base, tip: head, targets: root.targets, taskKey: root.taskKey, live: root.retired === null, recorded: root.recorded });
+    const own: Compare["own"] = new Map();
+    for (const commit of commits) {
+      // A squash or rebase merge leaves the commits themselves outside the integration branch; the cleanup recorded that it holds the work.
+      const merged = commit.merged || root.retired?.integrated === true;
+      for (const path of commit.files) own.set(path, merged && own.get(path) !== "committed" ? "merged" : "committed");
     }
+    return {
+      root, head, own,
+      base: commits.length === 0 ? head : (commits[0]!.parent ?? base),
+      retired: root.retired === null ? null : { tip: root.retired.archive ?? commits[commits.length - 1]?.oid ?? head, archive: root.retired.archive },
+    };
+  }
+
+  type Side = { names: NameStatus[]; counts: Map<string, NumStat> };
+  const NOTHING: Side = { names: [], counts: new Map() };
+
+  /** The changes against `compare.base`, the uncommitted ones against HEAD, and the untracked files. */
+  async function sides(compare: Compare, git: DiffGit): Promise<{ all: Side; dirty: Side; untracked: string[] }> {
+    const { path } = compare.root;
+    const same = compare.head === null || compare.base === compare.head;
+    if (compare.retired !== null) {
+      const { tip, archive } = compare.retired;
+      const between = async (from: string, to: string): Promise<Side> => {
+        const [names, counts] = await Promise.all([git.treeNameStatus(path, from, to), git.treeNumstat(path, from, to)]);
+        return { names, counts };
+      };
+      const [all, dirty] = await Promise.all([same ? NOTHING : between(compare.base, tip), archive === null ? NOTHING : between(compare.head!, archive)]);
+      return { all, dirty, untracked: [] };
+    }
+    const copy = await git.indexCopy(path);
     try {
-      [head, names, counts, untracked] = await Promise.all([
-        git.head(root.path),
-        git.nameStatus(root.path, base, copy.env),
-        git.numstat(root.path, base, copy.env),
-        git.untracked(root.path, copy.env),
-      ]);
-    } catch (error) {
-      return gitFailure(error);
+      const against = async (base: string): Promise<Side> => {
+        const [names, counts] = await Promise.all([git.nameStatus(path, base, copy.env), git.numstat(path, base, copy.env)]);
+        return { names, counts };
+      };
+      const [all, dirty, untracked] = await Promise.all([same ? NOTHING : against(compare.base), against(compare.head ?? compare.base), git.untracked(path, copy.env)]);
+      return { all, dirty, untracked };
     } finally {
       await copy.dispose();
     }
+  }
+
+  async function list(compare: Compare, git: DiffGit): Promise<{ base_oid: string; head_oid: string | null; files: DiffEntry[]; truncated: boolean; counts_truncated?: true; retired?: true }> {
+    const { root, base, own } = compare;
+    const head = compare.retired === null ? compare.head : compare.retired.tip;
+    const { all, dirty, untracked } = await sides(compare, git).catch(gitFailure);
+    const touched = (n: NameStatus, paths: { has(path: string): boolean }) => paths.has(n.path) || (n.old_path !== null && paths.has(n.old_path));
+    const dirtyPaths = new Set([...dirty.names.flatMap((n) => (n.old_path === null ? [n.path] : [n.path, n.old_path])), ...untracked]);
+    // Own files, and what an uncommitted rename made of one, compare with `base`; the rest with HEAD.
+    const relevant = new Set([...own.keys(), ...dirty.names.filter((n) => touched(n, own)).map((n) => n.path)]);
+    const names = [
+      ...all.names.filter((n) => touched(n, relevant)).map((n) => ({
+        ...n, count: all.counts.get(n.path),
+        state: (touched(n, dirtyPaths) ? "uncommitted" : (own.get(n.path) ?? own.get(n.old_path ?? "") ?? "committed")) as ChangeState,
+      })),
+      ...dirty.names.filter((n) => !touched(n, relevant)).map((n) => ({ ...n, count: dirty.counts.get(n.path), state: "uncommitted" as ChangeState })),
+    ];
     // The budget fills with tracked changes first, then untracked files (review finding 2): a
     // flood of untracked files never hides an edited source file.
     const files: DiffEntry[] = [];
-    let used = LIST_FRAME_OVERHEAD + Buffer.byteLength(JSON.stringify({ base_oid: base, head_oid: head, counts_truncated: true }));
+    let used = LIST_FRAME_OVERHEAD + Buffer.byteLength(JSON.stringify({ base_oid: base, head_oid: head, counts_truncated: true, retired: true }));
     let truncated = false;
     const add = (entry: DiffEntry): boolean => {
       const size = Buffer.byteLength(JSON.stringify(entry)) + 1;
@@ -425,8 +516,7 @@ export function createDiffService(options: DiffOptions): DiffService {
     };
     const tracked = names.filter((n) => safe(n.path)).sort(byPath);
     for (const n of tracked) {
-      const count = counts.get(n.path);
-      if (!add({ path: n.path, old_path: n.old_path, status: n.status, additions: count?.additions ?? 0, deletions: count?.deletions ?? 0, binary: count?.binary ?? false })) break;
+      if (!add({ path: n.path, old_path: n.old_path, status: n.status, additions: n.count?.additions ?? 0, deletions: n.count?.deletions ?? 0, binary: n.count?.binary ?? false, state: n.state })) break;
     }
     const trackedPaths = new Set(names.map((n) => n.path));
     const extra = untracked
@@ -438,9 +528,9 @@ export function createDiffService(options: DiffOptions): DiffService {
     const deadline = now() + countDeadlineMs;
     let countsTruncated = false;
     for (const u of truncated ? [] : extra) {
-      const entry: DiffEntry = { path: u.path, old_path: null, status: "added", additions: 0, deletions: 0, binary: u.nested };
+      const entry: DiffEntry = { path: u.path, old_path: null, status: "added", additions: 0, deletions: 0, binary: u.nested, state: "uncommitted" };
       if (!u.nested) {
-        const located = await locateWork(root, u.path.split("/"), u.path).catch(() => ({ kind: "missing" }) as WorkSide);
+        const located = await locateWork(root, u.path.split("/"), u.path).catch(() => ({ kind: "missing" }) as LocalSide);
         if (located.kind === "missing" || located.kind === "dir") continue;
         if (located.kind === "link") entry.additions = 1;
         else if (now() > deadline) countsTruncated = true;
@@ -456,16 +546,25 @@ export function createDiffService(options: DiffOptions): DiffService {
       if (!add(entry)) break;
     }
     files.sort(byPath);
-    const answer = { base_oid: base, head_oid: head, files, truncated };
-    return countsTruncated ? { ...answer, counts_truncated: true } : answer;
+    return { base_oid: base, head_oid: head, files, truncated, ...(countsTruncated ? { counts_truncated: true as const } : {}), ...(compare.retired === null ? {} : { retired: true as const }) };
   }
 
-  async function one(root: ResolvedRoot, base: string, git: DiffGit, body: Record<string, unknown>): Promise<object> {
+  /** A removed worktree's file, as the commit that stands in for it holds it. */
+  async function locateBlob(compare: Compare, tip: string, git: DiffGit, path: string): Promise<WorkSide> {
+    const entry = await git.baseEntry(compare.root.path, tip, path);
+    if (entry === null) return { kind: "missing" };
+    return entry.type === "blob" ? { kind: "blob", oid: entry.oid, size: entry.size ?? 0 } : { kind: "dir" };
+  }
+
+  async function one(compare: Compare, git: DiffGit, body: Record<string, unknown>): Promise<object> {
+    const { root, own, retired } = compare;
     const segments = normalizePath(String(body["path"]));
     const path = segments.join("/");
     const oldRaw = body["old_path"];
     const oldPath = typeof oldRaw === "string" ? normalizePath(oldRaw).join("/") : path;
-    const answer = (fields: { base_text: string | null; work_text: string | null; binary: boolean; too_large: boolean }) => ({ path, old_path: typeof oldRaw === "string" ? oldPath : null, base_oid: base, ...fields });
+    // The side the list compared this file with (`relevant` above).
+    const base = own.has(path) || own.has(oldPath) ? compare.base : (compare.head ?? compare.base);
+    const answer = (fields: { base_text: string | null; work_text: string | null; binary: boolean; too_large: boolean }) => ({ path, old_path: typeof oldRaw === "string" ? oldPath : null, base_oid: base, ...fields, ...(retired === null ? {} : { retired: true }) });
 
     // Base side: the blob at old_path (a rename's source), or nothing.
     let baseEntry: BaseEntry | null;
@@ -476,7 +575,7 @@ export function createDiffService(options: DiffOptions): DiffService {
     }
     if (baseEntry !== null && baseEntry.type !== "blob") baseEntry = baseEntry.mode === "160000" ? baseEntry : null;
     // Work side, under Lane 2's path rules.
-    const located = await locateWork(root, segments, path);
+    const located = retired === null ? await locateWork(root, segments, path) : await locateBlob(compare, retired.tip, git, path).catch(gitFailure);
     if (baseEntry === null && located.kind === "missing") {
       return notFound(`"${path}" is in neither the base nor the worktree`, { path });
     }
@@ -486,7 +585,7 @@ export function createDiffService(options: DiffOptions): DiffService {
     const work: WorkSide = located.kind === "dir" ? { kind: "missing" } : located;
 
     const baseSize = baseEntry?.size ?? 0;
-    const workSize = work.kind === "file" ? work.stat.size : work.kind === "link" ? work.bytes.length : 0;
+    const workSize = work.kind === "file" ? work.stat.size : work.kind === "blob" ? work.size : work.kind === "link" ? work.bytes.length : 0;
     const tooLarge = baseSize + workSize > DIFF_TEXT_BUDGET;
     const limit = tooLarge ? BINARY_SNIFF_BYTES : DIFF_TEXT_BUDGET + 1;
     let baseBytes: Buffer | null = null;
@@ -497,6 +596,7 @@ export function createDiffService(options: DiffOptions): DiffService {
     }
     let workBytes: Buffer | null = null;
     if (work.kind === "link") workBytes = work.bytes;
+    else if (work.kind === "blob") workBytes = await git.blob(root.path, work.oid, limit).catch(gitFailure);
     else if (work.kind === "file") {
       try {
         workBytes = (await readHead(work.path, limit, path)).bytes;
@@ -529,16 +629,16 @@ export function createDiffService(options: DiffOptions): DiffService {
 
   return {
     async diff(body) {
-      const { root, base, git } = await workspace(body);
-      return body["path"] === undefined ? list(root, base, git) : one(root, base, git, body);
+      const { compare, git } = await workspace(body);
+      return body["path"] === undefined ? list(compare, git) : one(compare, git, body);
     },
     async uncommitted(path) {
       const git = options.git;
       if (git === null) return failWith(kspError("E_GIT_UNSUPPORTED", "kairosd has no Git configured for file.diff"));
       const head = await git.head(path);
       if (head === null) return { files: [], truncated: false };
-      const { files, truncated } = await list({ path }, head, git);
-      return { files, truncated };
+      const { files, truncated } = await list({ root: { path }, base: head, head, own: new Map(), retired: null }, git);
+      return { files: files.map(({ path: name, old_path, status, additions, deletions, binary }) => ({ path: name, old_path, status, additions, deletions, binary })), truncated };
     },
   };
 }

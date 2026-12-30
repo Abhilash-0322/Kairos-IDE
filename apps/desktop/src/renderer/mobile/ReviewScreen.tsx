@@ -5,6 +5,8 @@
 // - each of its agents' changed files against the workspace base (`file.diff`, read-only Git,
 //   remote observe), most recently active agent first, refreshed every 30 s while shown,
 // - a tapped file opens as a unified diff (review-model.ts unifiedDiff),
+// - KAI-328: committed and merged files stay listed in gray; finished agents (their worktree is
+//   removed) and completed tasks still list what they changed, read-only,
 // - then the M17 file browser (FilesScreen.tsx FileBrowser; still draft data).
 import { useEffect, useMemo, useState } from "react";
 import { joinDisplayParts } from "@kairos/domain/format-status";
@@ -14,7 +16,7 @@ import { useListState } from "../hooks.js";
 import type { ListModel } from "../load.js";
 import { agentTitle } from "../queue/AgentRow.js";
 import { listChanges, readDiff, type DiffEntry, type DiffFile, type DiffList } from "../review/diff-api.js";
-import { describeError, diffNotice, groupChanges, invisibleChangeNotice, rangeLabel, splitPath, STATUS_LETTER, totals, type ErrorLike } from "../review/changes-model.js";
+import { describeError, diffNotice, groupChanges, invisibleChangeNotice, isCommitted, rangeLabel, splitPath, STATE_LABEL, stateSummary, STATUS_LETTER, totals, type ErrorLike } from "../review/changes-model.js";
 import { Empty } from "./common.js";
 import type { FileContent, FileNode } from "./draft-sources.js";
 import { FileBrowser, FileViewer } from "./FilesScreen.js";
@@ -39,11 +41,12 @@ const activityAt = (agent: AgentView): number => {
   return Number.isNaN(t) ? 0 : t;
 };
 
-/** The task's agents for Review: every one not resolved-and-ended, most recently active first. */
+/** Resolved and not running: listed only for the changes it left (KAI-328). */
+export const isFinished = (agent: AgentView): boolean => (agent as { resolution?: unknown }).resolution != null && agent.runtime == null;
+
+/** The task's agents for Review: the working ones, most recently active first, then the finished ones likewise. */
 export function reviewAgents(task: TaskView | null): AgentView[] {
-  return [...(task?.agents ?? [])]
-    .filter((agent) => (agent as { resolution?: unknown }).resolution == null || agent.runtime != null)
-    .sort((a, b) => activityAt(b) - activityAt(a));
+  return [...(task?.agents ?? [])].sort((a, b) => Number(isFinished(a)) - Number(isFinished(b)) || activityAt(b) - activityAt(a));
 }
 
 type Changes = { phase: "loading" } | { phase: "ready"; list: DiffList } | { phase: "failed"; message: string };
@@ -61,9 +64,12 @@ function useChanges(bridge: KairosBridge, agentId: string, tick: number): Change
   return changes;
 }
 
-function AgentChanges(props: { bridge: KairosBridge; agent: AgentView; task: TaskView; tick: number; onOpen: (entry: DiffEntry) => void }) {
+/** `quiet` hides the agent until it has changes to show: a finished one beside working ones. */
+function AgentChanges(props: { bridge: KairosBridge; agent: AgentView; task: TaskView; quiet: boolean; tick: number; onOpen: (entry: DiffEntry) => void }) {
   const changes = useChanges(props.bridge, props.agent.agent_id, props.tick);
   const sum = changes.phase === "ready" ? totals(changes.list.files) : null;
+  if (props.quiet && (sum === null || sum.files === 0)) return null;
+  const states = changes.phase === "ready" ? stateSummary(changes.list.files) : null;
   return (
     <section className="m-review-agent" data-agent-id={props.agent.agent_id}>
       <div className="m-review-agent-head">
@@ -76,13 +82,13 @@ function AgentChanges(props: { bridge: KairosBridge; agent: AgentView; task: Tas
       {changes.phase === "ready" && changes.list.files.length === 0 ? <p className="m-dim">No changes against {rangeLabel(changes.list)}.</p> : null}
       {changes.phase === "ready" && changes.list.files.length > 0 ? (
         <>
-          <p className="m-dim m-review-range">{joinDisplayParts([`${sum!.files} ${sum!.files === 1 ? "file" : "files"}`, rangeLabel(changes.list), ...(changes.list.truncated ? ["list truncated"] : [])])}</p>
+          <p className="m-dim m-review-range">{joinDisplayParts([`${sum!.files} ${sum!.files === 1 ? "file" : "files"}`, rangeLabel(changes.list), ...(states === null ? [] : [states]), ...(changes.list.retired === true ? ["worktree removed"] : []), ...(changes.list.truncated ? ["list truncated"] : [])])}</p>
           <ul className="m-list">
             {groupChanges(changes.list.files).flatMap((group) => group.files.map((entry) => {
               const { dir, name } = splitPath(entry.path);
               return (
                 <li key={`${group.status}:${entry.path}`}>
-                  <button className="m-review-file" onClick={() => props.onOpen(entry)} aria-label={`${group.label} ${entry.path}`}>
+                  <button className={`m-review-file${isCommitted(entry) ? " committed" : ""}`} onClick={() => props.onOpen(entry)} aria-label={`${group.label} ${entry.path}${entry.state === undefined ? "" : `, ${STATE_LABEL[entry.state].toLowerCase()}`}`}>
                     <span className={`m-review-letter s-${entry.status}`} aria-hidden="true">{STATUS_LETTER[entry.status]}</span>
                     <span className="m-list-main"><span className="m-review-name">{name}</span>{dir !== "" ? <span className="m-dim m-review-dir">{dir}</span> : null}</span>
                     <span className="m-review-counts">{entry.binary ? <span className="m-dim">binary</span> : <><span className="m-add">+{entry.additions}</span> <span className="m-del">−{entry.deletions}</span></>}</span>
@@ -148,6 +154,8 @@ function DiffBody(props: { file: DiffFile }) {
 
 type Open = { kind: "diff"; agent: AgentView; entry: DiffEntry } | { kind: "file"; path: string } | null;
 
+const taskOption = (t: TaskView) => <option key={t.task_id} value={t.task_id}>{joinDisplayParts([...(t.key != null ? [t.key] : []), t.title])}</option>;
+
 export function ReviewScreen(props: {
   bridge: KairosBridge;
   model: ListModel;
@@ -159,8 +167,14 @@ export function ReviewScreen(props: {
   const [chosen, setChosen] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [tick, setTick] = useState(0);
-  const taskId = reviewTaskId(state.tasks, chosen, props.selectedAgentId);
-  const task = state.tasks.find((t) => t.task_id === taskId) ?? null;
+  // KAI-328: a completed task's changes stay reviewable; its row loads once, on demand.
+  const { model } = props;
+  const closedMissing = state.closedTasks === null;
+  useEffect(() => { if (closedMissing) void model.expandClosed(); }, [model, state.selectedProjectId, state.phase, closedMissing]);
+  const closed = state.closedTasks ?? [];
+  const all = [...state.tasks, ...closed];
+  const taskId = reviewTaskId(all, chosen, props.selectedAgentId);
+  const task = all.find((t) => t.task_id === taskId) ?? null;
   const agents = reviewAgents(task);
   useEffect(() => {
     if (open !== null) return;
@@ -177,12 +191,13 @@ export function ReviewScreen(props: {
   return (
     <div className="m-screen m-review">
       <div className="m-review-task">
-        {state.tasks.length > 1 ? (
+        {all.length > 1 ? (
           <label className="m-review-picker">
             <span className="m-review-task-title">{task?.title ?? "No task"}</span>
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" /></svg>
             <select aria-label={`Task: ${task?.title ?? "none"}`} value={taskId ?? ""} onChange={(e) => { setChosen(e.target.value); setOpen(null); }}>
-              {state.tasks.map((t) => <option key={t.task_id} value={t.task_id}>{joinDisplayParts([...(t.key != null ? [t.key] : []), t.title])}</option>)}
+              {state.tasks.map(taskOption)}
+              {closed.length > 0 ? <optgroup label="Completed">{closed.map(taskOption)}</optgroup> : null}
             </select>
           </label>
         ) : <span className="m-review-task-title">{task?.title ?? "No task"}</span>}
@@ -192,7 +207,7 @@ export function ReviewScreen(props: {
         <h3 className="m-ev-heading">Recent changes</h3>
         {task === null ? <Empty>No open tasks in this project.</Empty> : agents.length === 0 ? <Empty>This task has no agents yet, so nothing has changed.</Empty> : (
           <div className="m-review-agents">
-            {agents.map((agent) => <AgentChanges key={agent.agent_id} bridge={props.bridge} agent={agent} task={task} tick={tick} onOpen={(entry) => setOpen({ kind: "diff", agent, entry })} />)}
+            {agents.map((agent) => <AgentChanges key={agent.agent_id} bridge={props.bridge} agent={agent} task={task} quiet={isFinished(agent) && !agents.every(isFinished)} tick={tick} onOpen={(entry) => setOpen({ kind: "diff", agent, entry })} />)}
           </div>
         )}
       </section>

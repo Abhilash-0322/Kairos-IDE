@@ -3,10 +3,11 @@
 // run, so CodeMirror never mounts), and the workbench registration: panel kinds, params
 // validation, the Review template, and the controller's openChanges/openDiff.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { addedLines, additionsOnly, collapsedRuns, describeError, diffKind, diffNotice, groupChanges, invisibleChangeNotice, rangeLabel, splitPath, totals } from "../dist/renderer/review/changes-model.js";
+import { addedLines, additionsOnly, collapsedRuns, describeError, diffKind, diffNotice, groupChanges, invisibleChangeNotice, rangeLabel, splitPath, stateSummary, totals } from "../dist/renderer/review/changes-model.js";
 import { ChangesPanel, ChangesView, DiffPanel, DiffView, listChanges, readDiff } from "../dist/renderer/review/index.js";
 import { WorkbenchController, editParams, reviewEditStorageKey } from "../dist/renderer/workbench/controller.js";
 import { takeEditorViewRequest } from "../dist/renderer/files/view-requests.js";
@@ -100,6 +101,28 @@ test("ChangesView renders groups, status letters, +/- counts, the range, and the
   assert.match(html, /class="review-row status-modified selected" aria-current="true" title="README.md"/);
   assert.match(html, /aria-label="Refresh changes"/);
   assert.doesNotMatch(html, /review-notice/);
+});
+
+test("KAI-328: committed and merged files are listed muted; an uncommitted one, or one without a state, is not", () => {
+  const files = [entry("live.ts", "modified", { state: "uncommitted" }), entry("done.ts", "modified", { state: "committed" }), entry("landed.ts", "added", { state: "merged" }), entry("older.ts", "added")];
+  const html = renderToStaticMarkup(createElement(ChangesView, { title: "Changes", state: { phase: "ready", list: { ...LIST, files }, refreshing: false, refreshError: null }, selected: null, editing: false, onEditFiles: noop, onOpen: noop, onRefresh: noop }));
+  const rows = Object.fromEntries([...html.matchAll(/class="(review-row[^"]*)" title="([^" ]+)([^"]*)"/g)].map((m) => [m[2], [m[1].includes(" committed"), m[3]]]));
+  assert.deepEqual(rows, { "live.ts": [false, " (not committed)"], "done.ts": [true, " (committed)"], "landed.ts": [true, " (merged)"], "older.ts": [false, ""] });
+  assert.match(html, /4 files changed<span class="review-states"> \(1 not committed, 1 committed, 1 merged\)<\/span>/);
+  assert.equal(stateSummary([entry("a", "added")]), null);
+  const css = readFileSync(new URL("../src/renderer/review/review.css", import.meta.url), "utf8");
+  assert.match(css, /\.review-row\.committed \.review-name \{ color: var\(--fq-text-muted\); \}/);
+});
+
+test("KAI-328: a removed worktree's changes are read-only", () => {
+  const list = { ...LIST, retired: true };
+  const html = renderToStaticMarkup(createElement(ChangesView, { title: "Changes", state: { phase: "ready", list, refreshing: false, refreshError: null }, selected: null, editing: false, onEditFiles: null, onOpen: noop, onRefresh: noop }));
+  assert.match(html, /worktree was removed\. These are the changes it left, read-only/);
+  assert.match(html, /6 files changed/);
+  assert.equal(rangeLabel(list), "1a2b3c4 → 5d6e7f8");
+  const diff = renderToStaticMarkup(createElement(DiffView, { path: "a.ts", oldPath: null, layout: "split", onLayout: noop, onRefresh: noop, onEdit: null, state: { phase: "ready", refreshing: false, file: { path: "a.ts", base_text: "a\n", work_text: "b\n", binary: false, too_large: false, retired: true } } }));
+  assert.match(diff, /disabled="" title="The agent&#x27;s worktree was removed/);
+  assert.match(diff, /<span>Base<\/span><span>Changed<\/span>/);
 });
 
 test("ChangesView shows loading, errors, empty, truncated, and uncounted notices", () => {

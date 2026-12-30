@@ -3,6 +3,8 @@
 //
 // - `files.root` reads what a FileRoot names: an agent's assigned workspace, a task's key, a
 //   project, or a project's primary repository. kairosd turns the rows into a directory.
+// - `files.changes` reads what `file.diff` needs besides the root (KAI-328): the task's key, the
+//   repository, and, once the worktree is removed, the commits its cleanup recorded.
 // - `files.record_result` commits the M4 section 7 receipt of a `file.save` whose effect is
 //   already on disk, so a retry with the same command_id replays it. No domain row changes.
 // - `files.receipt` reads that receipt back.
@@ -10,6 +12,7 @@
 /** Pass this in `openStorage`'s `handlerModules`. */
 export const FILES_HANDLER_MODULE = new URL("./store.js", import.meta.url).href;
 export const FILES_ROOT_QUERY = "files.root";
+export const FILES_CHANGES_QUERY = "files.changes";
 export const FILES_ALL_ROOTS_QUERY = "files.all_roots";
 export const FILES_RECORD_COMMAND = "files.record_result";
 export const FILES_RECEIPT_QUERY = "files.receipt";
@@ -24,6 +27,14 @@ export type AllRootsRow = {
   tasks: { task_id: string; key: string }[];
   projects: { project_id: string }[];
   repositories: { project_id: string; primary_path: string }[];
+};
+
+/** KAI-328: an agent's workspace as `file.diff` compares it. `cleanup` is its latest finished cleanup. */
+export type ChangesRow = {
+  workspace: { id: string; state: string; machine_id: string; base_oid: string | null };
+  task_key: string | null;
+  repository: { primary_path: string; integration_ref: string } | null;
+  cleanup: { head_oid: string | null; archive_oid: string | null; clean: number | null; integrated_via: string | null; own_commits: string | null } | null;
 };
 
 export type RootQuery =
@@ -74,6 +85,24 @@ export const queries = {
       return { kind: "repository", project, repository };
     }
     return null;
+  },
+  [FILES_CHANGES_QUERY](db: QueryDb, raw: unknown): ChangesRow | null {
+    const workspace = db.get(
+      `SELECT w.id, w.state, w.machine_id, w.base_oid, w.repository_id, t.key AS task_key FROM workspace_assignments a
+        JOIN workspaces w ON w.id = a.workspace_id LEFT JOIN tasks t ON t.id = w.task_id WHERE a.agent_id = ?`,
+      (raw as { agent_id: string }).agent_id,
+    ) as (ChangesRow["workspace"] & { repository_id: string | null; task_key: string | null }) | undefined;
+    if (workspace === undefined) return null;
+    const { repository_id, task_key, ...ws } = workspace;
+    const repository = (db.get("SELECT primary_path, integration_ref FROM repositories WHERE id = ?", repository_id) ?? null) as ChangesRow["repository"];
+    const cleanup = (db.get(
+      `SELECT json_extract(outcome_json, '$.head_oid') AS head_oid, json_extract(outcome_json, '$.archive_oid') AS archive_oid,
+          json_extract(recovery_payload, '$.clean') AS clean, json_extract(outcome_json, '$.integrated_via') AS integrated_via,
+          json_extract(recovery_payload, '$.own_commits') AS own_commits
+        FROM operations WHERE resource_id = ? AND kind = 'workspace.cleanup' AND phase = 'applied' ORDER BY finished_at DESC, id DESC LIMIT 1`,
+      ws.id,
+    ) ?? null) as ChangesRow["cleanup"];
+    return { workspace: ws, task_key, repository, cleanup };
   },
   [FILES_ALL_ROOTS_QUERY](db: QueryDb, raw: unknown): AllRootsRow {
     const machineId = (raw as { machine_id?: string | null } | null)?.machine_id ?? null;

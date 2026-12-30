@@ -9,6 +9,7 @@ import { MergeView, unifiedMergeView } from "@codemirror/merge";
 import { Compartment, EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, highlightSpecialChars, lineNumbers, WidgetType } from "@codemirror/view";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { joinDisplayParts } from "@kairos/domain/format-status";
 import type { KairosBridge } from "../bridge.js";
 import { fqHighlighting, languageFor } from "../files/cm-setup.js";
 import type { WorkbenchIntents } from "../workbench/intents.js";
@@ -162,7 +163,7 @@ export type DiffViewProps = {
   layout: DiffLayout;
   onLayout: (layout: DiffLayout) => void;
   onRefresh: () => void;
-  /** KAI-221: opens the worktree file editable; null when there is none (deleted). A double-click in the diff calls it too. */
+  /** KAI-221: opens the worktree file editable; null when there is none (deleted, or a removed worktree). A double-click in the diff calls it too. */
   onEdit: (() => void) | null;
 };
 
@@ -178,8 +179,10 @@ export function DiffView(props: DiffViewProps) {
   const added = useMemo(() => (file === null || notice !== null ? null : addedLines(file)), [file, notice]);
   const addOnly = added !== null;
   const layout = props.layout;
+  const retired = file?.retired === true; // KAI-328
+  const side = retired ? "Changed" : "Worktree";
   const layoutHelp = addOnly ? "Only additions: the worktree file shows alone with the added lines marked" : null;
-  const addedNote = added === null ? null : file?.base_text == null || file.base_text === "" ? `New file · ${lineCount(added.length)}` : `Worktree · ${lineCount(added.length)} added, no base line changed`;
+  const addedNote = added === null ? null : file?.base_text == null || file.base_text === "" ? `New file · ${lineCount(added.length)}` : joinDisplayParts([side, `${lineCount(added.length)} added, no base line changed`]);
   return (
     <div className="review-diff" aria-busy={state.phase === "loading" || (state.phase === "ready" && state.refreshing)}
       onDoubleClick={(event) => {
@@ -206,7 +209,7 @@ export function DiffView(props: DiffViewProps) {
           <button type="button" className="review-icon-button" title="Refresh diff" aria-label="Refresh diff" onClick={props.onRefresh}>
             <RefreshIcon />
           </button>
-          <button type="button" className="review-button" disabled={props.onEdit === null} title={props.onEdit === null ? "The file was deleted in the worktree" : "Edit the worktree file, changed lines marked (or double-click the diff)"} onClick={() => props.onEdit?.()}>
+          <button type="button" className="review-button" disabled={props.onEdit === null} title={retired ? "The agent's worktree was removed, so there is no file to edit" : props.onEdit === null ? "The file was deleted in the worktree" : "Edit the worktree file, changed lines marked (or double-click the diff)"} onClick={() => props.onEdit?.()}>
             <EditIcon /> Edit
           </button>
         </div>
@@ -215,7 +218,7 @@ export function DiffView(props: DiffViewProps) {
       {file !== null && layout === "split" && notice === null && !addOnly ? (
         <div className="review-sides" aria-hidden="true">
           <span>Base{file.base_text === null ? " (none)" : ""}</span>
-          <span>Worktree{file.work_text === null ? " (deleted)" : ""}</span>
+          <span>{side}{file.work_text === null ? " (deleted)" : ""}</span>
         </div>
       ) : null}
       {state.phase === "loading" ? <div className="review-empty">Loading diff…</div> : null}
@@ -275,7 +278,7 @@ export function DiffPanel(props: DiffPanelProps) {
     try { globalThis.localStorage?.setItem(LAYOUT_KEY, next); } catch { /* A per-window preference only. */ }
   };
   const deleted = state.phase === "ready" && state.file.work_text === null && !state.file.binary && !state.file.too_large;
-  const onEdit = deleted ? null : () => {
+  const onEdit = deleted || (state.phase === "ready" && state.file.retired === true) ? null : () => {
     if (intents.editFile !== undefined) intents.editFile(agentId, path);
     else intents.openDocument({ kind: "workspace", agent_id: agentId }, path);
   };
