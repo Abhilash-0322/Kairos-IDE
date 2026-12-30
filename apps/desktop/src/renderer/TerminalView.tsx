@@ -24,6 +24,7 @@ import { TerminalStream, SNAPSHOT_MAX_BYTES } from "./terminal-stream.js";
 import { TerminalRenderer, onForceDomChange, readForceDom, type RendererState, type WebglAddonLike } from "./terminal-renderer.js";
 import { planMessage } from "./agent-message.js";
 import { TerminalLinkPrompt } from "./terminal-link.js";
+import { findTerminalLinks, parseChatFileLink, type ChatFileLink } from "./chat/file-links.js";
 import { EarlierOutput, wheelReport } from "./terminal-alt-history.js";
 import { ReflowLayer, followLayout, reflowPalette, type ReflowHost, type TerminalLike } from "./terminal-reflow.js";
 import { FIRST_PROMPT_ENTER_GAP_MS, checkFirstPrompt, hasFirstPrompt } from "./first-prompt.js";
@@ -185,6 +186,9 @@ export function TerminalView(props: {
   onChat?: (snapshot: ChatSnapshot) => void;
   /** KAI-158: whether earlier output can be loaded now, for the Chat view's own button (earlierOutput). */
   onEarlier?: (state: EarlierState) => void;
+  /** KAI-338: clickable file links in the terminal open in Review (or show the outside-root prompt). */
+  onOpenFileLink?: ((link: ChatFileLink) => void) | undefined;
+  fileLinkNotice?: ReactNode;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const followRef = useRef<HTMLDivElement>(null);
@@ -275,12 +279,79 @@ export function TerminalView(props: {
     const fontFamily = appearance.fontFamily;
     const fontSize = follow ? FOLLOW_FONT_MAX : appearance.fontSize;
     let phoneTheme = follow ? resolveTheme(appearance, readAppTokens()) : null;
+    const activateLink = (text: string) => {
+      const handler = callbacks.current.onOpenFileLink;
+      if (handler !== undefined) {
+        const file = parseChatFileLink(text, { explicit: true });
+        if (file !== null) {
+          handler(file);
+          return;
+        }
+      }
+      setLink((last) => ({ text, click: (last?.click ?? 0) + 1 }));
+    };
     const term = new TerminalCtor({
       ...terminalOptions(appearance, readAppTokens(), follow ? { fontSize: false } : {}),
       fontFamily, fontSize, allowProposedApi: true, disableStdin: props.readOnly === true,
-      linkHandler: { activate: (_event: MouseEvent, text: string) => setLink((last) => ({ text, click: (last?.click ?? 0) + 1 })) },
+      linkHandler: { activate: (_event: MouseEvent, text: string) => activateLink(text) },
     });
     termRef.current = term;
+    const linkProvider = term.registerLinkProvider({
+      provideLinks(bufferLineNumber, callback) {
+        const buffer = term.buffer.active;
+        // Gather the wrapped logical line containing bufferLineNumber (1-based).
+        const startIdx = bufferLineNumber - 1;
+        let first = startIdx;
+        while (first > 0 && buffer.getLine(first)?.isWrapped === true) first -= 1;
+        let last = startIdx;
+        while (last + 1 < buffer.length && buffer.getLine(last + 1)?.isWrapped === true) last += 1;
+        let joined = "";
+        const rowStarts: number[] = [];
+        const rowEnds: number[] = [];
+        for (let r = first; r <= last; r += 1) {
+          const line = buffer.getLine(r);
+          const text = line?.translateToString(r === last) ?? "";
+          rowStarts.push(joined.length);
+          joined += text;
+          rowEnds.push(joined.length);
+        }
+        const spans = findTerminalLinks(joined);
+        if (spans.length === 0) { callback(undefined); return; }
+        const links = [];
+        for (const span of spans) {
+          if (span.kind === "file" && callbacks.current.onOpenFileLink === undefined) continue;
+          // Only emit links that overlap the requested row so xterm highlights accurately.
+          const rowPos = startIdx - first;
+          if (span.end <= rowStarts[rowPos]! || span.start >= rowEnds[rowPos]!) continue;
+          let startRow = first;
+          let startCol = 1;
+          let endRow = last;
+          let endCol = 1;
+          for (let i = 0; i < rowStarts.length; i += 1) {
+            if (span.start >= rowStarts[i]! && span.start < rowEnds[i]!) {
+              startRow = first + i;
+              startCol = span.start - rowStarts[i]! + 1;
+            }
+            if (span.end > rowStarts[i]! && span.end <= rowEnds[i]!) {
+              endRow = first + i;
+              endCol = span.end - rowStarts[i]!;
+            }
+          }
+          links.push({
+            range: { start: { x: startCol, y: startRow + 1 }, end: { x: endCol, y: endRow + 1 } },
+            text: span.text,
+            activate: (_event: MouseEvent, text: string) => {
+              if (span.kind === "file" && span.file !== undefined && callbacks.current.onOpenFileLink !== undefined) {
+                callbacks.current.onOpenFileLink(span.file);
+              } else {
+                activateLink(span.url ?? text);
+              }
+            },
+          });
+        }
+        callback(links.length > 0 ? links : undefined);
+      },
+    });
     const binding: ClientBinding = createClientBinding(term as unknown as ClientTerminal);
     term.open(container);
 
@@ -1091,6 +1162,7 @@ export function TerminalView(props: {
       port?.close();
       portRef.current = null;
       termRef.current = null;
+      linkProvider.dispose();
       void stream.dispose().finally(() => term.dispose());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1140,6 +1212,7 @@ export function TerminalView(props: {
           <TerminalLinkPrompt key={link.click} text={link.text} shell={props.bridge.shell} onClose={() => { setLink(null); termRef.current?.focus(); }} />
         </div>
       ) : null}
+      {props.fileLinkNotice != null ? <div className="terminal-over">{props.fileLinkNotice}</div> : null}
       {props.over != null ? <div className="terminal-over">{props.over}</div> : null}
       {props.follow === true ? (
         <div ref={followRef} className="terminal-follow">

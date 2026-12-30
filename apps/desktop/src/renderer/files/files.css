@@ -359,7 +359,8 @@
 .files-native-notice.error { flex-direction: row; align-items: center; border-color: var(--fq-danger); }
 .files-native-notice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .files-native-notice-error { color: var(--fq-danger); margin-top: 2px; }
-.files-native-notice-actions { display: flex; gap: 6px; }
+.files-native-notice-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.files-native-notice-apps { display: flex; flex-wrap: wrap; gap: 5px; }
 .files-native-notice button {
   border: 1px solid var(--fq-border-strong); background: var(--fq-surface-2); color: var(--fq-text);
   border-radius: 5px; padding: 2px 8px; font: 11px var(--fq-font); cursor: pointer;

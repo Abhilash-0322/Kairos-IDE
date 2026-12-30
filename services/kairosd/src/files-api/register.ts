@@ -24,8 +24,9 @@ export function registerFiles(handlers: HandlerRegistry, service: () => Promise<
     if (request.readonly) return failWith(kspError("E_PROTOCOL_MAJOR", "file.outputs.open requires a compatible writable connection"));
     return (await service()).outputsOpen(body, request.role);
   });
-  // KAI-338: map a chat file link to a Kairos FileRoot (Query) and open/reveal files on this Mac (receipted Mutation).
+  // KAI-338: map a chat file link to a Kairos FileRoot (Query), query macOS Open With apps (Query), and open/reveal files on this Mac (receipted Mutation).
   handlers.register("file.resolve", async (_request, body) => (await service()).resolve(body));
+  handlers.register("file.open_with_apps", async (_request, body) => (await service()).openWithApps(body));
   handlers.register("file.open", async (request, body) => {
     if (request.readonly) return failWith(kspError("E_PROTOCOL_MAJOR", "file.open requires a compatible writable connection"));
     return (await service()).openFile(body, request.role);

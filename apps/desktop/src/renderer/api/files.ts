@@ -142,12 +142,23 @@ export async function resolveFile(bridge: Pick<KairosBridge, "ksp">, path: strin
 }
 
 export type FileOpenTarget = { root: FileRoot; path: string } | { abs_path: string };
+export type OpenWithApp = { name: string; path: string; is_default: boolean };
+export type OpenWithAppsResult = { path: string; default_app: string | null; apps: OpenWithApp[] };
 
-/** Reveal in Finder or open a safe file in its default macOS app (receipted, desktop/cli only). */
-export async function openFile(bridge: Pick<KairosBridge, "ksp">, commandId: string, target: FileOpenTarget, action: OutputsAction): Promise<{ path: string; action: OutputsAction }> {
+/** Queries macOS Launch Services for applications that can open `target` (and the default). */
+export async function listOpenWithApps(bridge: Pick<KairosBridge, "ksp">, target: FileOpenTarget): Promise<OpenWithAppsResult> {
+  const body: Record<string, unknown> = "abs_path" in target
+    ? { abs_path: target.abs_path }
+    : { root: target.root, path: target.path };
+  return (await bridge.ksp.call("file.open_with_apps", body)) as OpenWithAppsResult;
+}
+
+/** Reveal in Finder or open a file in its default (or explicitly chosen `.app`) macOS app (receipted, desktop/cli only). */
+export async function openFile(bridge: Pick<KairosBridge, "ksp">, commandId: string, target: FileOpenTarget, action: OutputsAction, app?: string): Promise<{ path: string; action: OutputsAction }> {
   const body: Record<string, unknown> = "abs_path" in target
     ? { command_id: commandId, abs_path: target.abs_path, action }
     : { command_id: commandId, root: target.root, path: target.path, action };
+  if (app !== undefined) body["app"] = app;
   return (await bridge.ksp.call("file.open", body)) as { path: string; action: OutputsAction };
 }
 

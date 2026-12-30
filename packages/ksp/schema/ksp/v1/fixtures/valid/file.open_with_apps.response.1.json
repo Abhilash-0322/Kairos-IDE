@@ -1,0 +1,15 @@
+{
+  "type": "file.open_with_apps",
+  "direction": "response",
+  "body": {
+    "path": "src/app.ts",
+    "default_app": "/Applications/Cursor.app",
+    "apps": [
+      {
+        "name": "Cursor",
+        "path": "/Applications/Cursor.app",
+        "is_default": true
+      }
+    ]
+  }
+}

@@ -46,6 +46,7 @@ import { confirmDirectory, confirmOpened, isGitName, normalizePath, resolveInsid
 import { createDiffService, type DiffGit } from "./diff.js";
 import { createRepoStatus } from "./repo-status.js";
 import { isOpenable, listOutputs, openWithSystem, OUTPUTS_DIR, outputsFolder, type OpenPath } from "./outputs.js";
+import { queryOpenWithApps, validateAppPath, type OpenWithQuery } from "./open-with.js";
 import { hasGitSegment, matchBestRoot, parseLinkPath, type CandidateRoot } from "./resolve.js";
 import { FILES_ALL_ROOTS_QUERY, FILES_RECEIPT_QUERY, FILES_RECORD_COMMAND, FILES_ROOT_QUERY, type AllRootsRow, type RootRow } from "./store.js";
 
@@ -105,7 +106,9 @@ export interface FilesService {
   outputsOpen(body: Record<string, unknown>, role: Role): Promise<object>;
   /** KAI-338: `file.resolve`, maps a chat file link to a Kairos FileRoot or outside-root path (read-only). */
   resolve(body: Record<string, unknown>): Promise<object>;
-  /** KAI-338: `file.open`, reveal in Finder or open a safe file in its default app (receipted). */
+  /** KAI-338: `file.open_with_apps`, queries macOS Launch Services for apps that can open a file. */
+  openWithApps(body: Record<string, unknown>): Promise<object>;
+  /** KAI-338: `file.open`, reveal in Finder or open a file in its default (or explicitly chosen) app (receipted). */
   openFile(body: Record<string, unknown>, role: Role): Promise<object>;
 }
 
@@ -133,6 +136,8 @@ export interface FilesOptions {
   repoGit?: Git | null;
   /** KAI-156 lane D: how `file.outputs.open` runs /usr/bin/open (default: execFile, no shell). Tests pass a recorder. */
   openPath?: OpenPath;
+  /** KAI-338: how `file.open_with_apps` queries macOS Launch Services. Tests pass a stub. */
+  openWith?: OpenWithQuery;
 }
 
 const notFound = (message: string, details?: Record<string, unknown>): never => failWith(kspError("E_NOT_FOUND", message, details));
@@ -451,6 +456,51 @@ export function createFilesService(options: FilesOptions): FilesService {
   const checkoutDiff = createDiffService({ resolver, git: options.git ?? null, bodyBudget: REPO_FILES_BUDGET });
   const repoStatus = createRepoStatus({ resolver, git: options.repoGit ?? null, uncommitted: (path) => checkoutDiff.uncommitted(path) });
   const openPath = options.openPath ?? openWithSystem;
+  const openWith = options.openWith ?? queryOpenWithApps;
+
+  /** Shared target locator for `file.open_with_apps` and `file.open` (root+path or abs_path). */
+  async function locateOpenTarget(raw: Record<string, unknown>): Promise<{ hasRoot: boolean; display: string; requestedName: string; real: string; stat: Stats }> {
+    const hasRoot = raw["root"] !== undefined;
+    const hasAbs = raw["abs_path"] !== undefined;
+    if (hasRoot === hasAbs) return invalid("provide exactly one of root+path or abs_path");
+    if (hasRoot) {
+      const root = await resolveRoot(raw);
+      const segments = normalizePath(String(raw["path"] ?? ""));
+      const display = segments.join("/");
+      const requestedName = segments.at(-1) ?? "";
+      const found = await resolveInside(root.path, segments, display);
+      if (!found.exists) return notFound(`"${display}" does not exist`, { path: display });
+      return { hasRoot, display, requestedName, real: found.real, stat: found.stat };
+    }
+    const absRaw = raw["abs_path"];
+    if (typeof absRaw !== "string" || !absRaw.startsWith("/") || absRaw.includes("\0") || absRaw.includes("\\")) {
+      return failWith(kspError("E_PATH_TRAVERSAL", "abs_path must be an absolute / path without NUL or backslash", { rule: "absolute" }));
+    }
+    if (hasGitSegment(absRaw)) {
+      return failWith(kspError("E_PATH_TRAVERSAL", ".git is never opened or revealed", { rule: "git" }));
+    }
+    let info: Stats;
+    try {
+      info = await lstat(absRaw);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOENT" || code === "ENOTDIR") return notFound(`"${absRaw}" does not exist`, { path: absRaw });
+      return ioFailure(error, `"${absRaw}" could not be checked`);
+    }
+    let real: string;
+    let stat: Stats;
+    try {
+      real = await realpath(absRaw);
+      stat = await lstat(real);
+    } catch (error) {
+      if (info.isSymbolicLink()) return failWith(kspError("E_PATH_SYMLINK", `"${absRaw}" is a symlink whose target does not exist`, { path: absRaw }));
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOENT" || code === "ENOTDIR") return notFound(`"${absRaw}" does not exist`, { path: absRaw });
+      return ioFailure(error, `"${absRaw}" could not be checked`);
+    }
+    if (hasGitSegment(real)) return failWith(kspError("E_PATH_TRAVERSAL", ".git is never opened or revealed", { rule: "git" }));
+    return { hasRoot, display: real, requestedName: basename(absRaw), real, stat };
+  }
 
   /** KAI-156 lane D: the task's outputs/ folder as a root of its own, or null when it does not exist yet. */
   async function outputsRoot(body: Record<string, unknown>): Promise<ResolvedRoot | null> {
@@ -764,70 +814,43 @@ export function createFilesService(options: FilesOptions): FilesService {
       return { status: "missing", reason: "not_found" };
     },
 
+    async openWithApps(raw) {
+      const target = await locateOpenTarget(raw);
+      if (!target.stat.isFile()) return { path: target.display, default_app: null, apps: [] };
+      const result = await openWith(target.real);
+      return { path: target.display, default_app: result.default_app, apps: result.apps };
+    },
+
     async openFile(raw, role) {
       const hasRoot = raw["root"] !== undefined;
       const hasAbs = raw["abs_path"] !== undefined;
       if (hasRoot === hasAbs) return invalid("provide exactly one of root+path or abs_path");
-      const fields = hasRoot ? ["root", "path", "action"] : ["abs_path", "action"];
+      const appRaw = raw["app"];
+      if (appRaw !== undefined && typeof appRaw !== "string") return invalid("app must be a string path to a .app bundle");
+      const fields = [...(hasRoot ? ["root", "path", "action"] : ["abs_path", "action"]), ...(appRaw !== undefined ? ["app"] : [])];
       return mutation("file.open", raw, fields, role, async () => {
         const action = raw["action"];
         if (action !== "reveal" && action !== "open") return invalid("action must be reveal or open");
-        let display: string;
-        let requestedName: string;
-        let real: string;
-        let stat: Stats;
-        if (hasRoot) {
-          const root = await resolveRoot(raw);
-          const segments = normalizePath(String(raw["path"] ?? ""));
-          display = segments.join("/");
-          requestedName = segments.at(-1) ?? "";
-          const found = await resolveInside(root.path, segments, display);
-          if (!found.exists) return notFound(`"${display}" does not exist`, { path: display });
-          real = found.real;
-          stat = found.stat;
-        } else {
-          const absRaw = raw["abs_path"];
-          if (typeof absRaw !== "string" || !absRaw.startsWith("/") || absRaw.includes("\0") || absRaw.includes("\\")) {
-            return failWith(kspError("E_PATH_TRAVERSAL", "abs_path must be an absolute / path without NUL or backslash", { rule: "absolute" }));
-          }
-          if (hasGitSegment(absRaw)) {
-            return failWith(kspError("E_PATH_TRAVERSAL", ".git is never opened or revealed", { rule: "git" }));
-          }
-          let info: Stats;
-          try {
-            info = await lstat(absRaw);
-          } catch (error) {
-            const code = (error as NodeJS.ErrnoException).code;
-            if (code === "ENOENT" || code === "ENOTDIR") return notFound(`"${absRaw}" does not exist`, { path: absRaw });
-            return ioFailure(error, `"${absRaw}" could not be checked`);
-          }
-          try {
-            real = await realpath(absRaw);
-            stat = await lstat(real);
-          } catch (error) {
-            if (info.isSymbolicLink()) return failWith(kspError("E_PATH_SYMLINK", `"${absRaw}" is a symlink whose target does not exist`, { path: absRaw }));
-            const code = (error as NodeJS.ErrnoException).code;
-            if (code === "ENOENT" || code === "ENOTDIR") return notFound(`"${absRaw}" does not exist`, { path: absRaw });
-            return ioFailure(error, `"${absRaw}" could not be checked`);
-          }
-          if (hasGitSegment(real)) return failWith(kspError("E_PATH_TRAVERSAL", ".git is never opened or revealed", { rule: "git" }));
-          display = real;
-          requestedName = basename(absRaw);
-        }
+        const { display, requestedName, real, stat } = await locateOpenTarget(raw);
+        let appReal: string | undefined;
         if (action === "open") {
           if (!stat.isFile()) return invalid(`"${display}" is not a regular file`, { path: display });
-          if (!isOpenable(requestedName) || !isOpenable(basename(real))) {
-            return invalid(`"${display}" is not a document or media type Kairos opens; reveal it in Finder instead`, { path: display, reason: "not_openable" });
+          if (appRaw !== undefined) {
+            // Explicit user choice from Open With: launch that .app with the file as argument (never executes the file itself).
+            appReal = await validateAppPath(appRaw);
+          } else if (!isOpenable(requestedName) || !isOpenable(basename(real))) {
+            return invalid(`"${display}" is not a document or media type Kairos opens automatically; choose an app with Open With or reveal it in Finder`, { path: display, reason: "not_openable" });
           }
         } else if (!stat.isFile() && !stat.isDirectory()) {
           return invalid(`"${display}" is not a file or folder`, { path: display });
         }
         try {
-          await openPath(action === "reveal" ? ["-R", real] : [real]);
+          const args = action === "reveal" ? ["-R", real] : appReal !== undefined ? ["-a", appReal, real] : [real];
+          await openPath(args);
         } catch (error) {
           return failWith(kspError("E_IO", `${process.platform === "darwin" ? "/usr/bin/open" : "The desktop"} could not ${action} "${display}": ${(error as Error).message}`, { path: display }));
         }
-        trace("files.opened", { action, scoped: hasRoot });
+        trace("files.opened", { action, scoped: hasRoot, app: appReal !== undefined });
         return { path: display, action };
       });
     },

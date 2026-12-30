@@ -1,9 +1,9 @@
-// KAI-338: resolves clicked chat file links through `file.resolve` and opens them in
-// Review (keeping workspace HTML in Review when possible). Files outside known Kairos
-// roots or missing/refused paths show an inline notice/prompt — never window.confirm,
-// which is a no-op in WKWebView (AgentPane.tsx).
-import { useCallback, useState, type ReactNode } from "react";
-import { errorCode, errorDetails, errorMessage, openFile, resolveFile, type FileResolveContext, type FileResolveResult } from "../api/files.js";
+// KAI-338: resolves clicked chat/terminal file links through `file.resolve` and opens them in
+// Review (keeping workspace HTML in Review when possible). Files outside known Kairos roots
+// show an inline prompt with macOS Open With apps (Launch Services), Reveal in Finder, and Copy path
+// — never window.confirm, which is a no-op in WKWebView (AgentPane.tsx).
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { errorCode, errorDetails, errorMessage, listOpenWithApps, openFile, resolveFile, type FileResolveContext, type FileResolveResult, type OpenWithApp } from "../api/files.js";
 import type { KairosBridge } from "../bridge.js";
 import { uuidv7 } from "../uuid.js";
 import { isMissingService } from "../viewers/service-note.js";
@@ -11,7 +11,7 @@ import type { WorkbenchIntents } from "../workbench/intents.js";
 import type { ChatFileLink } from "./file-links.js";
 
 export type ChatLinkNotice =
-  | { kind: "outside"; absPath: string; name: string; openable: boolean; isDir: boolean; busy: boolean; error: string | null }
+  | { kind: "outside"; absPath: string; name: string; openable: boolean; isDir: boolean; busy: boolean; error: string | null; apps: OpenWithApp[] | null }
   | { kind: "missing"; path: string; message: string };
 
 async function copyPath(text: string): Promise<void> {
@@ -33,7 +33,7 @@ function missingMessage(path: string, reason: Extract<FileResolveResult, { statu
 
 export function ChatFileLinkNotice(props: {
   notice: ChatLinkNotice | null;
-  onAction: (action: "open" | "reveal") => void;
+  onAction: (action: "open" | "reveal", app?: string) => void;
   onDismiss: () => void;
 }): ReactNode {
   const { notice } = props;
@@ -47,6 +47,8 @@ export function ChatFileLinkNotice(props: {
       </div>
     );
   }
+  const defaultApp = notice.apps?.find((a) => a.is_default) ?? null;
+  const altApps = notice.apps?.filter((a) => !a.is_default).slice(0, 6) ?? [];
   return (
     <div className="chat-file-notice outside" role="alertdialog" aria-label="Open file outside Kairos">
       <div className="chat-file-notice-text">
@@ -54,12 +56,21 @@ export function ChatFileLinkNotice(props: {
         {notice.error !== null ? <div className="chat-file-notice-error">{notice.error}</div> : null}
       </div>
       <div className="chat-file-notice-actions">
-        {!notice.isDir && notice.openable ? (
+        {!notice.isDir && defaultApp !== null ? (
+          <button type="button" className="primary" disabled={notice.busy} onClick={() => props.onAction("open", defaultApp.path)}>
+            Open in {defaultApp.name}
+          </button>
+        ) : !notice.isDir && notice.openable ? (
           <button type="button" className="primary" disabled={notice.busy} onClick={() => props.onAction("open")}>
             Open in default app
           </button>
         ) : null}
-        <button type="button" className={!notice.isDir && notice.openable ? undefined : "primary"} disabled={notice.busy} onClick={() => props.onAction("reveal")}>
+        {!notice.isDir ? altApps.map((app) => (
+          <button key={app.path} type="button" disabled={notice.busy} onClick={() => props.onAction("open", app.path)}>
+            {app.name}
+          </button>
+        )) : null}
+        <button type="button" className={!notice.isDir && (defaultApp !== null || notice.openable) ? undefined : "primary"} disabled={notice.busy} onClick={() => props.onAction("reveal")}>
           Reveal in Finder
         </button>
         <button type="button" onClick={() => void copyPath(notice.absPath)}>Copy path</button>
@@ -70,7 +81,7 @@ export function ChatFileLinkNotice(props: {
 }
 
 /**
- * Shared click handler for Agent Chat and QChat file links.
+ * Shared click handler for Agent Chat, Terminal, and QChat file links.
  * `context` scopes relative paths and overlapping realpaths to the chat's agent/task/project.
  */
 export function useChatFileLinkOpener(
@@ -80,6 +91,17 @@ export function useChatFileLinkOpener(
 ): { onOpenFileLink: (link: ChatFileLink) => void; fileLinkNotice: ReactNode } {
   const [notice, setNotice] = useState<ChatLinkNotice | null>(null);
   const { agent_id, task_id, project_id } = context;
+  const outsidePath = notice?.kind === "outside" && !notice.isDir && notice.apps === null ? notice.absPath : null;
+
+  useEffect(() => {
+    if (outsidePath === null) return;
+    let alive = true;
+    void listOpenWithApps(bridge, { abs_path: outsidePath }).then(
+      (res) => { if (alive) setNotice((curr) => (curr?.kind === "outside" && curr.absPath === outsidePath ? { ...curr, apps: res.apps } : curr)); },
+      () => { if (alive) setNotice((curr) => (curr?.kind === "outside" && curr.absPath === outsidePath ? { ...curr, apps: [] } : curr)); },
+    );
+    return () => { alive = false; };
+  }, [bridge, outsidePath]);
 
   const onOpenFileLink = useCallback((link: ChatFileLink) => {
     setNotice(null);
@@ -107,6 +129,7 @@ export function useChatFileLinkOpener(
             isDir: result.status === "outside_dir",
             busy: false,
             error: null,
+            apps: null,
           });
           return;
         }
@@ -122,15 +145,15 @@ export function useChatFileLinkOpener(
     );
   }, [bridge, intents, agent_id, task_id, project_id]);
 
-  const onAction = useCallback((action: "open" | "reveal") => {
+  const onAction = useCallback((action: "open" | "reveal", app?: string) => {
     if (notice === null || notice.kind !== "outside") return;
     const absPath = notice.absPath;
     setNotice({ ...notice, busy: true, error: null });
-    void openFile(bridge, uuidv7(), { abs_path: absPath }, action).then(
+    void openFile(bridge, uuidv7(), { abs_path: absPath }, action, app).then(
       () => setNotice(null),
       (error: unknown) => {
-        if (action === "open" && errorCode(error) === "E_INVALID_ARGUMENT" && errorDetails(error)["reason"] === "not_openable") {
-          setNotice((curr) => (curr?.kind === "outside" ? { ...curr, busy: false, openable: false, error: "This file type is not auto-opened; use Reveal in Finder instead." } : curr));
+        if (action === "open" && app === undefined && errorCode(error) === "E_INVALID_ARGUMENT" && errorDetails(error)["reason"] === "not_openable") {
+          setNotice((curr) => (curr?.kind === "outside" ? { ...curr, busy: false, openable: false, error: "Choose an app below or reveal in Finder." } : curr));
           return;
         }
         setNotice((curr) => (curr?.kind === "outside" ? { ...curr, busy: false, error: isMissingService(error) ? "Reveal and open need the updated Kairos service." : errorMessage(error) } : curr));

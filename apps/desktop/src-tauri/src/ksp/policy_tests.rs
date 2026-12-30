@@ -286,7 +286,7 @@ fn kai156_outputs_entries_pass_on_control_and_stay_off_terminal() {
 // KAI-338: file.resolve and file.open are control requests, never terminal or events, and never on the compact queue.
 #[test]
 fn kai338_file_link_entries_pass_on_control_and_stay_off_terminal() {
-    assert_eq!(KAI338_CONTROL_REQUESTS, &["file.resolve", "file.open"]);
+    assert_eq!(KAI338_CONTROL_REQUESTS, &["file.resolve", "file.open", "file.open_with_apps"]);
     for ty in KAI338_CONTROL_REQUESTS {
         assert!(CONTROL_REQUESTS.contains(ty), "{ty} is in CONTROL_REQUESTS");
         assert!(!QUEUE_CONTROL_REQUESTS.contains(ty), "{ty} stays off the compact queue");

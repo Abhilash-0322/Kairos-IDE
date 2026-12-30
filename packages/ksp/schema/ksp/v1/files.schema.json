@@ -1137,7 +1137,7 @@
       ]
     },
     "file.open.request": {
-      "$comment": "KAI-338: opens or reveals a file on this Mac through /usr/bin/open (no shell). Either root + path (scoped to a Kairos FileRoot) or abs_path (explicit outside-root path from file.resolve). action open enforces OPENABLE_EXTENSIONS on both requested and real basenames; anything else answers E_INVALID_ARGUMENT with details.reason not_openable. Receipted Mutation so retries do not launch an app twice.",
+      "$comment": "KAI-338: opens or reveals a file on this Mac through /usr/bin/open (no shell). Either root + path (scoped to a Kairos FileRoot) or abs_path (explicit outside-root path from file.resolve). Without app, action open enforces OPENABLE_EXTENSIONS on both requested and real basenames; anything else answers E_INVALID_ARGUMENT with details.reason not_openable. With app (an existing .app bundle path from file.open_with_apps), kairosd passes -a <app> <file>. Receipted Mutation so retries do not launch an app twice.",
       "oneOf": [
         {
           "type": "object",
@@ -1153,6 +1153,11 @@
             },
             "action": {
               "$ref": "files.schema.json#/$defs/OutputsOpenAction"
+            },
+            "app": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
             }
           },
           "required": [
@@ -1175,6 +1180,11 @@
             },
             "action": {
               "$ref": "files.schema.json#/$defs/OutputsOpenAction"
+            },
+            "app": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
             }
           },
           "required": [
@@ -1183,6 +1193,95 @@
             "action"
           ]
         }
+      ]
+    },
+    "OpenWithApp": {
+      "$comment": "KAI-338: one macOS application Launch Services reports can open a file.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "is_default": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "is_default"
+      ]
+    },
+    "file.open_with_apps.request": {
+      "$comment": "KAI-338: read-only Query listing the macOS applications that can open a file (either root + path or abs_path). Desktop and cli only, never remote.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "root": {
+              "$ref": "files.schema.json#/$defs/FileRoot"
+            },
+            "path": {
+              "$ref": "files.schema.json#/$defs/FilePath"
+            }
+          },
+          "required": [
+            "root",
+            "path"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "abs_path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "abs_path"
+          ]
+        }
+      ]
+    },
+    "file.open_with_apps.response": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "default_app": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "apps": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "$ref": "files.schema.json#/$defs/OpenWithApp"
+          }
+        }
+      },
+      "required": [
+        "path",
+        "default_app",
+        "apps"
       ]
     },
     "file.open.response": {

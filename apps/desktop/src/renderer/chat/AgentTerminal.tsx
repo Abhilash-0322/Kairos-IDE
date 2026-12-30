@@ -10,6 +10,7 @@ import { chatTranscript, dialogRow, type ChatSnapshot } from "../terminal-chat.j
 import { ChatView } from "./ChatView.js";
 import { chatStyle, useChatPrefs, type AgentView } from "./chat-prefs.js";
 import type { ChatFileLink } from "./file-links.js";
+import { TerminalLinkPrompt } from "../terminal-link.js";
 import type { ReactNode } from "react";
 
 /** Providers whose screens the chat reads (terminal-chat.ts); a plain command stays a terminal. */
@@ -69,6 +70,7 @@ export function AgentTerminal(props: TerminalProps & {
   const [snapshot, setSnapshot] = useState<ChatSnapshot | null>(null);
   const [draft, setDraft] = useState("");
   const [earlier, setEarlier] = useState<EarlierState>(null);
+  const [webLink, setWebLink] = useState<{ url: string; click: number } | null>(null);
   const handle = useRef<TerminalViewHandle | null>(null);
   const onHandle = useCallback((h: TerminalViewHandle | null) => {
     handle.current = h;
@@ -90,7 +92,8 @@ export function AgentTerminal(props: TerminalProps & {
 
   return (
     <div className={`agent-surface${chat ? " chat-on" : ""}`}>
-      <TerminalView {...terminal} visible={terminal.visible !== false && !chat} handleRef={onHandle} chat={chat} onChat={setSnapshot} onEarlier={setEarlier} />
+      <TerminalView {...terminal} visible={terminal.visible !== false && !chat} handleRef={onHandle} chat={chat} onChat={setSnapshot} onEarlier={setEarlier}
+        onOpenFileLink={onOpenFileLink} fileLinkNotice={chat ? undefined : fileLinkNotice} />
       {chat ? (
         <ChatView
           transcript={transcript}
@@ -111,7 +114,13 @@ export function AgentTerminal(props: TerminalProps & {
           earlier={earlier}
           onEarlier={() => handle.current?.showEarlier()}
           onOpenFileLink={onOpenFileLink}
-          fileLinkNotice={fileLinkNotice}
+          onOpenWebLink={(url) => setWebLink((last) => ({ url, click: (last?.click ?? 0) + 1 }))}
+          fileLinkNotice={(
+            <>
+              {webLink !== null ? <TerminalLinkPrompt key={webLink.click} text={webLink.url} shell={terminal.bridge.shell} onClose={() => setWebLink(null)} /> : null}
+              {fileLinkNotice}
+            </>
+          )}
           onShowTerminal={onShowTerminal}
           style={chatStyle(prefs)}
         />

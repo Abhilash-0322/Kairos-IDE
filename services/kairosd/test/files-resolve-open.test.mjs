@@ -8,7 +8,7 @@ import { code, filesFixture } from "./files-helpers.mjs";
 
 const T = { timeout: 60_000 };
 
-async function resolveOpenFixture(t, { failOpen = false } = {}) {
+async function resolveOpenFixture(t, { failOpen = false, apps = [] } = {}) {
   const opened = [];
   const f = await filesFixture(t, {
     serviceOptions: {
@@ -16,6 +16,10 @@ async function resolveOpenFixture(t, { failOpen = false } = {}) {
         if (failOpen) throw new Error("open exited 1");
         opened.push(args);
       },
+      openWith: async () => ({
+        default_app: apps.find((a) => a.is_default)?.path ?? null,
+        apps,
+      }),
     },
   });
   return { ...f, opened };
@@ -120,4 +124,31 @@ test("file.open: opens safe types, refuses non-openable & symlink tricks, reveal
     f.call("file.open", { command_id: uuidv7(), abs_path: "relative.txt", action: "reveal" }),
     code("E_PATH_TRAVERSAL"),
   );
+});
+
+test("file.open_with_apps and file.open with explicit app bundle", T, async (t) => {
+  let appBundle = "";
+  const apps = [];
+  const f = await resolveOpenFixture(t, { apps });
+  appBundle = join(f.base, "FakeEditor.app");
+  mkdirSync(appBundle, { recursive: true });
+  apps.push({ name: "FakeEditor", path: appBundle, is_default: true });
+  const wsRoot = { kind: "workspace", agent_id: f.ids.agent };
+  const script = join(f.worktree, "tool.command");
+  writeFileSync(script, "#!/bin/sh\necho hi\n");
+
+  const list = await f.call("file.open_with_apps", { root: wsRoot, path: "tool.command" });
+  assert.equal(list.default_app, appBundle);
+  assert.deepEqual(list.apps, apps);
+
+  // Without explicit app, non-openable script is still refused.
+  await assert.rejects(
+    f.call("file.open", { command_id: uuidv7(), root: wsRoot, path: "tool.command", action: "open" }),
+    code("E_INVALID_ARGUMENT", (e) => e.details?.reason === "not_openable"),
+  );
+
+  // With explicit app bundle chosen by the user, passes -a <appReal> <fileReal>.
+  const res = await f.call("file.open", { command_id: uuidv7(), root: wsRoot, path: "tool.command", action: "open", app: appBundle });
+  assert.equal(res.action, "open");
+  assert.deepEqual(f.opened.at(-1), ["-a", realpathSync(appBundle), realpathSync(script)]);
 });

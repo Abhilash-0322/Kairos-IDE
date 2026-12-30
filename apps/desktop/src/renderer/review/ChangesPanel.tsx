@@ -5,8 +5,10 @@
 // and never moves focus by itself (M14 focus rules B).
 // KAI-221: the header is the "Edit files" toggle. While on, a changed file opens editable (its
 // changed lines marked) instead of as a diff; a deleted file, with nothing to edit, still diffs.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import type { KairosBridge } from "../bridge.js";
+import { ContextMenu } from "../queue/Menu.js";
+import { buildOpenWithMenuItems, fetchMenuApps, runFileOpen, type OpenWithMenuState } from "../files/open-with-menu.js";
 import type { WorkbenchIntents } from "../workbench/intents.js";
 import { describeError, groupChanges, rangeLabel, splitPath, STATUS_LETTER, totals, type ErrorLike } from "./changes-model.js";
 import { listChanges, type DiffEntry, type DiffList } from "./diff-api.js";
@@ -27,6 +29,7 @@ export type ChangesViewProps = {
   onEditFiles: (() => void) | null;
   selected: string | null;
   onOpen: (entry: DiffEntry) => void;
+  onContextMenu?: (entry: DiffEntry, event: MouseEvent) => void;
   onRefresh: () => void;
 };
 
@@ -97,6 +100,7 @@ export function ChangesView(props: ChangesViewProps) {
                         aria-current={selected ? "true" : undefined}
                         title={entry.old_path !== null ? `${entry.old_path} → ${entry.path}` : entry.path}
                         onClick={() => props.onOpen(entry)}
+                        onContextMenu={(event) => props.onContextMenu?.(entry, event)}
                       >
                         <span className={`review-letter status-${entry.status}`} aria-label={group.label}>{STATUS_LETTER[entry.status]}</span>
                         <span className="review-path">
@@ -135,7 +139,10 @@ export function ChangesPanel(props: ChangesPanelProps) {
   const { bridge, agentId, intents } = props;
   const [state, setState] = useState<ChangesState>({ phase: "loading" });
   const [selected, setSelected] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<(OpenWithMenuState & { entry: DiffEntry }) | null>(null);
   const generation = useRef(0);
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
   const load = useCallback(() => {
     const mine = ++generation.current;
@@ -173,5 +180,37 @@ export function ChangesPanel(props: ChangesPanelProps) {
     onEditing(!editing, deleted);
   };
 
-  return <ChangesView title={props.title ?? "Changes"} state={state} selected={selected} editing={editing} onEditFiles={onEditFiles} onOpen={open} onRefresh={load} />;
+  const onRowContextMenu = (entry: DiffEntry, event: MouseEvent) => {
+    if (entry.status === "deleted") return;
+    event.preventDefault();
+    event.stopPropagation();
+    setSelected(entry.path);
+    const root = { kind: "workspace" as const, agent_id: agentId };
+    const name = splitPath(entry.path).name;
+    setContextMenu({ x: event.clientX, y: event.clientY, target: { root, path: entry.path }, name, isDir: false, apps: null, entry });
+    void fetchMenuApps(bridge, { root, path: entry.path }).then((apps) => {
+      if (live.current) setContextMenu((curr) => (curr?.entry.path === entry.path && curr.x === event.clientX && curr.y === event.clientY ? { ...curr, apps } : curr));
+    });
+  };
+
+  return (
+    <>
+      <ChangesView title={props.title ?? "Changes"} state={state} selected={selected} editing={editing} onEditFiles={onEditFiles} onOpen={open} onContextMenu={onRowContextMenu} onRefresh={load} />
+      {contextMenu !== null ? (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          ariaLabel={`Actions for ${contextMenu.name}`}
+          onClose={() => setContextMenu(null)}
+          items={() => buildOpenWithMenuItems({
+            state: contextMenu,
+            primaryLabel: editing ? "Edit file" : "Open diff",
+            onPrimary: () => open(contextMenu.entry),
+            onOpen: (action, app) => { void runFileOpen(bridge, contextMenu.target, contextMenu.name, action, app); },
+            copyText: contextMenu.entry.path,
+          })}
+        />
+      ) : null}
+    </>
+  );
 }

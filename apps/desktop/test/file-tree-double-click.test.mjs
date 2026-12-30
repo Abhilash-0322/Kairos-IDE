@@ -34,11 +34,11 @@ test("FileTreeView advertises double-click native open on files when enabled", (
     onRowDoubleClick: () => {},
     onKeyDown: () => {},
   }));
-  assert.match(html, /Double-click to open in default app/);
+  assert.match(html, /Double-click or right-click for Open With/);
   assert.match(html, /title="src"/);
 });
 
-test("FileTreeView renders inline Reveal in Finder prompt for non-openable files", () => {
+test("FileTreeView renders inline Open With app buttons and Reveal in Finder prompt", () => {
   const html = renderToStaticMarkup(React.createElement(FileTreeView, {
     title: "Worktree",
     rows: [fileRow],
@@ -48,11 +48,12 @@ test("FileTreeView renders inline Reveal in Finder prompt for non-openable files
     nativePrompt: {
       path: "run.command",
       name: "run.command",
-      message: "run.command is not auto-opened because it may be runnable or unrecognized.",
+      message: "run.command is not auto-opened; pick an app in Open With or reveal it in Finder.",
       busy: false,
       error: null,
+      apps: [{ name: "TextEdit", path: "/System/Applications/TextEdit.app", is_default: false }],
     },
-    onRevealPrompt: () => {},
+    onPromptAction: () => {},
     onDismissPrompt: () => {},
     onFilter: () => {},
     onRefresh: () => {},
@@ -61,6 +62,7 @@ test("FileTreeView renders inline Reveal in Finder prompt for non-openable files
   }));
   assert.match(html, /role="alertdialog"/);
   assert.match(html, /run\.command is not auto-opened/);
+  assert.match(html, />TextEdit</);
   assert.match(html, />Reveal in Finder</);
   assert.match(html, />Cancel</);
 });

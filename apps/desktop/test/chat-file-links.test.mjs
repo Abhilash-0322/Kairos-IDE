@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { parseChatFileLink, splitChatLinks } from "../dist/renderer/chat/file-links.js";
+import { findTerminalLinks, parseChatFileLink, splitChatInlineLinks, splitChatLinks } from "../dist/renderer/chat/file-links.js";
 import { ReplyBody } from "../dist/renderer/chat/ChatView.js";
 import { markdownElements } from "../dist/renderer/viewers/MarkdownView.js";
 
@@ -104,4 +104,50 @@ test("MarkdownView keeps regular document policy strict unless fileLinks options
   })));
   assert.match(chat, /<button[^>]*class="viewer-md-link chat-file-link"[^>]*>spec<\/button>/);
   assert.doesNotMatch(chat, /href=/);
+});
+
+test("splitChatInlineLinks and findTerminalLinks: handle spaces, split runs, web URLs, and monospace URIs", () => {
+  // Path with macOS Application Support space.
+  const space = findTerminalLinks("Check /Users/hira/Library/Application Support/Kairos/tasks/KAI-338/plan.md:5 now");
+  assert.equal(space.length, 1);
+  assert.equal(space[0].kind, "file");
+  assert.equal(space[0].file.path, "/Users/hira/Library/Application Support/Kairos/tasks/KAI-338/plan.md");
+  assert.equal(space[0].file.line, 5);
+
+  // Web URLs are detected for Terminal & Chat.
+  const termWeb = findTerminalLinks("See https://example.com/docs and src/app.ts:3");
+  assert.deepEqual(termWeb.map((l) => l.kind), ["web", "file"]);
+  assert.equal(termWeb[0].url, "https://example.com/docs");
+
+  // Web URLs inside Chat inline links.
+  const chatWeb = splitChatInlineLinks("Docs at [site](https://example.com) and https://foo.bar/x.", { includeWeb: true });
+  const webs = chatWeb.filter((s) => s.kind === "web");
+  assert.equal(webs.length, 2);
+  assert.equal(webs[0].label, "site");
+  assert.equal(webs[1].url, "https://foo.bar/x");
+
+  // Link split across multiple colored ChatRuns stays one clickable button.
+  const splitLines = [
+    {
+      runs: [
+        { text: "See ", bold: false, italic: false, code: false },
+        { text: "src/", bold: false, italic: false, code: true },
+        { text: "app.ts:42", bold: true, italic: false, code: true },
+        { text: "!", bold: false, italic: false, code: false },
+      ],
+      text: "See src/app.ts:42!",
+      indent: 0,
+      mono: false,
+    },
+  ];
+  const splitHtml = renderToStaticMarkup(React.createElement(ReplyBody, { lines: splitLines, onOpenFileLink: () => {}, onOpenWebLink: () => {} }));
+  assert.match(splitHtml, /<button[^>]*class="chat-file-link"[^>]*>src\/app\.ts:42<\/button>/);
+
+  // Explicit file:// and https:// URIs inside mono <pre> blocks are clickable.
+  const monoLines = [
+    { runs: [{ text: "open file:///Users/hira/a.md or https://example.com", bold: false, italic: false, code: false }], text: "open file:///Users/hira/a.md or https://example.com", indent: 0, mono: true },
+  ];
+  const monoHtml = renderToStaticMarkup(React.createElement(ReplyBody, { lines: monoLines, onOpenFileLink: () => {}, onOpenWebLink: () => {} }));
+  assert.match(monoHtml, /<button[^>]*class="chat-file-link"[^>]*>file:\/\/\/Users\/hira\/a\.md<\/button>/);
+  assert.match(monoHtml, /<button[^>]*class="chat-file-link"[^>]*>https:\/\/example\.com<\/button>/);
 });
