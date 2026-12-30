@@ -9,7 +9,7 @@ import type { DaemonStatus, FailureReportMode, KairosBridge } from "../bridge.js
 import type { ListState } from "../load.js";
 import { LAUNCH_PROFILE_ORDER, LAUNCH_PROFILES, rememberProfile, rememberedProfile, type LaunchProfile } from "../launch-options.js";
 import { appCommands } from "../commands/app-commands.js";
-import { ACCOUNT_LABEL, ACCOUNT_PROVIDERS, FAILED_RETRIES, GITHUB_ONLY, MARK_GLYPH, MARK_LABEL, POLL_MS, accountRow, accountState, shouldPoll, type AccountProvider, type AccountState } from "./accounts.js";
+import { ACCOUNT_LABEL, ACCOUNT_PROVIDERS, FAILED_RETRIES, GITHUB_ONLY, MARK_GLYPH, MARK_LABEL, POLL_MS, accountRow, accountState, countFailures, retriesUsed, retryPending, shouldPoll, type AccountProvider, type AccountState, type FailedChecks } from "./accounts.js";
 import { detectPlatform, formatShortcut } from "../commands/keyboard.js";
 import { appearancePrefs } from "../theme/appearance-prefs.js";
 import {
@@ -308,15 +308,18 @@ export const SIGN_IN_SLOW = "Sign-in is taking longer than usual. If the termina
  * KAI-102: the status checks behind the sign-in rows. One check runs at a time; the next starts 4 s
  * after the last one ends, for as long as `keepPolling` says, so a login done anywhere shows up here.
  * A failed sign-in stays shown until the user clicks Sign in again or the provider reads signed in.
+ * `retries` is how many times `keepPolling` repeats a failed check on its own: until they run out, the
+ * row is in `retrying` and shows no failure (KAI-289). A failed sign-in is one at once.
  * `providers` and `keepPolling` must be module constants: the check is rebuilt when they change.
  */
-function useSignIns(accounts: KairosBridge["accounts"], providers: readonly AccountProvider[], keepPolling: typeof shouldPoll) {
+function useSignIns(accounts: KairosBridge["accounts"], providers: readonly AccountProvider[], keepPolling: typeof shouldPoll, retries: number) {
   const [states, setStates] = useState<Partial<Record<AccountProvider, AccountState>>>({});
   const [waiting, setWaiting] = useState<ReadonlyMap<AccountProvider, number>>(new Map());
   const [checking, setChecking] = useState(false);
   const [rounds, setRounds] = useState(0);
-  /** Consecutive automatic rounds that still showed a failed row; Check again and Sign in reset it. */
-  const [failedRounds, setFailedRounds] = useState(0);
+  const [failures, setFailures] = useState<FailedChecks>({});
+  /** The rows whose failure is a sign-in's (`sticky`), not a check's. */
+  const [signInFailed, setSignInFailed] = useState<ReadonlySet<AccountProvider>>(new Set());
   const inFlight = useRef(false);
   const waitingNow = useRef(waiting);
   useEffect(() => { waitingNow.current = waiting; }, [waiting]);
@@ -336,6 +339,7 @@ function useSignIns(accounts: KairosBridge["accounts"], providers: readonly Acco
     const now = Date.now();
     const finished: AccountProvider[] = [];
     const next: Partial<Record<AccountProvider, AccountState>> = {};
+    const stuck = new Set<AccountProvider>();
     for (const [p, state] of results) {
       if (state.kind === "signed-in" || state.kind === "not-installed" || state.kind === "unverified") {
         sticky.current.delete(p);
@@ -348,12 +352,14 @@ function useSignIns(accounts: KairosBridge["accounts"], providers: readonly Acco
         }
       }
       const reason = sticky.current.get(p);
-      next[p] = reason !== undefined && state.kind !== "failed" ? { kind: "failed", reason } : state;
+      if (reason !== undefined && state.kind !== "failed") {
+        next[p] = { kind: "failed", reason };
+        stuck.add(p);
+      } else next[p] = state;
     }
     setStates((old) => ({ ...old, ...next }));
-    const failedNow = Object.values(next).some((state) => state.kind === "failed");
-    // The first failed round plus FAILED_RETRIES automatic retries; shouldPoll sees retries so far.
-    setFailedRounds((n) => (failedNow ? Math.min(n + 1, FAILED_RETRIES + 1) : 0));
+    setFailures((old) => countFailures(old, next));
+    setSignInFailed((old) => new Set([...[...old].filter((p) => next[p] === undefined), ...stuck]));
     if (finished.length > 0) setWaiting((old) => { const m = new Map(old); for (const p of finished) m.delete(p); return m; });
     inFlight.current = false;
     setChecking(false);
@@ -361,7 +367,7 @@ function useSignIns(accounts: KairosBridge["accounts"], providers: readonly Acco
   }, [accounts, providers]);
 
   // The first check runs at once; each later one starts POLL_MS after the last one ended.
-  const poll = accounts !== undefined && (rounds === 0 || keepPolling(states, new Set(waiting.keys()), failedRounds - 1));
+  const poll = accounts !== undefined && (rounds === 0 || keepPolling(states, new Set(waiting.keys()), retriesUsed(states, failures)));
   useEffect(() => {
     if (!poll) return;
     const timer = setTimeout(() => { void check(); }, rounds === 0 ? 0 : POLL_MS);
@@ -371,21 +377,25 @@ function useSignIns(accounts: KairosBridge["accounts"], providers: readonly Acco
   const signIn = (p: AccountProvider) => {
     if (accounts === undefined) return;
     sticky.current.delete(p);
-    setFailedRounds(0);
+    setFailures((old) => ({ ...old, [p]: 0 }));
     setWaiting((old) => new Map(old).set(p, Date.now()));
     accounts.signIn(p).catch((error: unknown) => {
       const reason = `Could not open a terminal: ${(error as Error).message}`;
       sticky.current.set(p, reason);
       setWaiting((old) => { const m = new Map(old); m.delete(p); return m; });
       setStates((s) => ({ ...s, [p]: { kind: "failed", reason } }));
+      setSignInFailed((old) => new Set(old).add(p));
     });
   };
-  return { states, waiting, checking, signIn, checkAgain: () => { setFailedRounds(0); void check(); } };
+  // While a sign-in window is open only its row is checked, so the others' counts stand.
+  const checkAgain = () => { if (waiting.size === 0) setFailures({}); void check(); };
+  const retrying = (p: AccountProvider) => !signInFailed.has(p) && retryPending(states[p], failures[p] ?? 0, retries);
+  return { states, waiting, checking, signIn, checkAgain, retrying };
 }
 
 /** One account's mark, name, detail and button. */
-function AccountLine(props: { provider: AccountProvider; state: AccountState | null; waiting: boolean; onSignIn: () => void }) {
-  const row = accountRow(props.provider, props.state, props.waiting);
+function AccountLine(props: { provider: AccountProvider; state: AccountState | null; waiting: boolean; retrying: boolean; onSignIn: () => void }) {
+  const row = accountRow(props.provider, props.state, props.waiting, undefined, props.retrying);
   return (
     <div className={`tour-account ${row.mark}`}>
       <span className="tour-account-mark" role="img" aria-label={row.label ?? MARK_LABEL[row.mark]} title={row.label ?? MARK_LABEL[row.mark]}>{MARK_GLYPH[row.mark]}</span>
@@ -397,16 +407,16 @@ function AccountLine(props: { provider: AccountProvider; state: AccountState | n
 }
 
 /**
- * KAI-102: one row per provider with its sign-in status (✓ signed in, ✗ failed, ○ not signed in)
+ * KAI-102: one row per provider with its sign-in status (✓ signed in, ✗ failed after its retries, ○ not signed in)
  * and a Sign in button, like Focus Queue's WalkthroughSignInContent.
  */
 export function SignInRows(props: { bridge: KairosBridge }) {
   const accounts = props.bridge.accounts;
-  const { states, waiting, checking, signIn, checkAgain } = useSignIns(accounts, ACCOUNT_PROVIDERS, shouldPoll);
+  const { states, waiting, checking, signIn, checkAgain, retrying } = useSignIns(accounts, ACCOUNT_PROVIDERS, shouldPoll, FAILED_RETRIES);
   if (accounts === undefined) return <p className="tour-hint">Sign in to each CLI in a terminal: codex login, claude auth login, kimi login, copilot login, agy login (Antigravity).</p>;
   return (
     <div className="tour-accounts" aria-label="Provider sign-in">
-      {ACCOUNT_PROVIDERS.map((p) => <AccountLine key={p} provider={p} state={states[p] ?? null} waiting={waiting.has(p)} onSignIn={() => signIn(p)} />)}
+      {ACCOUNT_PROVIDERS.map((p) => <AccountLine key={p} provider={p} state={states[p] ?? null} waiting={waiting.has(p)} retrying={retrying(p)} onSignIn={() => signIn(p)} />)}
       <div className="tour-accounts-foot">
         <button type="button" className="tour-skip" onClick={checkAgain} disabled={checking}>{checking ? "Checking…" : "↻ Check again"}</button>
         <span>Sign in to at least one. Skip any you don't use.</span>
@@ -421,7 +431,7 @@ const pollWhileWaiting: typeof shouldPoll = (_states, waiting) => waiting.size >
 /** KAI-240: the optional GitHub step: its sign-in, and whether failures are filed as issues by themselves. */
 export function GitHubContent(props: { bridge: KairosBridge }) {
   const accounts = props.bridge.accounts;
-  const { states, waiting, checking, signIn, checkAgain } = useSignIns(accounts, GITHUB_ONLY, pollWhileWaiting);
+  const { states, waiting, checking, signIn, checkAgain, retrying } = useSignIns(accounts, GITHUB_ONLY, pollWhileWaiting, 0);
   const [mode, setMode] = useState<FailureReportMode | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   useEffect(() => {
@@ -440,7 +450,7 @@ export function GitHubContent(props: { bridge: KairosBridge }) {
   return (
     <div className="tour-body">
       <div className="tour-accounts" aria-label="GitHub sign-in">
-        <AccountLine provider="github" state={states.github ?? null} waiting={waiting.has("github")} onSignIn={() => signIn("github")} />
+        <AccountLine provider="github" state={states.github ?? null} waiting={waiting.has("github")} retrying={retrying("github")} onSignIn={() => signIn("github")} />
         <div className="tour-accounts-foot">
           <button type="button" className="tour-skip" onClick={checkAgain} disabled={checking}>{checking ? "Checking…" : "↻ Check again"}</button>
           {signedIn ? null : <span>Sign in opens github.com in your browser.</span>}
