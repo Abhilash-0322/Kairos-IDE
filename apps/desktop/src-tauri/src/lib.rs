@@ -494,6 +494,7 @@ mod tests {
                 "allow-ksp-credit",
                 "allow-ksp-close",
                 "allow-open-external",
+                "allow-open-licenses",
                 "allow-choose-project-path",
                 "allow-provider-status",
                 "allow-provider-sign-in",
