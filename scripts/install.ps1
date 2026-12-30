@@ -166,7 +166,7 @@ function Step-App {
         return $SkippedCode
     }
     $out = Join-Path $Repo 'apps/desktop/release/local'
-    $code = Invoke-Program 'node' @($package, '--version', '0.0.0', '--out', $out)
+    $code = Invoke-Program 'node' @($package, '--out', $out)
     if ($code -ne 0) { return $code }
     $setup = (Get-Content -Raw -Encoding UTF8 (Join-Path $out 'build-record.json') | ConvertFrom-Json).setup
     $dir = Join-Path (Join-Path $LocalData 'Programs') 'Kairos'
