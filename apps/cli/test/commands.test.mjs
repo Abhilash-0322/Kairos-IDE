@@ -48,6 +48,12 @@ test("session list pages, filters by task and state, and renders status through 
 
   const text = await cli(run, ["session", "list", "--support", fake.support, "--state", "exited"]);
   assert.match(text.out, /exited · kairosd · age unknown · exited, exit 3/);
+
+  // KAI-224: an agent status is not a process state; the refusal says where to look.
+  const waiting = await cli(run, ["session", "list", "--support", fake.support, "--state", "waiting_approval"]);
+  assert.equal(waiting.code, EXIT.usage);
+  assert.match(waiting.err, /waiting_approval is an agent status; kairos agent approvals lists/);
+  assert.match(USAGE, /state in --json, are the terminal process's state/);
 });
 
 test("session terminate finds the newest epoch when --epoch is absent, and journals its receipt", async (t) => {

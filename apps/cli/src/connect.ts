@@ -20,6 +20,8 @@ export type RuntimeAuth = { role: "hook"; token: string };
 
 export type Connection = {
   client: KspClient;
+  /** The role this connection authenticated as; `hook` (an agent's report token) reaches only that agent's own task. */
+  role: "cli" | RuntimeAuth["role"];
   hello: Record<string, unknown>;
   /** Sends one request; resolves with its body, or throws KspRequestError or TransportError. */
   call(type: string, body: Record<string, unknown>, timeoutMs?: number): Promise<Record<string, unknown>>;
@@ -67,5 +69,5 @@ export async function open(endpoint: Endpoint, options: OpenOptions = {}): Promi
     if (!response.ok) throw new KspRequestError(type, response.error);
     return response.body;
   };
-  return { client, hello: hello.body, call, close: () => client.close() };
+  return { client, role, hello: hello.body, call, close: () => client.close() };
 }

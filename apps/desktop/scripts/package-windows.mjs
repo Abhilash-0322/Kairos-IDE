@@ -9,13 +9,16 @@
 // as a dev run does (lifecycle/daemon.rs find_starter). scripts/install.ps1 then runs the
 // installer silently, which adds Kairos to the Start menu.
 //
+// The version comes from the Git tags (scripts/version.mjs); --version overrides it.
+//
 // Output: <out>/Kairos_<version>_<arch>-setup.exe and <out>/build-record.json.
-// Usage: node apps/desktop/scripts/package-windows.mjs --version <v> [--out <dir>]
+// Usage: node apps/desktop/scripts/package-windows.mjs [--version <v>] [--out <dir>]
 import { execFileSync, execSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { repoVersion } from "../../../scripts/version.mjs";
 import { tauriBuildEnv } from "./package-mac.mjs";
 
 const desktopDir = fileURLToPath(new URL("..", import.meta.url));
@@ -28,10 +31,10 @@ export function windowsBuildConfig({ version }) {
   return { version, bundle: { targets: ["nsis"], windows: { nsis: { installMode: "currentUser" } } } };
 }
 
-function parse(argv) {
+export function parse(argv) {
   const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
-  const options = { version: value("--version"), out: value("--out") };
-  if (!options.version || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(options.version)) throw new Error("usage: package-windows.mjs --version <semver> [--out <dir>]");
+  const options = { version: value("--version") ?? repoVersion(repoRoot).version, out: value("--out") };
+  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(options.version)) throw new Error("usage: package-windows.mjs [--version <semver>] [--out <dir>]");
   options.out = resolve(options.out ?? join(desktopDir, "release", options.version));
   return options;
 }

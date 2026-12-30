@@ -169,6 +169,23 @@ test("in an agent's tool shell the report token commits to the agent's own task"
     const other = await kairos(["library", "commit", "x.txt", "--text", "x", "--task", seed.tasks[0].task_id], env);
     assert.equal(other.code, EXIT.refused);
     assert.match(other.err, /E_ROLE_FORBIDDEN/);
+    // KAI-224: another task's key, or an unknown one, names the report token's limit; the agent's own key still resolves.
+    for (const key of [seed.tasks[0].key, "NOPE-1"]) {
+      const foreign = await kairos(["library", "commit", "x.txt", "--text", "x", "--task", key], env);
+      assert.equal(foreign.code, EXIT.usage, foreign.out + foreign.err);
+      assert.match(foreign.err, new RegExp(`cannot use task "${key}" here: an agent's report token \\(KAIROS_REPORT_TOKEN\\) reaches only the agent's own task`));
+      assert.doesNotMatch(foreign.err, /no task with key/);
+    }
+    const own = await kairos(["library", "commit", "own.txt", "--text", "x", "--task", seed.tasks[1].key], env);
+    assert.equal(own.code, EXIT.ok, own.err);
+    const rekeyed = await kairos(["project", "update", seed.tasks[1].project_id, "--prefix", "NEW", "--rekey"]);
+    assert.equal(rekeyed.code, EXIT.ok, rekeyed.err);
+    const former = await kairos(["library", "commit", "former.txt", "--text", "x", "--task", seed.tasks[1].key], env);
+    assert.equal(former.code, EXIT.ok, former.err);
+    const plain = await kairos(["library", "commit", "x.txt", "--text", "x", "--task", "NOPE-1"]);
+    assert.equal(plain.code, EXIT.usage);
+    assert.match(plain.err, /no task with key "NOPE-1"$/m);
+    assert.doesNotMatch(plain.err, /report token/);
   });
 });
 

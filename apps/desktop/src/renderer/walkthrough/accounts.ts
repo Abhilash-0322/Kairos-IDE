@@ -6,7 +6,7 @@
 // This file turns a state into what its row shows.
 
 import { LINUX_CLI_INSTALL } from "@kairos/domain/cli-install";
-import { ACCOUNT_CLI as CLI, type AccountProvider, type AccountState, type CopilotCredential, type GeminiCredential } from "@kairos/domain/provider-accounts";
+import { ACCOUNT_CLI as CLI, accountState as readState, type AccountProvider, type AccountState, type CopilotCredential, type GeminiCredential } from "@kairos/domain/provider-accounts";
 export { ACCOUNT_LABEL, GITHUB_EXPIRED, accountState, type AccountProvider, type AccountState, type CopilotCredential, type GeminiCredential, type StatusResult } from "@kairos/domain/provider-accounts";
 
 /**
@@ -82,7 +82,7 @@ const signedInDetail = (provider: AccountProvider, via: CopilotCredential | Gemi
 };
 
 export type AccountRow = {
-  /** ✓ signed in, ✗ the check or the sign-in failed, ○ not signed in, – not installed, … checking. */
+  /** ✓ signed in, ✗ the check (after its automatic retries) or the sign-in failed, ○ not signed in, – not installed, … checking. */
   mark: "ok" | "bad" | "none" | "absent" | "pending" | "unverified";
   detail: string;
   action: "sign-in" | "waiting" | null;
@@ -94,9 +94,21 @@ export type AccountRow = {
   docs?: string;
 };
 
-/** What one provider's row shows. `waiting` is true while its sign-in window is open. */
-export function accountRow(provider: AccountProvider, state: AccountState | null, waiting: boolean, platform?: InstallPlatform): AccountRow {
+/** The host's reason for a check that ran out of time, as accountState words it. */
+const TIMED_OUT = readState("codex", { exitCode: null, stdout: "", stderr: "", timedOut: true });
+export const SLOW_CHECK = "Slow to answer, checking again…";
+export const RETRYING_CHECK = "No clear answer yet, checking again…";
+
+/**
+ * What one provider's row shows. `waiting` is true while its sign-in window is open; `retrying` while a
+ * failed check will still be repeated on its own (`retryPending`), which is no failure yet (KAI-289).
+ */
+export function accountRow(provider: AccountProvider, state: AccountState | null, waiting: boolean, platform?: InstallPlatform, retrying = false): AccountRow {
   if (state === null) return { mark: "pending", detail: "Checking…", action: null };
+  if (state.kind === "failed" && retrying && !waiting) {
+    const slow = TIMED_OUT.kind === "failed" && state.reason === TIMED_OUT.reason;
+    return { mark: "pending", detail: slow ? SLOW_CHECK : RETRYING_CHECK, action: "sign-in" };
+  }
   const row = baseRow(provider, state, waiting, platform);
   if (provider !== "gemini") return row;
   return { ...row, ...(row.mark === "ok" ? { label: "Credentials found" } : {}), docs: GEMINI_AUTH_DOCS };
@@ -124,6 +136,21 @@ export const MARK_LABEL: Record<AccountRow["mark"], string> = { ok: "Signed in",
 export const POLL_MS = 4_000;
 /** A failed check (such as a cold-start timeout) is retried this many times on its own; Check again does more. */
 export const FAILED_RETRIES = 3;
+/** Each provider's consecutive failed checks. Check again and Sign in start its count over. */
+export type FailedChecks = Partial<Record<AccountProvider, number>>;
+/** The counts after a round of checks; a provider the round did not check keeps its count. */
+export function countFailures(old: FailedChecks, round: Partial<Record<AccountProvider, AccountState>>): FailedChecks {
+  const next = { ...old };
+  for (const [p, state] of Object.entries(round) as [AccountProvider, AccountState][]) next[p] = state.kind === "failed" ? Math.min((old[p] ?? 0) + 1, FAILED_RETRIES + 1) : 0;
+  return next;
+}
+/** Automatic retries used so far by the failed provider with the most left, for `shouldPoll`. */
+export function retriesUsed(states: Partial<Record<AccountProvider, AccountState>>, failures: FailedChecks): number {
+  const failed = (Object.keys(states) as AccountProvider[]).filter((p) => states[p]?.kind === "failed");
+  return failed.length === 0 ? 0 : Math.min(...failed.map((p) => (failures[p] ?? 0) - 1));
+}
+/** True while a failed check has one of its `retries` left. */
+export const retryPending = (state: AccountState | undefined, failures: number, retries: number): boolean => state?.kind === "failed" && failures <= retries;
 export function shouldPoll(states: Partial<Record<AccountProvider, AccountState>>, waiting: ReadonlySet<AccountProvider>, failedRetries = 0): boolean {
   if (waiting.size > 0) return true;
   if (failedRetries < FAILED_RETRIES && ACCOUNT_PROVIDERS.some((p) => states[p]?.kind === "failed")) return true;

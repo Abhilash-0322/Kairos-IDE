@@ -178,6 +178,17 @@ test("in an agent's shell the notice names the agent; another task is refused", 
     const other = await kairos(["notify", "--task", seed.tasks[1].task_id, "--title", "Nope", "--body", "x"], env);
     assert.equal(other.code, EXIT.refused, other.out + other.err);
     assert.match(other.err, /E_ROLE_FORBIDDEN/);
+    // KAI-224: another task's key, or an unknown one, names the report token's limit; without the token the message is the plain one.
+    for (const key of [seed.tasks[1].key, "NOPE-1"]) {
+      const foreign = await kairos(["notify", "--task", key, "--title", "Nope", "--body", "x"], env);
+      assert.equal(foreign.code, EXIT.usage, foreign.out + foreign.err);
+      assert.match(foreign.err, new RegExp(`cannot use task "${key}" here: an agent's report token \\(KAIROS_REPORT_TOKEN\\) reaches only the agent's own task`));
+      assert.doesNotMatch(foreign.err, /no task with key/);
+    }
+    const plain = await kairos(["notify", "--task", "NOPE-1", "--title", "Nope", "--body", "x"]);
+    assert.equal(plain.code, EXIT.usage);
+    assert.match(plain.err, /no task with key "NOPE-1"$/m);
+    assert.doesNotMatch(plain.err, /report token/);
     assert.equal(existsSync(join(support, "tasks", seed.tasks[1].key, "notices")), false, "a refused notice stores nothing");
   });
 });
